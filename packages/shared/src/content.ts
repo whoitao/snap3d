@@ -14,9 +14,15 @@ export const vec3Schema = z.tuple([z.number().finite(), z.number().finite(), z.n
 
 export const quaternionSchema = z
   .tuple([z.number().finite(), z.number().finite(), z.number().finite(), z.number().finite()])
-  .refine((value) => Math.abs(Math.hypot(...value) - 1) < 0.01, {
-    message: '四元数长度必须为 1',
-  })
+  .refine(
+    (value) => {
+      const [x, y, z, w] = value
+      return Math.abs(Math.hypot(x, y, z, w) - 1) < 0.01
+    },
+    {
+      message: '四元数长度必须为 1',
+    },
+  )
 
 export const catalogKeySchema = z
   .string()
@@ -712,10 +718,16 @@ const assetPresetFields = {
 }
 
 function refineAssetKind(
-  value: { kind: 'primitive' | 'composite'; geometry: AssetGeometry },
+  value: { kind?: 'primitive' | 'composite'; geometry?: AssetGeometry },
   ctx: z.RefinementCtx,
 ) {
-  if (value.kind !== value.geometry.kind) {
+  // createAssetPresetBodySchema 两个字段必填，updateAssetPresetBodySchema 两个 optional。
+  // 只在两者都存在时校验一致性，避免 update 只改 kind 或只改 geometry 时报错。
+  if (
+    value.kind !== undefined &&
+    value.geometry !== undefined &&
+    value.kind !== value.geometry.kind
+  ) {
     ctx.addIssue({
       code: 'custom',
       message: 'kind 必须与 geometry.kind 一致',

@@ -53,7 +53,7 @@ function validateSceneForType(
     maxShadowLights: projectType.config.sceneLimits.maxShadowLights,
   })
 
-  if (!parsed.success) {
+  if (parsed.success === false) {
     const fields: Record<string, string> = {}
     for (const issue of parsed.issues.slice(0, 20)) {
       const key = issue.path.length > 0 ? `scene.${issue.path.join('.')}` : 'scene'
@@ -90,7 +90,7 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
 
   router.get('/projects', ...guard, async (c) => {
     const parsed = projectListQuerySchema.safeParse(c.req.query())
-    if (!parsed.success) {
+    if (parsed.success === false) {
       const issue = parsed.error.issues[0]
       return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, issue?.message ?? '查询参数不合法')
     }
