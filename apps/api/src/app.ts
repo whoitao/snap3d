@@ -214,7 +214,11 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
       store,
       sessionSecret,
       cookieDomain,
-      secureCookies: options.secureCookies ?? true,
+      // domain 有值（跨子域部署）时必须 Secure + SameSite=None；本地 dev 自动关掉两个。
+      secureCookies:
+        options.secureCookies !== undefined
+          ? options.secureCookies
+          : Boolean(cookieDomain) || process.env.NODE_ENV !== 'development',
       adminOrigin,
       webOrigin,
       loginLimiter,
