@@ -38,9 +38,13 @@ export const materialIdSchema = z.string().regex(MATERIAL_ID_PATTERN, '材质 ID
 export const transformSchema = z.strictObject({
   position: vec3Schema,
   rotation: quaternionSchema,
-  scale: vec3Schema.refine((value) => value.every((item) => item > 0), {
-    message: '缩放分量必须大于 0',
-  }),
+  scale: vec3Schema.refine(
+    (value) => {
+      const [sx, sy, sz] = value
+      return sx > 0 && sy > 0 && sz > 0
+    },
+    { message: '缩放分量必须大于 0' },
+  ),
 })
 
 export type SceneTransform = z.infer<typeof transformSchema>
