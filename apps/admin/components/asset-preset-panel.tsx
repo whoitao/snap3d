@@ -1,0 +1,581 @@
+'use client'
+
+import type {
+  AdminMessageKey,
+  AssetPresetView,
+  CreateAssetPresetBody,
+  MaterialView,
+  PaginatedData,
+  PrimitiveShape,
+  ProjectTypeView,
+  UpdateAssetPresetBody,
+} from '@snap3d/shared'
+import {
+  ADMIN_PERMISSIONS,
+  DEFAULT_PAGE_LIMIT,
+  DEFAULT_PRIMITIVE_PARAMS,
+  PRIMITIVE_SHAPES,
+  assetGeometrySchema,
+  hasPermission,
+} from '@snap3d/shared'
+import {
+  App,
+  AutoComplete,
+  Button,
+  Drawer,
+  Form,
+  Input,
+  InputNumber,
+  Select,
+  Space,
+  Switch,
+  Tag,
+  Typography,
+} from 'antd'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+
+import { useAdminProfile } from '@/components/admin-profile'
+import { AdminTable } from '@/components/admin-table'
+import { applyFieldErrors, parseJsonText } from '@/components/content-form-utils'
+import { useAdminPreferences } from '@/components/preferences-provider'
+import { FIXED_ACTIONS_COLUMN } from '@/components/table-actions'
+import { ThumbnailUpload } from '@/components/thumbnail-upload'
+import { ApiError, apiFetch } from '@/lib/api'
+
+const PARAM_LABEL_KEYS: Record<string, AdminMessageKey> = {
+  width: 'paramWidth',
+  height: 'paramHeight',
+  depth: 'paramDepth',
+  radius: 'paramRadius',
+  tube: 'paramTube',
+  radiusTop: 'paramRadiusTop',
+  radiusBottom: 'paramRadiusBottom',
+  widthSegments: 'paramWidthSegments',
+  heightSegments: 'paramHeightSegments',
+  radialSegments: 'paramRadialSegments',
+  tubularSegments: 'paramTubularSegments',
+  length: 'paramLength',
+  capSegments: 'paramCapSegments',
+  segments: 'paramSegments',
+}
+
+interface AssetFormValues {
+  key: string
+  projectTypeId: string
+  category: string
+  name: string
+  kind: 'primitive' | 'composite'
+  shape: PrimitiveShape
+  params: Record<string, number>
+  geometryJson: string
+  materialId: string
+  thumbnailUrl?: string | null
+  triangleCount?: number | null
+  tags: string[]
+  isActive: boolean
+  sortOrder: number
+}
+
+type Editor = { mode: 'create' } | { mode: 'edit'; record: AssetPresetView } | null
+
+const COMPOSITE_TEMPLATE = JSON.stringify(
+  {
+    kind: 'composite',
+    nodes: [
+      {
+        id: 'n_root',
+        name: '根节点',
+        parentId: null,
+        type: 'group',
+        transform: {
+          position: [0, 0, 0],
+          rotation: [0, 0, 0, 1],
+          scale: [1, 1, 1],
+        },
+      },
+    ],
+  },
+  null,
+  2,
+)
+
+export function AssetPresetPanel() {
+  const { message } = App.useApp()
+  const { messages: t, locale } = useAdminPreferences()
+  const admin = useAdminProfile()
+  const canWrite = hasPermission(admin.permissions, ADMIN_PERMISSIONS.LIBRARY_WRITE)
+
+  const [form] = Form.useForm<AssetFormValues>()
+  const kind = Form.useWatch('kind', form) ?? 'primitive'
+  const shape = (Form.useWatch('shape', form) ?? 'box') as PrimitiveShape
+  const projectTypeId = Form.useWatch('projectTypeId', form)
+
+  const [result, setResult] = useState<PaginatedData<AssetPresetView> | null>(null)
+  const [projectTypes, setProjectTypes] = useState<ProjectTypeView[]>([])
+  const [materials, setMaterials] = useState<MaterialView[]>([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [editor, setEditor] = useState<Editor>(null)
+  const [page, setPage] = useState(1)
+  const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('all')
+  const [typeFilter, setTypeFilter] = useState('')
+  const [query, setQuery] = useState('')
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(DEFAULT_PAGE_LIMIT),
+        status,
+      })
+      if (query.trim()) params.set('q', query.trim())
+      if (typeFilter) params.set('projectTypeId', typeFilter)
+
+      setResult(
+        await apiFetch<PaginatedData<AssetPresetView>>(`/api/v1/admin/library/assets?${params}`),
+      )
+    } catch (caught) {
+      message.error(caught instanceof ApiError ? caught.message : t.loadAssetsFailed)
+    } finally {
+      setLoading(false)
+    }
+  }, [page, status, typeFilter, query, message, t.loadAssetsFailed])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  useEffect(() => {
+    let active = true
+
+    Promise.allSettled([
+      apiFetch<PaginatedData<ProjectTypeView>>(
+        '/api/v1/admin/project-types?page=1&limit=100&status=active',
+      ),
+      apiFetch<PaginatedData<MaterialView>>('/api/v1/admin/library/materials?page=1&limit=100'),
+    ]).then(([typeResult, materialResult]) => {
+      if (!active) return
+      if (typeResult.status === 'fulfilled') setProjectTypes(typeResult.value.items)
+      if (materialResult.status === 'fulfilled') setMaterials(materialResult.value.items)
+    })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!editor) return
+
+    form.resetFields()
+
+    if (editor.mode === 'create') {
+      form.setFieldsValue({
+        kind: 'primitive',
+        shape: 'box',
+        params: { ...DEFAULT_PRIMITIVE_PARAMS.box },
+        geometryJson: COMPOSITE_TEMPLATE,
+        tags: [],
+        isActive: true,
+        sortOrder: 0,
+      })
+      return
+    }
+
+    const { record } = editor
+    form.setFieldsValue({
+      key: record.key,
+      projectTypeId: record.projectTypeId ?? '',
+      category: record.category,
+      name: record.name,
+      kind: record.kind,
+      shape: record.geometry.kind === 'primitive' ? record.geometry.shape : 'box',
+      params:
+        record.geometry.kind === 'primitive'
+          ? record.geometry.params
+          : { ...DEFAULT_PRIMITIVE_PARAMS.box },
+      geometryJson: JSON.stringify(record.geometry, null, 2),
+      materialId: record.materialId ?? '',
+      thumbnailUrl: record.thumbnailUrl,
+      triangleCount: record.triangleCount,
+      tags: record.tags,
+      isActive: record.isActive,
+      sortOrder: record.sortOrder,
+    })
+  }, [editor, form])
+
+  const projectTypeMap = useMemo(
+    () => new Map(projectTypes.map((type) => [type.id, type.name])),
+    [projectTypes],
+  )
+
+  const materialMap = useMemo(
+    () => new Map(materials.map((material) => [material.id, material.name])),
+    [materials],
+  )
+
+  const categoryOptions = useMemo(() => {
+    const selected = projectTypes.find((type) => type.id === projectTypeId)
+    return (selected?.config.assetCategories ?? []).map((category) => ({
+      value: category.key,
+      label: `${category.name} (${category.key})`,
+    }))
+  }, [projectTypes, projectTypeId])
+
+  const submit = async () => {
+    let values: AssetFormValues
+    try {
+      values = await form.validateFields()
+    } catch {
+      return
+    }
+
+    let geometry: unknown
+    if (values.kind === 'primitive') {
+      geometry = {
+        kind: 'primitive',
+        shape: values.shape,
+        params: values.params,
+      }
+    } else {
+      const parsed = parseJsonText(values.geometryJson)
+      if (!parsed.ok) {
+        form.setFields([{ name: 'geometryJson', errors: [parsed.message] }])
+        return
+      }
+      geometry = parsed.value
+    }
+
+    const parsedGeometry = assetGeometrySchema.safeParse(geometry)
+    if (!parsedGeometry.success) {
+      const issue = parsedGeometry.error.issues[0]
+      const field = values.kind === 'composite' ? 'geometryJson' : 'params'
+      form.setFields([{ name: field, errors: [issue?.message ?? t.requestFailed] }])
+      return
+    }
+
+    if (parsedGeometry.data.kind !== values.kind) {
+      form.setFields([{ name: 'kind', errors: ['kind 必须与 geometry.kind 一致'] }])
+      return
+    }
+
+    const base = {
+      projectTypeId: values.projectTypeId || null,
+      category: values.category.trim(),
+      name: values.name.trim(),
+      kind: values.kind,
+      geometry: parsedGeometry.data,
+      materialId: values.materialId || null,
+      thumbnailUrl: values.thumbnailUrl ?? null,
+      triangleCount: values.triangleCount ?? null,
+      tags: values.tags ?? [],
+      isActive: values.isActive,
+      sortOrder: values.sortOrder ?? 0,
+    }
+
+    setSaving(true)
+    try {
+      if (editor?.mode === 'edit') {
+        const body: UpdateAssetPresetBody = { ...base, key: values.key.trim() }
+        await apiFetch(`/api/v1/admin/library/assets/${editor.record.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(body),
+        })
+        message.success(t.assetUpdated)
+      } else {
+        const body: CreateAssetPresetBody = { ...base, key: values.key.trim() }
+        await apiFetch('/api/v1/admin/library/assets', {
+          method: 'POST',
+          body: JSON.stringify(body),
+        })
+        message.success(t.assetCreated)
+      }
+
+      setEditor(null)
+      await load()
+    } catch (caught) {
+      if (caught instanceof ApiError) {
+        applyFieldErrors(form, caught.fields)
+        message.error(caught.message)
+      } else {
+        message.error(t.requestFailed)
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          padding: '12px 24px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <Input.Search
+          allowClear
+          placeholder={t.searchAssetsPlaceholder}
+          style={{ width: 260 }}
+          onSearch={(value) => {
+            setQuery(value)
+            setPage(1)
+          }}
+        />
+        <Select
+          value={typeFilter}
+          style={{ width: 180 }}
+          onChange={(value) => {
+            setTypeFilter(value)
+            setPage(1)
+          }}
+          options={[
+            { value: '', label: t.allTypes },
+            ...projectTypes.map((type) => ({ value: type.id, label: type.name })),
+          ]}
+        />
+        <Select
+          value={status}
+          style={{ width: 140 }}
+          onChange={(value) => {
+            setStatus(value)
+            setPage(1)
+          }}
+          options={[
+            { value: 'all', label: t.all },
+            { value: 'active', label: t.enabled },
+            { value: 'inactive', label: t.disabled },
+          ]}
+        />
+        {canWrite && (
+          <Button type="primary" onClick={() => setEditor({ mode: 'create' })}>
+            {t.createAsset}
+          </Button>
+        )}
+      </div>
+
+      <AdminTable<AssetPresetView>
+        rowKey="id"
+        loading={loading}
+        dataSource={result?.items ?? []}
+        pagination={{
+          current: page,
+          pageSize: DEFAULT_PAGE_LIMIT,
+          total: result?.pagination.total ?? 0,
+          showSizeChanger: false,
+          onChange: setPage,
+        }}
+        columns={[
+          {
+            title: t.assetNameLabel,
+            dataIndex: 'name',
+            width: 200,
+            render: (name: string, record) => (
+              <Space orientation="vertical" size={0}>
+                <Typography.Text strong>{name}</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {record.key}
+                </Typography.Text>
+              </Space>
+            ),
+          },
+          {
+            title: t.selectProjectType,
+            dataIndex: 'projectTypeId',
+            width: 140,
+            render: (value: string | null) =>
+              value ? (projectTypeMap.get(value) ?? value) : t.globalScope,
+          },
+          { title: t.assetCategoryLabel, dataIndex: 'category', width: 120 },
+          {
+            title: t.assetKindLabel,
+            dataIndex: 'kind',
+            width: 110,
+            render: (value: 'primitive' | 'composite') => (
+              <Tag color={value === 'primitive' ? 'blue' : 'purple'}>
+                {value === 'primitive' ? t.assetKindPrimitive : t.assetKindComposite}
+              </Tag>
+            ),
+          },
+          {
+            title: t.assetMaterialLabel,
+            dataIndex: 'materialId',
+            width: 140,
+            render: (value: string | null) => (value ? (materialMap.get(value) ?? value) : '—'),
+          },
+          {
+            title: t.assetTriangleLabel,
+            dataIndex: 'triangleCount',
+            width: 110,
+            render: (value: number | null) => value ?? '—',
+          },
+          {
+            title: t.status,
+            dataIndex: 'isActive',
+            width: 90,
+            render: (isActive: boolean) => (
+              <Tag color={isActive ? 'success' : 'default'}>
+                {isActive ? t.enabled : t.disabled}
+              </Tag>
+            ),
+          },
+          { title: t.assetSortLabel, dataIndex: 'sortOrder', width: 80 },
+          {
+            title: t.projectUpdatedAt,
+            dataIndex: 'updatedAt',
+            width: 180,
+            render: (value: string) => new Date(value).toLocaleString(locale),
+          },
+          ...(canWrite
+            ? [
+                {
+                  title: t.actions,
+                  key: 'actions',
+                  ...FIXED_ACTIONS_COLUMN,
+                  render: (_: unknown, record: AssetPresetView) => (
+                    <Button
+                      type="link"
+                      size="small"
+                      onClick={() => setEditor({ mode: 'edit', record })}
+                    >
+                      {t.edit}
+                    </Button>
+                  ),
+                },
+              ]
+            : []),
+        ]}
+      />
+
+      <Drawer
+        title={editor?.mode === 'edit' ? t.editAsset : t.createAsset}
+        open={editor !== null}
+        size={860}
+        onClose={() => setEditor(null)}
+        destroyOnHidden
+        footer={
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <Button onClick={() => setEditor(null)}>{t.cancel}</Button>
+            <Button type="primary" loading={saving} onClick={() => void submit()}>
+              {t.save}
+            </Button>
+          </div>
+        }
+      >
+        <Form<AssetFormValues> form={form} layout="vertical" requiredMark={false}>
+          <div className="oc-user-editor__grid">
+            <Form.Item
+              name="key"
+              label={t.assetKeyLabel}
+              rules={[
+                { required: true, message: t.requiredField },
+                { pattern: /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,79}$/, message: t.assetKeyLabel },
+              ]}
+            >
+              <Input maxLength={80} />
+            </Form.Item>
+            <Form.Item
+              name="name"
+              label={t.assetNameLabel}
+              rules={[{ required: true, message: t.requiredField }]}
+            >
+              <Input maxLength={120} />
+            </Form.Item>
+            <Form.Item name="projectTypeId" label={t.selectProjectType}>
+              <Select
+                options={[
+                  { value: '', label: t.globalScope },
+                  ...projectTypes.map((type) => ({ value: type.id, label: type.name })),
+                ]}
+              />
+            </Form.Item>
+            <Form.Item
+              name="category"
+              label={t.assetCategoryLabel}
+              rules={[{ required: true, message: t.requiredField }]}
+            >
+              <AutoComplete options={categoryOptions} placeholder={t.assetCategoryLabel} />
+            </Form.Item>
+            <Form.Item name="kind" label={t.assetKindLabel}>
+              <Select
+                options={[
+                  { value: 'primitive', label: t.assetKindPrimitive },
+                  { value: 'composite', label: t.assetKindComposite },
+                ]}
+              />
+            </Form.Item>
+            <Form.Item name="materialId" label={t.assetMaterialLabel}>
+              <Select
+                allowClear
+                options={materials.map((material) => ({
+                  value: material.id,
+                  label: `${material.name} (${material.key})`,
+                }))}
+              />
+            </Form.Item>
+            <Form.Item name="triangleCount" label={t.assetTriangleLabel}>
+              <InputNumber min={0} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item name="tags" label={t.assetTagsLabel}>
+              <Select mode="tags" tokenSeparators={[',']} />
+            </Form.Item>
+            <Form.Item name="sortOrder" label={t.assetSortLabel}>
+              <InputNumber min={0} max={9999} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item name="isActive" label={t.status} valuePropName="checked">
+              <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
+            </Form.Item>
+          </div>
+
+          <Form.Item name="thumbnailUrl" label={t.assetThumbnailLabel}>
+            <ThumbnailUpload />
+          </Form.Item>
+
+          {kind === 'primitive' ? (
+            <>
+              <Form.Item name="shape" label={t.assetShapeLabel}>
+                <Select
+                  options={PRIMITIVE_SHAPES.map((value) => ({ value, label: value }))}
+                  onChange={(value: PrimitiveShape) => {
+                    form.setFieldValue('shape', value)
+                    form.setFieldValue('params', { ...DEFAULT_PRIMITIVE_PARAMS[value] })
+                  }}
+                />
+              </Form.Item>
+
+              <div className="oc-user-editor__grid">
+                {Object.keys(DEFAULT_PRIMITIVE_PARAMS[shape]).map((param) => (
+                  <Form.Item
+                    key={param}
+                    name={['params', param]}
+                    label={
+                      PARAM_LABEL_KEYS[param]
+                        ? t[PARAM_LABEL_KEYS[param] as AdminMessageKey]
+                        : param
+                    }
+                    rules={[{ required: true, message: t.requiredField }]}
+                  >
+                    <InputNumber min={0.0001} step={0.1} style={{ width: '100%' }} />
+                  </Form.Item>
+                ))}
+              </div>
+            </>
+          ) : (
+            <Form.Item
+              name="geometryJson"
+              label={t.assetGeometryJsonLabel}
+              tooltip={t.assetGeometryJsonHint}
+              rules={[{ required: true, message: t.requiredField }]}
+            >
+              <Input.TextArea rows={12} spellCheck={false} className="oc-json-textarea" />
+            </Form.Item>
+          )}
+        </Form>
+      </Drawer>
+    </div>
+  )
+}

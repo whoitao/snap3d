@@ -1,0 +1,352 @@
+'use client'
+
+import { create } from 'zustand'
+
+import type { PrimitiveGeometry } from '@snap3d/shared'
+import {
+  getNode,
+  getNodeMap,
+  type CameraNodeConfig,
+  type LightNodeConfig,
+  type Scene,
+  type SceneEnvironment,
+  type SceneMaterial,
+  type SceneNode,
+  type SceneTransform,
+} from '@snap3d/scene'
+
+export type EditorTool = 'translate' | 'rotate' | 'scale'
+export type EditorSpace = 'world' | 'local'
+export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict' | 'local'
+
+const HISTORY_LIMIT = 100
+
+interface PatchOptions {
+  record?: boolean
+}
+
+export interface EditorState {
+  scene: Scene | null
+  selectedId: string | null
+  tool: EditorTool
+  space: EditorSpace
+  snapEnabled: boolean
+  gridVisible: boolean
+  dirty: boolean
+  saveStatus: SaveStatus
+  past: Scene[]
+  future: Scene[]
+  interactionStart: Scene | null
+
+  init: (scene: Scene, selectedId?: string | null) => void
+  select: (id: string | null) => void
+  setTool: (tool: EditorTool) => void
+  setSpace: (space: EditorSpace) => void
+  toggleSnap: () => void
+  toggleGrid: () => void
+  setSaveStatus: (status: SaveStatus) => void
+  markSaved: (scene?: Scene) => void
+
+  applyScene: (next: Scene, options?: PatchOptions) => void
+  addNodes: (nodes: SceneNode[], options?: { select?: string; record?: boolean }) => void
+  patchNode: (id: string, patch: Record<string, unknown>, options?: PatchOptions) => void
+  setName: (id: string, name: string, options?: PatchOptions) => void
+  setTransform: (id: string, transform: SceneTransform, options?: PatchOptions) => void
+  setGeometry: (id: string, geometry: PrimitiveGeometry, options?: PatchOptions) => void
+  setMaterialRef: (id: string, materialId: string | null, options?: PatchOptions) => void
+  setLight: (id: string, patch: Partial<LightNodeConfig>, options?: PatchOptions) => void
+  setCamera: (id: string, patch: Partial<CameraNodeConfig>, options?: PatchOptions) => void
+  setParent: (id: string, parentId: string | null) => void
+  removeNode: (id: string) => void
+  duplicateNode: (id: string) => string | null
+
+  upsertMaterial: (id: string, material: SceneMaterial, options?: PatchOptions) => void
+  patchMaterial: (id: string, patch: Partial<SceneMaterial>, options?: PatchOptions) => void
+  setEnvironment: (environment: SceneEnvironment, options?: PatchOptions) => void
+
+  beginInteraction: () => void
+  endInteraction: () => void
+  undo: () => void
+  redo: () => void
+}
+
+function touch(scene: Scene): Scene {
+  return {
+    ...scene,
+    meta: { ...scene.meta, updatedAt: new Date().toISOString() },
+  }
+}
+
+function pushHistory(state: EditorState, scene: Scene): Pick<EditorState, 'past' | 'future'> {
+  return {
+    past: [...state.past, scene].slice(-HISTORY_LIMIT),
+    future: [],
+  }
+}
+
+function replaceNode(scene: Scene, id: string, transform: (node: SceneNode) => SceneNode): Scene {
+  return touch({
+    ...scene,
+    nodes: scene.nodes.map((node) => (node.id === id ? transform(node) : node)),
+  })
+}
+
+export const useEditorStore = create<EditorState>((set, get) => {
+  const commit = (next: Scene, options?: PatchOptions) => {
+    const state = get()
+    const record = options?.record ?? true
+
+    set({
+      scene: next,
+      dirty: true,
+      saveStatus: 'dirty',
+      ...(record ? pushHistory(state, state.scene ?? next) : {}),
+    })
+  }
+
+  return {
+    scene: null,
+    selectedId: null,
+    tool: 'translate',
+    space: 'world',
+    snapEnabled: true,
+    gridVisible: true,
+    dirty: false,
+    saveStatus: 'saved',
+    past: [],
+    future: [],
+    interactionStart: null,
+
+    init: (scene, selectedId = null) =>
+      set({
+        scene,
+        selectedId: selectedId && getNode(scene, selectedId) ? selectedId : null,
+        dirty: false,
+        saveStatus: 'saved',
+        past: [],
+        future: [],
+        interactionStart: null,
+      }),
+
+    select: (id) => set({ selectedId: id }),
+    setTool: (tool) => set({ tool }),
+    setSpace: (space) => set({ space }),
+    toggleSnap: () => set((state) => ({ snapEnabled: !state.snapEnabled })),
+    toggleGrid: () => set((state) => ({ gridVisible: !state.gridVisible })),
+    setSaveStatus: (saveStatus) => set({ saveStatus }),
+    markSaved: (scene) =>
+      set((state) => ({
+        ...(scene ? { scene } : {}),
+        dirty: false,
+        saveStatus: 'saved',
+        past: state.past,
+        future: state.future,
+      })),
+
+    applyScene: (next, options) => commit(next, options),
+
+    addNodes: (nodes, options = {}) => {
+      const state = get()
+      if (!state.scene) return
+
+      const next = touch({ ...state.scene, nodes: [...state.scene.nodes, ...nodes] })
+      commit(next, { record: options.record ?? true })
+
+      if (options.select) set({ selectedId: options.select })
+    },
+
+    patchNode: (id, patch, options) => {
+      const state = get()
+      if (!state.scene) return
+
+      const next = replaceNode(state.scene, id, (node) => ({ ...node, ...patch }) as SceneNode)
+      commit(next, options)
+    },
+
+    setName: (id, name, options) => get().patchNode(id, { name }, options),
+
+    setTransform: (id, transform, options) => get().patchNode(id, { transform }, options),
+
+    setGeometry: (id, geometry, options) => get().patchNode(id, { geometry }, options),
+
+    setMaterialRef: (id, materialId, options) => get().patchNode(id, { materialId }, options),
+
+    setLight: (id, patch, options) => {
+      const node = get().scene ? getNode(get().scene!, id) : null
+      if (!node || node.type !== 'light') return
+      get().patchNode(id, { light: { ...node.light, ...patch } }, options)
+    },
+
+    setCamera: (id, patch, options) => {
+      const node = get().scene ? getNode(get().scene!, id) : null
+      if (!node || node.type !== 'camera') return
+      get().patchNode(id, { camera: { ...node.camera, ...patch } }, options)
+    },
+
+    setParent: (id, parentId) => {
+      const state = get()
+      if (!state.scene) return
+      const node = getNode(state.scene, id)
+      if (!node) return
+
+      commit(replaceNode(state.scene, id, (current) => ({ ...current, parentId })))
+    },
+
+    removeNode: (id) => {
+      const state = get()
+      if (!state.scene) return
+
+      const removed = new Set<string>([id])
+      let changed = true
+      while (changed) {
+        changed = false
+        for (const node of state.scene.nodes) {
+          if (node.parentId && removed.has(node.parentId) && !removed.has(node.id)) {
+            removed.add(node.id)
+            changed = true
+          }
+        }
+      }
+
+      const next = touch({
+        ...state.scene,
+        nodes: state.scene.nodes.filter((node) => !removed.has(node.id)),
+      })
+      commit(next)
+      if (state.selectedId && removed.has(state.selectedId)) set({ selectedId: null })
+    },
+
+    duplicateNode: (id) => {
+      const state = get()
+      if (!state.scene) return null
+
+      const root = getNode(state.scene, id)
+      if (!root) return null
+
+      const map = new Map<string, string>()
+      const subtree: SceneNode[] = []
+      const collect = (nodeId: string, parentId: string | null) => {
+        const node = getNode(state.scene!, nodeId)
+        if (!node) return
+        const cloneId = `${node.type === 'camera' ? 'cam' : 'n'}_${Math.random()
+          .toString(36)
+          .slice(2, 14)
+          .padEnd(12, '0')}`
+        const cloned = structuredClone(node) as SceneNode
+        cloned.id = cloneId
+        cloned.parentId = parentId
+        if (nodeId === id) {
+          cloned.name = `${node.name} 副本`.slice(0, 120)
+          cloned.transform = {
+            ...cloned.transform,
+            position: [
+              cloned.transform.position[0] + 0.1,
+              cloned.transform.position[1],
+              cloned.transform.position[2] + 0.1,
+            ],
+          }
+        }
+        subtree.push(cloned)
+        map.set(nodeId, cloneId)
+        for (const child of state.scene!.nodes.filter((item) => item.parentId === nodeId)) {
+          collect(child.id, cloneId)
+        }
+      }
+
+      collect(id, root.parentId)
+      if (subtree.length === 0) return null
+
+      commit(touch({ ...state.scene, nodes: [...state.scene.nodes, ...subtree] }))
+      const rootId = map.get(id) ?? null
+      if (rootId) set({ selectedId: rootId })
+      return rootId
+    },
+
+    upsertMaterial: (id, material, options) => {
+      const state = get()
+      if (!state.scene) return
+      commit(
+        touch({ ...state.scene, materials: { ...state.scene.materials, [id]: material } }),
+        options,
+      )
+    },
+
+    patchMaterial: (id, patch, options) => {
+      const state = get()
+      if (!state.scene) return
+      const existing = state.scene.materials[id]
+      if (!existing) return
+      commit(
+        touch({
+          ...state.scene,
+          materials: { ...state.scene.materials, [id]: { ...existing, ...patch } },
+        }),
+        options,
+      )
+    },
+
+    setEnvironment: (environment, options) => {
+      const state = get()
+      if (!state.scene) return
+      commit(touch({ ...state.scene, environment }), options)
+    },
+
+    beginInteraction: () => {
+      const state = get()
+      if (!state.scene || state.interactionStart) return
+      set({ interactionStart: state.scene })
+    },
+
+    endInteraction: () => {
+      const state = get()
+      if (!state.interactionStart || !state.scene) return
+
+      const changed = state.interactionStart !== state.scene
+      set({
+        interactionStart: null,
+        ...(changed
+          ? {
+              past: [...state.past, state.interactionStart].slice(-HISTORY_LIMIT),
+              future: [],
+              dirty: true,
+              saveStatus: 'dirty',
+            }
+          : {}),
+      })
+    },
+
+    undo: () => {
+      const state = get()
+      const previous = state.past[state.past.length - 1]
+      if (!previous || !state.scene) return
+
+      set({
+        scene: previous,
+        past: state.past.slice(0, -1),
+        future: [state.scene, ...state.future],
+        dirty: true,
+        saveStatus: 'dirty',
+        interactionStart: null,
+      })
+    },
+
+    redo: () => {
+      const state = get()
+      const next = state.future[0]
+      if (!next || !state.scene) return
+
+      set({
+        scene: next,
+        past: [...state.past, state.scene].slice(-HISTORY_LIMIT),
+        future: state.future.slice(1),
+        dirty: true,
+        saveStatus: 'dirty',
+        interactionStart: null,
+      })
+    },
+  }
+})
+
+export function selectNodeMap(scene: Scene | null): Map<string, SceneNode> {
+  return scene ? getNodeMap(scene) : new Map()
+}

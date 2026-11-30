@@ -1,0 +1,104 @@
+'use client'
+
+import { getWebMessages, isRtlLanguage, resolveWebLocale, type WebMessages } from '@snap3d/shared'
+import { useRouter } from 'next/navigation'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
+
+import {
+  LOCALE_COOKIE,
+  THEME_COOKIE,
+  resolveTheme,
+  writeClientPreference,
+  type ResolvedTheme,
+  type ThemeMode,
+} from '@/lib/preferences'
+
+interface WebPreferencesContextValue {
+  locale: string
+  messages: WebMessages
+  themeMode: ThemeMode
+  resolvedTheme: ResolvedTheme
+  setLocale: (locale: string) => void
+  setThemeMode: (mode: ThemeMode) => void
+}
+
+const WebPreferencesContext = createContext<WebPreferencesContextValue | null>(null)
+
+export function useWebPreferences(): WebPreferencesContextValue {
+  const value = useContext(WebPreferencesContext)
+  if (!value) throw new Error('useWebPreferences must be used within WebPreferencesProvider')
+  return value
+}
+
+interface WebPreferencesProviderProps {
+  initialLocale: string
+  initialThemeMode: ThemeMode
+  initialResolvedTheme: ResolvedTheme
+  children: ReactNode
+}
+
+export function WebPreferencesProvider({
+  initialLocale,
+  initialThemeMode,
+  initialResolvedTheme,
+  children,
+}: WebPreferencesProviderProps) {
+  const router = useRouter()
+  const [locale, setLocaleState] = useState(initialLocale)
+  const [themeMode, setThemeModeState] = useState(initialThemeMode)
+  const [systemDark, setSystemDark] = useState(initialResolvedTheme === 'dark')
+
+  useEffect(() => setLocaleState(initialLocale), [initialLocale])
+  useEffect(() => setThemeModeState(initialThemeMode), [initialThemeMode])
+
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-color-scheme: dark)')
+    setSystemDark(query.matches)
+
+    const handler = (event: MediaQueryListEvent) => setSystemDark(event.matches)
+    query.addEventListener('change', handler)
+    return () => query.removeEventListener('change', handler)
+  }, [])
+
+  const resolvedTheme = resolveTheme(themeMode, systemDark)
+
+  useEffect(() => {
+    const root = document.documentElement
+    root.dataset.theme = resolvedTheme
+    root.style.colorScheme = resolvedTheme
+  }, [resolvedTheme])
+
+  const setLocale = useCallback(
+    (next: string) => {
+      const resolved = resolveWebLocale(next)
+      writeClientPreference(LOCALE_COOKIE, resolved)
+      document.documentElement.lang = resolved
+      document.documentElement.dir = isRtlLanguage(resolved) ? 'rtl' : 'ltr'
+      setLocaleState(resolved)
+      router.refresh()
+    },
+    [router],
+  )
+
+  const setThemeMode = useCallback((next: ThemeMode) => {
+    writeClientPreference(THEME_COOKIE, next)
+    setThemeModeState(next)
+  }, [])
+
+  const messages = useMemo(() => getWebMessages(locale), [locale])
+
+  const value = useMemo<WebPreferencesContextValue>(
+    () => ({ locale, messages, themeMode, resolvedTheme, setLocale, setThemeMode }),
+    [locale, messages, themeMode, resolvedTheme, setLocale, setThemeMode],
+  )
+
+  return <WebPreferencesContext.Provider value={value}>{children}</WebPreferencesContext.Provider>
+}

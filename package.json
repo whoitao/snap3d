@@ -1,0 +1,35 @@
+{
+  "name": "snap3d",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Snap3D · lightweight 3D composition and scene tool",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck",
+    "db:generate": "pnpm --filter @snap3d/db generate",
+    "db:migrate": "pnpm --filter @snap3d/db migrate",
+    "db:seed": "pnpm --filter @snap3d/db seed",
+    "db:reset": "pnpm --filter @snap3d/db reset",
+    "db:storage": "pnpm --filter @snap3d/db storage",
+    "db:backup": "pnpm --filter @snap3d/db backup",
+    "db:bootstrap": "pnpm --filter @snap3d/db bootstrap",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.1",
+    "prettier": "3.10.1",
+    "turbo": "2.11.13",
+    "typescript": "5.7.3"
+  }
+}

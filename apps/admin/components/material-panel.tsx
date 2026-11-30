@@ -1,0 +1,448 @@
+'use client'
+
+import type {
+  CreateMaterialBody,
+  MaterialParams,
+  MaterialView,
+  PaginatedData,
+  ProjectTypeView,
+  UpdateMaterialBody,
+} from '@snap3d/shared'
+import {
+  ADMIN_PERMISSIONS,
+  DEFAULT_MATERIAL_PARAMS,
+  DEFAULT_PAGE_LIMIT,
+  hasPermission,
+  materialParamsSchema,
+} from '@snap3d/shared'
+import {
+  App,
+  Button,
+  ColorPicker,
+  Drawer,
+  Form,
+  Input,
+  InputNumber,
+  Select,
+  Space,
+  Switch,
+  Tag,
+  Typography,
+} from 'antd'
+import type { Color } from 'antd/es/color-picker'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+
+import { useAdminProfile } from '@/components/admin-profile'
+import { AdminTable } from '@/components/admin-table'
+import { applyFieldErrors } from '@/components/content-form-utils'
+import { useAdminPreferences } from '@/components/preferences-provider'
+import { FIXED_ACTIONS_COLUMN } from '@/components/table-actions'
+import { ThumbnailUpload } from '@/components/thumbnail-upload'
+import { ApiError, apiFetch } from '@/lib/api'
+
+const onColorChange = (color: Color) => color.toHexString()
+
+interface MaterialFormValues {
+  key: string
+  projectTypeId: string
+  name: string
+  params: MaterialParams
+  thumbnailUrl?: string | null
+  isActive: boolean
+}
+
+type Editor = { mode: 'create' } | { mode: 'edit'; record: MaterialView } | null
+
+export function MaterialPanel() {
+  const { message } = App.useApp()
+  const { messages: t, locale } = useAdminPreferences()
+  const admin = useAdminProfile()
+  const canWrite = hasPermission(admin.permissions, ADMIN_PERMISSIONS.LIBRARY_WRITE)
+
+  const [form] = Form.useForm<MaterialFormValues>()
+  const [result, setResult] = useState<PaginatedData<MaterialView> | null>(null)
+  const [projectTypes, setProjectTypes] = useState<ProjectTypeView[]>([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [editor, setEditor] = useState<Editor>(null)
+  const [page, setPage] = useState(1)
+  const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('all')
+  const [typeFilter, setTypeFilter] = useState('')
+  const [query, setQuery] = useState('')
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(DEFAULT_PAGE_LIMIT),
+        status,
+      })
+      if (query.trim()) params.set('q', query.trim())
+      if (typeFilter) params.set('projectTypeId', typeFilter)
+
+      setResult(
+        await apiFetch<PaginatedData<MaterialView>>(`/api/v1/admin/library/materials?${params}`),
+      )
+    } catch (caught) {
+      message.error(caught instanceof ApiError ? caught.message : t.loadMaterialsFailed)
+    } finally {
+      setLoading(false)
+    }
+  }, [page, status, typeFilter, query, message, t.loadMaterialsFailed])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  useEffect(() => {
+    let active = true
+    apiFetch<PaginatedData<ProjectTypeView>>(
+      '/api/v1/admin/project-types?page=1&limit=100&status=active',
+    )
+      .then((data) => {
+        if (active) setProjectTypes(data.items)
+      })
+      .catch(() => {})
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!editor) return
+
+    form.resetFields()
+
+    if (editor.mode === 'create') {
+      form.setFieldsValue({
+        projectTypeId: '',
+        params: { ...DEFAULT_MATERIAL_PARAMS },
+        isActive: true,
+      })
+      return
+    }
+
+    const { record } = editor
+    form.setFieldsValue({
+      key: record.key,
+      projectTypeId: record.projectTypeId ?? '',
+      name: record.name,
+      params: record.params,
+      thumbnailUrl: record.thumbnailUrl,
+      isActive: record.isActive,
+    })
+  }, [editor, form])
+
+  const projectTypeMap = useMemo(
+    () => new Map(projectTypes.map((type) => [type.id, type.name])),
+    [projectTypes],
+  )
+
+  const submit = async () => {
+    let values: MaterialFormValues
+    try {
+      values = await form.validateFields()
+    } catch {
+      return
+    }
+
+    const params = materialParamsSchema.safeParse(values.params)
+    if (!params.success) {
+      const issue = params.error.issues[0]
+      applyFieldErrors(form, {
+        [['params', ...(issue?.path ?? [])].join('.')]: issue?.message ?? t.requestFailed,
+      })
+      return
+    }
+
+    const base = {
+      projectTypeId: values.projectTypeId || null,
+      name: values.name.trim(),
+      params: params.data,
+      thumbnailUrl: values.thumbnailUrl ?? null,
+      isActive: values.isActive,
+    }
+
+    setSaving(true)
+    try {
+      if (editor?.mode === 'edit') {
+        const body: UpdateMaterialBody = { ...base, key: values.key.trim() }
+        await apiFetch(`/api/v1/admin/library/materials/${editor.record.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(body),
+        })
+        message.success(t.materialUpdated)
+      } else {
+        const body: CreateMaterialBody = { ...base, key: values.key.trim() }
+        await apiFetch('/api/v1/admin/library/materials', {
+          method: 'POST',
+          body: JSON.stringify(body),
+        })
+        message.success(t.materialCreated)
+      }
+
+      setEditor(null)
+      await load()
+    } catch (caught) {
+      if (caught instanceof ApiError) {
+        applyFieldErrors(form, caught.fields)
+        message.error(caught.message)
+      } else {
+        message.error(t.requestFailed)
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          padding: '12px 24px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <Input.Search
+          allowClear
+          placeholder={t.searchMaterialsPlaceholder}
+          style={{ width: 260 }}
+          onSearch={(value) => {
+            setQuery(value)
+            setPage(1)
+          }}
+        />
+        <Select
+          value={typeFilter}
+          style={{ width: 180 }}
+          onChange={(value) => {
+            setTypeFilter(value)
+            setPage(1)
+          }}
+          options={[
+            { value: '', label: t.allTypes },
+            ...projectTypes.map((type) => ({ value: type.id, label: type.name })),
+          ]}
+        />
+        <Select
+          value={status}
+          style={{ width: 140 }}
+          onChange={(value) => {
+            setStatus(value)
+            setPage(1)
+          }}
+          options={[
+            { value: 'all', label: t.all },
+            { value: 'active', label: t.enabled },
+            { value: 'inactive', label: t.disabled },
+          ]}
+        />
+        {canWrite && (
+          <Button type="primary" onClick={() => setEditor({ mode: 'create' })}>
+            {t.createMaterial}
+          </Button>
+        )}
+      </div>
+
+      <AdminTable<MaterialView>
+        rowKey="id"
+        loading={loading}
+        dataSource={result?.items ?? []}
+        pagination={{
+          current: page,
+          pageSize: DEFAULT_PAGE_LIMIT,
+          total: result?.pagination.total ?? 0,
+          showSizeChanger: false,
+          onChange: setPage,
+        }}
+        columns={[
+          {
+            title: t.materialNameLabel,
+            dataIndex: 'name',
+            width: 210,
+            render: (name: string, record) => (
+              <Space orientation="vertical" size={0}>
+                <Typography.Text strong>{name}</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {record.key}
+                </Typography.Text>
+              </Space>
+            ),
+          },
+          {
+            title: t.selectProjectType,
+            dataIndex: 'projectTypeId',
+            width: 140,
+            render: (value: string | null) =>
+              value ? (projectTypeMap.get(value) ?? value) : t.globalScope,
+          },
+          {
+            title: t.materialBaseColorLabel,
+            key: 'color',
+            width: 130,
+            render: (_, record) => (
+              <Space size={6}>
+                <span
+                  style={{
+                    width: 16,
+                    height: 16,
+                    borderRadius: 4,
+                    display: 'inline-block',
+                    background: record.params.baseColor,
+                    border: '1px solid var(--oc-card-border)',
+                  }}
+                />
+                <Typography.Text style={{ fontSize: 12 }}>
+                  {record.params.baseColor}
+                </Typography.Text>
+              </Space>
+            ),
+          },
+          {
+            title: t.materialMetalnessLabel,
+            key: 'metalness',
+            width: 100,
+            render: (_, record) => record.params.metalness,
+          },
+          {
+            title: t.materialRoughnessLabel,
+            key: 'roughness',
+            width: 100,
+            render: (_, record) => record.params.roughness,
+          },
+          {
+            title: t.materialOpacityLabel,
+            key: 'opacity',
+            width: 100,
+            render: (_, record) => record.params.opacity,
+          },
+          {
+            title: t.status,
+            dataIndex: 'isActive',
+            width: 90,
+            render: (isActive: boolean) => (
+              <Tag color={isActive ? 'success' : 'default'}>
+                {isActive ? t.enabled : t.disabled}
+              </Tag>
+            ),
+          },
+          {
+            title: t.projectUpdatedAt,
+            dataIndex: 'updatedAt',
+            width: 180,
+            render: (value: string) => new Date(value).toLocaleString(locale),
+          },
+          ...(canWrite
+            ? [
+                {
+                  title: t.actions,
+                  key: 'actions',
+                  ...FIXED_ACTIONS_COLUMN,
+                  render: (_: unknown, record: MaterialView) => (
+                    <Button
+                      type="link"
+                      size="small"
+                      onClick={() => setEditor({ mode: 'edit', record })}
+                    >
+                      {t.edit}
+                    </Button>
+                  ),
+                },
+              ]
+            : []),
+        ]}
+      />
+
+      <Drawer
+        title={editor?.mode === 'edit' ? t.editMaterial : t.createMaterial}
+        open={editor !== null}
+        size={760}
+        onClose={() => setEditor(null)}
+        destroyOnHidden
+        footer={
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <Button onClick={() => setEditor(null)}>{t.cancel}</Button>
+            <Button type="primary" loading={saving} onClick={() => void submit()}>
+              {t.save}
+            </Button>
+          </div>
+        }
+      >
+        <Form<MaterialFormValues> form={form} layout="vertical" requiredMark={false}>
+          <div className="oc-user-editor__grid">
+            <Form.Item
+              name="key"
+              label={t.materialKeyLabel}
+              rules={[
+                { required: true, message: t.requiredField },
+                { pattern: /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,79}$/, message: t.materialKeyLabel },
+              ]}
+            >
+              <Input maxLength={80} />
+            </Form.Item>
+            <Form.Item
+              name="name"
+              label={t.materialNameLabel}
+              rules={[{ required: true, message: t.requiredField }]}
+            >
+              <Input maxLength={80} />
+            </Form.Item>
+            <Form.Item name="projectTypeId" label={t.selectProjectType}>
+              <Select
+                options={[
+                  { value: '', label: t.globalScope },
+                  ...projectTypes.map((type) => ({ value: type.id, label: type.name })),
+                ]}
+              />
+            </Form.Item>
+            <Form.Item name="isActive" label={t.status} valuePropName="checked">
+              <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
+            </Form.Item>
+          </div>
+
+          <Form.Item name="thumbnailUrl" label={t.materialThumbnailLabel}>
+            <ThumbnailUpload />
+          </Form.Item>
+
+          <Typography.Title level={5}>{t.materialParamsLabel}</Typography.Title>
+          <div className="oc-user-editor__grid">
+            <Form.Item
+              name={['params', 'baseColor']}
+              label={t.materialBaseColorLabel}
+              getValueFromEvent={onColorChange}
+            >
+              <ColorPicker format="hex" showText />
+            </Form.Item>
+            <Form.Item
+              name={['params', 'emissive']}
+              label={t.materialEmissiveLabel}
+              getValueFromEvent={onColorChange}
+            >
+              <ColorPicker format="hex" showText />
+            </Form.Item>
+            <Form.Item name={['params', 'metalness']} label={t.materialMetalnessLabel}>
+              <InputNumber min={0} max={1} step={0.05} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item name={['params', 'roughness']} label={t.materialRoughnessLabel}>
+              <InputNumber min={0} max={1} step={0.05} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item name={['params', 'opacity']} label={t.materialOpacityLabel}>
+              <InputNumber min={0} max={1} step={0.05} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item
+              name={['params', 'emissiveIntensity']}
+              label={t.materialEmissiveIntensityLabel}
+            >
+              <InputNumber min={0} max={20} step={0.1} style={{ width: '100%' }} />
+            </Form.Item>
+          </div>
+        </Form>
+      </Drawer>
+    </div>
+  )
+}

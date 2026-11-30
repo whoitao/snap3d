@@ -1,0 +1,4 @@
+{
+  "extends": "@snap3d/config/tsconfig/base.json",
+  "include": ["src"]
+}

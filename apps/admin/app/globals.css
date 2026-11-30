@@ -1,0 +1,813 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body {
+  height: 100%;
+}
+
+/* 外观变量：服务端按 Cookie 输出 data-theme，首帧即为正确主题。
+   这里是后台唯一的调色板来源：antd token 与自定义组件都读取这些变量，
+   避免在组件里按主题分支写死色值。 */
+/* 亮色皮肤：银灰底 + 浅银表面，避免大面积纯白刺眼；层级仍按画布 < 表面 < 浮层排布。 */
+html[data-theme='light'] {
+  --oc-page-bg: #dde1e6;
+  --oc-card-bg: #edeff2;
+  --oc-card-border: #cdd3da;
+  --oc-table-head-bg: #e4e7eb;
+  --oc-tag-bg: #e1e4e9;
+  --oc-elevated-bg: #f6f7f9;
+  --oc-row-hover-bg: #d7e6f2;
+  --oc-menu-selected-bg: #d3e8f7;
+  --oc-menu-selected-color: #0284c7;
+  --oc-scrollbar: rgba(0, 0, 0, 0.28);
+  --oc-text-secondary: #56636f;
+  --oc-text-tertiary: rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme='dark'] {
+  /* 暗色皮肤：中性石墨底 + 薄荷绿强调（参考 freelancer 作品集主题），不再带蓝色倾向。 */
+  --oc-page-bg: #161719;
+  --oc-card-bg: #1e1f22;
+  --oc-card-border: #313338;
+  --oc-table-head-bg: #232427;
+  --oc-tag-bg: #26272b;
+  --oc-elevated-bg: #232427;
+  /* 行悬停色必须不透明：固定列是 sticky 的，半透明色会让下方横向滚动的单元格透出来。
+     这里是薄荷绿 6% 叠在 --oc-card-bg 上的等值实色。 */
+  --oc-row-hover-bg: #232b29;
+  --oc-menu-selected-bg: rgba(109, 237, 157, 0.12);
+  --oc-menu-selected-color: #6ded9d;
+  --oc-scrollbar: rgba(163, 165, 171, 0.45);
+  --oc-text-secondary: #a3a5aa;
+  --oc-text-tertiary: rgba(255, 255, 255, 0.45);
+}
+
+body {
+  background: var(--oc-page-bg);
+}
+
+/* 列表页与抽屉表格：纵向滚动放在表格内部（antd scroll.y），数据不足时不要出现空滚动条。
+   rc-table 用内联 overflow-y: scroll，这里用 !important 收敛为 auto。
+   抽屉里的字段表没有 .oc-admin-table 的首列 24px 内边距，单独用 .oc-table-scroll 着色。 */
+.oc-admin-table .ant-table-body,
+.oc-table-scroll .ant-table-body {
+  overflow-y: auto !important;
+  /* 表体横/纵向滚动条跟随主题，避免深色下出现浅色滚动条描边。仅着色，不改变尺寸。 */
+  scrollbar-color: var(--oc-scrollbar) transparent;
+}
+
+.oc-admin-table .ant-table-body::-webkit-scrollbar-thumb,
+.oc-table-scroll .ant-table-body::-webkit-scrollbar-thumb {
+  background: var(--oc-scrollbar);
+  border-radius: 8px;
+}
+
+.oc-admin-table .ant-table-body::-webkit-scrollbar-track,
+.oc-table-scroll .ant-table-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* rc-table 在 scroll.y 下会给表头补一格滚动条占位（th.ant-table-cell-scrollbar），
+   并给表头右固定列预留同样的 inset-inline-end。列表不满一屏、body 没有实际纵向滚动条时，
+   这格没有对应的滚动条，会多出一列空白并把操作列顶偏。
+   AdminTable 检测到「无纵向溢出」时给容器加 --no-vscroll：
+   移除占位格及其 col，并把表头右固定列的预留位移归零，使表头与表体右边缘对齐。
+   有纵向滚动条时不做任何处理，保留占位以避免表头与表体列宽错位。 */
+.oc-admin-table--no-vscroll .ant-table-thead > tr > th.ant-table-cell-scrollbar {
+  display: none;
+}
+
+.oc-admin-table--no-vscroll
+  .ant-table-header:has(.ant-table-thead > tr > th.ant-table-cell-scrollbar)
+  colgroup
+  > col:last-child {
+  display: none;
+}
+
+.oc-admin-table--no-vscroll
+  .ant-table-header:has(.ant-table-thead > tr > th.ant-table-cell-scrollbar)
+  .ant-table-thead
+  > tr
+  > th.ant-table-cell-fix-end {
+  inset-inline-end: 0 !important;
+}
+
+/* 内容区不再有容器 padding，首列用单元格内边距补出与页签（24px）一致的左侧留白。 */
+.oc-admin-table .ant-table-thead > tr > th:first-child,
+.oc-admin-table .ant-table-tbody > tr > td:first-child {
+  padding-inline-start: 24px;
+}
+
+/* 右固定操作列与首列对称：内容右对齐，左右各留 24px 内边距。
+   列宽由按钮组 min-content 决定（见 table-actions.ts），不再用固定像素撑出空带。
+   不限定 .oc-admin-table：字段管理抽屉里的表格复用同一列配置。
+   nowrap 防止空表时表头「操作」被 min-content 挤成竖排。 */
+.ant-table-thead > tr > th.oc-actions-column,
+.ant-table-tbody > tr > td.oc-actions-column {
+  padding-inline: 24px;
+  white-space: nowrap;
+}
+
+/* Drawer 头部与侧栏品牌栏同高（56px），标题与操作按钮垂直居中，作用于全部 Drawer。
+   antd 给头部设了 flex: 0（flex-basis: 0%），在列向 Flex 里会压过 height 把高度压回内容高；
+   这里必须同时固定 flex-basis:auto 且禁止收缩，height 才生效。
+   antd 运行时注入的样式优先级更高，所以用 !important。 */
+.ant-drawer-header {
+  flex: 0 0 auto !important;
+  height: 56px !important;
+  padding-block: 0 !important;
+}
+
+/* 内容编辑弹窗：基础内容 / 翻译内容两个分布页签。
+   基础内容页签里内容类型与 slug 同行，窄屏按 container query 堆叠。 */
+.oc-post-editor {
+  container-type: inline-size;
+}
+
+/* 字段节奏：Form.Item 的 margin 已归零，改由容器 gap 统一给出。 */
+.oc-post-editor__basics {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.oc-post-editor__basics-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 16px;
+  row-gap: 12px;
+  align-items: start;
+}
+
+@container (max-width: 760px) {
+  .oc-post-editor__basics-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 翻译页签固定三行两列栅格：r1 标题|SEO 标题，r2 摘要|SEO 描述，r3 正文跨列。 */
+.oc-post-editor__field-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 16px;
+  row-gap: 6px;
+  align-items: start;
+}
+
+.oc-post-editor__field--title {
+  grid-area: 1 / 1 / 2 / 2;
+}
+
+.oc-post-editor__field--seo-title {
+  grid-area: 1 / 2 / 2 / 3;
+}
+
+.oc-post-editor__field--summary {
+  grid-area: 2 / 1 / 3 / 2;
+}
+
+.oc-post-editor__field--seo-desc {
+  grid-area: 2 / 2 / 3 / 3;
+}
+
+.oc-post-editor__field--full {
+  grid-column: 1 / -1;
+  grid-row: 3;
+}
+
+/* 窄屏退化为单列，按 DOM 顺序：标题 → 摘要 → SEO 标题 → SEO 描述 → 正文。 */
+@container (max-width: 760px) {
+  .oc-post-editor__field-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .oc-post-editor__field--title,
+  .oc-post-editor__field--seo-title,
+  .oc-post-editor__field--summary,
+  .oc-post-editor__field--seo-desc {
+    grid-area: auto;
+  }
+
+  .oc-post-editor__field--full {
+    grid-row: auto;
+  }
+}
+
+/* 内容编辑 Drawer 的底部操作区：按钮右对齐。 */
+.oc-post-editor__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* 动态扩展字段：公共字段位于基础内容页签，翻译字段位于每个语言 Tab 的正文之后。
+   两列栅格一行两个，长文本/富文本/媒体字段跨两列；窄容器退化为单列。 */
+.oc-post-editor__dynamic-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  row-gap: 12px;
+  align-items: start;
+}
+
+.oc-post-editor__dynamic-fields > .ant-typography {
+  grid-column: 1 / -1;
+}
+
+.oc-post-editor__dynamic-field,
+.oc-post-editor__dynamic-field--full {
+  grid-column: 1 / -1;
+}
+
+@container (max-width: 760px) {
+  .oc-post-editor__dynamic-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 媒体字段控件：缩略图/文件卡 + 元信息 + 操作按钮。 */
+.oc-media-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.oc-media-field__preview {
+  width: 64px;
+  height: 48px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--oc-card-border);
+  border-radius: 6px;
+  background: var(--oc-elevated-bg);
+}
+
+.oc-media-field__preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.oc-media-field__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 160px;
+  overflow: hidden;
+}
+
+.oc-media-field__meta .ant-typography {
+  margin: 0;
+}
+
+.oc-post-editor__required {
+  color: #ff4d4f;
+}
+
+/* 阿拉伯语 Tab：字段组按 RTL 排布，输入控件内容也右对齐。 */
+.oc-post-editor__fields[dir='rtl'] .ant-input,
+.oc-post-editor__fields[dir='rtl'] .ant-input-number-input,
+.oc-post-editor__fields[dir='rtl'] .ant-select-selection-search-input {
+  text-align: right;
+}
+
+.oc-post-editor__cover {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.oc-post-editor__cover-trigger,
+.oc-post-editor__cover-thumb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 176px;
+  height: 88px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px dashed var(--oc-card-border);
+  border-radius: 8px;
+  background: var(--oc-card-bg);
+  color: var(--oc-text-secondary);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.oc-post-editor__cover-thumb {
+  border-style: solid;
+}
+
+.oc-post-editor__cover-trigger:hover,
+.oc-post-editor__cover-thumb:hover {
+  border-color: var(--oc-text-secondary);
+}
+
+.oc-post-editor__cover-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.oc-post-editor__cover-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.oc-post-editor__cover-plus {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.oc-post-editor__cover-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--oc-card-bg);
+  opacity: 0.72;
+}
+
+.oc-post-list__cover {
+  display: block;
+  width: 64px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--oc-card-border);
+}
+
+.oc-post-list__cover-empty {
+  color: var(--oc-text-tertiary);
+  font-size: 12px;
+}
+
+/* 内容类型编辑：类型代码 / slug / 图标 / 排序 四等分排成一行；
+   窄容器折成两列，避免四列互相挤压。Form.Item 下间距交给网格 gap。 */
+.oc-type-editor {
+  container-type: inline-size;
+}
+
+.oc-type-editor__basics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 16px;
+  row-gap: 12px;
+  align-items: start;
+}
+
+.oc-type-editor__basics .ant-form-item {
+  margin-bottom: 0;
+}
+
+@container (max-width: 760px) {
+  .oc-type-editor__basics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 标签编辑：slug / 图标 / 排序 / 启用 排成一行，窄容器折两列。 */
+.oc-tag-editor {
+  container-type: inline-size;
+}
+
+.oc-tag-editor__basics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 168px 160px 96px;
+  column-gap: 16px;
+  row-gap: 12px;
+  align-items: start;
+}
+
+.oc-tag-editor__basics .ant-form-item {
+  margin-bottom: 0;
+}
+
+@container (max-width: 760px) {
+  .oc-tag-editor__basics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 地区编辑：上级占自适应宽度，编码与首字母固定列宽。 */
+.oc-region-editor {
+  container-type: inline-size;
+}
+
+.oc-region-editor__basics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px 120px;
+  column-gap: 16px;
+  row-gap: 12px;
+  align-items: start;
+}
+
+.oc-region-editor__basics .ant-form-item {
+  margin-bottom: 0;
+}
+
+@container (max-width: 600px) {
+  .oc-region-editor__basics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 语言编辑：代码/本地名称、文字方向/排序两两一行，状态单独一行。 */
+.oc-language-editor {
+  container-type: inline-size;
+}
+
+.oc-language-editor__basics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  row-gap: 12px;
+  align-items: start;
+}
+
+.oc-language-editor__basics .ant-form-item {
+  margin-bottom: 0;
+}
+
+@container (max-width: 560px) {
+  .oc-language-editor__basics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.oc-role-editor {
+  container-type: inline-size;
+}
+
+.oc-role-editor__basics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 140px;
+  column-gap: 16px;
+  row-gap: 12px;
+  align-items: start;
+}
+
+.oc-role-editor__basics .ant-form-item {
+  margin-bottom: 0;
+}
+
+.oc-role-editor__permissions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.oc-role-editor__permission-group {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 12px 14px;
+  border: 1px solid var(--oc-card-border);
+  border-radius: 10px;
+  background: var(--oc-card-bg);
+}
+
+.oc-role-editor__permission-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--oc-text-secondary);
+}
+
+@container (max-width: 760px) {
+  .oc-role-editor__basics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.oc-user-editor {
+  container-type: inline-size;
+}
+
+.oc-user-editor__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  row-gap: 12px;
+  align-items: start;
+}
+
+.oc-user-editor__grid .ant-form-item {
+  margin-bottom: 0;
+}
+
+.oc-user-editor__status {
+  grid-column: 1 / -1;
+}
+
+/* 项目类型模板场景、组合素材与环境灯光都是 JSON 文本，等宽字体便于对齐。 */
+.oc-json-textarea {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+@container (max-width: 760px) {
+  .oc-user-editor__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 通用设置：标签列默认 180px 且与控件垂直居中；每个外观选项固定 180px，
+   窄屏时控件内部横向滚动而不是挤压选项。 */
+.oc-appearance-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.oc-appearance-label {
+  flex: 0 0 120px;
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .oc-appearance-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .oc-appearance-label {
+    flex: none;
+    min-height: 0;
+  }
+}
+
+/* 概览统计卡：宽屏一行 6 张，中屏 3 张，窄屏 2 张，避免 5+1 的断行。 */
+.oc-dashboard-stats {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+@media (max-width: 1200px) {
+  .oc-dashboard-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .oc-dashboard-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 登录页背景：深海渐变，避免依赖外部图片资源。 */
+.admin-login-page {
+  position: relative;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(1100px 620px at 18% 12%, rgba(109, 237, 157, 0.12), transparent 62%),
+    radial-gradient(900px 540px at 82% 88%, rgba(109, 237, 157, 0.07), transparent 60%),
+    linear-gradient(160deg, #121315 0%, #17181b 52%, #1e2023 100%);
+}
+
+.admin-login-page::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(circle at 50% 42%, rgba(0, 0, 0, 0.85), transparent 72%);
+  pointer-events: none;
+}
+
+/* 侧栏底部账号入口：悬停时给一层行悬停底色，和弹出的外观菜单呼应。 */
+.oc-account-trigger {
+  transition: background-color 0.2s;
+}
+
+.oc-account-trigger:hover {
+  background: var(--oc-row-hover-bg);
+}
+
+/* 账号悬浮菜单使用紧凑行高，主面板与子菜单共用。 */
+.oc-account-menu .ant-menu-item,
+.oc-account-menu .ant-menu-submenu-title {
+  height: 32px;
+  line-height: 32px;
+  margin: 0;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+
+.oc-account-menu .ant-menu-item .anticon,
+.oc-account-menu .ant-menu-submenu-title .anticon {
+  font-size: 14px;
+}
+
+/* 媒体库：筛选条与列表缩略图。列表高度由 AdminTable 实测，筛选条不参与滚动。 */
+.oc-media-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  flex-wrap: wrap;
+}
+
+.oc-media-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 32px;
+  overflow: hidden;
+  border: 1px solid var(--oc-card-border);
+  border-radius: 4px;
+  background: var(--oc-card-bg);
+  color: var(--oc-text-secondary);
+  flex: 0 0 auto;
+}
+
+.oc-media-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 媒体详情抽屉：预览图固定 2:1 区域，信息与引用清单依次向下。 */
+.oc-media-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.oc-media-detail__preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  overflow: hidden;
+  border: 1px solid var(--oc-card-border);
+  border-radius: 8px;
+  background: var(--oc-card-bg);
+  color: var(--oc-text-secondary);
+}
+
+.oc-media-detail__preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+}
+
+/* 媒体选择器：左侧网格（可滚动），右侧固定预览。 */
+.oc-media-selector {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 16px;
+  align-items: start;
+}
+
+.oc-media-selector__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.oc-media-selector__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  max-height: 56vh;
+  padding: 2px;
+  overflow-y: auto;
+  scrollbar-color: var(--oc-scrollbar) transparent;
+}
+
+.oc-media-selector__preview {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 180px;
+  padding: 12px;
+  border: 1px solid var(--oc-card-border);
+  border-radius: 8px;
+  background: var(--oc-card-bg);
+}
+
+.oc-media-selector__preview-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--oc-elevated-bg);
+  color: var(--oc-text-secondary);
+}
+
+.oc-media-selector__preview-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* 媒体卡片：整卡可点，选中用主色描边；不满足封面策略的卡片置灰并禁用。 */
+.oc-media-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--oc-card-border);
+  border-radius: 8px;
+  background: var(--oc-card-bg);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+
+.oc-media-card:hover:not(:disabled) {
+  border-color: var(--oc-text-secondary);
+}
+
+.oc-media-card--selected {
+  border-color: var(--oc-menu-selected-color);
+  box-shadow: 0 0 0 1px var(--oc-menu-selected-color) inset;
+}
+
+.oc-media-card--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.oc-media-card__thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--oc-elevated-bg);
+  color: var(--oc-text-secondary);
+}
+
+.oc-media-card__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.oc-media-card__name {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oc-media-card__meta {
+  color: var(--oc-text-tertiary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .oc-media-selector {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .oc-media-selector__preview {
+    position: static;
+    order: -1;
+  }
+}

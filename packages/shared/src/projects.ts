@@ -1,0 +1,119 @@
+import { z } from 'zod'
+
+import { projectStatusSchema, projectVisibilitySchema } from './content'
+import { paginationQuerySchema, paginationSchema } from './pagination'
+
+/** M5 Web 项目壳契约：工作台列表与基础 CRUD 共用，Scene Schema 在 M6 冻结。 */
+export const projectSummarySchema = z.strictObject({
+  id: z.string().uuid(),
+  name: z.string(),
+  description: z.string().nullable(),
+  projectTypeId: z.string().uuid(),
+  projectTypeCode: z.string(),
+  projectTypeName: z.string(),
+  status: projectStatusSchema,
+  visibility: projectVisibilitySchema,
+  thumbnailUrl: z.string().nullable(),
+  revision: z.number().int(),
+  lastSavedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export type ProjectSummary = z.infer<typeof projectSummarySchema>
+
+export const projectDetailSchema = projectSummarySchema.extend({
+  ownerId: z.string().uuid(),
+  schemaVersion: z.number().int(),
+  scene: z.record(z.string(), z.unknown()),
+})
+
+export type ProjectDetail = z.infer<typeof projectDetailSchema>
+
+export const projectQuotaSchema = z.strictObject({
+  maxProjects: z.number().int().nonnegative(),
+  usedProjects: z.number().int().nonnegative(),
+})
+
+export type ProjectQuota = z.infer<typeof projectQuotaSchema>
+
+export const projectListDataSchema = z.strictObject({
+  items: z.array(projectSummarySchema),
+  pagination: paginationSchema,
+  quota: projectQuotaSchema,
+})
+
+export type ProjectListData = z.infer<typeof projectListDataSchema>
+
+export const projectListQuerySchema = paginationQuerySchema.extend({
+  q: z.string().trim().max(120).optional(),
+  projectTypeId: z.string().uuid().optional(),
+  status: z.enum(['all', 'draft', 'published', 'archived']).default('all'),
+})
+
+export type ProjectListQuery = z.infer<typeof projectListQuerySchema>
+
+export const createProjectBodySchema = z.strictObject({
+  name: z.string().trim().min(1, '项目名称不能为空').max(120),
+  projectTypeId: z.string().uuid('请选择项目类型'),
+  description: z.string().trim().max(2000).nullable().default(null),
+  /** 访客认领或另存副本时可携带完整 Scene v1；服务端按项目类型校验。 */
+  scene: z.record(z.string(), z.unknown()).optional(),
+})
+
+export type CreateProjectBody = z.infer<typeof createProjectBodySchema>
+
+export const updateProjectBodySchema = z
+  .strictObject({
+    name: z.string().trim().min(1, '项目名称不能为空').max(120).optional(),
+    description: z.string().trim().max(2000).nullable().optional(),
+    scene: z.record(z.string(), z.unknown()).optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个可更新字段' })
+
+export type UpdateProjectBody = z.infer<typeof updateProjectBodySchema>
+
+/** 空项目场景占位；M6 冻结 Scene Schema 后由编辑器写入完整结构。 */
+export const EMPTY_PROJECT_SCENE: Record<string, unknown> = { schemaVersion: 1, nodes: [] }
+
+// —— M7 发布与分享 ——
+
+export const publishProjectBodySchema = z.strictObject({
+  /** 发布时默认为未列出，与 PRD 的隐私默认值一致。 */
+  visibility: z.enum(['unlisted', 'public']).default('unlisted'),
+})
+
+export type PublishProjectBody = z.infer<typeof publishProjectBodySchema>
+
+export const projectShareViewSchema = z.strictObject({
+  id: z.string().uuid(),
+  token: z.string().min(16).max(64),
+  mode: z.literal('view'),
+  url: z.string(),
+  expiresAt: z.string().nullable(),
+  revokedAt: z.string().nullable(),
+  createdAt: z.string(),
+})
+
+export type ProjectShareView = z.infer<typeof projectShareViewSchema>
+
+export const projectShareListDataSchema = z.strictObject({
+  items: z.array(projectShareViewSchema),
+})
+
+export type ProjectShareListData = z.infer<typeof projectShareListDataSchema>
+
+export const createProjectShareBodySchema = z.strictObject({
+  /** ISO 时间；null 表示长期有效。最多同时存在 5 个有效分享。 */
+  expiresAt: z.string().trim().min(1).nullable().default(null),
+})
+
+export type CreateProjectShareBody = z.infer<typeof createProjectShareBodySchema>
+
+export const publishProjectResultSchema = z.strictObject({
+  project: projectDetailSchema,
+  share: projectShareViewSchema,
+  showcaseUrl: z.string(),
+})
+
+export type PublishProjectResult = z.infer<typeof publishProjectResultSchema>

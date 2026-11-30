@@ -1,0 +1,32 @@
+{
+  "name": "@snap3d/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsup",
+    "start": "node dist/index.js",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.9",
+    "@snap3d/db": "workspace:*",
+    "@snap3d/scene": "workspace:*",
+    "@snap3d/shared": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "hono": "4.13.19",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@snap3d/config": "workspace:*",
+    "@types/node": "24.19.2",
+    "eslint": "9.39.5",
+    "tsup": "8.5.1",
+    "tsx": "4.23.15",
+    "typescript": "5.7.3",
+    "vitest": "3.2.7"
+  }
+}

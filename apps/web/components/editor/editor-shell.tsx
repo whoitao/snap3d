@@ -1,0 +1,1017 @@
+'use client'
+
+import {
+  estimateTriangleCount,
+  exportSceneToGlb,
+  normalizeScene,
+  createDefaultScene,
+  getNode,
+  type Scene,
+  type SceneMaterial,
+} from '@snap3d/scene'
+import type {
+  PrimitiveShape,
+  ProjectDetail,
+  PublicAssetPreset,
+  PublicEnvironment,
+  PublicMaterial,
+  PublicProjectType,
+  SessionUser,
+} from '@snap3d/shared'
+import { formatWebMessage } from '@snap3d/shared'
+import Link from 'next/link'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+import { useWebPreferences } from '@/components/preferences-provider'
+import { ApiError, apiFetch } from '@/lib/api'
+import {
+  clearLocalDraft,
+  loadLocalDraft,
+  saveLocalDraft,
+  savePendingGuestProject,
+} from '@/lib/editor-storage'
+
+import { captureEditorCanvas, EditorCanvas } from './editor-canvas'
+import { useEditorStore } from './editor-store'
+import { HierarchyPanel } from './hierarchy-panel'
+import { InspectorPanel } from './inspector-panel'
+import { LibraryPanel } from './library-panel'
+import { PublishDialog } from './publish-dialog'
+import {
+  createLightNode,
+  createPrimitiveNode,
+  ensureDefaultMaterial,
+  instantiateAsset,
+  type DragPayload,
+  type LightKind,
+} from './scene-factory'
+
+interface EditorShellProps {
+  project: ProjectDetail
+  user: SessionUser | null
+  /** guest：免登录模板编辑器，只写本地草稿，发布与云端保存需登录。 */
+  mode?: 'cloud' | 'guest'
+}
+
+interface LibraryData {
+  types: PublicProjectType[]
+  assets: PublicAssetPreset[]
+  materials: PublicMaterial[]
+  environments: PublicEnvironment[]
+}
+
+export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps) {
+  const { messages } = useWebPreferences()
+  const isGuest = mode === 'guest'
+  const AUTO_CLOUD_DEBOUNCE_MS = 3000
+
+  const scene = useEditorStore((state) => state.scene)
+  const selectedId = useEditorStore((state) => state.selectedId)
+  const tool = useEditorStore((state) => state.tool)
+  const space = useEditorStore((state) => state.space)
+  const snapEnabled = useEditorStore((state) => state.snapEnabled)
+  const gridVisible = useEditorStore((state) => state.gridVisible)
+  const saveStatus = useEditorStore((state) => state.saveStatus)
+  const dirty = useEditorStore((state) => state.dirty)
+  const pastLength = useEditorStore((state) => state.past.length)
+  const futureLength = useEditorStore((state) => state.future.length)
+
+  const [library, setLibrary] = useState<LibraryData | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const [projectName, setProjectName] = useState(project.name)
+  const [revision, setRevision] = useState(project.revision)
+  const [notice, setNotice] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [conflict, setConflict] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [exportingPng, setExportingPng] = useState(false)
+  const [guestSaving, setGuestSaving] = useState(false)
+  const [publishOpen, setPublishOpen] = useState(false)
+  const [localRestored, setLocalRestored] = useState(false)
+
+  const revisionRef = useRef(project.revision)
+  const projectTypeRef = useRef<PublicProjectType | null>(null)
+  const fallbackRef = useRef<Scene>(createDefaultScene({ projectType: project.projectTypeCode }))
+  const savingRef = useRef(false)
+  const guestSavingRef = useRef(false)
+  const allowUnloadRef = useRef(false)
+
+  const projectType = projectTypeRef.current
+  const unitScale = projectType?.config.exportDefaults.unitScale ?? 1
+  const gridStep =
+    projectType?.unit === 'cm' ? projectType.gridSize / 100 : (projectType?.gridSize ?? 0.1)
+
+  const selectedNode = scene ? getNode(scene, selectedId) : null
+
+  const setSaveStatus = useEditorStore((state) => state.setSaveStatus)
+
+  useEffect(() => {
+    let cancelled = false
+
+    void (async () => {
+      try {
+        const query = `projectTypeId=${encodeURIComponent(project.projectTypeId)}`
+        const [typesResult, assetsResult, materialsResult, environmentsResult] = await Promise.all([
+          apiFetch<{ items: PublicProjectType[] }>('/api/v1/project-types'),
+          apiFetch<{ items: PublicAssetPreset[] }>(`/api/v1/library/assets?${query}&limit=200`),
+          apiFetch<{ items: PublicMaterial[] }>(`/api/v1/library/materials?${query}`),
+          apiFetch<{ items: PublicEnvironment[] }>(`/api/v1/library/environments?${query}`),
+        ])
+
+        if (cancelled) return
+
+        const type = typesResult.items.find((item) => item.id === project.projectTypeId)
+        if (!type) {
+          setLoadError(messages.editorLoadFailed)
+          return
+        }
+
+        projectTypeRef.current = type
+        const fallback = createDefaultScene({
+          projectType: type.code,
+          camera: type.config.defaultCamera,
+        })
+        fallbackRef.current = fallback
+
+        const serverScene = normalizeScene(project.scene, fallback)
+        const local = loadLocalDraft(project.id)
+        let initial = serverScene
+        let initialSelection: string | null = null
+
+        if (
+          local &&
+          local.baseRevision === project.revision &&
+          (isGuest || new Date(local.savedAt).getTime() >= new Date(project.updatedAt).getTime())
+        ) {
+          initial = normalizeScene(local.scene, fallback)
+          initialSelection = local.selectedId
+          setLocalRestored(true)
+        }
+
+        useEditorStore.getState().init(initial, initialSelection)
+        setLibrary({
+          types: typesResult.items,
+          assets: assetsResult.items,
+          materials: materialsResult.items,
+          environments: environmentsResult.items,
+        })
+      } catch (caught) {
+        if (!cancelled) {
+          setLoadError(caught instanceof ApiError ? caught.message : messages.editorLoadFailed)
+        }
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+    // 项目 ID / 类型只在进入编辑器时固定；语言切换不重新拉取素材。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.id, project.projectTypeId, project.scene, project.revision, project.updatedAt]) // 本地自动保存：700ms 空闲后写入 draft，刷新可恢复。
+  useEffect(() => {
+    if (!scene || !dirty) return
+
+    const timer = window.setTimeout(() => {
+      saveLocalDraft(project.id, {
+        scene,
+        selectedId,
+        savedAt: new Date().toISOString(),
+        baseRevision: revisionRef.current,
+      })
+      setSaveStatus('local')
+    }, 700)
+
+    return () => window.clearTimeout(timer)
+  }, [dirty, project.id, scene, selectedId, setSaveStatus])
+
+  useEffect(() => {
+    if (!dirty) return
+
+    const handler = (event: BeforeUnloadEvent) => {
+      if (allowUnloadRef.current) return
+      event.preventDefault()
+      event.returnValue = messages.editorUnsaved
+    }
+
+    window.addEventListener('beforeunload', handler)
+    return () => window.removeEventListener('beforeunload', handler)
+  }, [dirty, messages.editorUnsaved])
+
+  const saveCloud = useCallback(
+    async (overwrite = false) => {
+      if (isGuest || !scene || savingRef.current) return
+
+      savingRef.current = true
+      setSaveStatus('saving')
+      setActionError('')
+
+      try {
+        let expected = revisionRef.current
+        if (overwrite) {
+          const latest = await apiFetch<ProjectDetail>(`/api/v1/projects/${project.id}`)
+          expected = latest.revision
+          revisionRef.current = latest.revision
+        }
+
+        const saved = await apiFetch<ProjectDetail>(`/api/v1/projects/${project.id}`, {
+          method: 'PUT',
+          headers: { 'If-Match': String(expected) },
+          body: JSON.stringify({
+            name: projectName.trim() || project.name,
+            scene,
+          }),
+        })
+
+        revisionRef.current = saved.revision
+        setRevision(saved.revision)
+        setProjectName(saved.name)
+        setConflict(false)
+        setNotice(messages.editorSaved)
+        useEditorStore.getState().markSaved()
+
+        saveLocalDraft(project.id, {
+          scene,
+          selectedId,
+          savedAt: new Date().toISOString(),
+          baseRevision: saved.revision,
+        })
+      } catch (caught) {
+        if (caught instanceof ApiError && caught.status === 409) {
+          setConflict(true)
+          setSaveStatus('conflict')
+        } else {
+          setSaveStatus('error')
+          setActionError(caught instanceof ApiError ? caught.message : messages.editorSaveFailed)
+        }
+      } finally {
+        savingRef.current = false
+      }
+    },
+    [
+      isGuest,
+      messages.editorSaveFailed,
+      messages.editorSaved,
+      project.id,
+      project.name,
+      projectName,
+      scene,
+      selectedId,
+      setSaveStatus,
+    ],
+  )
+
+  const saveCloudAuto = useCallback(() => {
+    if (isGuest || !scene || savingRef.current) return
+    void saveCloud(false)
+  }, [isGuest, scene, saveCloud])
+
+  // 云端自动保存：3s 空闲后 PUT 到 API，打通多浏览器一致。
+  useEffect(() => {
+    if (!dirty || !scene || isGuest) return
+
+    const timer = window.setTimeout(() => {
+      void saveCloudAuto()
+    }, AUTO_CLOUD_DEBOUNCE_MS)
+
+    return () => window.clearTimeout(timer)
+  }, [dirty, scene, isGuest, saveCloudAuto])
+
+  // 离开页面前尽力 flush 一次云端（keepalive 确保请求发出），同时保留本地草稿兜底。
+  useEffect(() => {
+    if (!dirty || !scene || isGuest) return
+
+    const flush = () => {
+      saveLocalDraft(project.id, {
+        scene,
+        selectedId,
+        savedAt: new Date().toISOString(),
+        baseRevision: revisionRef.current,
+      })
+      if (!savingRef.current) {
+        const url = `${location.origin}/api/v1/projects/${project.id}`
+        void fetch(url, {
+          method: 'PUT',
+          keepalive: true,
+          headers: {
+            'Content-Type': 'application/json',
+            'If-Match': String(revisionRef.current),
+          },
+          body: JSON.stringify({
+            name: projectName.trim() || project.name,
+            scene,
+          }),
+        })
+      }
+    }
+
+    window.addEventListener('pagehide', flush)
+    return () => window.removeEventListener('pagehide', flush)
+  }, [dirty, scene, selectedId, isGuest, project.id, projectName])
+
+  const discardLocal = useCallback(async () => {
+    try {
+      const latest = await apiFetch<ProjectDetail>(`/api/v1/projects/${project.id}`)
+      const restored = normalizeScene(latest.scene, fallbackRef.current)
+      revisionRef.current = latest.revision
+      setRevision(latest.revision)
+      setProjectName(latest.name)
+      setConflict(false)
+      setLocalRestored(false)
+      clearLocalDraft(project.id)
+      useEditorStore.getState().init(restored, null)
+    } catch (caught) {
+      setActionError(caught instanceof ApiError ? caught.message : messages.editorSaveFailed)
+    }
+  }, [messages.editorSaveFailed, project.id])
+
+  const saveCopy = useCallback(async () => {
+    if (!scene) return
+
+    try {
+      const copy = await apiFetch<ProjectDetail>('/api/v1/projects', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: `${projectName.trim() || project.name} 副本`.slice(0, 120),
+          projectTypeId: project.projectTypeId,
+          description: project.description,
+          scene,
+        }),
+      })
+
+      setNotice(messages.editorConflictCopyCreated)
+      window.location.href = `/editor/${copy.id}`
+    } catch (caught) {
+      setActionError(caught instanceof ApiError ? caught.message : messages.editorSaveFailed)
+    }
+  }, [
+    messages.editorConflictCopyCreated,
+    messages.editorSaveFailed,
+    project.description,
+    project.name,
+    project.projectTypeId,
+    projectName,
+    scene,
+  ])
+
+  const handleExport = useCallback(async () => {
+    if (!scene || exporting || !projectType) return
+
+    setExporting(true)
+    setActionError('')
+
+    try {
+      const glb = await exportSceneToGlb(scene, {
+        includeLights: projectType.config.exportDefaults.includeLights,
+        includeCameras: projectType.config.exportDefaults.includeCameras,
+      })
+
+      const buffer = new ArrayBuffer(glb.byteLength)
+      new Uint8Array(buffer).set(glb)
+      const blob = new Blob([buffer], { type: 'model/gltf-binary' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      const filename = `${(projectName.trim() || 'snap3d').replace(/[^\w\u4e00-\u9fa5-]+/g, '-')}.glb`
+      link.href = url
+      link.download = filename
+      link.click()
+      URL.revokeObjectURL(url)
+      setNotice(messages.editorExportGlb)
+    } catch {
+      setActionError(messages.editorExportFailed)
+    } finally {
+      setExporting(false)
+    }
+  }, [
+    exporting,
+    messages.editorExportFailed,
+    messages.editorExportGlb,
+    projectName,
+    projectType,
+    scene,
+  ])
+
+  const handleExportPng = useCallback(async () => {
+    if (!scene || exportingPng) return
+
+    setExportingPng(true)
+    setActionError('')
+
+    try {
+      const source = captureEditorCanvas()
+      if (!source) throw new Error('canvas unavailable')
+
+      // 输出 1920×1080，按 16:9 cover 裁剪，避免拉伸。
+      const target = document.createElement('canvas')
+      target.width = 1920
+      target.height = 1080
+      const context = target.getContext('2d')
+      if (!context) throw new Error('canvas context unavailable')
+
+      const destinationRatio = 16 / 9
+      const sourceRatio = source.width / source.height
+      let sx = 0
+      let sy = 0
+      let sw = source.width
+      let sh = source.height
+      if (sourceRatio > destinationRatio) {
+        sw = source.height * destinationRatio
+        sx = (source.width - sw) / 2
+      } else {
+        sh = source.width / destinationRatio
+        sy = (source.height - sh) / 2
+      }
+      context.drawImage(source, sx, sy, sw, sh, 0, 0, target.width, target.height)
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        target.toBlob((value) => resolve(value), 'image/png'),
+      )
+      if (!blob) throw new Error('png encode failed')
+
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      const base = (projectName.trim() || 'snap3d').replace(/[^\w\u4e00-\u9fa5-]+/g, '-')
+      link.href = url
+      link.download = `${base}-${Date.now()}.png`
+      link.click()
+      URL.revokeObjectURL(url)
+      setNotice(messages.editorExportPng)
+    } catch {
+      setActionError(messages.editorExportPngFailed)
+    } finally {
+      setExportingPng(false)
+    }
+  }, [exportingPng, messages.editorExportPng, messages.editorExportPngFailed, projectName, scene])
+
+  const handleExportJson = useCallback(() => {
+    if (!scene) return
+
+    setActionError('')
+
+    try {
+      const blob = new Blob([JSON.stringify(scene, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      const base = (projectName.trim() || 'snap3d').replace(/[^\w\u4e00-\u9fa5-]+/g, '-')
+      link.href = url
+      link.download = `${base}-${Date.now()}.snap3d.json`
+      link.click()
+      URL.revokeObjectURL(url)
+      setNotice(messages.editorExportJson)
+    } catch {
+      setActionError(messages.editorExportJsonFailed)
+    }
+  }, [messages.editorExportJson, messages.editorExportJsonFailed, projectName, scene])
+
+  const handleGuestSave = useCallback(async () => {
+    if (!isGuest || !scene || guestSavingRef.current) return
+
+    guestSavingRef.current = true
+    setGuestSaving(true)
+    setActionError('')
+
+    try {
+      if (user) {
+        const created = await apiFetch<ProjectDetail>('/api/v1/projects', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: projectName.trim() || project.name,
+            projectTypeId: project.projectTypeId,
+            scene,
+          }),
+        })
+
+        // 导航前清除 dirty，避免 beforeunload 提示拦截跳转。
+        allowUnloadRef.current = true
+        useEditorStore.getState().markSaved()
+        clearLocalDraft(project.id)
+        window.location.href = `/editor/${created.id}`
+        return
+      }
+
+      savePendingGuestProject({
+        name: projectName.trim() || project.name,
+        projectTypeId: project.projectTypeId,
+        scene,
+        savedAt: new Date().toISOString(),
+      })
+      allowUnloadRef.current = true
+      useEditorStore.getState().markSaved()
+      window.location.href = `/login?next=${encodeURIComponent('/workspace?claim=1')}`
+    } catch (caught) {
+      setActionError(caught instanceof ApiError ? caught.message : messages.editorSaveFailed)
+      guestSavingRef.current = false
+      setGuestSaving(false)
+    }
+  }, [
+    isGuest,
+    messages.editorSaveFailed,
+    project.id,
+    project.name,
+    project.projectTypeId,
+    projectName,
+    scene,
+    user,
+  ])
+
+  const addPrimitive = useCallback(
+    (shape: PrimitiveShape, position: [number, number, number] = [0, 0, 0]) => {
+      const current = useEditorStore.getState().scene
+      if (!current) return
+
+      const ensured = ensureDefaultMaterial(current)
+      const labels: Record<PrimitiveShape, string> = {
+        box: messages.editorPrimitiveBox,
+        sphere: messages.editorPrimitiveSphere,
+        cylinder: messages.editorPrimitiveCylinder,
+        cone: messages.editorPrimitiveCone,
+        torus: messages.editorPrimitiveTorus,
+        plane: messages.editorPrimitivePlane,
+        capsule: messages.editorPrimitiveCapsule,
+        roundedBox: messages.editorPrimitiveRoundedBox,
+      }
+
+      const node = createPrimitiveNode({
+        shape,
+        name: labels[shape],
+        position,
+        materialId: ensured.materialId,
+        unitScale,
+      })
+
+      useEditorStore.getState().applyScene({
+        ...ensured.scene,
+        nodes: [...ensured.scene.nodes, node],
+      })
+      useEditorStore.getState().select(node.id)
+    },
+    [messages, unitScale],
+  )
+
+  const addAsset = useCallback(
+    (asset: PublicAssetPreset, position: [number, number, number] = [0, 0, 0]) => {
+      const current = useEditorStore.getState().scene
+      if (!current || !library) return
+
+      const material = asset.materialId
+        ? library.materials.find((item) => item.id === asset.materialId)
+        : undefined
+      const instantiated = instantiateAsset({
+        asset,
+        material,
+        scene: current,
+        drop: position,
+        unitScale,
+      })
+
+      useEditorStore.getState().applyScene({
+        ...current,
+        materials: { ...current.materials, ...instantiated.materials },
+        nodes: [...current.nodes, ...instantiated.nodes],
+      })
+      useEditorStore.getState().select(instantiated.rootId)
+    },
+    [library, unitScale],
+  )
+
+  const addLight = useCallback(
+    (kind: LightKind, position: [number, number, number] = [0, 2, 0]) => {
+      const current = useEditorStore.getState().scene
+      if (!current) return
+
+      const labels: Record<LightKind, string> = {
+        ambient: messages.editorLightAmbient,
+        hemisphere: messages.editorLightHemisphere,
+        directional: messages.editorLightDirectional,
+        point: messages.editorLightPoint,
+        spot: messages.editorLightSpot,
+      }
+
+      const node = createLightNode(kind, labels[kind], position)
+      useEditorStore.getState().applyScene({
+        ...current,
+        nodes: [...current.nodes, node],
+      })
+      useEditorStore.getState().select(node.id)
+    },
+    [messages],
+  )
+
+  const applyMaterial = useCallback((source: PublicMaterial) => {
+    const state = useEditorStore.getState()
+    const current = state.scene
+    const selected = current ? getNode(current, state.selectedId) : null
+    if (!current || !selected || selected.type !== 'mesh') return
+
+    let materialId = Object.entries(current.materials).find(
+      ([, material]) => material.sourceMaterialId === source.id,
+    )?.[0]
+
+    let materials = current.materials
+    if (!materialId) {
+      materialId = `mat_${Math.random().toString(36).slice(2, 14).padEnd(12, '0')}`
+      const material: SceneMaterial = {
+        name: source.name,
+        sourceMaterialId: source.id,
+        ...source.params,
+      }
+      materials = { ...materials, [materialId]: material }
+    }
+
+    state.applyScene({
+      ...current,
+      materials,
+      nodes: current.nodes.map((node) =>
+        node.id === selected.id ? { ...node, materialId } : node,
+      ),
+    })
+  }, [])
+
+  const applyEnvironment = useCallback(
+    (environment: PublicEnvironment) => {
+      const state = useEditorStore.getState()
+      const current = state.scene
+      if (!current) return
+
+      state.applyScene({
+        ...current,
+        environment: {
+          environmentId: environment.key,
+          background: environment.config.background.color,
+          exposure: environment.config.exposure,
+          toneMapping: environment.config.toneMapping,
+        },
+      })
+      setNotice(messages.editorEnvironmentApplied)
+    },
+    [messages.editorEnvironmentApplied],
+  )
+
+  const handleDrop = useCallback(
+    (payload: DragPayload, position: [number, number, number]) => {
+      if (payload.kind === 'primitive') addPrimitive(payload.shape, position)
+      if (payload.kind === 'light') addLight(payload.lightKind, position)
+      if (payload.kind === 'asset' && library) {
+        const asset = library.assets.find((item) => item.id === payload.assetId)
+        if (asset) addAsset(asset, position)
+      }
+    },
+    [addAsset, addLight, addPrimitive, library],
+  )
+
+  const focusSelected = useCallback(() => {
+    window.dispatchEvent(new Event('s3d:focus-selected'))
+  }, [])
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      const editing = target?.closest('input, textarea, select, [contenteditable="true"]') !== null
+      const mod = event.metaKey || event.ctrlKey
+      const state = useEditorStore.getState()
+
+      if (mod && event.key.toLowerCase() === 's') {
+        event.preventDefault()
+        void saveCloud()
+        return
+      }
+
+      if (mod && event.key.toLowerCase() === 'z') {
+        event.preventDefault()
+        if (event.shiftKey) state.redo()
+        else state.undo()
+        return
+      }
+
+      if (mod && event.key.toLowerCase() === 'd') {
+        event.preventDefault()
+        if (state.selectedId) state.duplicateNode(state.selectedId)
+        return
+      }
+
+      if (editing) return
+
+      if (event.key === 'w') state.setTool('translate')
+      if (event.key === 'e') state.setTool('rotate')
+      if (event.key === 'r') state.setTool('scale')
+      if (event.key === 'q') state.setSpace(state.space === 'world' ? 'local' : 'world')
+      if (event.key === 'f') focusSelected()
+      if (event.key === 'Escape') state.select(null)
+      if ((event.key === 'Delete' || event.key === 'Backspace') && state.selectedId) {
+        event.preventDefault()
+        state.removeNode(state.selectedId)
+      }
+    }
+
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [focusSelected, saveCloud])
+
+  const statusText = useMemo(() => {
+    if (saveStatus === 'saving') return messages.editorSaving
+    if (saveStatus === 'dirty') return messages.editorUnsaved
+    if (saveStatus === 'local') return messages.editorLocalSaved
+    if (saveStatus === 'conflict') return messages.editorConflictTitle
+    if (saveStatus === 'error') return messages.editorSaveFailed
+    return messages.editorSaved
+  }, [messages, saveStatus])
+
+  if (loadError) {
+    return (
+      <main className="editor-loading">
+        <p>{loadError}</p>
+        <Link className="button button-primary" href="/workspace">
+          {messages.editorBackWorkspace}
+        </Link>
+      </main>
+    )
+  }
+
+  if (!scene || !library || !projectType) {
+    return (
+      <main className="editor-loading">
+        <p>{messages.editorLoading}</p>
+      </main>
+    )
+  }
+
+  return (
+    <div className="editor-shell">
+      <header className="editor-topbar">
+        <Link className="editor-back" href={isGuest ? '/' : '/workspace'}>
+          ← {isGuest ? messages.editorBackHome : messages.editorBackWorkspace}
+        </Link>
+
+        {isGuest && <span className="editor-guest-badge">{messages.editorGuestBadge}</span>}
+
+        <input
+          className="editor-project-name"
+          value={projectName}
+          maxLength={120}
+          onChange={(event) => setProjectName(event.target.value)}
+          onBlur={() => {
+            if (!projectName.trim()) setProjectName(project.name)
+          }}
+        />
+
+        <span className={`editor-status status-${saveStatus}`}>{statusText}</span>
+        {localRestored && (
+          <span className="editor-status status-local">{messages.editorLocalSaved}</span>
+        )}
+
+        <div className="editor-topbar-actions">
+          <button
+            type="button"
+            className="button button-ghost button-sm"
+            title={messages.editorUndo}
+            disabled={pastLength === 0}
+            onClick={() => useEditorStore.getState().undo()}
+          >
+            ↶
+          </button>
+          <button
+            type="button"
+            className="button button-ghost button-sm"
+            title={messages.editorRedo}
+            disabled={futureLength === 0}
+            onClick={() => useEditorStore.getState().redo()}
+          >
+            ↷
+          </button>
+          {isGuest ? (
+            <button
+              type="button"
+              className="button button-primary button-sm"
+              disabled={guestSaving}
+              onClick={() => void handleGuestSave()}
+            >
+              {guestSaving ? messages.editorGuestSaving : messages.editorGuestSave}
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="button button-primary button-sm"
+                disabled={saveStatus === 'saving'}
+                onClick={() => void saveCloud()}
+              >
+                {saveStatus === 'saving' ? messages.editorSaving : messages.editorSave}
+              </button>
+              <button
+                type="button"
+                className="button button-ghost button-sm"
+                onClick={() => setPublishOpen(true)}
+              >
+                {messages.editorPublish}
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="button button-ghost button-sm"
+            disabled={exporting}
+            onClick={() => void handleExport()}
+          >
+            {exporting ? messages.editorExporting : messages.editorExportGlb}
+          </button>
+          <button
+            type="button"
+            className="button button-ghost button-sm"
+            disabled={exportingPng}
+            onClick={() => void handleExportPng()}
+          >
+            {messages.editorExportPng}
+          </button>
+          <button
+            type="button"
+            className="button button-ghost button-sm"
+            onClick={handleExportJson}
+          >
+            {messages.editorExportJson}
+          </button>
+        </div>
+      </header>
+
+      {isGuest && <div className="editor-guest-hint">{messages.editorGuestHint}</div>}
+
+      {(notice || actionError) && (
+        <div className={actionError ? 'editor-banner is-error' : 'editor-banner'}>
+          {actionError || notice}
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              setNotice('')
+              setActionError('')
+            }}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {conflict && (
+        <div className="editor-conflict" role="alert">
+          <div>
+            <strong>{messages.editorConflictTitle}</strong>
+            <p>{messages.editorConflictDesc}</p>
+          </div>
+          <div className="editor-conflict-actions">
+            <button
+              type="button"
+              className="button button-primary button-sm"
+              onClick={() => void saveCloud(true)}
+            >
+              {messages.editorConflictOverwrite}
+            </button>
+            <button
+              type="button"
+              className="button button-ghost button-sm"
+              onClick={() => void saveCopy()}
+            >
+              {messages.editorConflictSaveCopy}
+            </button>
+            <button
+              type="button"
+              className="button button-ghost button-sm"
+              onClick={() => void discardLocal()}
+            >
+              {messages.editorConflictDiscard}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="editor-body">
+        <LibraryPanel
+          scene={scene}
+          selectedNode={selectedNode}
+          assets={library.assets}
+          materials={library.materials}
+          environments={library.environments}
+          onAddPrimitive={(shape) => addPrimitive(shape, [0, 0, 0])}
+          onAddAsset={(asset) => addAsset(asset, [0, 0, 0])}
+          onApplyMaterial={applyMaterial}
+          onApplyEnvironment={applyEnvironment}
+          onAddLight={(kind) => addLight(kind, [0, 2, 0])}
+        />
+
+        <section className="editor-viewport">
+          <div className="editor-toolbar">
+            <div className="tool-group">
+              {(
+                [
+                  ['translate', messages.editorToolTranslate, 'W'],
+                  ['rotate', messages.editorToolRotate, 'E'],
+                  ['scale', messages.editorToolScale, 'R'],
+                ] as const
+              ).map(([value, label, hint]) => (
+                <button
+                  type="button"
+                  key={value}
+                  className={tool === value ? 'tool-button is-active' : 'tool-button'}
+                  onClick={() => useEditorStore.getState().setTool(value)}
+                  title={`${label} (${hint})`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className={space === 'local' ? 'tool-button is-active' : 'tool-button'}
+              onClick={() =>
+                useEditorStore.getState().setSpace(space === 'world' ? 'local' : 'world')
+              }
+            >
+              {space === 'world' ? messages.editorSpaceWorld : messages.editorSpaceLocal}
+            </button>
+
+            <button
+              type="button"
+              className={snapEnabled ? 'tool-button is-active' : 'tool-button'}
+              onClick={() => useEditorStore.getState().toggleSnap()}
+            >
+              {messages.editorSnap}
+            </button>
+
+            <button
+              type="button"
+              className={gridVisible ? 'tool-button is-active' : 'tool-button'}
+              onClick={() => useEditorStore.getState().toggleGrid()}
+            >
+              {messages.editorGrid}
+            </button>
+
+            <button type="button" className="tool-button" onClick={focusSelected}>
+              {messages.editorFocus}
+            </button>
+
+            <span className="editor-stats">
+              {formatWebMessage(messages.editorStats, {
+                nodes: scene.nodes.length,
+                triangles: estimateTriangleCount(scene),
+              })}
+            </span>
+          </div>
+
+          <EditorCanvas
+            scene={scene}
+            environment={
+              library.environments.find((item) => item.key === scene.environment.environmentId)
+                ?.config ??
+              library.environments[0]?.config ?? {
+                background: {
+                  type: 'color',
+                  color: scene.environment.background,
+                  from: scene.environment.background,
+                  to: scene.environment.background,
+                },
+                exposure: scene.environment.exposure,
+                toneMapping: scene.environment.toneMapping,
+                ground: true,
+                lights: [
+                  {
+                    kind: 'hemisphere',
+                    color: '#ffffff',
+                    intensity: 0.8,
+                    position: [0, 5, 0],
+                    castShadow: false,
+                  },
+                  {
+                    kind: 'directional',
+                    color: '#ffffff',
+                    intensity: 2.4,
+                    position: [3, 5, 4],
+                    castShadow: true,
+                  },
+                ],
+              }
+            }
+            gridStep={gridStep}
+            onDrop={handleDrop}
+          />
+        </section>
+
+        <aside className="editor-side">
+          <HierarchyPanel scene={scene} />
+          <InspectorPanel scene={scene} node={selectedNode} />
+        </aside>
+      </div>
+
+      <footer className="editor-footer">
+        <span>{user?.displayName ?? messages.editorGuestBadge}</span>
+        <span>{messages.editorShortcuts}</span>
+        <span>rev {revision}</span>
+      </footer>
+
+      {publishOpen && !isGuest && (
+        <PublishDialog
+          project={project}
+          onClose={() => setPublishOpen(false)}
+          onPublished={() => setNotice(messages.editorPublished)}
+        />
+      )}
+    </div>
+  )
+}

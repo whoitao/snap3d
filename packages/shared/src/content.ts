@@ -1,0 +1,891 @@
+import { z } from 'zod'
+
+import { paginationQuerySchema } from './pagination'
+
+/** M4 冻结的 3D 内容配置契约：Admin 写入与公开读取共用同一份 Zod。 */
+export const CONTENT_SCHEMA_VERSION = 1
+
+export const hexColorSchema = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/, '颜色必须是 #RRGGBB 格式')
+
+export const vec3Schema = z.tuple([z.number().finite(), z.number().finite(), z.number().finite()])
+
+export const quaternionSchema = z
+  .tuple([z.number().finite(), z.number().finite(), z.number().finite(), z.number().finite()])
+  .refine((value) => Math.abs(Math.hypot(...value) - 1) < 0.01, {
+    message: '四元数长度必须为 1',
+  })
+
+export const catalogKeySchema = z
+  .string()
+  .trim()
+  .min(2, '键至少 2 个字符')
+  .max(80)
+  .regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/, '键只能包含字母、数字、点、下划线与连字符')
+
+export const projectTypeCodeSchema = z
+  .string()
+  .trim()
+  .min(2, '代码至少 2 个字符')
+  .max(40)
+  .regex(/^[a-z][a-z0-9_-]*$/, '代码只能包含小写字母、数字、下划线与连字符')
+
+const positiveSize = z.number().positive('尺寸必须大于 0').max(10000)
+
+// —— 基础几何：8 种参数化几何体（PRD 3.5） ——
+export const PRIMITIVE_SHAPES = [
+  'box',
+  'sphere',
+  'cylinder',
+  'cone',
+  'torus',
+  'plane',
+  'capsule',
+  'roundedBox',
+] as const
+
+export type PrimitiveShape = (typeof PRIMITIVE_SHAPES)[number]
+
+export const boxParamsSchema = z.strictObject({
+  width: positiveSize.default(1),
+  height: positiveSize.default(1),
+  depth: positiveSize.default(1),
+})
+
+export const sphereParamsSchema = z.strictObject({
+  radius: positiveSize.default(0.5),
+  widthSegments: z.number().int().min(3).max(128).default(32),
+  heightSegments: z.number().int().min(2).max(128).default(16),
+})
+
+export const cylinderParamsSchema = z.strictObject({
+  radiusTop: positiveSize.default(0.5),
+  radiusBottom: positiveSize.default(0.5),
+  height: positiveSize.default(1),
+  radialSegments: z.number().int().min(3).max(128).default(32),
+})
+
+export const coneParamsSchema = z.strictObject({
+  radius: positiveSize.default(0.5),
+  height: positiveSize.default(1),
+  radialSegments: z.number().int().min(3).max(128).default(32),
+})
+
+export const torusParamsSchema = z.strictObject({
+  radius: positiveSize.default(0.5),
+  tube: positiveSize.default(0.2),
+  radialSegments: z.number().int().min(3).max(64).default(16),
+  tubularSegments: z.number().int().min(3).max(256).default(64),
+})
+
+export const planeParamsSchema = z.strictObject({
+  width: positiveSize.default(1),
+  height: positiveSize.default(1),
+})
+
+export const capsuleParamsSchema = z.strictObject({
+  radius: positiveSize.default(0.3),
+  length: positiveSize.default(0.6),
+  capSegments: z.number().int().min(1).max(64).default(8),
+  radialSegments: z.number().int().min(3).max(128).default(16),
+})
+
+export const roundedBoxParamsSchema = z.strictObject({
+  width: positiveSize.default(1),
+  height: positiveSize.default(1),
+  depth: positiveSize.default(1),
+  radius: positiveSize.default(0.08),
+  segments: z.number().int().min(1).max(16).default(4),
+})
+
+export const primitiveGeometrySchema = z.discriminatedUnion('shape', [
+  z.strictObject({
+    kind: z.literal('primitive').default('primitive'),
+    shape: z.literal('box'),
+    params: boxParamsSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('primitive').default('primitive'),
+    shape: z.literal('sphere'),
+    params: sphereParamsSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('primitive').default('primitive'),
+    shape: z.literal('cylinder'),
+    params: cylinderParamsSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('primitive').default('primitive'),
+    shape: z.literal('cone'),
+    params: coneParamsSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('primitive').default('primitive'),
+    shape: z.literal('torus'),
+    params: torusParamsSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('primitive').default('primitive'),
+    shape: z.literal('plane'),
+    params: planeParamsSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('primitive').default('primitive'),
+    shape: z.literal('capsule'),
+    params: capsuleParamsSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('primitive').default('primitive'),
+    shape: z.literal('roundedBox'),
+    params: roundedBoxParamsSchema,
+  }),
+])
+
+export type PrimitiveGeometry = z.infer<typeof primitiveGeometrySchema>
+
+export const DEFAULT_PRIMITIVE_PARAMS: Record<PrimitiveShape, Record<string, number>> = {
+  box: { width: 1, height: 1, depth: 1 },
+  sphere: { radius: 0.5, widthSegments: 32, heightSegments: 16 },
+  cylinder: { radiusTop: 0.5, radiusBottom: 0.5, height: 1, radialSegments: 32 },
+  cone: { radius: 0.5, height: 1, radialSegments: 32 },
+  torus: { radius: 0.5, tube: 0.2, radialSegments: 16, tubularSegments: 64 },
+  plane: { width: 1, height: 1 },
+  capsule: { radius: 0.3, length: 0.6, capSegments: 8, radialSegments: 16 },
+  roundedBox: { width: 1, height: 1, depth: 1, radius: 0.08, segments: 4 },
+}
+
+/** 组合素材使用 Scene Schema 的节点子集，避免后台保存编辑器读不懂的结构。 */
+export const compositeNodeSchema = z.strictObject({
+  id: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .regex(/^[A-Za-z0-9_-]+$/, '节点 ID 只能包含字母、数字、下划线与连字符'),
+  name: z.string().trim().min(1, '节点名称不能为空').max(120),
+  parentId: z.string().trim().max(40).nullable().default(null),
+  type: z.enum(['group', 'mesh']),
+  transform: z
+    .strictObject({
+      position: vec3Schema.default([0, 0, 0]),
+      rotation: quaternionSchema.default([0, 0, 0, 1]),
+      scale: vec3Schema.default([1, 1, 1]),
+    })
+    .default({
+      position: [0, 0, 0],
+      rotation: [0, 0, 0, 1],
+      scale: [1, 1, 1],
+    }),
+  geometry: primitiveGeometrySchema.optional(),
+  visible: z.boolean().default(true),
+  castShadow: z.boolean().default(true),
+  receiveShadow: z.boolean().default(true),
+})
+
+export type CompositeNode = z.infer<typeof compositeNodeSchema>
+
+export const compositeGeometrySchema = z
+  .strictObject({
+    kind: z.literal('composite'),
+    nodes: z.array(compositeNodeSchema).min(1, '组合素材至少包含 1 个节点').max(200),
+  })
+  .superRefine((geometry, ctx) => {
+    const ids = new Set<string>()
+
+    geometry.nodes.forEach((node, index) => {
+      if (ids.has(node.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: '节点 ID 重复',
+          path: ['nodes', index, 'id'],
+        })
+      }
+      ids.add(node.id)
+    })
+
+    geometry.nodes.forEach((node, index) => {
+      if (node.parentId !== null && !ids.has(node.parentId)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: '父节点不存在',
+          path: ['nodes', index, 'parentId'],
+        })
+      }
+      if (node.parentId === node.id) {
+        ctx.addIssue({
+          code: 'custom',
+          message: '节点不能以自身为父节点',
+          path: ['nodes', index, 'parentId'],
+        })
+      }
+      if (node.type === 'mesh' && !node.geometry) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'mesh 节点必须提供 geometry',
+          path: ['nodes', index, 'geometry'],
+        })
+      }
+      if (node.type === 'group' && node.geometry) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'group 节点不能提供 geometry',
+          path: ['nodes', index, 'geometry'],
+        })
+      }
+    })
+
+    const parentOf = new Map(geometry.nodes.map((node) => [node.id, node.parentId]))
+    geometry.nodes.forEach((node, index) => {
+      const visited = new Set<string>([node.id])
+      let cursor = node.parentId
+      while (cursor) {
+        if (visited.has(cursor)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: '父子关系不能形成环',
+            path: ['nodes', index, 'parentId'],
+          })
+          break
+        }
+        visited.add(cursor)
+        cursor = parentOf.get(cursor) ?? null
+      }
+    })
+
+    if (!geometry.nodes.some((node) => node.parentId === null)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: '组合素材至少需要 1 个根节点',
+        path: ['nodes'],
+      })
+    }
+  })
+
+export type CompositeGeometry = z.infer<typeof compositeGeometrySchema>
+
+export const assetGeometrySchema = z.union([primitiveGeometrySchema, compositeGeometrySchema])
+
+export type AssetGeometry = z.infer<typeof assetGeometrySchema>
+
+// —— 项目类型配置：素材分类、材质白名单、环境、默认相机、导出与上限 ——
+export const projectTypeAssetCategorySchema = z.strictObject({
+  key: catalogKeySchema,
+  name: z.string().trim().min(1, '分类名称不能为空').max(40),
+})
+
+export const defaultCameraConfigSchema = z.strictObject({
+  position: vec3Schema.default([2.4, 1.6, 3.2]),
+  target: vec3Schema.default([0, 0.9, 0]),
+  fov: z.number().min(10, 'FOV 不能小于 10').max(120, 'FOV 不能大于 120').default(35),
+})
+
+export const exportDefaultsSchema = z.strictObject({
+  format: z.enum(['glb', 'gltf', 'obj', 'stl']).default('glb'),
+  includeLights: z.boolean().default(true),
+  includeCameras: z.boolean().default(true),
+  unitScale: z.number().positive().max(1000).default(1),
+})
+
+export const sceneLimitsSchema = z.strictObject({
+  maxNodes: z.number().int().min(1).max(500).default(500),
+  maxTriangles: z.number().int().min(1000).max(300000).default(300000),
+  maxShadowLights: z.number().int().min(0).max(8).default(8),
+})
+
+export const projectTypeConfigSchema = z.strictObject({
+  assetCategories: z.array(projectTypeAssetCategorySchema).max(24).default([]),
+  materialKeys: z.array(catalogKeySchema).max(100).default([]),
+  environmentKeys: z.array(catalogKeySchema).max(50).default([]),
+  defaultCamera: defaultCameraConfigSchema.default({
+    position: [2.4, 1.6, 3.2],
+    target: [0, 0.9, 0],
+    fov: 35,
+  }),
+  exportDefaults: exportDefaultsSchema.default({
+    format: 'glb',
+    includeLights: true,
+    includeCameras: true,
+    unitScale: 1,
+  }),
+  sceneLimits: sceneLimitsSchema.default({
+    maxNodes: 500,
+    maxTriangles: 300000,
+    maxShadowLights: 8,
+  }),
+})
+
+export type ProjectTypeConfig = z.infer<typeof projectTypeConfigSchema>
+
+export const DEFAULT_PROJECT_TYPE_CONFIG: ProjectTypeConfig = {
+  assetCategories: [],
+  materialKeys: [],
+  environmentKeys: [],
+  defaultCamera: { position: [2.4, 1.6, 3.2], target: [0, 0.9, 0], fov: 35 },
+  exportDefaults: { format: 'glb', includeLights: true, includeCameras: true, unitScale: 1 },
+  sceneLimits: { maxNodes: 500, maxTriangles: 300000, maxShadowLights: 8 },
+}
+
+/** default_scene 在 M6 才冻结完整 Schema；M4 只锁定版本与顶层结构。 */
+export const projectTypeDefaultSceneSchema = z
+  .record(z.string(), z.unknown())
+  .refine((scene) => scene.schemaVersion === undefined || scene.schemaVersion === 1, {
+    message: 'defaultScene.schemaVersion 目前仅支持 1',
+    path: ['schemaVersion'],
+  })
+
+export type ProjectTypeDefaultScene = z.infer<typeof projectTypeDefaultSceneSchema>
+
+// —— 材质模板 ——
+export const materialParamsSchema = z.strictObject({
+  baseColor: hexColorSchema.default('#c9ced6'),
+  metalness: z.number().min(0).max(1).default(0.1),
+  roughness: z.number().min(0).max(1).default(0.6),
+  opacity: z.number().min(0).max(1).default(1),
+  emissive: hexColorSchema.default('#000000'),
+  emissiveIntensity: z.number().min(0).max(20).default(0),
+})
+
+export type MaterialParams = z.infer<typeof materialParamsSchema>
+
+export const DEFAULT_MATERIAL_PARAMS: MaterialParams = {
+  baseColor: '#c9ced6',
+  metalness: 0.1,
+  roughness: 0.6,
+  opacity: 1,
+  emissive: '#000000',
+  emissiveIntensity: 0,
+}
+
+// —— 环境预设 ——
+export const TONE_MAPPINGS = [
+  'ACESFilmic',
+  'AgX',
+  'Neutral',
+  'Linear',
+  'Reinhard',
+  'Cineon',
+] as const
+
+export const environmentLightSchema = z.strictObject({
+  kind: z.enum(['ambient', 'hemisphere', 'directional', 'point', 'spot']),
+  color: hexColorSchema.default('#ffffff'),
+  intensity: z.number().min(0).max(50).default(1),
+  position: vec3Schema.default([3, 5, 4]),
+  castShadow: z.boolean().default(false),
+})
+
+export const environmentBackgroundSchema = z.strictObject({
+  type: z.enum(['color', 'gradient']).default('color'),
+  color: hexColorSchema.default('#0d1420'),
+  from: hexColorSchema.default('#0d1420'),
+  to: hexColorSchema.default('#1c2a3a'),
+})
+
+export const environmentConfigSchema = z.strictObject({
+  background: environmentBackgroundSchema.default({
+    type: 'color',
+    color: '#0d1420',
+    from: '#0d1420',
+    to: '#1c2a3a',
+  }),
+  exposure: z.number().min(0.1).max(5).default(1),
+  toneMapping: z.enum(TONE_MAPPINGS).default('ACESFilmic'),
+  ground: z.boolean().default(true),
+  lights: z
+    .array(environmentLightSchema)
+    .min(1, '至少需要 1 盏灯')
+    .max(12)
+    .default([
+      {
+        kind: 'hemisphere',
+        color: '#ffffff',
+        intensity: 0.8,
+        position: [0, 5, 0],
+        castShadow: false,
+      },
+      {
+        kind: 'directional',
+        color: '#ffffff',
+        intensity: 2.4,
+        position: [3, 5, 4],
+        castShadow: true,
+      },
+    ]),
+})
+
+export type EnvironmentConfig = z.infer<typeof environmentConfigSchema>
+
+export const DEFAULT_ENVIRONMENT_CONFIG: EnvironmentConfig = {
+  background: { type: 'color', color: '#0d1420', from: '#0d1420', to: '#1c2a3a' },
+  exposure: 1,
+  toneMapping: 'ACESFilmic',
+  ground: true,
+  lights: [
+    {
+      kind: 'hemisphere',
+      color: '#ffffff',
+      intensity: 0.8,
+      position: [0, 5, 0],
+      castShadow: false,
+    },
+    {
+      kind: 'directional',
+      color: '#ffffff',
+      intensity: 2.4,
+      position: [3, 5, 4],
+      castShadow: true,
+    },
+  ],
+}
+
+// —— 视图契约：API 返回与后台表格共用 ——
+export const projectTypeViewSchema = z.strictObject({
+  id: z.string().uuid(),
+  code: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  unit: z.enum(['m', 'cm']),
+  displayUnit: z.enum(['m', 'cm']),
+  gridSize: z.number(),
+  config: projectTypeConfigSchema,
+  defaultScene: projectTypeDefaultSceneSchema,
+  coverUrl: z.string().nullable(),
+  isActive: z.boolean(),
+  sortOrder: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export type ProjectTypeView = z.infer<typeof projectTypeViewSchema>
+
+export const publicProjectTypeSchema = projectTypeViewSchema.omit({
+  isActive: true,
+  createdAt: true,
+  updatedAt: true,
+})
+
+export type PublicProjectType = z.infer<typeof publicProjectTypeSchema>
+
+export const assetPresetViewSchema = z.strictObject({
+  id: z.string().uuid(),
+  key: z.string(),
+  projectTypeId: z.string().uuid().nullable(),
+  category: z.string(),
+  name: z.string(),
+  kind: z.enum(['primitive', 'composite']),
+  geometry: assetGeometrySchema,
+  materialId: z.string().uuid().nullable(),
+  thumbnailUrl: z.string().nullable(),
+  triangleCount: z.number().int().nullable(),
+  tags: z.array(z.string()),
+  isSystem: z.boolean(),
+  isActive: z.boolean(),
+  sortOrder: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export type AssetPresetView = z.infer<typeof assetPresetViewSchema>
+
+export const publicAssetPresetSchema = assetPresetViewSchema.omit({
+  isSystem: true,
+  isActive: true,
+  createdAt: true,
+  updatedAt: true,
+})
+
+export type PublicAssetPreset = z.infer<typeof publicAssetPresetSchema>
+
+export const materialViewSchema = z.strictObject({
+  id: z.string().uuid(),
+  key: z.string(),
+  ownerId: z.string().uuid().nullable(),
+  projectTypeId: z.string().uuid().nullable(),
+  name: z.string(),
+  params: materialParamsSchema,
+  thumbnailUrl: z.string().nullable(),
+  isSystem: z.boolean(),
+  isActive: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export type MaterialView = z.infer<typeof materialViewSchema>
+
+export const publicMaterialSchema = materialViewSchema.omit({
+  ownerId: true,
+  isSystem: true,
+  isActive: true,
+  createdAt: true,
+  updatedAt: true,
+})
+
+export type PublicMaterial = z.infer<typeof publicMaterialSchema>
+
+export const environmentViewSchema = z.strictObject({
+  id: z.string().uuid(),
+  key: z.string(),
+  name: z.string(),
+  projectTypeId: z.string().uuid().nullable(),
+  config: environmentConfigSchema,
+  thumbnailUrl: z.string().nullable(),
+  isSystem: z.boolean(),
+  isActive: z.boolean(),
+  sortOrder: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export type EnvironmentView = z.infer<typeof environmentViewSchema>
+
+export const publicEnvironmentSchema = environmentViewSchema.omit({
+  isSystem: true,
+  isActive: true,
+  createdAt: true,
+  updatedAt: true,
+})
+
+export type PublicEnvironment = z.infer<typeof publicEnvironmentSchema>
+
+export const projectStatusSchema = z.enum(['draft', 'published', 'archived'])
+export const projectVisibilitySchema = z.enum(['private', 'unlisted', 'public'])
+
+export const adminProjectViewSchema = z.strictObject({
+  id: z.string().uuid(),
+  name: z.string(),
+  description: z.string().nullable(),
+  ownerId: z.string().uuid(),
+  ownerEmail: z.string(),
+  ownerDisplayName: z.string(),
+  projectTypeId: z.string().uuid(),
+  projectTypeCode: z.string(),
+  projectTypeName: z.string(),
+  status: projectStatusSchema,
+  visibility: projectVisibilitySchema,
+  slug: z.string().nullable(),
+  thumbnailUrl: z.string().nullable(),
+  revision: z.number().int(),
+  featured: z.boolean(),
+  featuredSort: z.number().int(),
+  publishedAt: z.string().nullable(),
+  lastSavedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export type AdminProjectView = z.infer<typeof adminProjectViewSchema>
+
+/** 运营治理：设置精选标记与排序，只对已发布项目生效。 */
+export const updateFeaturedProjectBodySchema = z.strictObject({
+  featured: z.boolean().optional(),
+  featuredSort: z.number().int().min(-9999).max(9999).optional(),
+})
+
+export type UpdateFeaturedProjectBody = z.infer<typeof updateFeaturedProjectBodySchema>
+
+/** 精选项目对外列表：仅公开已发布 + featured 的项目。 */
+export const publicFeaturedProjectSchema = adminProjectViewSchema.pick({
+  id: true,
+  name: true,
+  slug: true,
+  featuredSort: true,
+  featured: true,
+  thumbnailUrl: true,
+})
+
+export type PublicFeaturedProject = z.infer<typeof publicFeaturedProjectSchema>
+
+export const publicShowcaseSchema = z.strictObject({
+  id: z.string().uuid(),
+  name: z.string(),
+  description: z.string().nullable(),
+  slug: z.string(),
+  scene: z.record(z.string(), z.unknown()),
+  thumbnailUrl: z.string().nullable(),
+  projectType: z.strictObject({
+    id: z.string().uuid(),
+    code: z.string(),
+    name: z.string(),
+    unit: z.enum(['m', 'cm']),
+    displayUnit: z.enum(['m', 'cm']),
+    gridSize: z.number(),
+    config: projectTypeConfigSchema,
+  }),
+  owner: z.strictObject({
+    id: z.string().uuid(),
+    displayName: z.string(),
+    username: z.string(),
+  }),
+  publishedAt: z.string().nullable(),
+  updatedAt: z.string(),
+})
+
+export type PublicShowcase = z.infer<typeof publicShowcaseSchema>
+
+/** 分享链接读取的展示数据：场景取自发布快照，而不是当前草稿。 */
+export const publicSharedShowcaseSchema = publicShowcaseSchema.extend({
+  mode: z.literal('view'),
+  visibility: projectVisibilitySchema,
+  shareToken: z.string(),
+})
+
+export type PublicSharedShowcase = z.infer<typeof publicSharedShowcaseSchema>
+
+export const uploadResultSchema = z.strictObject({
+  bucket: z.string(),
+  path: z.string(),
+  url: z.string(),
+})
+
+export type UploadResult = z.infer<typeof uploadResultSchema>
+
+// —— 请求契约 ——
+const displayUnitSchema = z.enum(['m', 'cm'])
+
+export const projectTypeListQuerySchema = paginationQuerySchema.extend({
+  q: z.string().trim().max(120).optional(),
+  status: z.enum(['all', 'active', 'inactive']).default('all'),
+})
+
+export type ProjectTypeListQuery = z.infer<typeof projectTypeListQuerySchema>
+
+export const createProjectTypeBodySchema = z.strictObject({
+  code: projectTypeCodeSchema,
+  name: z.string().trim().min(1, '名称不能为空').max(80),
+  description: z.string().trim().max(1000).nullable().default(null),
+  unit: z.enum(['m', 'cm']).default('m'),
+  displayUnit: displayUnitSchema.default('m'),
+  gridSize: z.number().positive('网格必须大于 0').max(1000).default(0.1),
+  config: projectTypeConfigSchema.default(DEFAULT_PROJECT_TYPE_CONFIG),
+  defaultScene: projectTypeDefaultSceneSchema.default({}),
+  coverUrl: z.string().trim().url('封面必须是合法 URL').max(2048).nullable().default(null),
+  isActive: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(9999).default(0),
+})
+
+export type CreateProjectTypeBody = z.infer<typeof createProjectTypeBodySchema>
+
+export const updateProjectTypeBodySchema = z
+  .strictObject({
+    name: z.string().trim().min(1, '名称不能为空').max(80).optional(),
+    description: z.string().trim().max(1000).nullable().optional(),
+    unit: z.enum(['m', 'cm']).optional(),
+    displayUnit: displayUnitSchema.optional(),
+    gridSize: z.number().positive('网格必须大于 0').max(1000).optional(),
+    config: projectTypeConfigSchema.optional(),
+    defaultScene: projectTypeDefaultSceneSchema.optional(),
+    coverUrl: z.string().trim().url('封面必须是合法 URL').max(2048).nullable().optional(),
+    isActive: z.boolean().optional(),
+    sortOrder: z.number().int().min(0).max(9999).optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个可更新字段' })
+
+export type UpdateProjectTypeBody = z.infer<typeof updateProjectTypeBodySchema>
+
+const listStatusSchema = z.enum(['all', 'active', 'inactive']).default('all')
+const optionalUuid = z.string().uuid()
+
+export const assetPresetListQuerySchema = paginationQuerySchema.extend({
+  q: z.string().trim().max(120).optional(),
+  projectTypeId: optionalUuid.optional(),
+  category: z.string().trim().max(40).optional(),
+  kind: z.enum(['primitive', 'composite']).optional(),
+  status: listStatusSchema,
+})
+
+export type AssetPresetListQuery = z.infer<typeof assetPresetListQuerySchema>
+
+const assetPresetFields = {
+  key: catalogKeySchema,
+  projectTypeId: optionalUuid.nullable().default(null),
+  category: z.string().trim().min(1, '分类不能为空').max(40),
+  name: z.string().trim().min(1, '名称不能为空').max(120),
+  geometry: assetGeometrySchema,
+  materialId: optionalUuid.nullable().default(null),
+  thumbnailUrl: z.string().trim().url('缩略图必须是合法 URL').max(2048).nullable().default(null),
+  triangleCount: z.number().int().min(0).max(10_000_000).nullable().default(null),
+  tags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+  isActive: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(9999).default(0),
+}
+
+function refineAssetKind(
+  value: { kind: 'primitive' | 'composite'; geometry: AssetGeometry },
+  ctx: z.RefinementCtx,
+) {
+  if (value.kind !== value.geometry.kind) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'kind 必须与 geometry.kind 一致',
+      path: ['kind'],
+    })
+  }
+}
+
+export const createAssetPresetBodySchema = z
+  .strictObject({
+    ...assetPresetFields,
+    kind: z.enum(['primitive', 'composite']),
+  })
+  .superRefine(refineAssetKind)
+
+export type CreateAssetPresetBody = z.infer<typeof createAssetPresetBodySchema>
+
+export const updateAssetPresetBodySchema = z
+  .strictObject({
+    key: catalogKeySchema.optional(),
+    projectTypeId: optionalUuid.nullable().optional(),
+    category: z.string().trim().min(1, '分类不能为空').max(40).optional(),
+    name: z.string().trim().min(1, '名称不能为空').max(120).optional(),
+    kind: z.enum(['primitive', 'composite']).optional(),
+    geometry: assetGeometrySchema.optional(),
+    materialId: optionalUuid.nullable().optional(),
+    thumbnailUrl: z.string().trim().url('缩略图必须是合法 URL').max(2048).nullable().optional(),
+    triangleCount: z.number().int().min(0).max(10_000_000).nullable().optional(),
+    tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    isActive: z.boolean().optional(),
+    sortOrder: z.number().int().min(0).max(9999).optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个可更新字段' })
+
+export type UpdateAssetPresetBody = z.infer<typeof updateAssetPresetBodySchema>
+
+export const materialListQuerySchema = paginationQuerySchema.extend({
+  q: z.string().trim().max(120).optional(),
+  projectTypeId: optionalUuid.optional(),
+  status: listStatusSchema,
+})
+
+export type MaterialListQuery = z.infer<typeof materialListQuerySchema>
+
+export const createMaterialBodySchema = z.strictObject({
+  key: catalogKeySchema,
+  projectTypeId: optionalUuid.nullable().default(null),
+  name: z.string().trim().min(1, '名称不能为空').max(80),
+  params: materialParamsSchema.default(DEFAULT_MATERIAL_PARAMS),
+  thumbnailUrl: z.string().trim().url('缩略图必须是合法 URL').max(2048).nullable().default(null),
+  isActive: z.boolean().default(true),
+})
+
+export type CreateMaterialBody = z.infer<typeof createMaterialBodySchema>
+
+export const updateMaterialBodySchema = z
+  .strictObject({
+    key: catalogKeySchema.optional(),
+    projectTypeId: optionalUuid.nullable().optional(),
+    name: z.string().trim().min(1, '名称不能为空').max(80).optional(),
+    params: materialParamsSchema.optional(),
+    thumbnailUrl: z.string().trim().url('缩略图必须是合法 URL').max(2048).nullable().optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个可更新字段' })
+
+export type UpdateMaterialBody = z.infer<typeof updateMaterialBodySchema>
+
+export const environmentListQuerySchema = paginationQuerySchema.extend({
+  q: z.string().trim().max(120).optional(),
+  projectTypeId: optionalUuid.optional(),
+  status: listStatusSchema,
+})
+
+export type EnvironmentListQuery = z.infer<typeof environmentListQuerySchema>
+
+export const createEnvironmentBodySchema = z.strictObject({
+  key: catalogKeySchema,
+  name: z.string().trim().min(1, '名称不能为空').max(80),
+  projectTypeId: optionalUuid.nullable().default(null),
+  config: environmentConfigSchema.default(DEFAULT_ENVIRONMENT_CONFIG),
+  thumbnailUrl: z.string().trim().url('缩略图必须是合法 URL').max(2048).nullable().default(null),
+  isActive: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(9999).default(0),
+})
+
+export type CreateEnvironmentBody = z.infer<typeof createEnvironmentBodySchema>
+
+export const updateEnvironmentBodySchema = z
+  .strictObject({
+    key: catalogKeySchema.optional(),
+    name: z.string().trim().min(1, '名称不能为空').max(80).optional(),
+    projectTypeId: optionalUuid.nullable().optional(),
+    config: environmentConfigSchema.optional(),
+    thumbnailUrl: z.string().trim().url('缩略图必须是合法 URL').max(2048).nullable().optional(),
+    isActive: z.boolean().optional(),
+    sortOrder: z.number().int().min(0).max(9999).optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个可更新字段' })
+
+export type UpdateEnvironmentBody = z.infer<typeof updateEnvironmentBodySchema>
+
+export const adminProjectListQuerySchema = paginationQuerySchema.extend({
+  q: z.string().trim().max(120).optional(),
+  status: z.enum(['all', 'draft', 'published', 'archived']).default('all'),
+  visibility: z.enum(['all', 'private', 'unlisted', 'public']).default('all'),
+  projectTypeId: optionalUuid.optional(),
+  featured: z.enum(['all', 'true', 'false']).default('all'),
+})
+
+export type AdminProjectListQuery = z.infer<typeof adminProjectListQuerySchema>
+
+/** dashboard 访问统计聚合结果：近 N 天公开展示页访问。 */
+export const showcaseVisitsStatsSchema = z.strictObject({
+  total: z.number().int(),
+  day30: z.number().int(),
+  day7: z.number().int(),
+  shareOpenCount: z.number().int(),
+  uniqueSharers: z.number().int(),
+})
+
+export type ShowcaseVisitsStats = z.infer<typeof showcaseVisitsStatsSchema>
+
+export const unpublishProjectBodySchema = z.strictObject({
+  reason: z.string().trim().max(500).optional(),
+})
+
+export type UnpublishProjectBody = z.infer<typeof unpublishProjectBodySchema>
+
+export const publicLibraryQuerySchema = z.strictObject({
+  projectTypeId: optionalUuid.optional(),
+  category: z.string().trim().max(40).optional(),
+  q: z.string().trim().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(100),
+})
+
+export type PublicLibraryQuery = z.infer<typeof publicLibraryQuerySchema>
+
+export const showcaseSlugSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(160)
+  .regex(/^[a-z0-9][a-z0-9-]*$/, 'slug 只能包含小写字母、数字与连字符')
+
+/** 把数据库里的 JSON 归一化为当前契约；脏数据回退默认值并记录日志。 */
+export function parseProjectTypeConfig(value: unknown): ProjectTypeConfig {
+  const parsed = projectTypeConfigSchema.safeParse(value)
+  if (parsed.success) return parsed.data
+  console.error('[snap3d] invalid project type config', parsed.error.issues)
+  return DEFAULT_PROJECT_TYPE_CONFIG
+}
+
+export function parseMaterialParams(value: unknown): MaterialParams {
+  const parsed = materialParamsSchema.safeParse(value)
+  if (parsed.success) return parsed.data
+  console.error('[snap3d] invalid material params', parsed.error.issues)
+  return DEFAULT_MATERIAL_PARAMS
+}
+
+export function parseEnvironmentConfig(value: unknown): EnvironmentConfig {
+  const parsed = environmentConfigSchema.safeParse(value)
+  if (parsed.success) return parsed.data
+  console.error('[snap3d] invalid environment config', parsed.error.issues)
+  return DEFAULT_ENVIRONMENT_CONFIG
+}
+
+export function parseAssetGeometry(value: unknown): AssetGeometry {
+  const parsed = assetGeometrySchema.safeParse(value)
+  if (parsed.success) return parsed.data
+  console.error('[snap3d] invalid asset geometry', parsed.error.issues)
+  return { kind: 'primitive', shape: 'box', params: { width: 1, height: 1, depth: 1 } }
+}

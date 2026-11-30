@@ -1,0 +1,14 @@
+docs/
+.screenshots/
+.trae-html-share-packages/
+node_modules/
+.turbo/
+.next/
+.astro/
+dist/
+coverage/
+pnpm-lock.yaml
+apps/admin/next-env.d.ts
+apps/web/next-env.d.ts
+# drizzle-kit 生成的迁移元数据，格式由工具维护
+packages/db/migrations/meta/

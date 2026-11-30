@@ -1,0 +1,360 @@
+'use client'
+
+import type { PublicProjectType, SessionUser, SessionView } from '@snap3d/shared'
+import { useEffect, useState } from 'react'
+
+import { AppearanceControls } from '@/components/appearance-controls'
+import { useWebPreferences } from '@/components/preferences-provider'
+import { ApiError, apiFetch } from '@/lib/api'
+import {
+  DEFAULT_PROJECT_TYPE_COOKIE,
+  readClientCookie,
+  writeClientPreference,
+} from '@/lib/preferences'
+
+interface SettingsPanelProps {
+  user: SessionUser
+}
+
+type SectionId = 'profile' | 'password' | 'appearance' | 'account'
+
+interface SectionDef {
+  id: SectionId
+  icon: string
+}
+
+const SECTIONS: SectionDef[] = [
+  { id: 'profile', icon: '👤' },
+  { id: 'password', icon: '🔐' },
+  { id: 'appearance', icon: '🎨' },
+  { id: 'account', icon: '📋' },
+]
+
+function readHash(): SectionId {
+  if (typeof window === 'undefined') return 'profile'
+  const raw = window.location.hash.replace('#', '') as SectionId
+  return SECTIONS.some((s) => s.id === raw) ? raw : 'profile'
+}
+
+export function SettingsPanel({ user }: SettingsPanelProps) {
+  const { messages, setLocale } = useWebPreferences()
+
+  const [section, setSection] = useState<SectionId>('profile')
+
+  const [displayName, setDisplayName] = useState(user.displayName)
+  const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl ?? '')
+  const [preferredLocale, setPreferredLocale] = useState(user.preferredLocale)
+  const [profileSaving, setProfileSaving] = useState(false)
+  const [profileError, setProfileError] = useState('')
+  const [profileNotice, setProfileNotice] = useState('')
+
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordSaving, setPasswordSaving] = useState(false)
+  const [passwordError, setPasswordError] = useState('')
+  const [passwordNotice, setPasswordNotice] = useState('')
+
+  const [types, setTypes] = useState<PublicProjectType[]>([])
+  const [defaultType, setDefaultType] = useState('')
+  const [preferenceNotice, setPreferenceNotice] = useState('')
+
+  useEffect(() => {
+    setSection(readHash())
+    const handler = () => setSection(readHash())
+    window.addEventListener('hashchange', handler)
+    return () => window.removeEventListener('hashchange', handler)
+  }, [])
+
+  const navigate = (id: SectionId) => {
+    if (window.location.hash !== `#${id}`) {
+      window.location.hash = id
+    }
+    setSection(id)
+  }
+
+  useEffect(() => {
+    let cancelled = false
+
+    void (async () => {
+      try {
+        const data = await apiFetch<{ items: PublicProjectType[] }>('/api/v1/project-types')
+        if (cancelled) return
+
+        setTypes(data.items)
+        const preferred = readClientCookie(DEFAULT_PROJECT_TYPE_COOKIE)
+        setDefaultType(data.items.find((item) => item.id === preferred)?.id ?? '')
+      } catch {
+        // 项目类型读取失败不阻断设置页其他能力。
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const saveProfile = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (profileSaving) return
+
+    setProfileSaving(true)
+    setProfileError('')
+    setProfileNotice('')
+
+    try {
+      const session = await apiFetch<SessionView>('/api/v1/auth/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          displayName: displayName.trim(),
+          avatarUrl: avatarUrl.trim() || null,
+          preferredLocale,
+        }),
+      })
+
+      setProfileNotice(messages.profileSaved)
+      if (session.user.preferredLocale !== preferredLocale) {
+        setLocale(session.user.preferredLocale)
+      }
+    } catch (caught) {
+      setProfileError(caught instanceof ApiError ? caught.message : messages.requestFailed)
+    } finally {
+      setProfileSaving(false)
+    }
+  }
+
+  const changePassword = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (passwordSaving) return
+
+    setPasswordError('')
+    setPasswordNotice('')
+
+    if (newPassword !== confirmPassword) {
+      setPasswordError(messages.passwordMismatch)
+      return
+    }
+
+    setPasswordSaving(true)
+
+    try {
+      await apiFetch<null>('/api/v1/auth/password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      })
+
+      setPasswordNotice(messages.passwordChanged)
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+    } catch (caught) {
+      const error = caught instanceof ApiError ? caught : null
+      setPasswordError(error?.fields?.currentPassword ?? error?.message ?? messages.requestFailed)
+    } finally {
+      setPasswordSaving(false)
+    }
+  }
+
+  const saveDefaultType = (value: string) => {
+    setDefaultType(value)
+    writeClientPreference(DEFAULT_PROJECT_TYPE_COOKIE, value)
+    setPreferenceNotice(messages.preferencesSaved)
+  }
+
+  const sectionTitle: Record<SectionId, string> = {
+    profile: messages.profileTitle,
+    password: messages.passwordTitle,
+    appearance: messages.appearanceTitle,
+    account: messages.accountTitle,
+  }
+
+  return (
+    <div className="settings">
+      <div className="settings-layout">
+        <nav className="settings-nav" aria-label="Settings">
+          {SECTIONS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className={section === s.id ? 'settings-nav-item is-active' : 'settings-nav-item'}
+              onClick={() => navigate(s.id)}
+            >
+              <span className="settings-nav-icon" aria-hidden="true">
+                {s.icon}
+              </span>
+              <span>{sectionTitle[s.id]}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="settings-content">
+          {section === 'profile' && (
+            <section className="panel">
+              <h2>{messages.profileTitle}</h2>
+              <p className="muted">{messages.profileHint}</p>
+
+              {profileError && (
+                <div className="alert alert-error" role="alert">
+                  {profileError}
+                </div>
+              )}
+              {profileNotice && (
+                <div className="alert alert-success" role="status">
+                  {profileNotice}
+                </div>
+              )}
+
+              <form className="form" onSubmit={saveProfile}>
+                <label className="field">
+                  <span>{messages.displayNameLabel}</span>
+                  <input
+                    value={displayName}
+                    required
+                    maxLength={80}
+                    onChange={(event) => setDisplayName(event.target.value)}
+                  />
+                </label>
+
+                <label className="field">
+                  <span>{messages.avatarUrlLabel}</span>
+                  <input
+                    type="url"
+                    value={avatarUrl}
+                    placeholder={messages.avatarUrlPlaceholder}
+                    onChange={(event) => setAvatarUrl(event.target.value)}
+                  />
+                </label>
+
+                <label className="field">
+                  <span>{messages.preferredLocaleLabel}</span>
+                  <select
+                    value={preferredLocale}
+                    onChange={(event) => setPreferredLocale(event.target.value)}
+                  >
+                    <option value="zh-CN">简体中文</option>
+                    <option value="en-US">English</option>
+                  </select>
+                </label>
+
+                <button type="submit" className="button button-primary" disabled={profileSaving}>
+                  {profileSaving ? messages.saving : messages.saveProfile}
+                </button>
+              </form>
+            </section>
+          )}
+
+          {section === 'password' && (
+            <section className="panel">
+              <h2>{messages.passwordTitle}</h2>
+              <p className="muted">{messages.passwordHint}</p>
+
+              {passwordError && (
+                <div className="alert alert-error" role="alert">
+                  {passwordError}
+                </div>
+              )}
+              {passwordNotice && (
+                <div className="alert alert-success" role="status">
+                  {passwordNotice}
+                </div>
+              )}
+
+              <form className="form" onSubmit={changePassword}>
+                <label className="field">
+                  <span>{messages.currentPasswordLabel}</span>
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={currentPassword}
+                    onChange={(event) => setCurrentPassword(event.target.value)}
+                  />
+                </label>
+
+                <label className="field">
+                  <span>{messages.newPasswordLabel}</span>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                  />
+                  <small className="field-hint">{messages.passwordPolicy}</small>
+                </label>
+
+                <label className="field">
+                  <span>{messages.confirmPasswordLabel}</span>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                  />
+                </label>
+
+                <button type="submit" className="button button-primary" disabled={passwordSaving}>
+                  {passwordSaving ? messages.saving : messages.changePassword}
+                </button>
+              </form>
+            </section>
+          )}
+
+          {section === 'appearance' && (
+            <section className="panel">
+              <h2>{messages.appearanceTitle}</h2>
+              <p className="muted">{messages.appearanceHint}</p>
+              <AppearanceControls />
+
+              <label className="field">
+                <span>{messages.defaultProjectTypeLabel}</span>
+                <select
+                  value={defaultType}
+                  onChange={(event) => saveDefaultType(event.target.value)}
+                >
+                  <option value="">{messages.projectTypePlaceholder}</option>
+                  {types.map((type) => (
+                    <option value={type.id} key={type.id}>
+                      {type.name}
+                    </option>
+                  ))}
+                </select>
+                <small className="field-hint">{messages.defaultProjectTypeHint}</small>
+              </label>
+
+              {preferenceNotice && (
+                <div className="alert alert-success" role="status">
+                  {preferenceNotice}
+                </div>
+              )}
+            </section>
+          )}
+
+          {section === 'account' && (
+            <section className="panel">
+              <h2>{messages.accountTitle}</h2>
+              <dl className="account-list">
+                <div>
+                  <dt>{messages.accountEmailLabel}</dt>
+                  <dd>{user.email}</dd>
+                </div>
+                <div>
+                  <dt>{messages.accountUsernameLabel}</dt>
+                  <dd>{user.username}</dd>
+                </div>
+                <div>
+                  <dt>{messages.accountRoleLabel}</dt>
+                  <dd>{user.roleName}</dd>
+                </div>
+              </dl>
+              <p className="muted">{messages.signOutHint}</p>
+            </section>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
