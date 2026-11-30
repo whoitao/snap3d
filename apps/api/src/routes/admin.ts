@@ -70,7 +70,7 @@ export function createAdminRouter(options: AdminRouteOptions): Hono<AppEnv> {
   // —— 用户 ——
   router.get('/users', requirePermission(ADMIN_PERMISSIONS.USERS_READ), async (c) => {
     const query = readQuery(c, adminUserListQuerySchema)
-    if (!query.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
+    if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
 
     const { page, limit } = query.data
     const { items, total } = await store.listUsers(query.data)
@@ -85,7 +85,7 @@ export function createAdminRouter(options: AdminRouteOptions): Hono<AppEnv> {
 
   router.post('/users', requirePermission(ADMIN_PERMISSIONS.USERS_WRITE), async (c) => {
     const body = await readJson(c, createUserBodySchema)
-    if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message)
+    if (body.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message)
 
     const role = await store.findRoleByCode(body.data.roleCode)
     if (!role) {
@@ -142,7 +142,7 @@ export function createAdminRouter(options: AdminRouteOptions): Hono<AppEnv> {
     if (!existing) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
     const body = await readJson(c, updateUserBodySchema)
-    if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message)
+    if (body.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message)
     const patch = body.data
 
     if (id === c.get('user').id && patch.isActive === false) {
@@ -207,7 +207,7 @@ export function createAdminRouter(options: AdminRouteOptions): Hono<AppEnv> {
     if (!existing) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
     const body = await readJson(c, resetUserPasswordBodySchema)
-    if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message)
+    if (body.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message)
 
     await store.updatePassword(id, await hashPassword(body.data.password))
 
@@ -233,7 +233,7 @@ export function createAdminRouter(options: AdminRouteOptions): Hono<AppEnv> {
     if (!existing) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
     const body = await readJson(c, updateRoleBodySchema)
-    if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message)
+    if (body.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message)
 
     if (code === 'super_admin' && body.data.permissions) {
       const complete = SUPER_ADMIN_PERMISSIONS.every((permission) =>
@@ -264,7 +264,7 @@ export function createAdminRouter(options: AdminRouteOptions): Hono<AppEnv> {
   // —— 审计日志：M2 复用 settings:read，P1 再拆分独立权限 ——
   router.get('/audit-logs', requirePermission(ADMIN_PERMISSIONS.SETTINGS_READ), async (c) => {
     const query = readQuery(c, auditLogListQuerySchema)
-    if (!query.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
+    if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
 
     const { page, limit } = query.data
     const { items, total } = await store.listAuditLogs(query.data)
@@ -280,7 +280,7 @@ export function createAdminRouter(options: AdminRouteOptions): Hono<AppEnv> {
   // —— 项目治理 M8 ——
   router.get('/projects', requirePermission(ADMIN_PERMISSIONS.PROJECTS_READ_ALL), async (c) => {
     const query = readQuery(c, adminProjectListQuerySchema)
-    if (!query.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
+    if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
 
     const { page, limit } = query.data
     const { items, total } = await contentStore.listProjects(query.data)
@@ -330,7 +330,8 @@ export function createAdminRouter(options: AdminRouteOptions): Hono<AppEnv> {
       if (!id || !UUID_PATTERN.test(id)) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
       const body = await readJson(c, updateFeaturedProjectBodySchema)
-      if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+      if (body.ok === false)
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
       const project = await contentStore.updateFeaturedProject(id, body.data)
       if (!project) return fail(c, ERROR_CODES.NOT_FOUND, 404)

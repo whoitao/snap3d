@@ -99,7 +99,8 @@ export function createAuthRouter(options: AuthRouteOptions): Hono<AppEnv> {
     }
 
     const body = await readJson(c, registerBodySchema)
-    if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+    if (body.ok === false)
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
     const secret = options.sessionSecret
     if (!secret) {
@@ -165,7 +166,7 @@ export function createAuthRouter(options: AuthRouteOptions): Hono<AppEnv> {
     }
 
     const body = await readJson(c, loginBodySchema)
-    if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message)
+    if (body.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message)
 
     const secret = options.sessionSecret
     if (!secret) {
@@ -285,7 +286,8 @@ export function createAuthRouter(options: AuthRouteOptions): Hono<AppEnv> {
   // Web 用户资料与密码：仅接受 user 会话，写操作要求 web CSRF。
   router.patch('/profile', options.requireUserSession, requireCsrf('web'), async (c) => {
     const body = await readJson(c, updateProfileBodySchema)
-    if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+    if (body.ok === false)
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
     const current = c.get('user')
     const updated = await options.store.updateUser(current.id, body.data)
@@ -305,7 +307,8 @@ export function createAuthRouter(options: AuthRouteOptions): Hono<AppEnv> {
 
   router.post('/password', options.requireUserSession, requireCsrf('web'), async (c) => {
     const body = await readJson(c, changePasswordBodySchema)
-    if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+    if (body.ok === false)
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
     const current = c.get('user')
 

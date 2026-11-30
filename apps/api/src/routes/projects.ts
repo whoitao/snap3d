@@ -110,7 +110,8 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
 
   router.post('/projects', ...guard, async (c) => {
     const body = await readJson(c, createProjectBodySchema)
-    if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+    if (body.ok === false)
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
     const ownerId = c.get('user').id
     const used = await store.countProjects(ownerId)
@@ -128,7 +129,7 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
     let payload = body.data
     if (body.data.scene) {
       const scene = validateSceneForType(body.data.scene, projectType)
-      if (!scene.ok) {
+      if (scene.ok === false) {
         return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, scene.message, scene.fields)
       }
       payload = { ...body.data, scene: scene.scene }
@@ -167,7 +168,8 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
     }
 
     const body = await readJson(c, updateProjectBodySchema)
-    if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+    if (body.ok === false)
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
     let payload = body.data
     if (body.data.scene) {
@@ -175,7 +177,7 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
       if (!projectType) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
       const scene = validateSceneForType(body.data.scene, projectType)
-      if (!scene.ok) {
+      if (scene.ok === false) {
         return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, scene.message, scene.fields)
       }
       payload = { ...body.data, scene: scene.scene }
@@ -211,7 +213,8 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
     if (!project) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
     const body = await readJson(c, publishProjectBodySchema)
-    if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+    if (body.ok === false)
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
     if (!project.name.trim()) {
       return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '发布前请填写项目名称', {
@@ -223,7 +226,8 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
     if (!projectType) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
     const scene = validateSceneForType(project.scene, projectType)
-    if (!scene.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, scene.message, scene.fields)
+    if (scene.ok === false)
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, scene.message, scene.fields)
 
     if (!hasVisibleMesh(scene.scene)) {
       return fail(c, ERROR_CODES.INVALID_STATE, 409, '发布需要至少 1 个可见网格对象', {
@@ -232,7 +236,7 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
     }
 
     const published = await store.publishProject(id, ownerId, body.data.visibility)
-    if (!published.ok) return fail(c, ERROR_CODES.NOT_FOUND, 404)
+    if (published.ok === false) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
     let shares = (await store.listShares(id, ownerId)) ?? []
     if (shares.length === 0) {
@@ -270,7 +274,8 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
     if (!id) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
     const body = await readJson(c, createProjectShareBodySchema)
-    if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+    if (body.ok === false)
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
     const expiresAt = body.data.expiresAt
     if (expiresAt && Number.isNaN(Date.parse(expiresAt))) {
@@ -280,7 +285,7 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
     }
 
     const created = await store.createShare(id, c.get('user').id, expiresAt || null)
-    if (!created.ok) {
+    if (created.ok === false) {
       if (created.reason === 'quota') {
         return fail(c, ERROR_CODES.QUOTA_EXCEEDED, 422, '每个项目最多 5 个有效分享链接')
       }

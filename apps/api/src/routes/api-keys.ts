@@ -49,7 +49,8 @@ export function createApiKeyRouter(options: ApiKeyRouteOptions): Hono<AppEnv> {
     const user = c.get('user')
 
     const body = await readJson(c, createApiKeyBodySchema)
-    if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+    if (body.ok === false)
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
     // 配额校验
     const activeCount = await store.countActiveApiKeys(user.id)

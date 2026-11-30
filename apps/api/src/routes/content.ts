@@ -87,7 +87,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
     requirePermission(ADMIN_PERMISSIONS.PROJECT_TYPES_READ),
     async (c) => {
       const query = readQuery(c, projectTypeListQuerySchema)
-      if (!query.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
+      if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
 
       const { page, limit } = query.data
       const { items, total } = await store.listProjectTypes(query.data)
@@ -101,7 +101,8 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
     requirePermission(ADMIN_PERMISSIONS.PROJECT_TYPES_WRITE),
     async (c) => {
       const body = await readJson(c, createProjectTypeBodySchema)
-      if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+      if (body.ok === false)
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
       if (await store.findProjectTypeByCode(body.data.code)) {
         return fail(c, ERROR_CODES.INVALID_STATE, 409, '项目类型代码已存在', {
@@ -142,7 +143,8 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       if (!existing) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
       const body = await readJson(c, updateProjectTypeBodySchema)
-      if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+      if (body.ok === false)
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
       const updated = await store.updateProjectType(id, body.data)
       if (!updated) return fail(c, ERROR_CODES.NOT_FOUND, 404)
@@ -162,7 +164,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
   // —— 素材预设 ——
   router.get('/library/assets', requirePermission(ADMIN_PERMISSIONS.LIBRARY_READ), async (c) => {
     const query = readQuery(c, assetPresetListQuerySchema)
-    if (!query.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
+    if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
 
     const { page, limit } = query.data
     const { items, total } = await store.listAssets(query.data)
@@ -172,7 +174,8 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
 
   router.post('/library/assets', requirePermission(ADMIN_PERMISSIONS.LIBRARY_WRITE), async (c) => {
     const body = await readJson(c, createAssetPresetBodySchema)
-    if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+    if (body.ok === false)
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
     if (await store.findAssetByKey(body.data.key)) {
       return fail(c, ERROR_CODES.INVALID_STATE, 409, '素材键已存在', { key: '素材键已存在' })
@@ -218,7 +221,8 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       if (!existing) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
       const body = await readJson(c, updateAssetPresetBodySchema)
-      if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+      if (body.ok === false)
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
       const patch = body.data
 
       const nextKind = patch.kind ?? existing.kind
@@ -276,7 +280,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
   // —— 材质模板 ——
   router.get('/library/materials', requirePermission(ADMIN_PERMISSIONS.LIBRARY_READ), async (c) => {
     const query = readQuery(c, materialListQuerySchema)
-    if (!query.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
+    if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
 
     const { page, limit } = query.data
     const { items, total } = await store.listMaterials(query.data)
@@ -289,7 +293,8 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
     requirePermission(ADMIN_PERMISSIONS.LIBRARY_WRITE),
     async (c) => {
       const body = await readJson(c, createMaterialBodySchema)
-      if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+      if (body.ok === false)
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
       if (await store.findMaterialByKey(body.data.key)) {
         return fail(c, ERROR_CODES.INVALID_STATE, 409, '材质键已存在', { key: '材质键已存在' })
@@ -331,7 +336,8 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       if (!existing) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
       const body = await readJson(c, updateMaterialBodySchema)
-      if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+      if (body.ok === false)
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
       const patch = body.data
 
       if (patch.key !== undefined) {
@@ -375,7 +381,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
     requirePermission(ADMIN_PERMISSIONS.LIBRARY_READ),
     async (c) => {
       const query = readQuery(c, environmentListQuerySchema)
-      if (!query.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
+      if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
 
       const { page, limit } = query.data
       const { items, total } = await store.listEnvironments(query.data)
@@ -389,7 +395,8 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
     requirePermission(ADMIN_PERMISSIONS.LIBRARY_WRITE),
     async (c) => {
       const body = await readJson(c, createEnvironmentBodySchema)
-      if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+      if (body.ok === false)
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
       if (await store.findEnvironmentByKey(body.data.key)) {
         return fail(c, ERROR_CODES.INVALID_STATE, 409, '环境键已存在', {
@@ -435,7 +442,8 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       if (!existing) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
       const body = await readJson(c, updateEnvironmentBodySchema)
-      if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+      if (body.ok === false)
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
       const patch = body.data
 
       if (patch.key !== undefined) {
@@ -480,7 +488,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
   // —— 项目治理：只读检索与下架 ——
   router.get('/projects', requirePermission(ADMIN_PERMISSIONS.PROJECTS_READ_ALL), async (c) => {
     const query = readQuery(c, adminProjectListQuerySchema)
-    if (!query.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
+    if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
 
     const { page, limit } = query.data
     const { items, total } = await store.listProjects(query.data)
@@ -502,7 +510,8 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       }
 
       const body = await readJson(c, unpublishProjectBodySchema)
-      if (!body.ok) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+      if (body.ok === false)
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
       const updated = await store.unpublishProject(id)
       if (!updated) return fail(c, ERROR_CODES.NOT_FOUND, 404)
