@@ -1,4 +1,0 @@
-{
-  "buildCommand": "pnpm install --frozen-lockfile && pnpm --filter @snap3d/api build",
-  "rewrites": [{ "source": "/(.*)", "destination": "/apps/api/index.js" }]
-}

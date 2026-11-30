@@ -1,9 +1,11 @@
 /**
- * Vercel Node Serverless Function handler.
- * Vercel 会先跑 `pnpm --filter @snap3d/api build` 生成 dist，
- * 然后调用本文件导出的 handler。
+ * Vercel 入口：优先命中本文件（根目录 index 优先于 src/index）。
+ * 直接复用 tsup 产物，避免 Vercel 把 @snap3d 工作区 TS 包当外部依赖，
+ * 导致运行时找不到 packages 下的 TS 源码。dist 由 build 命令在部署前生成。
  */
-import { getRequestListener } from '@hono/node-server'
-import { app } from './dist/index.js'
+import { Hono } from 'hono'
 
-export default getRequestListener(app.fetch)
+import app from './dist/index.js'
+
+export { Hono }
+export default app
