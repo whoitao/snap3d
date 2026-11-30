@@ -30,16 +30,12 @@ export default async function HomePage() {
     <main className="container main-content">
       <section className="hero">
         <h1>{messages.homeTitle}</h1>
-        <p>{messages.homeSubtitle}</p>
         <div className="actions">
           <Link className="button button-primary" href={primaryHref}>
             {primaryLabel}
           </Link>
           <Link className="button button-ghost" href="/editor/new?type=appliance">
             {messages.homeTryFree}
-          </Link>
-          <Link className="button button-ghost" href={session ? '/settings' : '/login'}>
-            {session ? messages.navSettings : messages.signIn}
           </Link>
         </div>
         <span className="status">{messages.homeTryFreeHint}</span>

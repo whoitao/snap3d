@@ -28,8 +28,6 @@ const zhCN = {
   appearanceLabel: '外观',
 
   homeTitle: '分钟级完成 3D 模型组合与场景布置',
-  homeSubtitle:
-    '免登录即可进入模板场景搭建作品；注册后可保存到云端、发布分享链接，并在手机端漫游查看。',
   homeCtaWorkspace: '进入工作台',
   homeCtaSignIn: '登录 / 注册',
   homeFeatureEditorTitle: '模板与素材',
@@ -341,8 +339,6 @@ const enUS: WebMessages = {
   appearanceLabel: 'Appearance',
 
   homeTitle: 'Compose 3D models and scenes in minutes',
-  homeSubtitle:
-    'Start from a template without an account; sign in to save to the cloud, publish share links and walk through them on mobile.',
   homeCtaWorkspace: 'Open workspace',
   homeCtaSignIn: 'Sign in / Sign up',
   homeFeatureEditorTitle: 'Templates and assets',

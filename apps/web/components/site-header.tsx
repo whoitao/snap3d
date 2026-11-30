@@ -1,6 +1,7 @@
 'use client'
 
 import type { SessionUser } from '@snap3d/shared'
+import { ClipboardList, Lock, LogOut, Palette, User, type LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -16,17 +17,22 @@ interface SiteHeaderProps {
 interface AccountSection {
   id: string
   href: string
-  icon: string
+  icon: LucideIcon
   label: string
 }
 
 const ACCOUNT_MENU_SECTIONS = (
   messages: ReturnType<typeof useWebPreferences>['messages'],
 ): AccountSection[] => [
-  { id: 'profile', href: '/settings#profile', icon: '👤', label: messages.profileTitle },
-  { id: 'password', href: '/settings#password', icon: '🔐', label: messages.passwordTitle },
-  { id: 'appearance', href: '/settings#appearance', icon: '🎨', label: messages.appearanceTitle },
-  { id: 'account', href: '/settings#account', icon: '📋', label: messages.accountTitle },
+  { id: 'profile', href: '/settings#profile', icon: User, label: messages.profileTitle },
+  { id: 'password', href: '/settings#password', icon: Lock, label: messages.passwordTitle },
+  {
+    id: 'appearance',
+    href: '/settings#appearance',
+    icon: Palette,
+    label: messages.appearanceTitle,
+  },
+  { id: 'account', href: '/settings#account', icon: ClipboardList, label: messages.accountTitle },
 ]
 
 export function SiteHeader({ user }: SiteHeaderProps) {
@@ -161,7 +167,7 @@ export function SiteHeader({ user }: SiteHeaderProps) {
                           onClick={() => setMenuOpen(false)}
                         >
                           <span className="account-popover-icon" aria-hidden="true">
-                            {section.icon}
+                            <section.icon size={16} />
                           </span>
                           <span>{section.label}</span>
                         </Link>
@@ -177,7 +183,7 @@ export function SiteHeader({ user }: SiteHeaderProps) {
                     onClick={handleSignOut}
                   >
                     <span className="account-popover-icon" aria-hidden="true">
-                      🚪
+                      <LogOut size={16} />
                     </span>
                     <span>{signingOut ? messages.saving : messages.signOut}</span>
                   </button>

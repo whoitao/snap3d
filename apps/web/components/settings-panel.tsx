@@ -1,6 +1,7 @@
 'use client'
 
 import type { PublicProjectType, SessionUser, SessionView } from '@snap3d/shared'
+import { ClipboardList, Lock, Palette, User, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { AppearanceControls } from '@/components/appearance-controls'
@@ -20,14 +21,14 @@ type SectionId = 'profile' | 'password' | 'appearance' | 'account'
 
 interface SectionDef {
   id: SectionId
-  icon: string
+  icon: LucideIcon
 }
 
 const SECTIONS: SectionDef[] = [
-  { id: 'profile', icon: '👤' },
-  { id: 'password', icon: '🔐' },
-  { id: 'appearance', icon: '🎨' },
-  { id: 'account', icon: '📋' },
+  { id: 'profile', icon: User },
+  { id: 'password', icon: Lock },
+  { id: 'appearance', icon: Palette },
+  { id: 'account', icon: ClipboardList },
 ]
 
 function readHash(): SectionId {
@@ -180,7 +181,7 @@ export function SettingsPanel({ user }: SettingsPanelProps) {
               onClick={() => navigate(s.id)}
             >
               <span className="settings-nav-icon" aria-hidden="true">
-                {s.icon}
+                <s.icon size={16} />
               </span>
               <span>{sectionTitle[s.id]}</span>
             </button>

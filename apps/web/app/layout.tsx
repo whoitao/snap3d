@@ -1,6 +1,7 @@
 import '@snap3d/ui/tokens.css'
 
 import { isRtlLanguage, resolveWebLocale } from '@snap3d/shared'
+import { Analytics } from '@vercel/analytics/react'
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 
@@ -45,6 +46,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             {children}
           </div>
         </WebPreferencesProvider>
+        <Analytics />
       </body>
     </html>
   )
