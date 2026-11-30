@@ -2,7 +2,9 @@
   "$schema": "https://json.schemastore.org/tsconfig",
   "extends": "./base.json",
   "compilerOptions": {
-    "lib": ["ES2022"],
+    // Node 18+ 全局提供 Web API 子集（Response/Request/FormData/URL 等），
+    // 需要 DOM lib 才能让 TypeScript 识别这些类型声明。
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler"
   }
