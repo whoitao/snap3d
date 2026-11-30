@@ -5,13 +5,15 @@ import { readClientLocale } from './preferences'
 /**
  * API 基地址（浏览器侧）。
  *
- * - 本地开发：不设 NEXT_PUBLIC_S3D_CLIENT_API_BASE_URL → 走同源 `/api/*`
+ * - 本地开发：不设 S3D_CLIENT_API_BASE_URL → 走同源 `/api/*`
  *   （Next.js rewrites 代理到 API，cookie 与 JS 同 origin）。
- * - 生产部署：设 NEXT_PUBLIC_S3D_CLIENT_API_BASE_URL=https://api.snap3d.top
+ * - 生产部署：设 S3D_CLIENT_API_BASE_URL=https://api.snap3d.top
  *   API 与 Web 分属不同子域，cookie 写在父域 `.snap3d.top`（COOKIE_DOMAIN），
  *   fetch credentials:'include' + CORS credentials:true + SameSite=None Secure 跨域携带。
+ *
+ * 无前缀变量通过 next.config.ts 的 `env` 字段注入到客户端 bundle。
  */
-const API_BASE_URL = process.env.NEXT_PUBLIC_S3D_CLIENT_API_BASE_URL?.replace(/\/+$/, '') ?? ''
+const API_BASE_URL = process.env.S3D_CLIENT_API_BASE_URL?.replace(/\/+$/, '') ?? ''
 
 const CSRF_COOKIE_NAME = 's3d_user_csrf'
 const REQUEST_TIMEOUT_MS = 20_000

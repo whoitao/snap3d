@@ -2,6 +2,10 @@ import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@snap3d/shared', '@snap3d/ui'],
+  // 无前缀的 env 需要显式注入到客户端 bundle（admin/lib/api.ts 在浏览器里读取）
+  env: {
+    S3D_CLIENT_API_BASE_URL: process.env.S3D_CLIENT_API_BASE_URL ?? '',
+  },
   async rewrites() {
     return [{ source: '/favicon.ico', destination: '/favicon.svg' }]
   },
