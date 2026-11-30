@@ -2,8 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm --filter @snap3d/api build",
-  "functions": {
-    "dist/index.js": {}
-  },
   "rewrites": [{ "source": "/(.*)", "destination": "/dist/index.js" }]
 }
