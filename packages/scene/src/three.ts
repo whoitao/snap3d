@@ -183,9 +183,14 @@ export function buildSceneGroup(scene: Scene, options: BuildSceneOptions = {}): 
     }
 
     object.name = node.name
-    object.position.fromArray(node.transform.position)
-    object.quaternion.fromArray(node.transform.rotation)
-    object.scale.fromArray(node.transform.scale)
+    // tuple (vec3Schema inferred) last element inferred as unknown under strict
+    // cross-workspace tsc; cast to number[] keeps fromArray signature happy.
+    const pos = node.transform.position as number[]
+    const rot = node.transform.rotation as number[]
+    const scl = node.transform.scale as number[]
+    object.position.fromArray(pos)
+    object.quaternion.fromArray(rot)
+    object.scale.fromArray(scl)
     object.visible = node.visible
 
     if (
@@ -195,13 +200,13 @@ export function buildSceneGroup(scene: Scene, options: BuildSceneOptions = {}): 
     ) {
       const target = new THREE.Object3D()
       target.name = `${node.name} target`
-      target.position.fromArray(node.light.target)
+      target.position.fromArray(node.light.target as number[])
       root.add(target)
       ;(object as THREE.DirectionalLight | THREE.SpotLight).target = target
     }
 
     if (node.type === 'camera') {
-      object.lookAt(new THREE.Vector3().fromArray(node.camera.target))
+      object.lookAt(new THREE.Vector3().fromArray(node.camera.target as number[]))
     }
 
     objects.set(node.id, object)
