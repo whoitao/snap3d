@@ -3,10 +3,15 @@ import { getWebMessages } from '@snap3d/shared'
 import { readClientLocale } from './preferences'
 
 /**
- * API 基地址：浏览器侧请求走同源 `/api/*`（Next.js rewrites 代理到 API），
- * 这样 cookie（包括 CSRF token）和 JS 处于同一 origin，`document.cookie` 能正常读取。
+ * API 基地址（浏览器侧）。
+ *
+ * - 本地开发：不设 NEXT_PUBLIC_S3D_CLIENT_API_BASE_URL → 走同源 `/api/*`
+ *   （Next.js rewrites 代理到 API，cookie 与 JS 同 origin）。
+ * - 生产部署：设 NEXT_PUBLIC_S3D_CLIENT_API_BASE_URL=https://api.snap3d.top
+ *   API 与 Web 分属不同子域，cookie 写在父域 `.snap3d.top`（COOKIE_DOMAIN），
+ *   fetch credentials:'include' + CORS credentials:true + SameSite=None Secure 跨域携带。
  */
-const API_BASE_URL = ''
+const API_BASE_URL = process.env.NEXT_PUBLIC_S3D_CLIENT_API_BASE_URL?.replace(/\/+$/, '') ?? ''
 
 const CSRF_COOKIE_NAME = 's3d_user_csrf'
 const REQUEST_TIMEOUT_MS = 20_000

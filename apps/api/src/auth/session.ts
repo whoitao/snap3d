@@ -80,7 +80,10 @@ export interface CookieOptions {
   maxAge?: number
 }
 
-/** PRD 6.7：HttpOnly + SameSite=Lax + Secure，8 小时过期。 */
+/** PRD 6.7：HttpOnly + SameSite + Secure，8 小时过期。
+ * 同域部署（cookieDomain 为空）时 SameSite=Lax；
+ * 跨子域部署（cookieDomain 指向父域，如 .snap3d.top）时 SameSite=None 以允许跨域 fetch 带 cookie。
+ */
 export function setSessionCookies(
   c: AppContext,
   audience: SessionAudience,
@@ -90,11 +93,13 @@ export function setSessionCookies(
 ) {
   const domain = options.domain ?? undefined
   const maxAge = options.maxAge ?? SESSION_TTL_SECONDS
+  // 父域 Cookie + 跨子域 fetch → 必须 SameSite=None（且 Secure 在选项里已强制）。
+  const sameSite = options.domain ? 'None' : 'Lax'
 
   setCookie(c, SESSION_COOKIE_NAMES[audience], token, {
     httpOnly: true,
     secure: options.secure,
-    sameSite: 'Lax',
+    sameSite,
     path: '/',
     domain,
     maxAge,
@@ -103,7 +108,7 @@ export function setSessionCookies(
   setCookie(c, CSRF_COOKIE_NAMES[audience], csrfToken, {
     httpOnly: false,
     secure: options.secure,
-    sameSite: 'Lax',
+    sameSite,
     path: '/',
     domain,
     maxAge,

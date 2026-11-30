@@ -3,10 +3,9 @@ import { getAdminMessages } from '@snap3d/shared'
 import { readClientLocale } from './preferences'
 
 /** 浏览器侧 API 基地址；服务端会话读取见 lib/session.ts。 */
-export const API_BASE_URL = (process.env.S3D_API_BASE_URL ?? 'http://localhost:3001').replace(
-  /\/+$/,
-  '',
-)
+export const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_S3D_CLIENT_API_BASE_URL ?? 'http://localhost:3001'
+).replace(/\/+$/, '')
 
 const CSRF_COOKIE_NAME = 's3d_admin_csrf'
 const REQUEST_TIMEOUT_MS = 20_000

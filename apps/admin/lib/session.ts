@@ -1,11 +1,10 @@
 import type { SessionUser, SessionView } from '@snap3d/shared'
 import { cookies } from 'next/headers'
 
-const SERVER_API_BASE = (
-  process.env.S3D_API_BASE_URL ??
-  process.env.S3D_API_BASE_URL ??
-  'http://localhost:3001'
-).replace(/\/+$/, '')
+const SERVER_API_BASE = (process.env.S3D_SERVER_API_BASE_URL ?? 'http://localhost:3001').replace(
+  /\/+$/,
+  '',
+)
 
 /**
  * 服务端读取当前管理员会话（PRD 7.1：Admin 路由与 API 双重鉴权）。
