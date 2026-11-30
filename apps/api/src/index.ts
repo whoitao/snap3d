@@ -1,4 +1,4 @@
-import { getRequestListener } from '@hono/node-server'
+import { serve } from '@hono/node-server'
 
 import { createApp } from './app'
 import { bootstrapEnv, loadEnv } from './env'
@@ -9,29 +9,18 @@ const env = loadEnv()
 const app = createApp()
 
 /**
- * Vercel Node Serverless Function 入口。
+ * Vercel Serverless Function 入口。
  *
- * Vercel Node Runtime 期望签名 (req: IncomingMessage, res: ServerResponse)。
- * getRequestListener 把 Hono app.fetch (Web Fetch API) 自动适配成 Node 签名：
- *   IncomingMessage → Web Request → app.fetch → Web Response → ServerResponse
+ * Vercel 检测到默认导出是 Hono 实例时，自动适配成 Node.js Runtime handler，
+ * 内部处理 IncomingMessage ↔ Web Request 转换。
  *
- * 这样 pg 等原生 Node 依赖也能正常用（Edge Runtime 不支持）。
+ * 本地开发不走这里，由下方 @hono/node-server 监听端口。
  */
-export default getRequestListener(app.fetch)
+export default app
 
-// 兼容直接 import app 的场景（测试 / 内部调用）
-export { app }
-
-// 本地开发：@hono/node-server 监听端口
-// Vercel 环境：VERCEL 自动为 true，跳过监听
+// 本地/常驻进程监听端口；Vercel 环境（process.env.VERCEL=true）自动跳过
 if (!process.env.VERCEL) {
-  void import('@hono/node-server')
-    .then(({ serve }) => {
-      serve({ fetch: app.fetch, port: env.PORT }, (info) => {
-        console.log(`[snap3d-api] listening on http://localhost:${info.port}`)
-      })
-    })
-    .catch((error) => {
-      console.error('[snap3d-api] failed to start local server', error)
-    })
+  serve({ fetch: app.fetch, port: env.PORT }, (info) => {
+    console.log(`[snap3d-api] listening on http://localhost:${info.port}`)
+  })
 }
