@@ -1,4 +1,4 @@
-import { getRequestListener } from '@hono/node-server'
+import { Hono } from 'hono'
 
 import { createApp } from './app'
 import { bootstrapEnv, loadEnv } from './env'
@@ -11,21 +11,21 @@ try {
   // process.loadEnvFile 在 Node <22 不存在，ignore
 }
 
-const app = createApp()
+const env = loadEnv()
+const app: Hono = createApp()
 
-/**
- * Vercel Node Runtime (Node 20+) handler。
- * @hono/node-server 的 getRequestListener 把 Hono fetch 签名
- * 自动适配成 (IncomingMessage, ServerResponse) 签名，
- * 这是 Vercel Node Runtime 唯一能识别的 handler 签名。
- */
-export default getRequestListener(app.fetch)
+// Vercel 的 Hono 零配置部署要求入口导入 hono 并默认导出应用实例。
+export default app
 
-// 本地/常驻进程监听端口；Vercel 环境（process.env.VERCEL）自动跳过
+// 本地/常驻进程才真正监听端口；Vercel 函数由平台调用 fetch handler。
 if (!process.env.VERCEL) {
-  const env = loadEnv()
-  const { serve } = await import('@hono/node-server')
-  serve({ fetch: app.fetch, port: env.PORT }, (info) => {
-    console.log(`[snap3d-api] listening on http://localhost:${info.port}`)
-  })
+  void import('@hono/node-server')
+    .then(({ serve }) => {
+      serve({ fetch: app.fetch, port: env.PORT }, (info) => {
+        console.log(`[snap3d-api] listening on http://localhost:${info.port}`)
+      })
+    })
+    .catch((error) => {
+      console.error('[snap3d-api] failed to start local server', error)
+    })
 }
