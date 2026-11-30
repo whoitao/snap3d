@@ -1,5 +1,3 @@
-import { Hono } from 'hono'
-
 import { createApp } from './app'
 import { bootstrapEnv, loadEnv } from './env'
 
@@ -12,7 +10,7 @@ try {
 }
 
 const env = loadEnv()
-const app: Hono = createApp()
+const app = createApp()
 
 // Vercel 的 Hono 零配置部署要求入口导入 hono 并默认导出应用实例。
 export default app
