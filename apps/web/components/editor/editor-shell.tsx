@@ -83,6 +83,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [notice, setNotice] = useState('')
   const [actionError, setActionError] = useState('')
   const [conflict, setConflict] = useState(false)
+  const [serverRevision, setServerRevision] = useState<number | null>(null)
   const [exporting, setExporting] = useState(false)
   const [exportingPng, setExportingPng] = useState(false)
   const [guestSaving, setGuestSaving] = useState(false)
@@ -226,6 +227,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         setRevision(saved.revision)
         setProjectName(saved.name)
         setConflict(false)
+        setServerRevision(null)
         setNotice(messages.editorSaved)
         useEditorStore.getState().markSaved()
 
@@ -237,6 +239,14 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         })
       } catch (caught) {
         if (caught instanceof ApiError && caught.status === 409) {
+          let latestRev: number | null = null
+          try {
+            const latest = await apiFetch<ProjectDetail>(`/api/v1/projects/${project.id}`)
+            latestRev = latest.revision
+          } catch {
+            // GET 失败也没关系，banner 还是会弹，只是不显示 serverRevision。
+          }
+          setServerRevision(latestRev)
           setConflict(true)
           setSaveStatus('conflict')
         } else {
@@ -266,15 +276,16 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   }, [isGuest, scene, saveCloud])
 
   // 云端自动保存：3s 空闲后 PUT 到 API，打通多浏览器一致。
+  // 冲突期间暂停，避免反复 409；等用户点三个选项之一后 conflict=false 再恢复。
   useEffect(() => {
-    if (!dirty || !scene || isGuest) return
+    if (!dirty || !scene || isGuest || conflict) return
 
     const timer = window.setTimeout(() => {
       void saveCloudAuto()
     }, AUTO_CLOUD_DEBOUNCE_MS)
 
     return () => window.clearTimeout(timer)
-  }, [dirty, scene, isGuest, saveCloudAuto])
+  }, [dirty, scene, isGuest, conflict, saveCloudAuto])
 
   // 离开页面前尽力 flush 一次云端（keepalive 确保请求发出），同时保留本地草稿兜底。
   useEffect(() => {
@@ -316,6 +327,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       setRevision(latest.revision)
       setProjectName(latest.name)
       setConflict(false)
+      setServerRevision(null)
       setLocalRestored(false)
       clearLocalDraft(project.id)
       useEditorStore.getState().init(restored, null)
@@ -671,7 +683,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
       if (mod && event.key.toLowerCase() === 's') {
         event.preventDefault()
-        void saveCloud()
+        void saveCloud(conflict)
         return
       }
 
@@ -792,9 +804,14 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
                 type="button"
                 className="button button-primary button-sm"
                 disabled={saveStatus === 'saving'}
-                onClick={() => void saveCloud()}
+                onClick={() => void saveCloud(conflict)}
+                title={conflict ? messages.editorConflictOverwrite : undefined}
               >
-                {saveStatus === 'saving' ? messages.editorSaving : messages.editorSave}
+                {saveStatus === 'saving'
+                  ? messages.editorSaving
+                  : conflict
+                    ? messages.editorConflictOverwrite
+                    : messages.editorSave}
               </button>
               <button
                 type="button"
@@ -853,7 +870,14 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         <div className="editor-conflict" role="alert">
           <div>
             <strong>{messages.editorConflictTitle}</strong>
-            <p>{messages.editorConflictDesc}</p>
+            <p>
+              {messages.editorConflictDesc}
+              {serverRevision !== null && (
+                <span className="editor-conflict-versions">
+                  {`（当前 rev ${revisionRef.current} · 云端 rev ${serverRevision}）`}
+                </span>
+              )}
+            </p>
           </div>
           <div className="editor-conflict-actions">
             <button

@@ -1202,6 +1202,13 @@ html[data-theme='dark'] .button-primary {
   font-size: 13px;
 }
 
+.editor-conflict-versions {
+  margin-left: 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--s3d-text);
+}
+
 .editor-conflict-actions {
   display: flex;
   flex-wrap: wrap;
