@@ -79,7 +79,7 @@ export function SettingsPanel({ user }: SettingsPanelProps) {
 
     void (async () => {
       try {
-        const data = await apiFetch<{ items: PublicProjectType[] }>('/api/v1/project-types')
+        const data = await apiFetch<{ items: PublicProjectType[] }>('/v1/project-types')
         if (cancelled) return
 
         setTypes(data.items)
@@ -104,7 +104,7 @@ export function SettingsPanel({ user }: SettingsPanelProps) {
     setProfileNotice('')
 
     try {
-      const session = await apiFetch<SessionView>('/api/v1/auth/profile', {
+      const session = await apiFetch<SessionView>('/v1/auth/profile', {
         method: 'PATCH',
         body: JSON.stringify({
           displayName: displayName.trim(),
@@ -139,7 +139,7 @@ export function SettingsPanel({ user }: SettingsPanelProps) {
     setPasswordSaving(true)
 
     try {
-      await apiFetch<null>('/api/v1/auth/password', {
+      await apiFetch<null>('/v1/auth/password', {
         method: 'POST',
         body: JSON.stringify({ currentPassword, newPassword }),
       })

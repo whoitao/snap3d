@@ -73,7 +73,7 @@ export function UsersPanel() {
       })
       if (query.trim()) params.set('q', query.trim())
 
-      setResult(await apiFetch<PaginatedData<AdminUser>>(`/api/v1/admin/users?${params}`))
+      setResult(await apiFetch<PaginatedData<AdminUser>>(`/v1/admin/users?${params}`))
     } catch (caught) {
       message.error(caught instanceof ApiError ? caught.message : t.loadUsersFailed)
     } finally {
@@ -89,7 +89,7 @@ export function UsersPanel() {
     if (!canWrite) return
 
     let active = true
-    apiFetch<{ items: RoleView[] }>('/api/v1/admin/roles')
+    apiFetch<{ items: RoleView[] }>('/v1/admin/roles')
       .then((data) => {
         if (active) setRoles(data.items)
       })
@@ -163,7 +163,7 @@ export function UsersPanel() {
           preferredLocale: values.preferredLocale as UpdateUserBody['preferredLocale'],
           isActive: values.isActive,
         }
-        await apiFetch(`/api/v1/admin/users/${editor.user.id}`, {
+        await apiFetch(`/v1/admin/users/${editor.user.id}`, {
           method: 'PATCH',
           body: JSON.stringify(patch),
         })
@@ -178,7 +178,7 @@ export function UsersPanel() {
           preferredLocale: (values.preferredLocale ?? 'zh-CN') as CreateUserBody['preferredLocale'],
           isActive: values.isActive,
         }
-        await apiFetch('/api/v1/admin/users', {
+        await apiFetch('/v1/admin/users', {
           method: 'POST',
           body: JSON.stringify(body),
         })
@@ -202,7 +202,7 @@ export function UsersPanel() {
 
     setResetting(true)
     try {
-      await apiFetch(`/api/v1/admin/users/${resetTarget.id}/password`, {
+      await apiFetch(`/v1/admin/users/${resetTarget.id}/password`, {
         method: 'PUT',
         body: JSON.stringify(body),
       })

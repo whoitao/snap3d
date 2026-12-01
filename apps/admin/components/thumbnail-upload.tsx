@@ -41,7 +41,7 @@ export function ThumbnailUpload({ value, onChange, disabled }: ThumbnailUploadPr
 
     setUploading(true)
     try {
-      const result = await apiFetch<UploadResult>('/api/v1/admin/uploads/thumbnail', {
+      const result = await apiFetch<UploadResult>('/v1/admin/uploads/thumbnail', {
         method: 'POST',
         body: form,
       })

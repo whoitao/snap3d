@@ -166,7 +166,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
   })
 
   app.use(
-    '/api/v1/*',
+    '/v1/*',
     cors({
       origin: (origin) => (allowedOrigins.has(origin) ? origin : null),
       credentials: true,
@@ -184,7 +184,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
     c.header('X-Frame-Options', 'DENY')
     c.header('Referrer-Policy', 'strict-origin-when-cross-origin')
     c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
-    if (c.req.path.startsWith('/api/')) {
+    if (c.req.path.startsWith('/v1/')) {
       c.header(
         'Content-Security-Policy',
         "default-src 'self'; img-src 'self' data: https:; connect-src 'self' https:; style-src 'self' 'unsafe-inline'",
@@ -192,7 +192,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
     }
   })
 
-  app.get('/api/v1/meta', (c) =>
+  app.get('/v1/meta', (c) =>
     c.json(
       successResponse({
         service: SERVICE_NAME,
@@ -209,7 +209,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
 
   // PRD 5.2：认证（登录 / 登出 / 会话）与后台管理接口。
   app.route(
-    '/api/v1/auth',
+    '/v1/auth',
     createAuthRouter({
       store,
       sessionSecret,
@@ -228,10 +228,10 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
     }),
   )
 
-  app.route('/api/v1/admin', createAdminRouter({ store, contentStore, requireSession }))
-  app.route('/api/v1/admin', createContentRouter({ store: contentStore, requireSession }))
+  app.route('/v1/admin', createAdminRouter({ store, contentStore, requireSession }))
+  app.route('/v1/admin', createContentRouter({ store: contentStore, requireSession }))
   app.route(
-    '/api/v1',
+    '/v1',
     createProjectRouter({
       store: projectStore,
       contentStore,
@@ -240,8 +240,8 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
       maxProjects,
     }),
   )
-  app.route('/api/v1', createPublicRouter({ store: contentStore, authStore: store }))
-  app.route('/api/v1/api-keys', createApiKeyRouter({ store, requireSession: requireUserSession }))
+  app.route('/v1', createPublicRouter({ store: contentStore, authStore: store }))
+  app.route('/v1/api-keys', createApiKeyRouter({ store, requireSession: requireUserSession }))
 
   app.notFound((c) => {
     const locale = resolveLocale(c.req.header('accept-language'))

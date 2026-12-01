@@ -65,7 +65,7 @@ export function AuditPanel() {
       })
       if (action) params.set('action', action)
 
-      setResult(await apiFetch<PaginatedData<AuditLogView>>(`/api/v1/admin/audit-logs?${params}`))
+      setResult(await apiFetch<PaginatedData<AuditLogView>>(`/v1/admin/audit-logs?${params}`))
     } catch (caught) {
       message.error(caught instanceof ApiError ? caught.message : t.loadAuditFailed)
     } finally {

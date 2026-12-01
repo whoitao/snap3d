@@ -49,7 +49,7 @@ export function SiteHeader({ user }: SiteHeaderProps) {
     setSigningOut(true)
     setMenuOpen(false)
     try {
-      await apiFetch('/api/v1/auth/logout', { method: 'POST' })
+      await apiFetch('/v1/auth/logout', { method: 'POST' })
     } catch {
       // 会话可能已过期；仍然回到首页。
     } finally {
@@ -194,9 +194,6 @@ export function SiteHeader({ user }: SiteHeaderProps) {
             <div className="account-actions">
               <Link className="button button-ghost button-sm" href="/login">
                 {messages.signIn}
-              </Link>
-              <Link className="button button-primary button-sm" href="/register">
-                {messages.signUp}
               </Link>
             </div>
           )}

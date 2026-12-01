@@ -75,7 +75,7 @@ export function AccountMenu({ admin, collapsed }: { admin: SessionUser; collapse
 
   const handleLogout = useCallback(async () => {
     try {
-      await apiFetch<null>('/api/v1/auth/logout', { method: 'POST' })
+      await apiFetch<null>('/v1/auth/logout', { method: 'POST' })
     } catch {
       // 会话可能已过期，忽略错误并直接回登录页。
     }

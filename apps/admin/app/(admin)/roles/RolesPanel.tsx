@@ -56,7 +56,7 @@ export function RolesPanel() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const data = await apiFetch<{ items: RoleView[] }>('/api/v1/admin/roles')
+      const data = await apiFetch<{ items: RoleView[] }>('/v1/admin/roles')
       setItems(data.items)
     } catch (caught) {
       message.error(caught instanceof ApiError ? caught.message : t.loadRolesFailed)
@@ -96,7 +96,7 @@ export function RolesPanel() {
 
     setSaving(true)
     try {
-      await apiFetch(`/api/v1/admin/roles/${editing.code}`, {
+      await apiFetch(`/v1/admin/roles/${editing.code}`, {
         method: 'PATCH',
         body: JSON.stringify({
           name: values.name.trim(),

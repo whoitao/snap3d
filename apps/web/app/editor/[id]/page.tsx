@@ -16,7 +16,7 @@ export default async function EditorPage({ params }: EditorPageProps) {
     redirect(`/login?next=${encodeURIComponent(`/editor/${id}`)}`)
   }
 
-  const result = await serverApiFetch<ProjectDetail>(`/api/v1/projects/${id}`)
+  const result = await serverApiFetch<ProjectDetail>(`/v1/projects/${id}`)
 
   if (result.status === 401) {
     redirect(`/login?next=${encodeURIComponent(`/editor/${id}`)}`)

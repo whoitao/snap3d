@@ -39,7 +39,7 @@ export function PublishDialog({ project, onClose, onPublished }: PublishDialogPr
   const loadShares = useCallback(async () => {
     setLoading(true)
     try {
-      const data = await apiFetch<ProjectShareListData>(`/api/v1/projects/${project.id}/shares`)
+      const data = await apiFetch<ProjectShareListData>(`/v1/projects/${project.id}/shares`)
       setShares(data.items)
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : messages.editorShareFailed)
@@ -73,13 +73,10 @@ export function PublishDialog({ project, onClose, onPublished }: PublishDialogPr
     setNotice('')
 
     try {
-      const published = await apiFetch<PublishProjectResult>(
-        `/api/v1/projects/${project.id}/publish`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ visibility }),
-        },
-      )
+      const published = await apiFetch<PublishProjectResult>(`/v1/projects/${project.id}/publish`, {
+        method: 'POST',
+        body: JSON.stringify({ visibility }),
+      })
       setResult(published)
       setIsPublished(true)
       setShares((current) =>
@@ -103,7 +100,7 @@ export function PublishDialog({ project, onClose, onPublished }: PublishDialogPr
     setNotice('')
 
     try {
-      await apiFetch<ProjectDetail>(`/api/v1/projects/${project.id}/unpublish`, {
+      await apiFetch<ProjectDetail>(`/v1/projects/${project.id}/unpublish`, {
         method: 'POST',
       })
       setIsPublished(false)
@@ -123,7 +120,7 @@ export function PublishDialog({ project, onClose, onPublished }: PublishDialogPr
     setNotice('')
 
     try {
-      const share = await apiFetch<ProjectShareView>(`/api/v1/projects/${project.id}/shares`, {
+      const share = await apiFetch<ProjectShareView>(`/v1/projects/${project.id}/shares`, {
         method: 'POST',
         body: JSON.stringify({ expiresAt: null }),
       })
@@ -149,7 +146,7 @@ export function PublishDialog({ project, onClose, onPublished }: PublishDialogPr
     setNotice('')
 
     try {
-      await apiFetch<null>(`/api/v1/projects/${project.id}/shares/${share.id}`, {
+      await apiFetch<null>(`/v1/projects/${project.id}/shares/${share.id}`, {
         method: 'DELETE',
       })
       setShares((current) => current.filter((item) => item.id !== share.id))

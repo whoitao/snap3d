@@ -23,7 +23,7 @@ export default async function NewEditorPage({ searchParams }: NewEditorPageProps
     searchParams,
     getWebSession(),
     getWebPreferences(),
-    serverApiFetch<{ items: PublicProjectType[] }>('/api/v1/project-types'),
+    serverApiFetch<{ items: PublicProjectType[] }>('/v1/project-types'),
   ])
   const messages = getWebMessages(preferences.locale)
 

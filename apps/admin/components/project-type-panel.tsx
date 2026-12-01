@@ -85,9 +85,7 @@ export function ProjectTypePanel() {
       })
       if (query.trim()) params.set('q', query.trim())
 
-      setResult(
-        await apiFetch<PaginatedData<ProjectTypeView>>(`/api/v1/admin/project-types?${params}`),
-      )
+      setResult(await apiFetch<PaginatedData<ProjectTypeView>>(`/v1/admin/project-types?${params}`))
     } catch (caught) {
       message.error(caught instanceof ApiError ? caught.message : t.loadProjectTypesFailed)
     } finally {
@@ -103,10 +101,8 @@ export function ProjectTypePanel() {
     let active = true
 
     Promise.allSettled([
-      apiFetch<PaginatedData<MaterialView>>('/api/v1/admin/library/materials?page=1&limit=100'),
-      apiFetch<PaginatedData<EnvironmentView>>(
-        '/api/v1/admin/library/environments?page=1&limit=100',
-      ),
+      apiFetch<PaginatedData<MaterialView>>('/v1/admin/library/materials?page=1&limit=100'),
+      apiFetch<PaginatedData<EnvironmentView>>('/v1/admin/library/environments?page=1&limit=100'),
     ]).then(([materialResult, environmentResult]) => {
       if (!active) return
       if (materialResult.status === 'fulfilled') setMaterials(materialResult.value.items)
@@ -230,14 +226,14 @@ export function ProjectTypePanel() {
     try {
       if (editor?.mode === 'edit') {
         const body: UpdateProjectTypeBody = base
-        await apiFetch(`/api/v1/admin/project-types/${editor.record.id}`, {
+        await apiFetch(`/v1/admin/project-types/${editor.record.id}`, {
           method: 'PATCH',
           body: JSON.stringify(body),
         })
         message.success(t.projectTypeUpdated)
       } else {
         const body: CreateProjectTypeBody = { ...base, code: values.code.trim() }
-        await apiFetch('/api/v1/admin/project-types', {
+        await apiFetch('/v1/admin/project-types', {
           method: 'POST',
           body: JSON.stringify(body),
         })

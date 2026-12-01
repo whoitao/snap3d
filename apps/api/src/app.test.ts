@@ -25,7 +25,7 @@ describe('api foundation', () => {
   })
 
   it('提供元信息', async () => {
-    const response = await app.request('/api/v1/meta')
+    const response = await app.request('/v1/meta')
     const body = await readBody(response)
 
     expect(response.status).toBe(200)
@@ -33,7 +33,7 @@ describe('api foundation', () => {
   })
 
   it('未知路由返回统一错误结构', async () => {
-    const response = await app.request('/api/v1/unknown', {
+    const response = await app.request('/v1/unknown', {
       headers: { 'accept-language': 'en-US' },
     })
     const body = await readBody(response)

@@ -15,7 +15,7 @@ export default async function SharePage({ params }: SharePageProps) {
   const messages = getWebMessages(locale)
 
   const result = await serverApiFetch<PublicSharedShowcase>(
-    `/api/v1/showcase/share/${encodeURIComponent(token)}`,
+    `/v1/showcase/share/${encodeURIComponent(token)}`,
   )
 
   if (result.status === 410) {

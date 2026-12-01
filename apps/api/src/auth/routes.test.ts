@@ -320,7 +320,7 @@ async function login(
   password: string,
   origin?: string,
 ): Promise<{ response: Response; body: JsonBody; cookie: string; csrf: string }> {
-  const response = await app.request('/api/v1/auth/login', {
+  const response = await app.request('/v1/auth/login', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -399,23 +399,23 @@ describe('认证与管理接口', () => {
 
     const cookie = `s3d_admin_session=${adminToken}; s3d_user_session=${webToken}`
 
-    const webSession = await app.request('/api/v1/auth/session?audience=web', {
+    const webSession = await app.request('/v1/auth/session?audience=web', {
       headers: { cookie },
     })
     expect((await readBody(webSession)).data?.audience).toBe('web')
 
-    const adminSession = await app.request('/api/v1/auth/session?audience=admin', {
+    const adminSession = await app.request('/v1/auth/session?audience=admin', {
       headers: { cookie },
     })
     expect((await readBody(adminSession)).data?.audience).toBe('admin')
   })
 
   it('缺少会话时返回 401，带会话时可读取资料', async () => {
-    const anonymous = await app.request('/api/v1/auth/session')
+    const anonymous = await app.request('/v1/auth/session')
     expect(anonymous.status).toBe(401)
 
     const { cookie } = await login(app, 'admin@snap3d.local', 'Passw0rd!')
-    const response = await app.request('/api/v1/auth/session', { headers: { cookie } })
+    const response = await app.request('/v1/auth/session', { headers: { cookie } })
     const body = await readBody(response)
 
     expect(response.status).toBe(200)
@@ -432,14 +432,14 @@ describe('认证与管理接口', () => {
       },
       SECRET,
     )
-    const expiredResponse = await app.request('/api/v1/auth/session', {
+    const expiredResponse = await app.request('/v1/auth/session', {
       headers: { cookie: `s3d_admin_session=${expired}` },
     })
     expect(expiredResponse.status).toBe(401)
 
     const { response: loginResponse } = await login(app, 'admin@snap3d.local', 'Passw0rd!')
     const sessionToken = readCookie(loginResponse, 's3d_admin_session')
-    const tampered = await app.request('/api/v1/auth/session', {
+    const tampered = await app.request('/v1/auth/session', {
       headers: { cookie: `s3d_admin_session=${sessionToken}tampered` },
     })
     expect(tampered.status).toBe(401)
@@ -448,13 +448,13 @@ describe('认证与管理接口', () => {
   it('登出必须携带 CSRF 头，成功后清除会话 Cookie', async () => {
     const { cookie, csrf } = await login(app, 'admin@snap3d.local', 'Passw0rd!')
 
-    const missingCsrf = await app.request('/api/v1/auth/logout', {
+    const missingCsrf = await app.request('/v1/auth/logout', {
       method: 'POST',
       headers: { cookie },
     })
     expect(missingCsrf.status).toBe(403)
 
-    const response = await app.request('/api/v1/auth/logout', {
+    const response = await app.request('/v1/auth/logout', {
       method: 'POST',
       headers: { cookie, 'x-csrf-token': csrf },
     })
@@ -470,10 +470,10 @@ describe('认证与管理接口', () => {
   it('内容管理员可读用户但不可写用户或读取审计', async () => {
     const { cookie, csrf } = await login(app, 'editor@snap3d.local', 'Passw0rd!')
 
-    const list = await app.request('/api/v1/admin/users', { headers: { cookie } })
+    const list = await app.request('/v1/admin/users', { headers: { cookie } })
     expect(list.status).toBe(200)
 
-    const create = await app.request('/api/v1/admin/users', {
+    const create = await app.request('/v1/admin/users', {
       method: 'POST',
       headers: { cookie, 'x-csrf-token': csrf, 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -486,14 +486,14 @@ describe('认证与管理接口', () => {
     })
     expect(create.status).toBe(403)
 
-    const audit = await app.request('/api/v1/admin/audit-logs', { headers: { cookie } })
+    const audit = await app.request('/v1/admin/audit-logs', { headers: { cookie } })
     expect(audit.status).toBe(403)
   })
 
   it('超级管理员可创建用户并写入审计日志', async () => {
     const { cookie, csrf } = await login(app, 'admin@snap3d.local', 'Passw0rd!')
 
-    const response = await app.request('/api/v1/admin/users', {
+    const response = await app.request('/v1/admin/users', {
       method: 'POST',
       headers: { cookie, 'x-csrf-token': csrf, 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -510,7 +510,7 @@ describe('认证与管理接口', () => {
     expect((body.data as { email: string }).email).toBe('designer@snap3d.local')
     expect(store.auditLogs.some((log) => log.action === 'user.create')).toBe(true)
 
-    const audit = await app.request('/api/v1/admin/audit-logs', { headers: { cookie } })
+    const audit = await app.request('/v1/admin/audit-logs', { headers: { cookie } })
     const auditBody = await readBody(audit)
     expect(audit.status).toBe(200)
     expect((auditBody.data?.items as unknown[]).length).toBeGreaterThan(0)
@@ -527,7 +527,7 @@ describe('认证与管理接口', () => {
 
     expect(webToken).toBeDefined()
 
-    const admin = await app.request('/api/v1/auth/session', {
+    const admin = await app.request('/v1/auth/session', {
       headers: { cookie: `s3d_admin_session=${webToken}` },
     })
     expect(admin.status).toBe(401)
@@ -732,7 +732,7 @@ describe('M5 注册与项目接口', () => {
   it('注册后写入 Web 会话并可创建、列表、修改与删除项目', async () => {
     const app = buildWebApp()
 
-    const registered = await app.request('/api/v1/auth/register', {
+    const registered = await app.request('/v1/auth/register', {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: 'http://localhost:3002' },
       body: JSON.stringify({ email: 'maker@snap3d.local', password: 'Passw0rd!' }),
@@ -745,14 +745,14 @@ describe('M5 注册与项目接口', () => {
     const sessionCookie = cookieHeader(registered, ['s3d_user_session', 's3d_user_csrf'])
     const csrf = readCookie(registered, 's3d_user_csrf') ?? ''
 
-    const session = await app.request('/api/v1/auth/session', {
+    const session = await app.request('/v1/auth/session', {
       headers: { cookie: sessionCookie },
     })
     const sessionBody = await readBody(session)
     expect(session.status).toBe(200)
     expect(sessionBody.data?.audience).toBe('web')
 
-    const created = await app.request('/api/v1/projects', {
+    const created = await app.request('/v1/projects', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -765,13 +765,13 @@ describe('M5 注册与项目接口', () => {
     expect(created.status).toBe(201)
 
     const projectId = (createdBody.data as { id: string }).id
-    const list = await app.request('/api/v1/projects', { headers: { cookie: sessionCookie } })
+    const list = await app.request('/v1/projects', { headers: { cookie: sessionCookie } })
     const listBody = await readBody(list)
     expect(list.status).toBe(200)
     expect((listBody.data?.items as unknown[]).length).toBe(1)
     expect((listBody.data?.quota as { maxProjects: number }).maxProjects).toBe(2)
 
-    const withoutIfMatch = await app.request(`/api/v1/projects/${projectId}`, {
+    const withoutIfMatch = await app.request(`/v1/projects/${projectId}`, {
       method: 'PATCH',
       headers: {
         'content-type': 'application/json',
@@ -782,7 +782,7 @@ describe('M5 注册与项目接口', () => {
     })
     expect(withoutIfMatch.status).toBe(409)
 
-    const renamed = await app.request(`/api/v1/projects/${projectId}`, {
+    const renamed = await app.request(`/v1/projects/${projectId}`, {
       method: 'PATCH',
       headers: {
         'content-type': 'application/json',
@@ -796,13 +796,13 @@ describe('M5 注册与项目接口', () => {
     expect(renamed.status).toBe(200)
     expect((renamedBody.data as { revision: number }).revision).toBe(2)
 
-    const deleted = await app.request(`/api/v1/projects/${projectId}`, {
+    const deleted = await app.request(`/v1/projects/${projectId}`, {
       method: 'DELETE',
       headers: { cookie: sessionCookie, 'x-csrf-token': csrf },
     })
     expect(deleted.status).toBe(200)
 
-    const emptyList = await app.request('/api/v1/projects', { headers: { cookie: sessionCookie } })
+    const emptyList = await app.request('/v1/projects', { headers: { cookie: sessionCookie } })
     const emptyBody = await readBody(emptyList)
     expect((emptyBody.data?.items as unknown[]).length).toBe(0)
   })
@@ -811,7 +811,7 @@ describe('M5 注册与项目接口', () => {
     const app = buildWebApp()
     const email = 'scene@snap3d.local'
 
-    const registered = await app.request('/api/v1/auth/register', {
+    const registered = await app.request('/v1/auth/register', {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: 'http://localhost:3002' },
       body: JSON.stringify({ email, password: 'Passw0rd!' }),
@@ -820,7 +820,7 @@ describe('M5 注册与项目接口', () => {
     const token = readCookie(registered, 's3d_user_csrf') ?? ''
 
     const scene = createDefaultScene({ projectType: PROJECT_TYPE.code })
-    const created = await app.request('/api/v1/projects', {
+    const created = await app.request('/v1/projects', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -862,7 +862,7 @@ describe('M5 注册与项目接口', () => {
       ],
     }
 
-    const saved = await app.request(`/api/v1/projects/${projectId}`, {
+    const saved = await app.request(`/v1/projects/${projectId}`, {
       method: 'PUT',
       headers: {
         'content-type': 'application/json',
@@ -877,7 +877,7 @@ describe('M5 注册与项目接口', () => {
     expect((savedBody.data as { revision: number }).revision).toBe(2)
     expect((savedBody.data as { scene: { nodes: unknown[] } }).scene.nodes.length).toBe(2)
 
-    const invalid = await app.request(`/api/v1/projects/${projectId}`, {
+    const invalid = await app.request(`/v1/projects/${projectId}`, {
       method: 'PUT',
       headers: {
         'content-type': 'application/json',
@@ -900,21 +900,21 @@ describe('M5 注册与项目接口', () => {
     const app = buildWebApp()
     const payload = JSON.stringify({ email: 'dup@snap3d.local', password: 'Passw0rd!' })
 
-    const first = await app.request('/api/v1/auth/register', {
+    const first = await app.request('/v1/auth/register', {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: 'http://localhost:3002' },
       body: payload,
     })
     expect(first.status).toBe(201)
 
-    const duplicate = await app.request('/api/v1/auth/register', {
+    const duplicate = await app.request('/v1/auth/register', {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: 'http://localhost:3002' },
       body: payload,
     })
     expect(duplicate.status).toBe(409)
 
-    const anonymous = await app.request('/api/v1/projects')
+    const anonymous = await app.request('/v1/projects')
     expect(anonymous.status).toBe(401)
   })
 })

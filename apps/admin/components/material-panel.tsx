@@ -82,7 +82,7 @@ export function MaterialPanel() {
       if (typeFilter) params.set('projectTypeId', typeFilter)
 
       setResult(
-        await apiFetch<PaginatedData<MaterialView>>(`/api/v1/admin/library/materials?${params}`),
+        await apiFetch<PaginatedData<MaterialView>>(`/v1/admin/library/materials?${params}`),
       )
     } catch (caught) {
       message.error(caught instanceof ApiError ? caught.message : t.loadMaterialsFailed)
@@ -98,7 +98,7 @@ export function MaterialPanel() {
   useEffect(() => {
     let active = true
     apiFetch<PaginatedData<ProjectTypeView>>(
-      '/api/v1/admin/project-types?page=1&limit=100&status=active',
+      '/v1/admin/project-types?page=1&limit=100&status=active',
     )
       .then((data) => {
         if (active) setProjectTypes(data.items)
@@ -169,14 +169,14 @@ export function MaterialPanel() {
     try {
       if (editor?.mode === 'edit') {
         const body: UpdateMaterialBody = { ...base, key: values.key.trim() }
-        await apiFetch(`/api/v1/admin/library/materials/${editor.record.id}`, {
+        await apiFetch(`/v1/admin/library/materials/${editor.record.id}`, {
           method: 'PATCH',
           body: JSON.stringify(body),
         })
         message.success(t.materialUpdated)
       } else {
         const body: CreateMaterialBody = { ...base, key: values.key.trim() }
-        await apiFetch('/api/v1/admin/library/materials', {
+        await apiFetch('/v1/admin/library/materials', {
           method: 'POST',
           body: JSON.stringify(body),
         })

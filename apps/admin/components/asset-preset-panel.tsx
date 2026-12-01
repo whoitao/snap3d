@@ -133,7 +133,7 @@ export function AssetPresetPanel() {
       if (typeFilter) params.set('projectTypeId', typeFilter)
 
       setResult(
-        await apiFetch<PaginatedData<AssetPresetView>>(`/api/v1/admin/library/assets?${params}`),
+        await apiFetch<PaginatedData<AssetPresetView>>(`/v1/admin/library/assets?${params}`),
       )
     } catch (caught) {
       message.error(caught instanceof ApiError ? caught.message : t.loadAssetsFailed)
@@ -151,9 +151,9 @@ export function AssetPresetPanel() {
 
     Promise.allSettled([
       apiFetch<PaginatedData<ProjectTypeView>>(
-        '/api/v1/admin/project-types?page=1&limit=100&status=active',
+        '/v1/admin/project-types?page=1&limit=100&status=active',
       ),
-      apiFetch<PaginatedData<MaterialView>>('/api/v1/admin/library/materials?page=1&limit=100'),
+      apiFetch<PaginatedData<MaterialView>>('/v1/admin/library/materials?page=1&limit=100'),
     ]).then(([typeResult, materialResult]) => {
       if (!active) return
       if (typeResult.status === 'fulfilled') setProjectTypes(typeResult.value.items)
@@ -278,14 +278,14 @@ export function AssetPresetPanel() {
     try {
       if (editor?.mode === 'edit') {
         const body: UpdateAssetPresetBody = { ...base, key: values.key.trim() }
-        await apiFetch(`/api/v1/admin/library/assets/${editor.record.id}`, {
+        await apiFetch(`/v1/admin/library/assets/${editor.record.id}`, {
           method: 'PATCH',
           body: JSON.stringify(body),
         })
         message.success(t.assetUpdated)
       } else {
         const body: CreateAssetPresetBody = { ...base, key: values.key.trim() }
-        await apiFetch('/api/v1/admin/library/assets', {
+        await apiFetch('/v1/admin/library/assets', {
           method: 'POST',
           body: JSON.stringify(body),
         })

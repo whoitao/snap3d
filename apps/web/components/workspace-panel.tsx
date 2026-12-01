@@ -72,7 +72,7 @@ export function WorkspacePanel() {
     params.set('limit', '100')
 
     try {
-      const data = await apiFetch<ProjectListData>(`/api/v1/projects?${params.toString()}`)
+      const data = await apiFetch<ProjectListData>(`/v1/projects?${params.toString()}`)
       setProjects(data.items)
       setQuota(data.quota)
     } catch (caught) {
@@ -100,7 +100,7 @@ export function WorkspacePanel() {
 
     void (async () => {
       try {
-        const data = await apiFetch<{ items: PublicProjectType[] }>('/api/v1/project-types')
+        const data = await apiFetch<{ items: PublicProjectType[] }>('/v1/project-types')
         if (cancelled) return
 
         setTypes(data.items)
@@ -134,7 +134,7 @@ export function WorkspacePanel() {
 
     void (async () => {
       try {
-        const created = await apiFetch<ProjectSummary>('/api/v1/projects', {
+        const created = await apiFetch<ProjectSummary>('/v1/projects', {
           method: 'POST',
           body: JSON.stringify({
             name: pending.name,
@@ -177,7 +177,7 @@ export function WorkspacePanel() {
           })
         : undefined
 
-      await apiFetch<ProjectSummary>('/api/v1/projects', {
+      await apiFetch<ProjectSummary>('/v1/projects', {
         method: 'POST',
         body: JSON.stringify({
           name: name.trim(),
@@ -215,7 +215,7 @@ export function WorkspacePanel() {
     }
 
     try {
-      await apiFetch<ProjectSummary>(`/api/v1/projects/${project.id}`, {
+      await apiFetch<ProjectSummary>(`/v1/projects/${project.id}`, {
         method: 'PATCH',
         headers: { 'If-Match': String(project.revision) },
         body: JSON.stringify({ name: nextName }),
@@ -236,7 +236,7 @@ export function WorkspacePanel() {
     setNotice('')
 
     try {
-      await apiFetch<null>(`/api/v1/projects/${project.id}`, { method: 'DELETE' })
+      await apiFetch<null>(`/v1/projects/${project.id}`, { method: 'DELETE' })
       setNotice(messages.projectDeleted)
       await loadProjects()
     } catch (caught) {

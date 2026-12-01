@@ -66,7 +66,7 @@ export function ProjectPanel() {
       if (query.trim()) params.set('q', query.trim())
       if (typeFilter) params.set('projectTypeId', typeFilter)
 
-      setResult(await apiFetch<PaginatedData<AdminProjectView>>(`/api/v1/admin/projects?${params}`))
+      setResult(await apiFetch<PaginatedData<AdminProjectView>>(`/v1/admin/projects?${params}`))
     } catch (caught) {
       message.error(caught instanceof ApiError ? caught.message : t.loadProjectsFailed)
     } finally {
@@ -80,7 +80,7 @@ export function ProjectPanel() {
 
   useEffect(() => {
     let active = true
-    apiFetch<PaginatedData<ProjectTypeView>>('/api/v1/admin/project-types?page=1&limit=100')
+    apiFetch<PaginatedData<ProjectTypeView>>('/v1/admin/project-types?page=1&limit=100')
       .then((data) => {
         if (active) setProjectTypes(data.items)
       })
@@ -114,7 +114,7 @@ export function ProjectPanel() {
 
     setUnpublishing(true)
     try {
-      await apiFetch(`/api/v1/admin/projects/${target.id}/unpublish`, {
+      await apiFetch(`/v1/admin/projects/${target.id}/unpublish`, {
         method: 'POST',
         body: JSON.stringify({ reason: reason.trim() || undefined }),
       })
@@ -285,7 +285,7 @@ export function ProjectPanel() {
                         disabled={record.status !== 'published'}
                         onChange={async (checked) => {
                           try {
-                            await apiFetch(`/api/v1/admin/projects/${record.id}/featured`, {
+                            await apiFetch(`/v1/admin/projects/${record.id}/featured`, {
                               method: 'PATCH',
                               body: JSON.stringify({
                                 featured: checked,
@@ -313,7 +313,7 @@ export function ProjectPanel() {
                             ? Math.max(-9999, Math.min(9999, Number(value)))
                             : 0
                           try {
-                            await apiFetch(`/api/v1/admin/projects/${record.id}/featured`, {
+                            await apiFetch(`/v1/admin/projects/${record.id}/featured`, {
                               method: 'PATCH',
                               body: JSON.stringify({ featuredSort: sort }),
                             })

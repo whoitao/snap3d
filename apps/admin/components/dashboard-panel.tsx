@@ -38,28 +38,28 @@ export function DashboardPanel() {
     let active = true
 
     if (canReadUsers) {
-      apiFetch<PaginatedData<AdminUser>>('/api/v1/admin/users?page=1&limit=1')
+      apiFetch<PaginatedData<AdminUser>>('/v1/admin/users?page=1&limit=1')
         .then((data) => {
           if (active) setUsers(data.pagination.total)
         })
         .catch(() => {})
     }
     if (canReadRoles) {
-      apiFetch<{ items: RoleView[] }>('/api/v1/admin/roles')
+      apiFetch<{ items: RoleView[] }>('/v1/admin/roles')
         .then((data) => {
           if (active) setRoles(data.items.length)
         })
         .catch(() => {})
     }
     if (canReadAudit) {
-      apiFetch<PaginatedData<AuditLogView>>('/api/v1/admin/audit-logs?page=1&limit=1')
+      apiFetch<PaginatedData<AuditLogView>>('/v1/admin/audit-logs?page=1&limit=1')
         .then((data) => {
           if (active) setAudits(data.pagination.total)
         })
         .catch(() => {})
     }
     if (canReadProjects) {
-      apiFetch<ShowcaseVisitsStats>('/api/v1/admin/stats/showcase')
+      apiFetch<ShowcaseVisitsStats>('/v1/admin/stats/showcase')
         .then((data) => {
           if (active) setShowcase(data)
         })

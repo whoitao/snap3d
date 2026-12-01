@@ -91,9 +91,7 @@ export function EnvironmentPanel() {
       if (typeFilter) params.set('projectTypeId', typeFilter)
 
       setResult(
-        await apiFetch<PaginatedData<EnvironmentView>>(
-          `/api/v1/admin/library/environments?${params}`,
-        ),
+        await apiFetch<PaginatedData<EnvironmentView>>(`/v1/admin/library/environments?${params}`),
       )
     } catch (caught) {
       message.error(caught instanceof ApiError ? caught.message : t.loadEnvironmentsFailed)
@@ -109,7 +107,7 @@ export function EnvironmentPanel() {
   useEffect(() => {
     let active = true
     apiFetch<PaginatedData<ProjectTypeView>>(
-      '/api/v1/admin/project-types?page=1&limit=100&status=active',
+      '/v1/admin/project-types?page=1&limit=100&status=active',
     )
       .then((data) => {
         if (active) setProjectTypes(data.items)
@@ -223,14 +221,14 @@ export function EnvironmentPanel() {
     try {
       if (editor?.mode === 'edit') {
         const body: UpdateEnvironmentBody = { ...base, key: values.key.trim() }
-        await apiFetch(`/api/v1/admin/library/environments/${editor.record.id}`, {
+        await apiFetch(`/v1/admin/library/environments/${editor.record.id}`, {
           method: 'PATCH',
           body: JSON.stringify(body),
         })
         message.success(t.environmentUpdated)
       } else {
         const body: CreateEnvironmentBody = { ...base, key: values.key.trim() }
-        await apiFetch('/api/v1/admin/library/environments', {
+        await apiFetch('/v1/admin/library/environments', {
           method: 'POST',
           body: JSON.stringify(body),
         })

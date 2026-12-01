@@ -42,7 +42,7 @@ export default function LoginPage() {
     setLoading(true)
 
     try {
-      const session = await apiFetch<SessionView>('/api/v1/auth/login', {
+      const session = await apiFetch<SessionView>('/v1/auth/login', {
         method: 'POST',
         body: JSON.stringify(values),
       })

@@ -113,10 +113,10 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       try {
         const query = `projectTypeId=${encodeURIComponent(project.projectTypeId)}`
         const [typesResult, assetsResult, materialsResult, environmentsResult] = await Promise.all([
-          apiFetch<{ items: PublicProjectType[] }>('/api/v1/project-types'),
-          apiFetch<{ items: PublicAssetPreset[] }>(`/api/v1/library/assets?${query}&limit=200`),
-          apiFetch<{ items: PublicMaterial[] }>(`/api/v1/library/materials?${query}`),
-          apiFetch<{ items: PublicEnvironment[] }>(`/api/v1/library/environments?${query}`),
+          apiFetch<{ items: PublicProjectType[] }>('/v1/project-types'),
+          apiFetch<{ items: PublicAssetPreset[] }>(`/v1/library/assets?${query}&limit=200`),
+          apiFetch<{ items: PublicMaterial[] }>(`/v1/library/materials?${query}`),
+          apiFetch<{ items: PublicEnvironment[] }>(`/v1/library/environments?${query}`),
         ])
 
         if (cancelled) return
@@ -209,12 +209,12 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       try {
         let expected = revisionRef.current
         if (overwrite) {
-          const latest = await apiFetch<ProjectDetail>(`/api/v1/projects/${project.id}`)
+          const latest = await apiFetch<ProjectDetail>(`/v1/projects/${project.id}`)
           expected = latest.revision
           revisionRef.current = latest.revision
         }
 
-        const saved = await apiFetch<ProjectDetail>(`/api/v1/projects/${project.id}`, {
+        const saved = await apiFetch<ProjectDetail>(`/v1/projects/${project.id}`, {
           method: 'PUT',
           headers: { 'If-Match': String(expected) },
           body: JSON.stringify({
@@ -241,7 +241,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         if (caught instanceof ApiError && caught.status === 409) {
           let latestRev: number | null = null
           try {
-            const latest = await apiFetch<ProjectDetail>(`/api/v1/projects/${project.id}`)
+            const latest = await apiFetch<ProjectDetail>(`/v1/projects/${project.id}`)
             latestRev = latest.revision
           } catch {
             // GET 失败也没关系，banner 还是会弹，只是不显示 serverRevision。
@@ -299,7 +299,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         baseRevision: revisionRef.current,
       })
       if (!savingRef.current) {
-        const url = `${location.origin}/api/v1/projects/${project.id}`
+        const url = `${location.origin}/v1/projects/${project.id}`
         void fetch(url, {
           method: 'PUT',
           keepalive: true,
@@ -321,7 +321,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
   const discardLocal = useCallback(async () => {
     try {
-      const latest = await apiFetch<ProjectDetail>(`/api/v1/projects/${project.id}`)
+      const latest = await apiFetch<ProjectDetail>(`/v1/projects/${project.id}`)
       const restored = normalizeScene(latest.scene, fallbackRef.current)
       revisionRef.current = latest.revision
       setRevision(latest.revision)
@@ -340,7 +340,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     if (!scene) return
 
     try {
-      const copy = await apiFetch<ProjectDetail>('/api/v1/projects', {
+      const copy = await apiFetch<ProjectDetail>('/v1/projects', {
         method: 'POST',
         body: JSON.stringify({
           name: `${projectName.trim() || project.name} 副本`.slice(0, 120),
@@ -483,7 +483,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
     try {
       if (user) {
-        const created = await apiFetch<ProjectDetail>('/api/v1/projects', {
+        const created = await apiFetch<ProjectDetail>('/v1/projects', {
           method: 'POST',
           body: JSON.stringify({
             name: projectName.trim() || project.name,

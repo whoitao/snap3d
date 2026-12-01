@@ -17,7 +17,7 @@ export async function getAdminSession(): Promise<SessionUser | null> {
   if (!cookieHeader) return null
 
   try {
-    const response = await fetch(`${SERVER_API_BASE}/api/v1/auth/session?audience=admin`, {
+    const response = await fetch(`${SERVER_API_BASE}/v1/auth/session?audience=admin`, {
       headers: { cookie: cookieHeader },
       cache: 'no-store',
       signal: AbortSignal.timeout(5000),

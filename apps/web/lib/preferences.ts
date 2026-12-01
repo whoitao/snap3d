@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, resolveLocale } from '@snap3d/shared'
+import type { Locale } from '@snap3d/shared'
 
 /** Web 外观偏好 Cookie；与服务端首帧和客户端切换共用。 */
 export const LOCALE_COOKIE = 's3d_web_locale'
@@ -12,8 +12,14 @@ export type ResolvedTheme = 'light' | 'dark'
 
 export const THEME_MODES: ThemeMode[] = ['light', 'dark', 'system']
 
-export function parseLocale(value: string | null | undefined): string {
-  return resolveLocale(value) ?? DEFAULT_LOCALE
+/** Web 默认英文；仅当用户显式选择中文时展示中文。 */
+export const DEFAULT_WEB_LOCALE: Locale = 'en-US'
+
+export function parseLocale(value: string | null | undefined): Locale {
+  const tag = value?.split(',')[0]?.split(';')[0]?.trim().toLowerCase()
+  if (!tag) return DEFAULT_WEB_LOCALE
+
+  return tag.startsWith('zh') ? 'zh-CN' : 'en-US'
 }
 
 export function parseThemeMode(value: string | null | undefined): ThemeMode {
