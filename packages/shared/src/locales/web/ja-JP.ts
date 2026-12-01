@@ -171,6 +171,7 @@ const jaJP: WebMessages = {
   editorNoMaterials: '利用できるマテリアルがありません',
   editorNoEnvironments: '利用できる環境がありません',
   editorHierarchy: '階層',
+  editorNewGroup: '新しいグループ',
   editorNoNodes: 'シーンは空です',
   editorInspector: 'インスペクター',
   editorNoSelection: 'キャンバスまたは階層でオブジェクトを選択してください',

@@ -173,6 +173,7 @@ const esES: WebMessages = {
   editorNoMaterials: 'No hay materiales disponibles',
   editorNoEnvironments: 'No hay entornos disponibles',
   editorHierarchy: 'Jerarquía',
+  editorNewGroup: 'Nuevo grupo',
   editorNoNodes: 'La escena está vacía',
   editorInspector: 'Inspector',
   editorNoSelection: 'Selecciona un objeto en el lienzo o en la jerarquía',

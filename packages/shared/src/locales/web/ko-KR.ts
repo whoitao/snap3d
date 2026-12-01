@@ -168,6 +168,7 @@ const koKR: WebMessages = {
   editorNoMaterials: '사용 가능한 머티리얼이 없습니다',
   editorNoEnvironments: '사용 가능한 환경이 없습니다',
   editorHierarchy: '계층',
+  editorNewGroup: '새 그룹',
   editorNoNodes: '장면이 비어 있습니다',
   editorInspector: '속성',
   editorNoSelection: '캔버스 또는 계층에서 객체를 선택하세요',

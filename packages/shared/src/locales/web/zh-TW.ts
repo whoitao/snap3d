@@ -164,6 +164,7 @@ const zhTW: WebMessages = {
   editorNoMaterials: '沒有可用的材質',
   editorNoEnvironments: '沒有可用的環境',
   editorHierarchy: '階層',
+  editorNewGroup: '新增群組',
   editorNoNodes: '場景是空的',
   editorInspector: '屬性面板',
   editorNoSelection: '在畫布或階層中選取物件',

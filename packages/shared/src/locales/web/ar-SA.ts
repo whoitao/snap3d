@@ -173,6 +173,7 @@ const arSA: WebMessages = {
   editorNoMaterials: 'لا توجد مواد متاحة',
   editorNoEnvironments: 'لا توجد بيئات متاحة',
   editorHierarchy: 'التسلسل الهرمي',
+  editorNewGroup: 'مجموعة جديدة',
   editorNoNodes: 'المشهد فارغ',
   editorInspector: 'المُفتّش',
   editorNoSelection: 'حدّد كائنًا على اللوحة أو في التسلسل الهرمي',

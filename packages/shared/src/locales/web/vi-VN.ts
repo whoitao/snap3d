@@ -169,6 +169,7 @@ const viVN: WebMessages = {
   editorNoMaterials: 'Không có vật liệu nào khả dụng',
   editorNoEnvironments: 'Không có môi trường nào khả dụng',
   editorHierarchy: 'Phân cấp',
+  editorNewGroup: 'Nhóm mới',
   editorNoNodes: 'Cảnh trống',
   editorInspector: 'Bảng thuộc tính',
   editorNoSelection: 'Chọn một đối tượng trên khung vẽ hoặc trong phân cấp',

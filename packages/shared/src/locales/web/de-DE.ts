@@ -170,6 +170,7 @@ const deDE: WebMessages = {
   editorNoMaterials: 'Keine Materialien verfügbar',
   editorNoEnvironments: 'Keine Umgebungen verfügbar',
   editorHierarchy: 'Hierarchie',
+  editorNewGroup: 'Neue Gruppe',
   editorNoNodes: 'Die Szene ist leer',
   editorInspector: 'Inspektor',
   editorNoSelection: 'Wählen Sie ein Objekt auf der Leinwand oder in der Hierarchie',

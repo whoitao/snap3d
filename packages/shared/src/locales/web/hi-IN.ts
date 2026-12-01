@@ -172,6 +172,7 @@ const hiIN: WebMessages = {
   editorNoMaterials: 'कोई मटेरियल उपलब्ध नहीं',
   editorNoEnvironments: 'कोई वातावरण उपलब्ध नहीं',
   editorHierarchy: 'पदानुक्रम',
+  editorNewGroup: 'नया समूह',
   editorNoNodes: 'दृश्य खाली है',
   editorInspector: 'इंस्पेक्टर',
   editorNoSelection: 'कैनवास या पदानुक्रम में कोई ऑब्जेक्ट चुनें',

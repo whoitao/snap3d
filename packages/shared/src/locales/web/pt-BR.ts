@@ -171,6 +171,7 @@ const ptBR: WebMessages = {
   editorNoMaterials: 'Nenhum material disponível',
   editorNoEnvironments: 'Nenhum ambiente disponível',
   editorHierarchy: 'Hierarquia',
+  editorNewGroup: 'Novo grupo',
   editorNoNodes: 'A cena está vazia',
   editorInspector: 'Inspetor',
   editorNoSelection: 'Selecione um objeto na tela ou na hierarquia',

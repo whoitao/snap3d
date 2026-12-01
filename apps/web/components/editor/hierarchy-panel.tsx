@@ -1,7 +1,13 @@
 'use client'
 
-import { canReparent, type Scene, type SceneNode } from '@snap3d/scene'
-import { Box, Boxes, Copy, Sun, Video, X } from 'lucide-react'
+import {
+  canReparent,
+  createIdentityTransform,
+  createSceneId,
+  type Scene,
+  type SceneNode,
+} from '@snap3d/scene'
+import { Box, Boxes, Copy, FolderPlus, Sun, Video, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
@@ -40,6 +46,7 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
   const removeNode = useEditorStore((state) => state.removeNode)
   const duplicateNode = useEditorStore((state) => state.duplicateNode)
   const setParent = useEditorStore((state) => state.setParent)
+  const addNodes = useEditorStore((state) => state.addNodes)
 
   const [renamingId, setRenamingId] = useState('')
   const [renameValue, setRenameValue] = useState('')
@@ -51,10 +58,39 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
     setRenamingId('')
   }
 
+  /** 新建空组：选中组时作为子组，选中其他节点时与其同级，否则落在根层级。 */
+  const addGroup = () => {
+    const selected = selectedId
+      ? (scene.nodes.find((node) => node.id === selectedId) ?? null)
+      : null
+    const parentId = selected?.type === 'group' ? selected.id : (selected?.parentId ?? null)
+
+    const group: SceneNode = {
+      id: createSceneId('n'),
+      type: 'group',
+      name: messages.editorNewGroup,
+      parentId,
+      transform: createIdentityTransform(),
+      visible: true,
+      locked: false,
+    }
+
+    addNodes([group], { select: group.id })
+  }
+
   return (
     <section className="editor-hierarchy">
       <header className="editor-panel-head">
         <h2>{messages.editorHierarchy}</h2>
+        <button
+          type="button"
+          className="icon-button tiny"
+          title={messages.editorNewGroup}
+          aria-label={messages.editorNewGroup}
+          onClick={addGroup}
+        >
+          <FolderPlus size={14} aria-hidden="true" />
+        </button>
       </header>
 
       {rows.length === 0 ? (

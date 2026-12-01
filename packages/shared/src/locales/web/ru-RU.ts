@@ -170,6 +170,7 @@ const ruRU: WebMessages = {
   editorNoMaterials: 'Нет доступных материалов',
   editorNoEnvironments: 'Нет доступных окружений',
   editorHierarchy: 'Иерархия',
+  editorNewGroup: 'Новая группа',
   editorNoNodes: 'Сцена пуста',
   editorInspector: 'Инспектор',
   editorNoSelection: 'Выберите объект на холсте или в иерархии',

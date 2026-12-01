@@ -173,6 +173,7 @@ const frFR: WebMessages = {
   editorNoMaterials: 'Aucun matériau disponible',
   editorNoEnvironments: 'Aucun environnement disponible',
   editorHierarchy: 'Hiérarchie',
+  editorNewGroup: 'Nouveau groupe',
   editorNoNodes: 'La scène est vide',
   editorInspector: 'Inspecteur',
   editorNoSelection: 'Sélectionnez un objet sur le canevas ou dans la hiérarchie',

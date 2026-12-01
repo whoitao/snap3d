@@ -21,9 +21,9 @@
   --s3d-radius-control: 6px;
   --s3d-radius-card: 10px;
   --s3d-radius-overlay: 12px;
-  --s3d-control-sm: 28px;
-  --s3d-control-md: 34px;
-  --s3d-control-lg: 40px;
+  --s3d-control-sm: 26px;
+  --s3d-control-md: 28px;
+  --s3d-control-lg: 34px;
   --s3d-font-xs: 11px;
   --s3d-font-sm: 12px;
   --s3d-font-md: 13px;
@@ -532,7 +532,7 @@ select,
 textarea,
 input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']) {
   min-height: var(--s3d-control-md);
-  padding: 6px 10px;
+  padding: 1px 6px;
   border: 1px solid var(--s3d-border);
   border-radius: var(--s3d-radius-control);
   background: var(--s3d-elevated);
@@ -787,13 +787,13 @@ html[data-theme='dark'] .button-primary {
 .form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   font-size: var(--s3d-font-sm);
   font-weight: 600;
 }
@@ -828,7 +828,7 @@ html[data-theme='dark'] .button-primary {
   gap: 8px;
   width: 100%;
   min-height: var(--s3d-control-md);
-  padding: 6px 10px;
+  padding: 1px 6px;
   border: 1px solid var(--s3d-border);
   border-radius: var(--s3d-radius-control);
   background: var(--s3d-elevated);
@@ -1386,7 +1386,7 @@ html[data-theme='dark'] .button-primary {
 }
 
 .editor-project-name {
-  width: min(220px, 20vw);
+  width: min(120px, 12vw);
   min-height: var(--s3d-control-sm);
   padding: 4px 8px;
   border-color: transparent;

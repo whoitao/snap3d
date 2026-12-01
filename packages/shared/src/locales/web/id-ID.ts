@@ -171,6 +171,7 @@ const idID: WebMessages = {
   editorNoMaterials: 'Tidak ada material yang tersedia',
   editorNoEnvironments: 'Tidak ada lingkungan yang tersedia',
   editorHierarchy: 'Hierarki',
+  editorNewGroup: 'Grup baru',
   editorNoNodes: 'Adegan kosong',
   editorInspector: 'Inspektur',
   editorNoSelection: 'Pilih objek di kanvas atau di hierarki',
