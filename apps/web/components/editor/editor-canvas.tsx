@@ -1,6 +1,6 @@
 'use client'
 
-import { OrbitControls, Outlines, TransformControls } from '@react-three/drei'
+import { Edges, OrbitControls, Outlines, TransformControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import {
   createThreeGeometry,
@@ -9,7 +9,7 @@ import {
   type SceneNode,
   type SceneTransform,
 } from '@snap3d/scene'
-import type { EnvironmentConfig } from '@snap3d/shared'
+import type { EnvironmentConfig, PrimitiveGeometry } from '@snap3d/shared'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 
@@ -264,6 +264,21 @@ function SceneNodeView({ node, scene }: { node: SceneNode; scene: Scene }) {
   )
 }
 
+/**
+ * 薄壁/平面几何（如墙板）用 Outlines 会因屏幕空间外扩退化成一整片色块，
+ * 改为绘制真实棱边。
+ */
+function isThinGeometry(geometry: PrimitiveGeometry): boolean {
+  if (geometry.shape === 'plane') return true
+  if (geometry.shape === 'box' || geometry.shape === 'roundedBox') {
+    const { width, height, depth } = geometry.params
+    const min = Math.min(width, height, depth)
+    const max = Math.max(width, height, depth)
+    return max > 0 && min / max < 0.08
+  }
+  return false
+}
+
 function MeshNode({
   node,
   scene,
@@ -277,6 +292,7 @@ function MeshNode({
   useEffect(() => () => geometry.dispose(), [geometry])
 
   const material = node.materialId ? scene.materials[node.materialId] : undefined
+  const thin = useMemo(() => isThinGeometry(node.geometry), [node.geometry])
 
   return (
     <mesh
@@ -300,7 +316,12 @@ function MeshNode({
         side={THREE.DoubleSide}
         depthWrite={(material?.opacity ?? 1) >= 1}
       />
-      {selected && <Outlines thickness={2.4} color="#38bdf8" screenspace />}
+      {selected &&
+        (thin ? (
+          <Edges color="#38bdf8" threshold={15} />
+        ) : (
+          <Outlines thickness={2.4} color="#38bdf8" screenspace />
+        ))}
     </mesh>
   )
 }

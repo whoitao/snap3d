@@ -9,18 +9,18 @@ import {
   Form,
   Input,
   InputNumber,
-  Popconfirm,
   Select,
   Space,
   Switch,
   Tag,
   Typography,
 } from 'antd'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useAdminProfile } from '@/components/admin-profile'
 import { AdminTable } from '@/components/admin-table'
 import { applyFieldErrors } from '@/components/content-form-utils'
+import { usePageActions } from '@/components/page-header'
 import { useAdminPreferences } from '@/components/preferences-provider'
 import { FIXED_ACTIONS_COLUMN } from '@/components/table-actions'
 import { ApiError, apiFetch } from '@/lib/api'
@@ -38,7 +38,7 @@ interface LanguageFormValues {
 type Editor = { mode: 'create' } | { mode: 'edit'; record: LanguageView } | null
 
 export function LanguagesPanel() {
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
   const { messages: t, locale } = useAdminPreferences()
   const admin = useAdminProfile()
   const canWrite = hasPermission(admin.permissions, ADMIN_PERMISSIONS.SETTINGS_WRITE)
@@ -48,6 +48,18 @@ export function LanguagesPanel() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [editor, setEditor] = useState<Editor>(null)
+
+  const headerActions = useMemo(
+    () =>
+      canWrite ? (
+        <Button type="primary" onClick={() => setEditor({ mode: 'create' })}>
+          {t.createLanguage}
+        </Button>
+      ) : null,
+    [canWrite, t.createLanguage],
+  )
+
+  usePageActions(headerActions)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -152,26 +164,19 @@ export function LanguagesPanel() {
     }
   }
 
+  const confirmRemove = (record: LanguageView) => {
+    modal.confirm({
+      title: t.delete,
+      content: formatAdminMessage(t.languageDeleteConfirm, { code: record.code }),
+      okText: t.delete,
+      okButtonProps: { danger: true },
+      cancelText: t.cancel,
+      onOk: () => remove(record),
+    })
+  }
+
   return (
     <div>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '12px 24px',
-          flexWrap: 'wrap',
-        }}
-      >
-        <Typography.Text type="secondary">{t.pageLanguagesDesc}</Typography.Text>
-        <span style={{ flex: 1 }} />
-        {canWrite && (
-          <Button type="primary" onClick={() => setEditor({ mode: 'create' })}>
-            {t.createLanguage}
-          </Button>
-        )}
-      </div>
-
       <AdminTable<LanguageView>
         rowKey="code"
         loading={loading}
@@ -243,14 +248,14 @@ export function LanguagesPanel() {
                         </Button>
                       )}
                       {!record.isDefault && (
-                        <Popconfirm
-                          title={formatAdminMessage(t.languageDeleteConfirm, { code: record.code })}
-                          onConfirm={() => void remove(record)}
+                        <Button
+                          type="link"
+                          size="small"
+                          danger
+                          onClick={() => confirmRemove(record)}
                         >
-                          <Button type="link" size="small" danger>
-                            {t.delete}
-                          </Button>
-                        </Popconfirm>
+                          {t.delete}
+                        </Button>
                       )}
                     </Space>
                   ),

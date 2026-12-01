@@ -1,22 +1,81 @@
 'use client'
 
 import { Tabs } from 'antd'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 
 import { AssetPresetPanel } from '@/components/asset-preset-panel'
 import { EnvironmentPanel } from '@/components/environment-panel'
 import { MaterialPanel } from '@/components/material-panel'
+import { useHeaderNav, usePageActions } from '@/components/page-header'
 import { useAdminPreferences } from '@/components/preferences-provider'
+
+type LibraryTabKey = 'assets' | 'materials' | 'environments'
 
 export function LibraryPanel() {
   const { messages: t } = useAdminPreferences()
+  const [activeKey, setActiveKey] = useState<LibraryTabKey>('assets')
+  const [tabActions, setTabActions] = useState<Partial<Record<LibraryTabKey, ReactNode>>>({})
+
+  const registerTabAction = useCallback((key: string, node: ReactNode) => {
+    setTabActions((current) =>
+      current[key as LibraryTabKey] === node ? current : { ...current, [key]: node },
+    )
+  }, [])
+
+  const tabs = useMemo(
+    () => [
+      { key: 'assets' as const, label: t.assetTab },
+      { key: 'materials' as const, label: t.materialTab },
+      { key: 'environments' as const, label: t.environmentTab },
+    ],
+    [t.assetTab, t.materialTab, t.environmentTab],
+  )
+
+  // 页签栏上提到顶部页头，列表上方不再占一行；「新增」按钮走页头右侧。
+  const nav = useMemo(
+    () => (
+      <div className="oc-header-tabs" role="tablist">
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={activeKey === tab.key}
+            className="oc-header-tabs__tab"
+            onClick={() => setActiveKey(tab.key)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+    ),
+    [activeKey, tabs],
+  )
+
+  useHeaderNav(nav)
+  usePageActions(tabActions[activeKey])
 
   return (
     <Tabs
-      tabBarStyle={{ padding: '0 24px', marginBottom: 0 }}
+      activeKey={activeKey}
+      onChange={(key) => setActiveKey(key as LibraryTabKey)}
+      renderTabBar={() => <div style={{ display: 'none' }} />}
       items={[
-        { key: 'assets', label: t.assetTab, children: <AssetPresetPanel /> },
-        { key: 'materials', label: t.materialTab, children: <MaterialPanel /> },
-        { key: 'environments', label: t.environmentTab, children: <EnvironmentPanel /> },
+        {
+          key: 'assets',
+          label: t.assetTab,
+          children: <AssetPresetPanel registerTabAction={registerTabAction} />,
+        },
+        {
+          key: 'materials',
+          label: t.materialTab,
+          children: <MaterialPanel registerTabAction={registerTabAction} />,
+        },
+        {
+          key: 'environments',
+          label: t.environmentTab,
+          children: <EnvironmentPanel registerTabAction={registerTabAction} />,
+        },
       ]}
     />
   )

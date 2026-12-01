@@ -41,6 +41,7 @@ import { applyFieldErrors, parseJsonText } from '@/components/content-form-utils
 import { TranslationMatrixEditor } from '@/components/content-translation-drawer'
 import { useAdminPreferences } from '@/components/preferences-provider'
 import { FIXED_ACTIONS_COLUMN } from '@/components/table-actions'
+import { useTabAction, type TabActionRegister } from '@/components/tab-action'
 import { ThumbnailUpload } from '@/components/thumbnail-upload'
 import { ApiError, apiFetch } from '@/lib/api'
 
@@ -91,6 +92,10 @@ interface AssetFormValues {
 
 type Editor = { mode: 'create' } | { mode: 'edit'; record: AssetPresetView } | null
 
+interface AssetPresetPanelProps {
+  registerTabAction?: TabActionRegister
+}
+
 const COMPOSITE_TEMPLATE = JSON.stringify(
   {
     kind: 'composite',
@@ -112,7 +117,7 @@ const COMPOSITE_TEMPLATE = JSON.stringify(
   2,
 )
 
-export function AssetPresetPanel() {
+export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
   const { message } = App.useApp()
   const { messages: t, locale } = useAdminPreferences()
   const admin = useAdminProfile()
@@ -134,6 +139,18 @@ export function AssetPresetPanel() {
   const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('all')
   const [typeFilter, setTypeFilter] = useState('')
   const [query, setQuery] = useState('')
+
+  const createAction = useMemo(
+    () =>
+      canWrite ? (
+        <Button type="primary" onClick={() => setEditor({ mode: 'create' })}>
+          {t.createAsset}
+        </Button>
+      ) : null,
+    [canWrite, t.createAsset],
+  )
+
+  useTabAction(registerTabAction, 'assets', createAction)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -324,19 +341,10 @@ export function AssetPresetPanel() {
 
   return (
     <div>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '12px 24px',
-          flexWrap: 'wrap',
-        }}
-      >
+      <div className="oc-list-toolbar">
         <Input.Search
           allowClear
           placeholder={t.searchAssetsPlaceholder}
-          style={{ width: 260 }}
           onSearch={(value) => {
             setQuery(value)
             setPage(1)
@@ -344,7 +352,6 @@ export function AssetPresetPanel() {
         />
         <Select
           value={typeFilter}
-          style={{ width: 180 }}
           onChange={(value) => {
             setTypeFilter(value)
             setPage(1)
@@ -356,7 +363,6 @@ export function AssetPresetPanel() {
         />
         <Select
           value={status}
-          style={{ width: 140 }}
           onChange={(value) => {
             setStatus(value)
             setPage(1)
@@ -367,11 +373,6 @@ export function AssetPresetPanel() {
             { value: 'inactive', label: t.disabled },
           ]}
         />
-        {canWrite && (
-          <Button type="primary" onClick={() => setEditor({ mode: 'create' })}>
-            {t.createAsset}
-          </Button>
-        )}
       </div>
 
       <AdminTable<AssetPresetView>

@@ -8,7 +8,7 @@ import {
   type PublicMaterial,
 } from '@snap3d/shared'
 import type { Scene, SceneNode } from '@snap3d/scene'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
 
@@ -27,7 +27,66 @@ export interface LibraryPanelProps {
   onAddAsset: (asset: PublicAssetPreset) => void
   onApplyMaterial: (material: PublicMaterial) => void
   onApplyEnvironment: (environment: PublicEnvironment) => void
+  onUpdateEnvironment: (patch: { background?: string; exposure?: number }) => void
   onAddLight: (kind: LightKind) => void
+}
+
+/** 环境是场景级设置，始终显示在当前页签，不依赖是否选中节点。 */
+function EnvironmentSettings({
+  scene,
+  onUpdate,
+}: {
+  scene: Scene
+  onUpdate: LibraryPanelProps['onUpdateEnvironment']
+}) {
+  const { messages } = useWebPreferences()
+  const exposure = scene.environment.exposure
+  const [text, setText] = useState(() => String(exposure))
+  const focused = useRef(false)
+
+  useEffect(() => {
+    if (!focused.current) setText(String(exposure))
+  }, [exposure])
+
+  return (
+    <div className="inspector-section">
+      <h3>{messages.editorEnvironment}</h3>
+      <div className="field-pair">
+        <label className="field">
+          <span>{messages.editorEnvironmentBackground}</span>
+          <input
+            type="color"
+            value={scene.environment.background}
+            onChange={(event) => onUpdate({ background: event.target.value })}
+          />
+        </label>
+        <label className="number-field">
+          <span>{messages.editorEnvironmentExposure}</span>
+          <input
+            type="number"
+            step={0.05}
+            min={0.1}
+            max={5}
+            value={text}
+            onFocus={() => {
+              focused.current = true
+            }}
+            onChange={(event) => {
+              setText(event.target.value)
+              const parsed = Number(event.target.value)
+              if (event.target.value !== '' && Number.isFinite(parsed)) {
+                onUpdate({ exposure: Math.min(5, Math.max(0.1, parsed)) })
+              }
+            }}
+            onBlur={() => {
+              focused.current = false
+              setText(String(exposure))
+            }}
+          />
+        </label>
+      </div>
+    </div>
+  )
 }
 
 export function LibraryPanel(props: LibraryPanelProps) {
@@ -219,36 +278,40 @@ export function LibraryPanel(props: LibraryPanelProps) {
             </div>
           ))}
 
-        {tab === 'environments' &&
-          (props.environments.length === 0 ? (
-            <p className="editor-empty">{messages.editorNoEnvironments}</p>
-          ) : (
-            <div className="asset-list">
-              {props.environments.map((environment) => (
-                <button
-                  type="button"
-                  key={environment.id}
-                  className={
-                    props.scene.environment.environmentId === environment.key
-                      ? 'asset-card material-row is-active'
-                      : 'asset-card material-row'
-                  }
-                  onClick={() => props.onApplyEnvironment(environment)}
-                >
-                  <span
-                    className="material-swatch"
-                    style={{ background: environment.config.background.color }}
-                  />
-                  <span className="asset-meta">
-                    <strong>{environment.name}</strong>
-                    <small>
-                      {environment.config.lights.length} lights · {environment.config.toneMapping}
-                    </small>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ))}
+        {tab === 'environments' && (
+          <>
+            <EnvironmentSettings scene={props.scene} onUpdate={props.onUpdateEnvironment} />
+            {props.environments.length === 0 ? (
+              <p className="editor-empty">{messages.editorNoEnvironments}</p>
+            ) : (
+              <div className="asset-list">
+                {props.environments.map((environment) => (
+                  <button
+                    type="button"
+                    key={environment.id}
+                    className={
+                      props.scene.environment.environmentId === environment.key
+                        ? 'asset-card material-row is-active'
+                        : 'asset-card material-row'
+                    }
+                    onClick={() => props.onApplyEnvironment(environment)}
+                  >
+                    <span
+                      className="material-swatch"
+                      style={{ background: environment.config.background.color }}
+                    />
+                    <span className="asset-meta">
+                      <strong>{environment.name}</strong>
+                      <small>
+                        {environment.config.lights.length} lights · {environment.config.toneMapping}
+                      </small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
 
         {tab === 'lights' && (
           <div className="asset-list">

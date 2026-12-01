@@ -7,8 +7,7 @@ import {
   visibleAdminPages,
   type SessionUser,
 } from '@snap3d/shared'
-import { Breadcrumb, Button, Layout, Menu, theme as antdTheme } from 'antd'
-import Link from 'next/link'
+import { Button, Layout, Menu, theme as antdTheme } from 'antd'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 
@@ -25,15 +24,17 @@ export function AdminShell({ admin, children }: { admin: SessionUser; children: 
   const { messages: t } = useAdminPreferences()
   const [collapsed, setCollapsed] = useState(false)
   const [headerActions, setHeaderActions] = useState<ReactNode>(null)
+  const [headerNav, setHeaderNav] = useState<ReactNode>(null)
   const {
     token: { colorBgContainer, colorBorderSecondary, colorTextSecondary },
   } = antdTheme.useToken()
 
-  const headerContext = useMemo(() => ({ setActions: setHeaderActions }), [])
+  const headerContext = useMemo(() => ({ setActions: setHeaderActions, setNav: setHeaderNav }), [])
 
-  // 路由切换先清空注入的操作按钮，避免上一页的按钮残留。
+  // 路由切换先清空注入的页签与操作按钮，避免上一页内容残留。
   useLayoutEffect(() => {
     setHeaderActions(null)
+    setHeaderNav(null)
   }, [pathname])
 
   // 导航按当前账号权限过滤：无权限的模块不出现在菜单里。
@@ -48,8 +49,6 @@ export function AdminShell({ admin, children }: { admin: SessionUser; children: 
     }
   }, [activePage, admin.permissions, router])
 
-  const title = activePage ? t[activePage.titleKey] : t.adminTitle
-
   const navItems = useMemo(
     () =>
       navPages.map((page) => ({
@@ -59,11 +58,6 @@ export function AdminShell({ admin, children }: { admin: SessionUser; children: 
       })),
     [navPages, t],
   )
-
-  const breadcrumbItems =
-    activePage && activePage.key !== 'dashboard'
-      ? [{ title: <Link href="/dashboard">{t.navDashboard}</Link> }, { title }]
-      : [{ title: t.navDashboard }]
 
   return (
     <Layout style={{ height: '100vh', overflow: 'hidden' }}>
@@ -181,7 +175,7 @@ export function AdminShell({ admin, children }: { admin: SessionUser; children: 
             gap: 16,
           }}
         >
-          <Breadcrumb items={breadcrumbItems} style={{ minWidth: 0 }} />
+          <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>{headerNav}</div>
 
           <div
             style={{

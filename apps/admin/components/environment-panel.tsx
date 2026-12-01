@@ -40,6 +40,7 @@ import { applyFieldErrors, parseJsonText } from '@/components/content-form-utils
 import { TranslationMatrixEditor } from '@/components/content-translation-drawer'
 import { useAdminPreferences } from '@/components/preferences-provider'
 import { FIXED_ACTIONS_COLUMN } from '@/components/table-actions'
+import { useTabAction, type TabActionRegister } from '@/components/tab-action'
 import { ThumbnailUpload } from '@/components/thumbnail-upload'
 import { ApiError, apiFetch } from '@/lib/api'
 
@@ -64,7 +65,11 @@ interface EnvironmentFormValues {
 
 type Editor = { mode: 'create' } | { mode: 'edit'; record: EnvironmentView } | null
 
-export function EnvironmentPanel() {
+interface EnvironmentPanelProps {
+  registerTabAction?: TabActionRegister
+}
+
+export function EnvironmentPanel({ registerTabAction }: EnvironmentPanelProps) {
   const { message } = App.useApp()
   const { messages: t, locale } = useAdminPreferences()
   const admin = useAdminProfile()
@@ -81,6 +86,18 @@ export function EnvironmentPanel() {
   const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('all')
   const [typeFilter, setTypeFilter] = useState('')
   const [query, setQuery] = useState('')
+
+  const createAction = useMemo(
+    () =>
+      canWrite ? (
+        <Button type="primary" onClick={() => setEditor({ mode: 'create' })}>
+          {t.createEnvironment}
+        </Button>
+      ) : null,
+    [canWrite, t.createEnvironment],
+  )
+
+  useTabAction(registerTabAction, 'environments', createAction)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -256,19 +273,10 @@ export function EnvironmentPanel() {
 
   return (
     <div>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '12px 24px',
-          flexWrap: 'wrap',
-        }}
-      >
+      <div className="oc-list-toolbar">
         <Input.Search
           allowClear
           placeholder={t.searchEnvironmentsPlaceholder}
-          style={{ width: 260 }}
           onSearch={(value) => {
             setQuery(value)
             setPage(1)
@@ -276,7 +284,6 @@ export function EnvironmentPanel() {
         />
         <Select
           value={typeFilter}
-          style={{ width: 180 }}
           onChange={(value) => {
             setTypeFilter(value)
             setPage(1)
@@ -288,7 +295,6 @@ export function EnvironmentPanel() {
         />
         <Select
           value={status}
-          style={{ width: 140 }}
           onChange={(value) => {
             setStatus(value)
             setPage(1)
@@ -299,11 +305,6 @@ export function EnvironmentPanel() {
             { value: 'inactive', label: t.disabled },
           ]}
         />
-        {canWrite && (
-          <Button type="primary" onClick={() => setEditor({ mode: 'create' })}>
-            {t.createEnvironment}
-          </Button>
-        )}
       </div>
 
       <AdminTable<EnvironmentView>

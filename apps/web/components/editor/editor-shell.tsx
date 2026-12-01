@@ -661,6 +661,17 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     [messages.editorEnvironmentApplied],
   )
 
+  const updateEnvironment = useCallback((patch: { background?: string; exposure?: number }) => {
+    const state = useEditorStore.getState()
+    const current = state.scene
+    if (!current) return
+
+    state.applyScene(
+      { ...current, environment: { ...current.environment, ...patch } },
+      { record: false },
+    )
+  }, [])
+
   const handleDrop = useCallback(
     (payload: DragPayload, position: [number, number, number]) => {
       if (payload.kind === 'primitive') addPrimitive(payload.shape, position)
@@ -953,6 +964,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           onAddAsset={(asset) => addAsset(asset, [0, 0, 0])}
           onApplyMaterial={applyMaterial}
           onApplyEnvironment={applyEnvironment}
+          onUpdateEnvironment={updateEnvironment}
           onAddLight={(kind) => addLight(kind, [0, 2, 0])}
         />
 

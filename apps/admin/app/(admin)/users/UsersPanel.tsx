@@ -239,19 +239,10 @@ export function UsersPanel() {
 
   return (
     <div>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '12px 24px',
-          flexWrap: 'wrap',
-        }}
-      >
+      <div className="oc-list-toolbar">
         <Input.Search
           allowClear
           placeholder={t.searchUsersPlaceholder}
-          style={{ width: 280 }}
           onSearch={(value) => {
             setQuery(value)
             setPage(1)
@@ -259,7 +250,6 @@ export function UsersPanel() {
         />
         <Select
           value={status}
-          style={{ width: 140 }}
           onChange={(value) => {
             setStatus(value)
             setPage(1)

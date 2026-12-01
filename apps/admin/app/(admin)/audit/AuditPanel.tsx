@@ -90,10 +90,9 @@ export function AuditPanel() {
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 24px' }}>
+      <div className="oc-list-toolbar">
         <Select
           value={action}
-          style={{ width: 200 }}
           options={actionOptions}
           onChange={(value) => {
             setAction(value)

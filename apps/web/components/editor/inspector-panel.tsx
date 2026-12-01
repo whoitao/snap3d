@@ -421,34 +421,36 @@ export function InspectorPanel({ scene, node }: { scene: Scene; node: SceneNode 
                       }
                     />
                   </div>
-                  <label className="field inline">
-                    <span>{messages.editorMaterialEmissive}</span>
-                    <input
-                      type="color"
-                      value={currentMaterial.emissive}
-                      onChange={(event) =>
+                  <div className="field-pair">
+                    <label className="field">
+                      <span>{messages.editorMaterialEmissive}</span>
+                      <input
+                        type="color"
+                        value={currentMaterial.emissive}
+                        onChange={(event) =>
+                          patchMaterial(
+                            node.materialId!,
+                            { emissive: event.target.value },
+                            { record: true },
+                          )
+                        }
+                      />
+                    </label>
+                    <NumberField
+                      label={messages.editorMaterialEmissiveIntensity}
+                      value={currentMaterial.emissiveIntensity}
+                      step={0.1}
+                      min={0}
+                      max={20}
+                      onChange={(value) =>
                         patchMaterial(
                           node.materialId!,
-                          { emissive: event.target.value },
-                          { record: true },
+                          { emissiveIntensity: value },
+                          { record: false },
                         )
                       }
                     />
-                  </label>
-                  <NumberField
-                    label={messages.editorMaterialEmissiveIntensity}
-                    value={currentMaterial.emissiveIntensity}
-                    step={0.1}
-                    min={0}
-                    max={20}
-                    onChange={(value) =>
-                      patchMaterial(
-                        node.materialId!,
-                        { emissiveIntensity: value },
-                        { record: false },
-                      )
-                    }
-                  />
+                  </div>
                   <button
                     type="button"
                     className="button button-ghost button-sm"
@@ -488,24 +490,26 @@ export function InspectorPanel({ scene, node }: { scene: Scene; node: SceneNode 
           <div className="inspector-section">
             <h3>{messages.editorLight}</h3>
             <p className="enum-chip">{node.light.kind}</p>
-            <label className="field inline">
-              <span>{messages.editorLightColor}</span>
-              <input
-                type="color"
-                value={node.light.color}
-                onChange={(event) =>
-                  setLight(node.id, { color: event.target.value }, { record: true })
-                }
+            <div className="field-pair">
+              <label className="field">
+                <span>{messages.editorLightColor}</span>
+                <input
+                  type="color"
+                  value={node.light.color}
+                  onChange={(event) =>
+                    setLight(node.id, { color: event.target.value }, { record: true })
+                  }
+                />
+              </label>
+              <NumberField
+                label={messages.editorLightIntensity}
+                value={node.light.intensity}
+                step={0.1}
+                min={0}
+                max={50}
+                onChange={(value) => setLight(node.id, { intensity: value }, { record: false })}
               />
-            </label>
-            <NumberField
-              label={messages.editorLightIntensity}
-              value={node.light.intensity}
-              step={0.1}
-              min={0}
-              max={50}
-              onChange={(value) => setLight(node.id, { intensity: value }, { record: false })}
-            />
+            </div>
             <VectorField
               label={messages.editorLightTarget}
               value={node.light.target}
@@ -569,38 +573,6 @@ export function InspectorPanel({ scene, node }: { scene: Scene; node: SceneNode 
             </button>
           </div>
         )}
-
-        <div className="inspector-section">
-          <h3>{messages.editorEnvironment}</h3>
-          <label className="field inline">
-            <span>{messages.editorEnvironmentBackground}</span>
-            <input
-              type="color"
-              value={scene.environment.background}
-              onChange={(event) => {
-                const next = {
-                  ...scene,
-                  environment: { ...scene.environment, background: event.target.value },
-                }
-                useEditorStore.getState().applyScene(next, { record: false })
-              }}
-            />
-          </label>
-          <NumberField
-            label={messages.editorEnvironmentExposure}
-            value={scene.environment.exposure}
-            step={0.05}
-            min={0.1}
-            max={5}
-            onChange={(value) => {
-              const next = {
-                ...scene,
-                environment: { ...scene.environment, exposure: value },
-              }
-              useEditorStore.getState().applyScene(next, { record: false })
-            }}
-          />
-        </div>
       </div>
     </section>
   )

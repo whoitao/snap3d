@@ -110,6 +110,59 @@ body {
   white-space: nowrap;
 }
 
+/* 列表页搜索/筛选工具条：搜索框与各筛选控件统一等宽，窄屏自动换行。 */
+.oc-list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+}
+
+.oc-list-toolbar > .ant-input-search,
+.oc-list-toolbar > .ant-select,
+.oc-list-toolbar > .ant-input-number,
+.oc-list-toolbar > .ant-picker {
+  width: 200px;
+}
+
+/* 素材库页签上提到顶部页头：占满 56px 栏高，选中项用主题强调色加下划线。 */
+.oc-header-tabs {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 56px;
+}
+
+.oc-header-tabs__tab {
+  position: relative;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--oc-text-secondary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.oc-header-tabs__tab:hover,
+.oc-header-tabs__tab[aria-selected='true'] {
+  color: var(--oc-menu-selected-color);
+}
+
+.oc-header-tabs__tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
 /* Drawer 头部与侧栏品牌栏同高（56px），标题与操作按钮垂直居中，作用于全部 Drawer。
    antd 给头部设了 flex: 0（flex-basis: 0%），在列向 Flex 里会压过 height 把高度压回内容高；
    这里必须同时固定 flex-basis:auto 且禁止收缩，height 才生效。

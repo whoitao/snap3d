@@ -39,6 +39,7 @@ import { applyFieldErrors } from '@/components/content-form-utils'
 import { TranslationMatrixEditor } from '@/components/content-translation-drawer'
 import { useAdminPreferences } from '@/components/preferences-provider'
 import { FIXED_ACTIONS_COLUMN } from '@/components/table-actions'
+import { useTabAction, type TabActionRegister } from '@/components/tab-action'
 import { ThumbnailUpload } from '@/components/thumbnail-upload'
 import { ApiError, apiFetch } from '@/lib/api'
 
@@ -55,7 +56,11 @@ interface MaterialFormValues {
 
 type Editor = { mode: 'create' } | { mode: 'edit'; record: MaterialView } | null
 
-export function MaterialPanel() {
+interface MaterialPanelProps {
+  registerTabAction?: TabActionRegister
+}
+
+export function MaterialPanel({ registerTabAction }: MaterialPanelProps) {
   const { message } = App.useApp()
   const { messages: t, locale } = useAdminPreferences()
   const admin = useAdminProfile()
@@ -72,6 +77,18 @@ export function MaterialPanel() {
   const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('all')
   const [typeFilter, setTypeFilter] = useState('')
   const [query, setQuery] = useState('')
+
+  const createAction = useMemo(
+    () =>
+      canWrite ? (
+        <Button type="primary" onClick={() => setEditor({ mode: 'create' })}>
+          {t.createMaterial}
+        </Button>
+      ) : null,
+    [canWrite, t.createMaterial],
+  )
+
+  useTabAction(registerTabAction, 'materials', createAction)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -204,19 +221,10 @@ export function MaterialPanel() {
 
   return (
     <div>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '12px 24px',
-          flexWrap: 'wrap',
-        }}
-      >
+      <div className="oc-list-toolbar">
         <Input.Search
           allowClear
           placeholder={t.searchMaterialsPlaceholder}
-          style={{ width: 260 }}
           onSearch={(value) => {
             setQuery(value)
             setPage(1)
@@ -224,7 +232,6 @@ export function MaterialPanel() {
         />
         <Select
           value={typeFilter}
-          style={{ width: 180 }}
           onChange={(value) => {
             setTypeFilter(value)
             setPage(1)
@@ -236,7 +243,6 @@ export function MaterialPanel() {
         />
         <Select
           value={status}
-          style={{ width: 140 }}
           onChange={(value) => {
             setStatus(value)
             setPage(1)
@@ -247,11 +253,6 @@ export function MaterialPanel() {
             { value: 'inactive', label: t.disabled },
           ]}
         />
-        {canWrite && (
-          <Button type="primary" onClick={() => setEditor({ mode: 'create' })}>
-            {t.createMaterial}
-          </Button>
-        )}
       </div>
 
       <AdminTable<MaterialView>

@@ -131,19 +131,10 @@ export function ProjectPanel() {
 
   return (
     <div>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '12px 24px',
-          flexWrap: 'wrap',
-        }}
-      >
+      <div className="oc-list-toolbar">
         <Input.Search
           allowClear
           placeholder={t.searchProjectsPlaceholder}
-          style={{ width: 280 }}
           onSearch={(value) => {
             setQuery(value)
             setPage(1)
@@ -151,7 +142,6 @@ export function ProjectPanel() {
         />
         <Select
           value={status}
-          style={{ width: 150 }}
           onChange={(value) => {
             setStatus(value)
             setPage(1)
@@ -165,7 +155,6 @@ export function ProjectPanel() {
         />
         <Select
           value={visibility}
-          style={{ width: 150 }}
           onChange={(value) => {
             setVisibility(value)
             setPage(1)
@@ -179,7 +168,6 @@ export function ProjectPanel() {
         />
         <Select
           value={featured}
-          style={{ width: 140 }}
           onChange={(value) => {
             setFeatured(value)
             setPage(1)
@@ -192,7 +180,6 @@ export function ProjectPanel() {
         />
         <Select
           value={typeFilter}
-          style={{ width: 180 }}
           onChange={(value) => {
             setTypeFilter(value)
             setPage(1)

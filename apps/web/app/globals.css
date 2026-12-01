@@ -117,7 +117,7 @@ p {
   display: flex;
   align-items: center;
   gap: var(--oc-space-5, 20px);
-  min-height: 56px;
+  min-height: 48px;
 }
 
 .brand {
@@ -2098,6 +2098,35 @@ html[data-theme='dark'] .button-primary {
 
 .param-grid.equal-3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.field-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.field-pair > * {
+  min-width: 0;
+}
+
+.field-pair > .field,
+.field-pair > .number-field {
+  gap: 4px;
+}
+
+.field-pair > .field > span,
+.field-pair > .number-field > span {
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  font-weight: 400;
+}
+
+.field-pair input[type='color'] {
+  width: 100%;
+  height: 24px;
+  padding: 1px;
+  border-radius: var(--s3d-radius-control);
 }
 
 .check-field {

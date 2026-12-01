@@ -35,7 +35,7 @@ export function TranslationMatrixEditor({
   entityId,
   canWrite,
 }: TranslationMatrixEditorProps) {
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
   const { messages: t } = useAdminPreferences()
   const [matrix, setMatrix] = useState<TranslationMatrixView | null>(null)
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
@@ -123,6 +123,17 @@ export function TranslationMatrixEditor({
     }
   }
 
+  const confirmRemove = (item: TranslationEntryView) => {
+    modal.confirm({
+      title: t.translationDeleteLocale,
+      content: `${item.nativeName} (${item.locale})`,
+      okText: t.delete,
+      okButtonProps: { danger: true },
+      cancelText: t.cancel,
+      onOk: () => remove(item),
+    })
+  }
+
   if (!entityId) {
     return <Typography.Text type="secondary">{t.translationCreateHint}</Typography.Text>
   }
@@ -191,7 +202,7 @@ export function TranslationMatrixEditor({
                       danger
                       loading={savingLocale === item.locale}
                       disabled={!canWrite}
-                      onClick={() => void remove(item)}
+                      onClick={() => confirmRemove(item)}
                     >
                       {t.translationDeleteLocale}
                     </Button>
