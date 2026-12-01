@@ -1,10 +1,12 @@
 import type { SessionUser, SessionView } from '@snap3d/shared'
 import { cookies } from 'next/headers'
 
-const SERVER_API_BASE = (process.env.S3D_SERVER_API_BASE_URL ?? 'http://localhost:3001').replace(
-  /\/+$/,
-  '',
-)
+// 生产环境两个变量同值；S3D_SERVER_API_BASE_URL 未配置时回落到公开地址，避免 SSR 打到 localhost。
+const SERVER_API_BASE = (
+  process.env.S3D_SERVER_API_BASE_URL ||
+  process.env.NEXT_PUBLIC_S3D_CLIENT_API_BASE_URL ||
+  'http://localhost:3001'
+).replace(/\/+$/, '')
 
 /**
  * 服务端读取当前管理员会话（PRD 7.1：Admin 路由与 API 双重鉴权）。

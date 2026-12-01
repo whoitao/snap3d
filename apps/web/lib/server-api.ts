@@ -1,9 +1,11 @@
 import { cookies } from 'next/headers'
 
-const SERVER_API_BASE = (process.env.S3D_SERVER_API_BASE_URL ?? 'http://localhost:3001').replace(
-  /\/+$/,
-  '',
-)
+// 同 session.ts：生产环境回落到公开 API 地址，避免 SSR 打到 localhost。
+const SERVER_API_BASE = (
+  process.env.S3D_SERVER_API_BASE_URL ||
+  process.env.NEXT_PUBLIC_S3D_CLIENT_API_BASE_URL ||
+  'http://localhost:3001'
+).replace(/\/+$/, '')
 
 export interface ServerApiResult<T> {
   status: number
