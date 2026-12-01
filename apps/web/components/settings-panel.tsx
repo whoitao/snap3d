@@ -308,7 +308,7 @@ export function SettingsPanel({ user }: SettingsPanelProps) {
             <section className="panel">
               <h2>{messages.appearanceTitle}</h2>
               <p className="muted">{messages.appearanceHint}</p>
-              <AppearanceControls />
+              <AppearanceControls variant="panel" />
 
               <label className="field">
                 <span>{messages.defaultProjectTypeLabel}</span>

@@ -147,12 +147,158 @@ p {
 .appearance-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
-.control-slot {
+/* —— 主题滑动开关：与 oceancyber web header 一致 —— */
+.theme-switch {
   position: relative;
   display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  width: 48px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--s3d-border);
+  border-radius: 999px;
+  background: var(--s3d-bg);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.theme-switch:hover {
+  border-color: var(--s3d-border-strong);
+}
+
+.theme-switch:focus-visible {
+  outline: none;
+  border-color: var(--s3d-brand);
+  box-shadow: 0 0 0 3px var(--s3d-brand-soft);
+}
+
+.theme-switch-icon {
+  position: absolute;
+  inset-block: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  color: var(--s3d-text-muted);
+  pointer-events: none;
+}
+
+.theme-switch-icon.is-sun {
+  inset-inline-start: 0;
+  color: var(--s3d-warning);
+}
+
+.theme-switch-icon.is-moon {
+  inset-inline-end: 0;
+}
+
+.theme-switch-knob {
+  position: absolute;
+  inset-inline-start: 3px;
+  top: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--s3d-surface);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.25),
+    0 0 0 1px var(--s3d-border);
+  pointer-events: none;
+  transition: inset-inline-start 0.2s ease;
+}
+
+.theme-switch[aria-checked='true'] .theme-switch-knob {
+  inset-inline-start: calc(100% - 23px);
+}
+
+/* —— 语言下拉 —— */
+.locale-switcher {
+  position: relative;
+}
+
+.locale-switcher summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  list-style: none;
+  border: 1px solid var(--s3d-border);
+  border-radius: 999px;
+  background: var(--s3d-brand-soft);
+  color: var(--s3d-brand-strong);
+  cursor: pointer;
+  user-select: none;
+}
+
+.locale-switcher summary::-webkit-details-marker {
+  display: none;
+}
+
+.locale-switcher summary:hover {
+  border-color: var(--s3d-brand);
+}
+
+.locale-switcher summary:focus-visible {
+  outline: none;
+  border-color: var(--s3d-brand);
+  box-shadow: 0 0 0 3px var(--s3d-brand-soft);
+}
+
+.locale-chevron {
+  transition: transform 0.15s ease;
+}
+
+.locale-switcher[open] .locale-chevron {
+  transform: rotate(180deg);
+}
+
+.locale-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 148px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--s3d-border);
+  border-radius: 12px;
+  background: var(--s3d-surface);
+  box-shadow: var(--s3d-shadow);
+}
+
+.locale-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--s3d-text-muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.locale-menu button:hover,
+.locale-menu button.is-active {
+  background: var(--s3d-brand-soft);
+  color: var(--s3d-brand-strong);
+}
+
+.locale-menu button.is-active {
+  font-weight: 600;
 }
 
 .icon-button {
@@ -184,22 +330,6 @@ p {
   color: var(--s3d-text);
   border-color: var(--s3d-brand);
   box-shadow: 0 0 0 3px var(--s3d-brand-soft);
-}
-
-.hidden-select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-}
-
-.hidden-select:focus-visible + .icon-button,
-.icon-button:focus-within {
-  /* 通过 focus-visible 让父容器在键盘操作下显示聚焦态。 */
 }
 
 .control,
@@ -998,16 +1128,13 @@ html[data-theme='dark'] .button-primary {
   margin: 0;
 }
 
-.settings-content .appearance-controls {
-  flex-wrap: wrap;
-  padding: 12px;
+.appearance-panel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
   border: 1px solid var(--s3d-border);
   border-radius: 10px;
   background: var(--s3d-elevated);
-}
-
-.settings-content .appearance-controls select {
-  min-width: 130px;
 }
 
 .account-list {
@@ -1091,8 +1218,8 @@ html[data-theme='dark'] .button-primary {
     justify-content: space-between;
   }
 
-  .appearance-controls select {
-    max-width: 110px;
+  .appearance-panel select {
+    max-width: 140px;
   }
 }
 
