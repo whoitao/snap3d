@@ -8,6 +8,7 @@ import {
   jsonb,
   numeric,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -56,6 +57,26 @@ export const users = pgTable(
     uniqueIndex('users_email_unique').on(sql`lower(${table.email})`),
     uniqueIndex('users_username_unique').on(sql`lower(${table.username})`),
     index('users_role_code_idx').on(table.roleCode),
+  ],
+)
+
+/** 语言维度：翻译表外键目标；全库仅允许一个默认语言。 */
+export const languages = pgTable(
+  'languages',
+  {
+    code: varchar('code', { length: 15 }).primaryKey(),
+    nativeName: varchar('native_name', { length: 80 }).notNull(),
+    direction: varchar('direction', { length: 3 }).notNull().default('ltr'),
+    isEnabled: boolean('is_enabled').notNull().default(true),
+    isDefault: boolean('is_default').notNull().default(false),
+    sortOrder: integer('sort_order').notNull().default(0),
+    ...auditColumns,
+  },
+  (table) => [
+    uniqueIndex('languages_single_default_idx')
+      .on(table.isDefault)
+      .where(sql`${table.isDefault} = true`),
+    check('languages_direction_check', sql`${table.direction} in ('ltr', 'rtl')`),
   ],
 )
 
@@ -250,6 +271,85 @@ export const assetPresets = pgTable(
     index('asset_presets_material_idx').on(table.materialId),
     index('asset_presets_active_sort_idx').on(table.isActive, table.sortOrder),
     check('asset_presets_kind_check', sql`${table.kind} in ('primitive', 'composite')`),
+  ],
+)
+
+// —— 内容翻译表：默认语言同样写入，(entity_id, locale) 为主键 ——
+const translationColumns = {
+  name: varchar('name', { length: 120 }).notNull(),
+  description: text('description'),
+  ...auditColumns,
+}
+
+/** 项目类型翻译：locale 外键指向 languages.code，删除语言时 RESTRICT。 */
+export const projectTypeTranslations = pgTable(
+  'project_type_translations',
+  {
+    projectTypeId: uuid('project_type_id')
+      .notNull()
+      .references(() => projectTypes.id, { onDelete: 'cascade' }),
+    locale: varchar('locale', { length: 15 })
+      .notNull()
+      .references(() => languages.code, { onDelete: 'restrict' }),
+    ...translationColumns,
+  },
+  (table) => [
+    primaryKey({ columns: [table.projectTypeId, table.locale] }),
+    index('project_type_translations_locale_idx').on(table.locale),
+  ],
+)
+
+/** 材质模板翻译。 */
+export const materialTranslations = pgTable(
+  'material_translations',
+  {
+    materialId: uuid('material_id')
+      .notNull()
+      .references(() => materials.id, { onDelete: 'cascade' }),
+    locale: varchar('locale', { length: 15 })
+      .notNull()
+      .references(() => languages.code, { onDelete: 'restrict' }),
+    ...translationColumns,
+  },
+  (table) => [
+    primaryKey({ columns: [table.materialId, table.locale] }),
+    index('material_translations_locale_idx').on(table.locale),
+  ],
+)
+
+/** 环境预设翻译。 */
+export const environmentTranslations = pgTable(
+  'environment_translations',
+  {
+    environmentId: uuid('environment_id')
+      .notNull()
+      .references(() => environments.id, { onDelete: 'cascade' }),
+    locale: varchar('locale', { length: 15 })
+      .notNull()
+      .references(() => languages.code, { onDelete: 'restrict' }),
+    ...translationColumns,
+  },
+  (table) => [
+    primaryKey({ columns: [table.environmentId, table.locale] }),
+    index('environment_translations_locale_idx').on(table.locale),
+  ],
+)
+
+/** 素材预设翻译。 */
+export const assetPresetTranslations = pgTable(
+  'asset_preset_translations',
+  {
+    assetPresetId: uuid('asset_preset_id')
+      .notNull()
+      .references(() => assetPresets.id, { onDelete: 'cascade' }),
+    locale: varchar('locale', { length: 15 })
+      .notNull()
+      .references(() => languages.code, { onDelete: 'restrict' }),
+    ...translationColumns,
+  },
+  (table) => [
+    primaryKey({ columns: [table.assetPresetId, table.locale] }),
+    index('asset_preset_translations_locale_idx').on(table.locale),
   ],
 )
 

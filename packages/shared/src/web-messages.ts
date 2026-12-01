@@ -1,3 +1,15 @@
+import arSA from './locales/web/ar-SA'
+import deDE from './locales/web/de-DE'
+import esES from './locales/web/es-ES'
+import frFR from './locales/web/fr-FR'
+import hiIN from './locales/web/hi-IN'
+import idID from './locales/web/id-ID'
+import jaJP from './locales/web/ja-JP'
+import koKR from './locales/web/ko-KR'
+import ptBR from './locales/web/pt-BR'
+import ruRU from './locales/web/ru-RU'
+import viVN from './locales/web/vi-VN'
+import zhTW from './locales/web/zh-TW'
 import { DEFAULT_LOCALE, resolveLocale, type Locale } from './messages'
 
 /**
@@ -164,6 +176,9 @@ const zhCN = {
   editorTabEnvironments: '环境',
   editorTabLights: '灯光',
   editorSearchAssets: '搜索素材',
+  editorSearchPrimitives: '搜索基础几何',
+  editorSearchMaterials: '搜索材质',
+  editorSearchEnvironments: '搜索环境',
   editorDragHint: '点击或拖拽到画布添加',
   editorNoAssets: '当前项目类型暂无可用素材',
   editorNoMaterials: '暂无可用材质',
@@ -479,6 +494,9 @@ const enUS: WebMessages = {
   editorTabEnvironments: 'Environments',
   editorTabLights: 'Lights',
   editorSearchAssets: 'Search assets',
+  editorSearchPrimitives: 'Search shapes',
+  editorSearchMaterials: 'Search materials',
+  editorSearchEnvironments: 'Search environments',
   editorDragHint: 'Click or drag onto the canvas to add',
   editorNoAssets: 'No assets available for this project type',
   editorNoMaterials: 'No materials available',
@@ -627,17 +645,42 @@ const enUS: WebMessages = {
   unauthorizedDesc: 'Sign in to continue to this page.',
 }
 
-const WEB_MESSAGES: Record<Locale, WebMessages> = {
+const WEB_MESSAGES: Record<string, WebMessages> = {
   'zh-CN': zhCN,
+  'zh-TW': zhTW,
   'en-US': enUS,
+  'ja-JP': jaJP,
+  'ko-KR': koKR,
+  'fr-FR': frFR,
+  'de-DE': deDE,
+  'es-ES': esES,
+  'pt-BR': ptBR,
+  'ru-RU': ruRU,
+  'ar-SA': arSA,
+  'hi-IN': hiIN,
+  'id-ID': idID,
+  'vi-VN': viVN,
 }
 
 export function resolveWebLocale(value: string | null | undefined): Locale {
   return resolveLocale(value)
 }
 
+/** 按完整语言代码查找，其次按基础语言（如 zh）匹配，最后回退默认语言。 */
 export function getWebMessages(locale: string | null | undefined): WebMessages {
-  return WEB_MESSAGES[resolveWebLocale(locale) ?? DEFAULT_LOCALE]
+  const tag = locale?.trim()
+  if (tag) {
+    const exact = WEB_MESSAGES[tag]
+    if (exact) return exact
+
+    const base = tag.split('-')[0]?.toLowerCase()
+    const matched = Object.keys(WEB_MESSAGES).find(
+      (code) => code.split('-')[0]?.toLowerCase() === base,
+    )
+    if (matched) return WEB_MESSAGES[matched]
+  }
+
+  return WEB_MESSAGES[DEFAULT_LOCALE]
 }
 
 /** 极简 `{name}` 插值；缺失的占位符原样保留。 */

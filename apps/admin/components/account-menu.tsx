@@ -1,9 +1,9 @@
 'use client'
 
-import type { SessionUser } from '@snap3d/shared'
+import type { LanguageView, SessionUser } from '@snap3d/shared'
 import { App, Avatar, Menu, Popover, theme as antdTheme, type MenuProps } from 'antd'
 import { useRouter } from 'next/navigation'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { AppIcon } from '@/components/app-icon'
 import { useAdminPreferences } from '@/components/preferences-provider'
@@ -12,6 +12,11 @@ import type { ThemeMode } from '@/lib/preferences'
 
 const THEME_PREFIX = 'theme:'
 const LOCALE_PREFIX = 'locale:'
+
+const FALLBACK_LANGUAGES = [
+  { value: 'zh-CN', label: '简体中文 (zh-CN)' },
+  { value: 'en-US', label: 'English (en-US)' },
+]
 
 /**
  * 侧栏底部的账号入口：鼠标滑过弹出菜单，外观子菜单里可切换语言与主题。
@@ -31,6 +36,30 @@ export function AccountMenu({ admin, collapsed }: { admin: SessionUser; collapse
     token: { colorPrimary, colorFillSecondary, colorTextTertiary },
   } = antdTheme.useToken()
   const [open, setOpen] = useState(false)
+  const [languages, setLanguages] = useState(FALLBACK_LANGUAGES)
+
+  useEffect(() => {
+    let active = true
+
+    apiFetch<{ items: LanguageView[] }>('/v1/admin/languages')
+      .then((data) => {
+        if (!active) return
+        const options = data.items
+          .filter((language) => language.isEnabled)
+          .map((language) => ({
+            value: language.code,
+            label: `${language.nativeName} (${language.code})`,
+          }))
+        if (options.length > 0) setLanguages(options)
+      })
+      .catch(() => {
+        // 加载失败时保留中英文兜底选项。
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   const items = useMemo<MenuProps['items']>(
     () => [
@@ -45,10 +74,10 @@ export function AccountMenu({ admin, collapsed }: { admin: SessionUser; collapse
             icon: <AppIcon name="languages" />,
             label: t.languageLabel,
             popupClassName: 'oc-account-menu',
-            children: [
-              { key: `${LOCALE_PREFIX}zh-CN`, label: '简体中文 (zh-CN)' },
-              { key: `${LOCALE_PREFIX}en-US`, label: 'English (en-US)' },
-            ],
+            children: languages.map((language) => ({
+              key: `${LOCALE_PREFIX}${language.value}`,
+              label: language.label,
+            })),
           },
           {
             key: 'theme',
@@ -70,7 +99,7 @@ export function AccountMenu({ admin, collapsed }: { admin: SessionUser; collapse
       { type: 'divider' },
       { key: 'signout', icon: <AppIcon name="logout" />, label: t.signOut, danger: true },
     ],
-    [t],
+    [t, languages],
   )
 
   const handleLogout = useCallback(async () => {

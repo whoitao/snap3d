@@ -1,6 +1,6 @@
 'use client'
 
-import { getWebMessages, isRtlLanguage, resolveWebLocale, type WebMessages } from '@snap3d/shared'
+import { getWebMessages, isRtlLanguage, type WebMessages } from '@snap3d/shared'
 import { useRouter } from 'next/navigation'
 import {
   createContext,
@@ -13,6 +13,7 @@ import {
 } from 'react'
 
 import {
+  DEFAULT_WEB_LOCALE,
   LOCALE_COOKIE,
   THEME_COOKIE,
   resolveTheme,
@@ -78,7 +79,8 @@ export function WebPreferencesProvider({
 
   const setLocale = useCallback(
     (next: string) => {
-      const resolved = resolveWebLocale(next)
+      // 语言来自 languages 表，允许任意启用语言；界面文案缺失时由消息表自动回退。
+      const resolved = next.trim() || DEFAULT_WEB_LOCALE
       writeClientPreference(LOCALE_COOKIE, resolved)
       document.documentElement.lang = resolved
       document.documentElement.dir = isRtlLanguage(resolved) ? 'rtl' : 'ltr'

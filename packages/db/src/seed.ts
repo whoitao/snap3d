@@ -6,7 +6,7 @@ import type { Database } from './client'
 import { createDatabase } from './client'
 import { readDatabaseUrl } from './env'
 import { hashPassword } from './password'
-import { roles, users } from './schema'
+import { languages, roles, users } from './schema'
 import { seedContent } from './seed-content'
 
 export type SeedOptions = {
@@ -69,11 +69,42 @@ export function deriveUsername(email: string): string {
   return trimmed.length >= 3 ? trimmed : DEFAULT_SEED_ADMIN_USERNAME
 }
 
+/** 预置 14 种语言：zh-CN 为默认语言，阿拉伯语从右向左展示。 */
+export const SEED_LANGUAGES = [
+  { code: 'zh-CN', nativeName: '简体中文', direction: 'ltr', isDefault: true, sortOrder: 1 },
+  { code: 'zh-TW', nativeName: '繁體中文', direction: 'ltr', isDefault: false, sortOrder: 2 },
+  { code: 'en-US', nativeName: 'English', direction: 'ltr', isDefault: false, sortOrder: 3 },
+  { code: 'ja-JP', nativeName: '日本語', direction: 'ltr', isDefault: false, sortOrder: 4 },
+  { code: 'ko-KR', nativeName: '한국어', direction: 'ltr', isDefault: false, sortOrder: 5 },
+  { code: 'fr-FR', nativeName: 'Français', direction: 'ltr', isDefault: false, sortOrder: 6 },
+  { code: 'de-DE', nativeName: 'Deutsch', direction: 'ltr', isDefault: false, sortOrder: 7 },
+  { code: 'es-ES', nativeName: 'Español', direction: 'ltr', isDefault: false, sortOrder: 8 },
+  { code: 'pt-BR', nativeName: 'Português', direction: 'ltr', isDefault: false, sortOrder: 9 },
+  { code: 'ru-RU', nativeName: 'Русский', direction: 'ltr', isDefault: false, sortOrder: 10 },
+  { code: 'ar-SA', nativeName: 'العربية', direction: 'rtl', isDefault: false, sortOrder: 11 },
+  { code: 'hi-IN', nativeName: 'हिन्दी', direction: 'ltr', isDefault: false, sortOrder: 12 },
+  {
+    code: 'id-ID',
+    nativeName: 'Bahasa Indonesia',
+    direction: 'ltr',
+    isDefault: false,
+    sortOrder: 13,
+  },
+  { code: 'vi-VN', nativeName: 'Tiếng Việt', direction: 'ltr', isDefault: false, sortOrder: 14 },
+] as const
+
 /**
  * 基础资料种子：全部使用 upsert，重复执行不会产生重复数据。
  * M1 只写入内置角色与受控管理员，业务配置在 M4 扩展。
  */
 export async function seedDatabase(db: Database, options: SeedOptions): Promise<void> {
+  for (const language of SEED_LANGUAGES) {
+    await db
+      .insert(languages)
+      .values({ ...language, isEnabled: true })
+      .onConflictDoNothing({ target: languages.code })
+  }
+
   for (const role of SEED_ROLES) {
     await db
       .insert(roles)

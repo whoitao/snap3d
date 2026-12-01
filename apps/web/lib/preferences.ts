@@ -15,11 +15,10 @@ export const THEME_MODES: ThemeMode[] = ['light', 'dark', 'system']
 /** Web 默认英文；仅当用户显式选择中文时展示中文。 */
 export const DEFAULT_WEB_LOCALE: Locale = 'en-US'
 
-export function parseLocale(value: string | null | undefined): Locale {
-  const tag = value?.split(',')[0]?.split(';')[0]?.trim().toLowerCase()
-  if (!tag) return DEFAULT_WEB_LOCALE
-
-  return tag.startsWith('zh') ? 'zh-CN' : 'en-US'
+/** 允许保存语言表中的任意语言代码；界面文案由消息表回退。 */
+export function parseLocale(value: string | null | undefined): string {
+  const tag = value?.split(',')[0]?.split(';')[0]?.trim()
+  return tag || DEFAULT_WEB_LOCALE
 }
 
 export function parseThemeMode(value: string | null | undefined): ThemeMode {

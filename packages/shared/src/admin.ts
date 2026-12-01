@@ -55,6 +55,14 @@ export const ADMIN_PAGES: AdminPageDefinition[] = [
     permission: ADMIN_PERMISSIONS.LIBRARY_READ,
   },
   {
+    key: 'languages',
+    route: '/languages',
+    titleKey: 'navLanguages',
+    descriptionKey: 'pageLanguagesDesc',
+    icon: 'global',
+    permission: ADMIN_PERMISSIONS.SETTINGS_READ,
+  },
+  {
     key: 'projects',
     route: '/projects',
     titleKey: 'navProjects',

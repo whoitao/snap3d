@@ -4,6 +4,7 @@ import {
   ERROR_CODES,
   adminProjectListQuerySchema,
   assetPresetListQuerySchema,
+  batchTranslationsBodySchema,
   buildPagination,
   createAssetPresetBodySchema,
   createEnvironmentBodySchema,
@@ -18,6 +19,9 @@ import {
   updateEnvironmentBodySchema,
   updateMaterialBodySchema,
   updateProjectTypeBodySchema,
+  upsertTranslationBodySchema,
+  type AdminPermission,
+  type TranslationEntityType,
 } from '@snap3d/shared'
 import { IMAGE_EXTENSIONS, uploadPublicImage } from '@snap3d/db'
 import { Hono, type MiddlewareHandler } from 'hono'
@@ -25,9 +29,10 @@ import { z } from 'zod'
 
 import { recordAudit } from '../audit'
 import { requireAnyPermission, requireCsrf, requirePermission } from '../auth/guards'
+import { resolveContentLocale } from '../content/locale'
 import { fail, readClientIp, readJson, type AppContext } from '../http'
 import type { AppEnv } from '../types'
-import type { ContentStore } from '../content/store'
+import type { ContentStore, TranslationMutationStatus } from '../content/store'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -66,6 +71,12 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
   const { store } = options
   const router = new Hono<AppEnv>()
 
+  /** 后台展示语言：优先 ?locale，其次 Accept-Language，缺失回退默认语言。 */
+  async function readDisplayLocale(c: AppContext): Promise<string> {
+    const languages = await store.listLanguages()
+    return resolveContentLocale(c.req.query('locale'), c.req.header('accept-language'), languages)
+  }
+
   router.use('*', options.requireSession, requireCsrf())
 
   const auditContext = (c: AppContext) => ({
@@ -90,7 +101,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
 
       const { page, limit } = query.data
-      const { items, total } = await store.listProjectTypes(query.data)
+      const { items, total } = await store.listProjectTypes(query.data, await readDisplayLocale(c))
 
       return c.json(successResponse({ items, pagination: buildPagination(page, limit, total) }))
     },
@@ -111,7 +122,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       }
 
       try {
-        const created = await store.createProjectType(body.data)
+        const created = await store.createProjectType(body.data, await readDisplayLocale(c))
         await recordAudit(store, {
           ...auditContext(c),
           action: AUDIT_ACTIONS.PROJECT_TYPE_CREATE,
@@ -146,7 +157,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       if (body.ok === false)
         return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
-      const updated = await store.updateProjectType(id, body.data)
+      const updated = await store.updateProjectType(id, body.data, await readDisplayLocale(c))
       if (!updated) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
       await recordAudit(store, {
@@ -167,7 +178,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
     if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
 
     const { page, limit } = query.data
-    const { items, total } = await store.listAssets(query.data)
+    const { items, total } = await store.listAssets(query.data, await readDisplayLocale(c))
 
     return c.json(successResponse({ items, pagination: buildPagination(page, limit, total) }))
   })
@@ -192,7 +203,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
     }
 
     try {
-      const created = await store.createAsset(body.data)
+      const created = await store.createAsset(body.data, await readDisplayLocale(c))
       await recordAudit(store, {
         ...auditContext(c),
         action: AUDIT_ACTIONS.ASSET_CREATE,
@@ -255,7 +266,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       }
 
       try {
-        const updated = await store.updateAsset(id, patch)
+        const updated = await store.updateAsset(id, patch, await readDisplayLocale(c))
         if (!updated) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
         await recordAudit(store, {
@@ -283,7 +294,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
     if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
 
     const { page, limit } = query.data
-    const { items, total } = await store.listMaterials(query.data)
+    const { items, total } = await store.listMaterials(query.data, await readDisplayLocale(c))
 
     return c.json(successResponse({ items, pagination: buildPagination(page, limit, total) }))
   })
@@ -306,7 +317,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       }
 
       try {
-        const created = await store.createMaterial(body.data)
+        const created = await store.createMaterial(body.data, await readDisplayLocale(c))
         await recordAudit(store, {
           ...auditContext(c),
           action: AUDIT_ACTIONS.MATERIAL_CREATE,
@@ -353,7 +364,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       }
 
       try {
-        const updated = await store.updateMaterial(id, patch)
+        const updated = await store.updateMaterial(id, patch, await readDisplayLocale(c))
         if (!updated) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
         await recordAudit(store, {
@@ -384,7 +395,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
 
       const { page, limit } = query.data
-      const { items, total } = await store.listEnvironments(query.data)
+      const { items, total } = await store.listEnvironments(query.data, await readDisplayLocale(c))
 
       return c.json(successResponse({ items, pagination: buildPagination(page, limit, total) }))
     },
@@ -410,7 +421,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       }
 
       try {
-        const created = await store.createEnvironment(body.data)
+        const created = await store.createEnvironment(body.data, await readDisplayLocale(c))
         await recordAudit(store, {
           ...auditContext(c),
           action: AUDIT_ACTIONS.ENVIRONMENT_CREATE,
@@ -461,7 +472,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       }
 
       try {
-        const updated = await store.updateEnvironment(id, patch)
+        const updated = await store.updateEnvironment(id, patch, await readDisplayLocale(c))
         if (!updated) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
         await recordAudit(store, {
@@ -570,6 +581,160 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
         return fail(c, ERROR_CODES.INTERNAL_ERROR, 500, '缩略图上传失败')
       }
     },
+  )
+
+  // —— 内容翻译：四种目录共用同一套接口，仅权限与路径不同 ——
+  function translationFailure(c: AppContext, status: TranslationMutationStatus) {
+    switch (status) {
+      case 'entity_not_found':
+        return fail(c, ERROR_CODES.NOT_FOUND, 404)
+      case 'locale_not_found':
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '语言不存在', {
+          locale: '语言不存在',
+        })
+      case 'default_locked':
+        return fail(c, ERROR_CODES.INVALID_STATE, 409, '默认语言翻译不可删除', {
+          locale: '默认语言翻译不可删除',
+        })
+      case 'translation_not_found':
+        return fail(c, ERROR_CODES.NOT_FOUND, 404, '翻译不存在')
+      case 'ok':
+        return null
+    }
+  }
+
+  function registerTranslationRoutes(
+    basePath: string,
+    entity: TranslationEntityType,
+    readPermission: AdminPermission,
+    writePermission: AdminPermission,
+  ) {
+    router.get(`${basePath}/:id/translations`, requirePermission(readPermission), async (c) => {
+      const id = readId(c)
+      if (!id) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, 'id 必须是 UUID')
+
+      const matrix = await store.listTranslations(entity, id)
+      if (!matrix) return fail(c, ERROR_CODES.NOT_FOUND, 404)
+
+      return c.json(successResponse(matrix))
+    })
+
+    router.put(
+      `${basePath}/:id/translations/:locale`,
+      requirePermission(writePermission),
+      async (c) => {
+        const id = readId(c)
+        if (!id) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, 'id 必须是 UUID')
+
+        const locale = (c.req.param('locale') ?? '').trim()
+        if (!locale) {
+          return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '语言代码不能为空', {
+            locale: '语言代码不能为空',
+          })
+        }
+
+        const body = await readJson(c, upsertTranslationBodySchema)
+        if (body.ok === false)
+          return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+
+        const status = await store.upsertTranslation(entity, id, locale, body.data)
+        const failure = translationFailure(c, status)
+        if (failure) return failure
+
+        await recordAudit(store, {
+          ...auditContext(c),
+          action: AUDIT_ACTIONS.TRANSLATION_UPDATE,
+          targetType: entity,
+          targetId: id,
+          metadata: { locale },
+        })
+
+        return c.json(successResponse(await store.listTranslations(entity, id)))
+      },
+    )
+
+    router.delete(
+      `${basePath}/:id/translations/:locale`,
+      requirePermission(writePermission),
+      async (c) => {
+        const id = readId(c)
+        if (!id) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, 'id 必须是 UUID')
+
+        const locale = (c.req.param('locale') ?? '').trim()
+        if (!locale) {
+          return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '语言代码不能为空', {
+            locale: '语言代码不能为空',
+          })
+        }
+
+        const status = await store.deleteTranslation(entity, id, locale)
+        const failure = translationFailure(c, status)
+        if (failure) return failure
+
+        await recordAudit(store, {
+          ...auditContext(c),
+          action: AUDIT_ACTIONS.TRANSLATION_DELETE,
+          targetType: entity,
+          targetId: id,
+          metadata: { locale },
+        })
+
+        return c.json(successResponse(await store.listTranslations(entity, id)))
+      },
+    )
+
+    router.put(`${basePath}/:id/translations`, requirePermission(writePermission), async (c) => {
+      const id = readId(c)
+      if (!id) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, 'id 必须是 UUID')
+
+      const body = await readJson(c, batchTranslationsBodySchema)
+      if (body.ok === false)
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+
+      for (const item of body.data.translations) {
+        const status = await store.upsertTranslation(entity, id, item.locale, {
+          name: item.name,
+          description: item.description,
+        })
+        const failure = translationFailure(c, status)
+        if (failure) return failure
+      }
+
+      await recordAudit(store, {
+        ...auditContext(c),
+        action: AUDIT_ACTIONS.TRANSLATION_UPDATE,
+        targetType: entity,
+        targetId: id,
+        metadata: { locales: body.data.translations.map((item) => item.locale) },
+      })
+
+      return c.json(successResponse(await store.listTranslations(entity, id)))
+    })
+  }
+
+  registerTranslationRoutes(
+    '/project-types',
+    'project_type',
+    ADMIN_PERMISSIONS.PROJECT_TYPES_READ,
+    ADMIN_PERMISSIONS.PROJECT_TYPES_WRITE,
+  )
+  registerTranslationRoutes(
+    '/library/assets',
+    'asset_preset',
+    ADMIN_PERMISSIONS.LIBRARY_READ,
+    ADMIN_PERMISSIONS.LIBRARY_WRITE,
+  )
+  registerTranslationRoutes(
+    '/library/materials',
+    'material',
+    ADMIN_PERMISSIONS.LIBRARY_READ,
+    ADMIN_PERMISSIONS.LIBRARY_WRITE,
+  )
+  registerTranslationRoutes(
+    '/library/environments',
+    'environment',
+    ADMIN_PERMISSIONS.LIBRARY_READ,
+    ADMIN_PERMISSIONS.LIBRARY_WRITE,
   )
 
   return router

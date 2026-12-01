@@ -36,6 +36,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAdminProfile } from '@/components/admin-profile'
 import { AdminTable } from '@/components/admin-table'
 import { applyFieldErrors, parseJsonText } from '@/components/content-form-utils'
+import { ContentTranslationDrawer } from '@/components/content-translation-drawer'
 import { usePageActions } from '@/components/page-header'
 import { useAdminPreferences } from '@/components/preferences-provider'
 import { FIXED_ACTIONS_COLUMN } from '@/components/table-actions'
@@ -71,6 +72,7 @@ export function ProjectTypePanel() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [editor, setEditor] = useState<Editor>(null)
+  const [translating, setTranslating] = useState<ProjectTypeView | null>(null)
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('all')
   const [query, setQuery] = useState('')
@@ -84,6 +86,7 @@ export function ProjectTypePanel() {
         status,
       })
       if (query.trim()) params.set('q', query.trim())
+      params.set('locale', locale)
 
       setResult(await apiFetch<PaginatedData<ProjectTypeView>>(`/v1/admin/project-types?${params}`))
     } catch (caught) {
@@ -91,7 +94,7 @@ export function ProjectTypePanel() {
     } finally {
       setLoading(false)
     }
-  }, [page, status, query, message, t.loadProjectTypesFailed])
+  }, [page, status, query, message, locale, t.loadProjectTypesFailed])
 
   useEffect(() => {
     void load()
@@ -361,6 +364,22 @@ export function ProjectTypePanel() {
             width: 80,
           },
           {
+            title: t.translationCoverage,
+            key: 'translations',
+            width: 120,
+            render: (_, record) => (
+              <Tag
+                color={
+                  record.translations.translated >= record.translations.total
+                    ? 'success'
+                    : 'warning'
+                }
+              >
+                {record.translations.translated}/{record.translations.total}
+              </Tag>
+            ),
+          },
+          {
             title: t.projectUpdatedAt,
             dataIndex: 'updatedAt',
             width: 180,
@@ -373,13 +392,18 @@ export function ProjectTypePanel() {
                   key: 'actions',
                   ...FIXED_ACTIONS_COLUMN,
                   render: (_: unknown, record: ProjectTypeView) => (
-                    <Button
-                      type="link"
-                      size="small"
-                      onClick={() => setEditor({ mode: 'edit', record })}
-                    >
-                      {t.edit}
-                    </Button>
+                    <Space size={0}>
+                      <Button
+                        type="link"
+                        size="small"
+                        onClick={() => setEditor({ mode: 'edit', record })}
+                      >
+                        {t.edit}
+                      </Button>
+                      <Button type="link" size="small" onClick={() => setTranslating(record)}>
+                        {t.translateAction}
+                      </Button>
+                    </Space>
                   ),
                 },
               ]
@@ -391,6 +415,7 @@ export function ProjectTypePanel() {
         title={editor?.mode === 'edit' ? t.editProjectType : t.createProjectType}
         open={editor !== null}
         size={920}
+        styles={{ body: { paddingTop: 0, paddingBottom: 0 } }}
         onClose={() => setEditor(null)}
         destroyOnHidden
         footer={
@@ -622,6 +647,15 @@ export function ProjectTypePanel() {
           </Form.Item>
         </Form>
       </Drawer>
+
+      <ContentTranslationDrawer
+        open={translating !== null}
+        entity="project_type"
+        entityId={translating?.id ?? null}
+        entityLabel={translating?.name ?? ''}
+        canWrite={canWrite}
+        onClose={() => setTranslating(null)}
+      />
     </div>
   )
 }

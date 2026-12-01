@@ -49,6 +49,9 @@ export const loginBodySchema = z.strictObject({
 export type LoginBody = z.infer<typeof loginBodySchema>
 
 /** PRD 5.2：邮箱 + 密码注册；用户名由服务端按邮箱前缀生成。 */
+/** 用户偏好语言可来自语言表，不再限定中英文。 */
+const preferredLocaleSchema = z.string().trim().min(2).max(15)
+
 export const registerBodySchema = z.strictObject({
   email: z
     .string()
@@ -58,7 +61,7 @@ export const registerBodySchema = z.strictObject({
     .transform((value) => value.toLowerCase()),
   password: passwordSchema,
   displayName: z.string().trim().min(1, '显示名不能为空').max(80).optional(),
-  preferredLocale: z.enum(['zh-CN', 'en-US']).optional(),
+  preferredLocale: preferredLocaleSchema.optional(),
 })
 
 export type RegisterBody = z.infer<typeof registerBodySchema>
@@ -67,7 +70,7 @@ export const updateProfileBodySchema = z
   .strictObject({
     displayName: z.string().trim().min(1, '显示名不能为空').max(80).optional(),
     avatarUrl: z.string().trim().url('头像必须是合法 URL').max(2048).nullable().optional(),
-    preferredLocale: z.enum(['zh-CN', 'en-US']).optional(),
+    preferredLocale: preferredLocaleSchema.optional(),
   })
   .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个可更新字段' })
 
@@ -183,7 +186,7 @@ export const createUserBodySchema = z.strictObject({
   displayName: z.string().trim().min(1, '显示名不能为空').max(80),
   password: passwordSchema,
   roleCode: roleCodeSchema.default('content_admin'),
-  preferredLocale: z.enum(['zh-CN', 'en-US']).default('zh-CN'),
+  preferredLocale: preferredLocaleSchema.default('zh-CN'),
   isActive: z.boolean().default(true),
 })
 
@@ -194,7 +197,7 @@ export const updateUserBodySchema = z
     username: usernameSchema.optional(),
     displayName: z.string().trim().min(1, '显示名不能为空').max(80).optional(),
     roleCode: roleCodeSchema.optional(),
-    preferredLocale: z.enum(['zh-CN', 'en-US']).optional(),
+    preferredLocale: preferredLocaleSchema.optional(),
     isActive: z.boolean().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个可更新字段' })
@@ -254,6 +257,12 @@ export const AUDIT_ACTIONS = {
   LOGIN_RATE_BLOCKED: 'auth.login_rate_blocked',
   API_KEY_CREATE: 'api_key.create',
   API_KEY_REVOKE: 'api_key.revoke',
+  LANGUAGE_CREATE: 'language.create',
+  LANGUAGE_UPDATE: 'language.update',
+  LANGUAGE_DELETE: 'language.delete',
+  LANGUAGE_SET_DEFAULT: 'language.set_default',
+  TRANSLATION_UPDATE: 'translation.update',
+  TRANSLATION_DELETE: 'translation.delete',
 } as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS]

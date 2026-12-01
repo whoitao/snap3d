@@ -23,6 +23,7 @@ import { createAdminRouter } from './routes/admin'
 import { createApiKeyRouter } from './routes/api-keys'
 import { createAuthRouter } from './routes/auth'
 import { createContentRouter } from './routes/content'
+import { createLanguageRouter } from './routes/languages'
 import { createProjectRouter } from './routes/projects'
 import { createPublicRouter } from './routes/public'
 import { createDrizzleContentStore, type ContentStore } from './content/store'
@@ -230,6 +231,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
 
   app.route('/v1/admin', createAdminRouter({ store, contentStore, requireSession }))
   app.route('/v1/admin', createContentRouter({ store: contentStore, requireSession }))
+  app.route('/v1/admin', createLanguageRouter({ store: contentStore, requireSession }))
   app.route(
     '/v1',
     createProjectRouter({

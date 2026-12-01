@@ -15,6 +15,20 @@
       "when": 1796005415552,
       "tag": "0001_nostalgic_apocalypse",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796091887868,
+      "tag": "0002_fresh_mother_askani",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796092547029,
+      "tag": "0003_dizzy_corsair",
+      "breakpoints": true
     }
   ]
 }

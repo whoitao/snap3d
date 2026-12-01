@@ -574,6 +574,7 @@ const PROJECT_TYPE: ProjectTypeView = {
   coverUrl: null,
   isActive: true,
   sortOrder: 0,
+  translations: { total: 1, translated: 1 },
   createdAt: NOW.toISOString(),
   updatedAt: NOW.toISOString(),
 }

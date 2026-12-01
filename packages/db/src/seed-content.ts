@@ -5,9 +5,21 @@ import type {
   ProjectTypeConfig,
 } from '@snap3d/shared'
 import { assetGeometrySchema } from '@snap3d/shared'
+import { eq } from 'drizzle-orm'
 
 import type { Database } from './client'
-import { assetPresets, environments, materials, projectTypes } from './schema'
+import { CONTENT_TRANSLATIONS } from './content-translations'
+import {
+  assetPresetTranslations,
+  assetPresets,
+  environmentTranslations,
+  environments,
+  languages,
+  materialTranslations,
+  materials,
+  projectTypeTranslations,
+  projectTypes,
+} from './schema'
 
 interface ProjectTypeSeed {
   code: string
@@ -905,6 +917,14 @@ export async function seedContent(db: Database): Promise<void> {
   const now = new Date()
   const projectTypeIds = new Map<string, string>()
 
+  // 全量翻译表：默认语言翻译与主表内容一起写入，保证默认语言覆盖率 100%。
+  const [defaultLanguage] = await db
+    .select({ code: languages.code })
+    .from(languages)
+    .where(eq(languages.isDefault, true))
+    .limit(1)
+  const defaultLocale = defaultLanguage?.code
+
   for (const seed of PROJECT_TYPE_SEEDS) {
     const [row] = await db
       .insert(projectTypes)
@@ -939,6 +959,21 @@ export async function seedContent(db: Database): Promise<void> {
 
     if (!row) throw new Error(`failed to seed project type ${seed.code}`)
     projectTypeIds.set(seed.code, row.id)
+
+    if (defaultLocale) {
+      await db
+        .insert(projectTypeTranslations)
+        .values({
+          projectTypeId: row.id,
+          locale: defaultLocale,
+          name: seed.name,
+          description: seed.description,
+        })
+        .onConflictDoUpdate({
+          target: [projectTypeTranslations.projectTypeId, projectTypeTranslations.locale],
+          set: { name: seed.name, description: seed.description, updatedAt: now },
+        })
+    }
   }
 
   const materialIds = new Map<string, string>()
@@ -969,10 +1004,22 @@ export async function seedContent(db: Database): Promise<void> {
 
     if (!row) throw new Error(`failed to seed material ${seed.key}`)
     materialIds.set(seed.key, row.id)
+
+    if (defaultLocale) {
+      await db
+        .insert(materialTranslations)
+        .values({ materialId: row.id, locale: defaultLocale, name: seed.name })
+        .onConflictDoUpdate({
+          target: [materialTranslations.materialId, materialTranslations.locale],
+          set: { name: seed.name, updatedAt: now },
+        })
+    }
   }
 
+  const environmentIds = new Map<string, string>()
+
   for (const seed of ENVIRONMENT_SEEDS) {
-    await db
+    const [row] = await db
       .insert(environments)
       .values({
         key: seed.key,
@@ -994,7 +1041,23 @@ export async function seedContent(db: Database): Promise<void> {
           updatedAt: now,
         },
       })
+      .returning({ id: environments.id })
+
+    if (!row) throw new Error(`failed to seed environment ${seed.key}`)
+    environmentIds.set(seed.key, row.id)
+
+    if (defaultLocale) {
+      await db
+        .insert(environmentTranslations)
+        .values({ environmentId: row.id, locale: defaultLocale, name: seed.name })
+        .onConflictDoUpdate({
+          target: [environmentTranslations.environmentId, environmentTranslations.locale],
+          set: { name: seed.name, updatedAt: now },
+        })
+    }
   }
+
+  const assetIds = new Map<string, string>()
 
   for (const [index, seed] of ASSET_SEEDS.entries()) {
     const projectTypeId = projectTypeIds.get(seed.typeCode)
@@ -1008,7 +1071,7 @@ export async function seedContent(db: Database): Promise<void> {
       params: seed.params,
     })
 
-    await db
+    const [row] = await db
       .insert(assetPresets)
       .values({
         key: seed.key,
@@ -1041,5 +1104,75 @@ export async function seedContent(db: Database): Promise<void> {
           updatedAt: now,
         },
       })
+      .returning({ id: assetPresets.id })
+
+    if (!row) throw new Error(`failed to seed asset ${seed.key}`)
+    assetIds.set(seed.key, row.id)
+
+    if (defaultLocale) {
+      await db
+        .insert(assetPresetTranslations)
+        .values({ assetPresetId: row.id, locale: defaultLocale, name: seed.name })
+        .onConflictDoUpdate({
+          target: [assetPresetTranslations.assetPresetId, assetPresetTranslations.locale],
+          set: { name: seed.name, updatedAt: now },
+        })
+    }
+  }
+
+  // 其余语言的内容翻译：按稳定 key 映射实体 ID，逐条 upsert。
+  for (const [locale, pack] of Object.entries(CONTENT_TRANSLATIONS)) {
+    for (const [code, text] of Object.entries(pack.projectTypes)) {
+      const id = projectTypeIds.get(code)
+      if (!id) continue
+      await db
+        .insert(projectTypeTranslations)
+        .values({
+          projectTypeId: id,
+          locale,
+          name: text.name,
+          description: text.description ?? null,
+        })
+        .onConflictDoUpdate({
+          target: [projectTypeTranslations.projectTypeId, projectTypeTranslations.locale],
+          set: { name: text.name, description: text.description ?? null, updatedAt: now },
+        })
+    }
+
+    for (const [key, text] of Object.entries(pack.materials)) {
+      const id = materialIds.get(key)
+      if (!id) continue
+      await db
+        .insert(materialTranslations)
+        .values({ materialId: id, locale, name: text.name })
+        .onConflictDoUpdate({
+          target: [materialTranslations.materialId, materialTranslations.locale],
+          set: { name: text.name, updatedAt: now },
+        })
+    }
+
+    for (const [key, text] of Object.entries(pack.environments)) {
+      const id = environmentIds.get(key)
+      if (!id) continue
+      await db
+        .insert(environmentTranslations)
+        .values({ environmentId: id, locale, name: text.name })
+        .onConflictDoUpdate({
+          target: [environmentTranslations.environmentId, environmentTranslations.locale],
+          set: { name: text.name, updatedAt: now },
+        })
+    }
+
+    for (const [key, text] of Object.entries(pack.assets)) {
+      const id = assetIds.get(key)
+      if (!id) continue
+      await db
+        .insert(assetPresetTranslations)
+        .values({ assetPresetId: id, locale, name: text.name })
+        .onConflictDoUpdate({
+          target: [assetPresetTranslations.assetPresetId, assetPresetTranslations.locale],
+          set: { name: text.name, updatedAt: now },
+        })
+    }
   }
 }

@@ -1,11 +1,6 @@
 'use client'
 
-import {
-  getAdminMessages,
-  isRtlLanguage,
-  resolveAdminLocale,
-  type AdminMessages,
-} from '@snap3d/shared'
+import { getAdminMessages, isRtlLanguage, type AdminMessages } from '@snap3d/shared'
 import { App as AntdApp, ConfigProvider, theme as antdTheme, type ThemeConfig } from 'antd'
 import { useRouter } from 'next/navigation'
 import {
@@ -86,7 +81,8 @@ export function PreferencesProvider({
 
   const setLocale = useCallback(
     (next: string) => {
-      const resolved = resolveAdminLocale(next)
+      // 语言来自 languages 表，允许任意启用语言；界面文案缺失时由消息表自动回退。
+      const resolved = next.trim() || 'zh-CN'
       writeClientPreference(LOCALE_COOKIE, resolved)
       document.documentElement.lang = resolved
       document.documentElement.dir = isRtlLanguage(resolved) ? 'rtl' : 'ltr'
@@ -164,7 +160,7 @@ export function PreferencesProvider({
   return (
     <ConfigProvider
       locale={antdLocale}
-      direction={isRtlLanguage(resolveAdminLocale(locale)) ? 'rtl' : 'ltr'}
+      direction={isRtlLanguage(locale) ? 'rtl' : 'ltr'}
       theme={themeConfig}
     >
       <AntdApp>

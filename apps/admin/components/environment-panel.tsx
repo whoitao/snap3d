@@ -27,6 +27,7 @@ import {
   Select,
   Space,
   Switch,
+  Tabs,
   Tag,
   Typography,
 } from 'antd'
@@ -36,6 +37,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAdminProfile } from '@/components/admin-profile'
 import { AdminTable } from '@/components/admin-table'
 import { applyFieldErrors, parseJsonText } from '@/components/content-form-utils'
+import { TranslationMatrixEditor } from '@/components/content-translation-drawer'
 import { useAdminPreferences } from '@/components/preferences-provider'
 import { FIXED_ACTIONS_COLUMN } from '@/components/table-actions'
 import { ThumbnailUpload } from '@/components/thumbnail-upload'
@@ -74,6 +76,7 @@ export function EnvironmentPanel() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [editor, setEditor] = useState<Editor>(null)
+  const [activeTab, setActiveTab] = useState<'basic' | 'translations'>('basic')
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('all')
   const [typeFilter, setTypeFilter] = useState('')
@@ -89,6 +92,7 @@ export function EnvironmentPanel() {
       })
       if (query.trim()) params.set('q', query.trim())
       if (typeFilter) params.set('projectTypeId', typeFilter)
+      params.set('locale', locale)
 
       setResult(
         await apiFetch<PaginatedData<EnvironmentView>>(`/v1/admin/library/environments?${params}`),
@@ -98,7 +102,7 @@ export function EnvironmentPanel() {
     } finally {
       setLoading(false)
     }
-  }, [page, status, typeFilter, query, message, t.loadEnvironmentsFailed])
+  }, [page, status, typeFilter, query, message, locale, t.loadEnvironmentsFailed])
 
   useEffect(() => {
     void load()
@@ -122,6 +126,7 @@ export function EnvironmentPanel() {
   useEffect(() => {
     if (!editor) return
 
+    setActiveTab('basic')
     form.resetFields()
 
     if (editor.mode === 'create') {
@@ -385,6 +390,22 @@ export function EnvironmentPanel() {
           },
           { title: t.assetSortLabel, dataIndex: 'sortOrder', width: 80 },
           {
+            title: t.translationCoverage,
+            key: 'translations',
+            width: 120,
+            render: (_, record) => (
+              <Tag
+                color={
+                  record.translations.translated >= record.translations.total
+                    ? 'success'
+                    : 'warning'
+                }
+              >
+                {record.translations.translated}/{record.translations.total}
+              </Tag>
+            ),
+          },
+          {
             title: t.projectUpdatedAt,
             dataIndex: 'updatedAt',
             width: 180,
@@ -414,108 +435,141 @@ export function EnvironmentPanel() {
       <Drawer
         title={editor?.mode === 'edit' ? t.editEnvironment : t.createEnvironment}
         open={editor !== null}
-        size={820}
+        size={1000}
+        styles={{ body: { paddingTop: 0, paddingBottom: 0 } }}
         onClose={() => setEditor(null)}
         destroyOnHidden
         footer={
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <Button onClick={() => setEditor(null)}>{t.cancel}</Button>
-            <Button type="primary" loading={saving} onClick={() => void submit()}>
-              {t.save}
-            </Button>
-          </div>
+          activeTab === 'basic' ? (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <Button onClick={() => setEditor(null)}>{t.cancel}</Button>
+              <Button type="primary" loading={saving} onClick={() => void submit()}>
+                {t.save}
+              </Button>
+            </div>
+          ) : null
         }
       >
-        <Form<EnvironmentFormValues> form={form} layout="vertical" requiredMark={false}>
-          <div className="oc-user-editor__grid">
-            <Form.Item
-              name="key"
-              label={t.environmentKeyLabel}
-              rules={[
-                { required: true, message: t.requiredField },
-                { pattern: /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,79}$/, message: t.environmentKeyLabel },
-              ]}
-            >
-              <Input maxLength={80} />
-            </Form.Item>
-            <Form.Item
-              name="name"
-              label={t.environmentNameLabel}
-              rules={[{ required: true, message: t.requiredField }]}
-            >
-              <Input maxLength={80} />
-            </Form.Item>
-            <Form.Item name="projectTypeId" label={t.selectProjectType}>
-              <Select
-                options={[
-                  { value: '', label: t.globalScope },
-                  ...projectTypes.map((type) => ({ value: type.id, label: type.name })),
-                ]}
-              />
-            </Form.Item>
-            <Form.Item name="sortOrder" label={t.assetSortLabel}>
-              <InputNumber min={0} max={9999} style={{ width: '100%' }} />
-            </Form.Item>
-            <Form.Item name="isActive" label={t.status} valuePropName="checked">
-              <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
-            </Form.Item>
-          </div>
+        <Tabs
+          activeKey={activeTab}
+          onChange={(key) => setActiveTab(key as 'basic' | 'translations')}
+          items={[
+            {
+              key: 'basic',
+              label: t.basicContentTab,
+              children: (
+                <Form<EnvironmentFormValues> form={form} layout="vertical" requiredMark={false}>
+                  <div className="oc-user-editor__grid">
+                    <Form.Item
+                      name="key"
+                      label={t.environmentKeyLabel}
+                      rules={[
+                        { required: true, message: t.requiredField },
+                        {
+                          pattern: /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,79}$/,
+                          message: t.environmentKeyLabel,
+                        },
+                      ]}
+                    >
+                      <Input maxLength={80} />
+                    </Form.Item>
+                    <Form.Item
+                      name="name"
+                      label={t.environmentNameLabel}
+                      rules={[{ required: true, message: t.requiredField }]}
+                    >
+                      <Input maxLength={80} />
+                    </Form.Item>
+                    <Form.Item name="projectTypeId" label={t.selectProjectType}>
+                      <Select
+                        options={[
+                          { value: '', label: t.globalScope },
+                          ...projectTypes.map((type) => ({ value: type.id, label: type.name })),
+                        ]}
+                      />
+                    </Form.Item>
+                    <Form.Item name="sortOrder" label={t.assetSortLabel}>
+                      <InputNumber min={0} max={9999} style={{ width: '100%' }} />
+                    </Form.Item>
+                    <Form.Item name="isActive" label={t.status} valuePropName="checked">
+                      <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
+                    </Form.Item>
+                  </div>
 
-          <Form.Item name="thumbnailUrl" label={t.assetThumbnailLabel}>
-            <ThumbnailUpload />
-          </Form.Item>
+                  <Form.Item name="thumbnailUrl" label={t.assetThumbnailLabel}>
+                    <ThumbnailUpload />
+                  </Form.Item>
 
-          <Typography.Title level={5}>{t.environmentConfigLabel}</Typography.Title>
-          <div className="oc-user-editor__grid">
-            <Form.Item name="backgroundType" label={t.environmentBackgroundTypeLabel}>
-              <Select
-                options={[
-                  { value: 'color', label: t.environmentBackgroundColorType },
-                  { value: 'gradient', label: t.environmentBackgroundGradientType },
-                ]}
-              />
-            </Form.Item>
-            <Form.Item
-              name="backgroundColor"
-              label={t.environmentBackgroundColorLabel}
-              getValueFromEvent={onColorChange}
-            >
-              <ColorPicker format="hex" showText />
-            </Form.Item>
-            <Form.Item
-              name="backgroundFrom"
-              label={t.environmentBackgroundFromLabel}
-              getValueFromEvent={onColorChange}
-            >
-              <ColorPicker format="hex" showText />
-            </Form.Item>
-            <Form.Item
-              name="backgroundTo"
-              label={t.environmentBackgroundToLabel}
-              getValueFromEvent={onColorChange}
-            >
-              <ColorPicker format="hex" showText />
-            </Form.Item>
-            <Form.Item name="exposure" label={t.environmentExposureLabel}>
-              <InputNumber min={0.1} max={5} step={0.05} style={{ width: '100%' }} />
-            </Form.Item>
-            <Form.Item name="toneMapping" label={t.environmentToneMappingLabel}>
-              <Select options={TONE_MAPPINGS.map((value) => ({ value, label: value }))} />
-            </Form.Item>
-            <Form.Item name="ground" label={t.environmentGroundLabel} valuePropName="checked">
-              <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
-            </Form.Item>
-          </div>
+                  <Typography.Title level={5}>{t.environmentConfigLabel}</Typography.Title>
+                  <div className="oc-user-editor__grid">
+                    <Form.Item name="backgroundType" label={t.environmentBackgroundTypeLabel}>
+                      <Select
+                        options={[
+                          { value: 'color', label: t.environmentBackgroundColorType },
+                          { value: 'gradient', label: t.environmentBackgroundGradientType },
+                        ]}
+                      />
+                    </Form.Item>
+                    <Form.Item
+                      name="backgroundColor"
+                      label={t.environmentBackgroundColorLabel}
+                      getValueFromEvent={onColorChange}
+                    >
+                      <ColorPicker format="hex" showText />
+                    </Form.Item>
+                    <Form.Item
+                      name="backgroundFrom"
+                      label={t.environmentBackgroundFromLabel}
+                      getValueFromEvent={onColorChange}
+                    >
+                      <ColorPicker format="hex" showText />
+                    </Form.Item>
+                    <Form.Item
+                      name="backgroundTo"
+                      label={t.environmentBackgroundToLabel}
+                      getValueFromEvent={onColorChange}
+                    >
+                      <ColorPicker format="hex" showText />
+                    </Form.Item>
+                    <Form.Item name="exposure" label={t.environmentExposureLabel}>
+                      <InputNumber min={0.1} max={5} step={0.05} style={{ width: '100%' }} />
+                    </Form.Item>
+                    <Form.Item name="toneMapping" label={t.environmentToneMappingLabel}>
+                      <Select options={TONE_MAPPINGS.map((value) => ({ value, label: value }))} />
+                    </Form.Item>
+                    <Form.Item
+                      name="ground"
+                      label={t.environmentGroundLabel}
+                      valuePropName="checked"
+                    >
+                      <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
+                    </Form.Item>
+                  </div>
 
-          <Form.Item
-            name="lightsJson"
-            label={t.environmentLightsLabel}
-            tooltip={t.environmentLightsHint}
-            rules={[{ required: true, message: t.requiredField }]}
-          >
-            <Input.TextArea rows={12} spellCheck={false} className="oc-json-textarea" />
-          </Form.Item>
-        </Form>
+                  <Form.Item
+                    name="lightsJson"
+                    label={t.environmentLightsLabel}
+                    tooltip={t.environmentLightsHint}
+                    rules={[{ required: true, message: t.requiredField }]}
+                  >
+                    <Input.TextArea rows={12} spellCheck={false} className="oc-json-textarea" />
+                  </Form.Item>
+                </Form>
+              ),
+            },
+            {
+              key: 'translations',
+              label: t.translationContentTab,
+              children: (
+                <TranslationMatrixEditor
+                  entity="environment"
+                  entityId={editor?.mode === 'edit' ? editor.record.id : null}
+                  canWrite={canWrite}
+                />
+              ),
+            },
+          ]}
+        />
       </Drawer>
     </div>
   )

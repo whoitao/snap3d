@@ -1,0 +1,86 @@
+import type { ContentTranslations } from './types'
+
+export const deDE: ContentTranslations = {
+  projectTypes: {
+    appliance: {
+      name: 'Hausgeräte-Präsentation',
+      description:
+        'In cm modellierte Hausgeräte-Kombination, ideal für Produktdetails und E-Commerce-Hauptbilder.',
+    },
+    generic: {
+      name: 'Allgemeine Szene',
+      description:
+        'Allgemeiner Einstieg zum Zusammenstellen von Produkten, Installationen und Konzeptdarstellungen.',
+    },
+    interior: {
+      name: 'Raumgestaltung',
+      description:
+        'Kombinationen aus Möbeln, Materialien und Beleuchtung für Wohn- und Gewerberäume.',
+    },
+  },
+  materials: {
+    'ceramic.white': { name: 'Weiße Keramik' },
+    'emissive.cool': { name: 'Kaltes Emissionsmaterial' },
+    'emissive.warm': { name: 'Warmes Emissionsmaterial' },
+    'fabric.gray': { name: 'Grauer Stoff' },
+    'fabric.linen': { name: 'Leinenstoff' },
+    'glass.clear': { name: 'Klarsichtglas' },
+    'glass.frosted': { name: 'Milchglas' },
+    'metal.brushed': { name: 'Gebürstetes Metall' },
+    'metal.polished': { name: 'Poliertes Metall' },
+    'plastic.black': { name: 'Schwarzer Kunststoff' },
+    'plastic.white': { name: 'Weißer Kunststoff' },
+    'rubber.black': { name: 'Schwarzer Gummi' },
+    'stone.concrete': { name: 'Sichtbeton' },
+    'stone.marble': { name: 'Marmor' },
+    'wood.oak': { name: 'Eiche' },
+    'wood.walnut': { name: 'Nussbaum' },
+  },
+  environments: {
+    'interior.warm': { name: 'Warmes Interieur' },
+    'outdoor.daylight': { name: 'Tageslicht im Freien' },
+    'studio.dark': { name: 'Dunkles Studio mit hartem Licht' },
+    'studio.highKey': { name: 'Weißes High-Key-Studio' },
+    'studio.soft': { name: 'Studio mit weichem Licht' },
+  },
+  assets: {
+    'appliance.body.cabinet': { name: 'Küchenschränke' },
+    'appliance.body.fridge': { name: 'Kühlschrank mit zwei Türen' },
+    'appliance.body.washer': { name: 'Waschmaschine' },
+    'appliance.door.fridge': { name: 'Kühlschranktür' },
+    'appliance.door.glass': { name: 'Glastür' },
+    'appliance.door.oven': { name: 'Ofentür' },
+    'appliance.parts.handle': { name: 'Türgriff' },
+    'appliance.parts.knob': { name: 'Drehknopf' },
+    'appliance.parts.leg': { name: 'Verstellbarer Fuß' },
+    'appliance.parts.panel': { name: 'Bedienfeld' },
+    'appliance.parts.shelf': { name: 'Fachboden' },
+    'appliance.parts.vent': { name: 'Lüftungsgitter' },
+    'generic.basic.box': { name: 'Basiswürfel' },
+    'generic.basic.cylinder': { name: 'Basiszylinder' },
+    'generic.basic.ring': { name: 'Ring' },
+    'generic.basic.sphere': { name: 'Basissphäre' },
+    'generic.decor.frame': { name: 'Bilderrahmen' },
+    'generic.decor.plant': { name: 'Pflanze' },
+    'generic.decor.rug': { name: 'Teppich' },
+    'generic.decor.vase': { name: 'Bodenvase' },
+    'generic.furniture.cabinet': { name: 'Aufbewahrungsschrank' },
+    'generic.furniture.chair': { name: 'Esszimmerstuhl' },
+    'generic.furniture.sofa': { name: 'Zweisitzer-Sofa' },
+    'generic.furniture.table': { name: 'Esstisch' },
+    'interior.decor.lamp': { name: 'Stehlampe' },
+    'interior.decor.painting': { name: 'Wandbild' },
+    'interior.decor.plant': { name: 'Zimmerpflanze' },
+    'interior.floor.platform': { name: 'Podest' },
+    'interior.floor.rug': { name: 'Wohnzimmerteppich' },
+    'interior.floor.tile': { name: 'Bodenfliese' },
+    'interior.furniture.shelf': { name: 'Regal' },
+    'interior.furniture.sofa': { name: 'Stoffsofa' },
+    'interior.furniture.table': { name: 'Couchtisch' },
+    'interior.wall.door': { name: 'Innentür' },
+    'interior.wall.panel': { name: 'Wandpaneel' },
+    'interior.wall.window': { name: 'Bodentiefes Fenster' },
+  },
+}
+
+export default deDE

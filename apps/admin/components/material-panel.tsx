@@ -26,6 +26,7 @@ import {
   Select,
   Space,
   Switch,
+  Tabs,
   Tag,
   Typography,
 } from 'antd'
@@ -35,6 +36,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAdminProfile } from '@/components/admin-profile'
 import { AdminTable } from '@/components/admin-table'
 import { applyFieldErrors } from '@/components/content-form-utils'
+import { TranslationMatrixEditor } from '@/components/content-translation-drawer'
 import { useAdminPreferences } from '@/components/preferences-provider'
 import { FIXED_ACTIONS_COLUMN } from '@/components/table-actions'
 import { ThumbnailUpload } from '@/components/thumbnail-upload'
@@ -65,6 +67,7 @@ export function MaterialPanel() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [editor, setEditor] = useState<Editor>(null)
+  const [activeTab, setActiveTab] = useState<'basic' | 'translations'>('basic')
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('all')
   const [typeFilter, setTypeFilter] = useState('')
@@ -80,6 +83,7 @@ export function MaterialPanel() {
       })
       if (query.trim()) params.set('q', query.trim())
       if (typeFilter) params.set('projectTypeId', typeFilter)
+      params.set('locale', locale)
 
       setResult(
         await apiFetch<PaginatedData<MaterialView>>(`/v1/admin/library/materials?${params}`),
@@ -89,7 +93,7 @@ export function MaterialPanel() {
     } finally {
       setLoading(false)
     }
-  }, [page, status, typeFilter, query, message, t.loadMaterialsFailed])
+  }, [page, status, typeFilter, query, message, locale, t.loadMaterialsFailed])
 
   useEffect(() => {
     void load()
@@ -113,6 +117,7 @@ export function MaterialPanel() {
   useEffect(() => {
     if (!editor) return
 
+    setActiveTab('basic')
     form.resetFields()
 
     if (editor.mode === 'create') {
@@ -332,6 +337,22 @@ export function MaterialPanel() {
             ),
           },
           {
+            title: t.translationCoverage,
+            key: 'translations',
+            width: 120,
+            render: (_, record) => (
+              <Tag
+                color={
+                  record.translations.translated >= record.translations.total
+                    ? 'success'
+                    : 'warning'
+                }
+              >
+                {record.translations.translated}/{record.translations.total}
+              </Tag>
+            ),
+          },
+          {
             title: t.projectUpdatedAt,
             dataIndex: 'updatedAt',
             width: 180,
@@ -361,87 +382,116 @@ export function MaterialPanel() {
       <Drawer
         title={editor?.mode === 'edit' ? t.editMaterial : t.createMaterial}
         open={editor !== null}
-        size={760}
+        size={1000}
+        styles={{ body: { paddingTop: 0, paddingBottom: 0 } }}
         onClose={() => setEditor(null)}
         destroyOnHidden
         footer={
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <Button onClick={() => setEditor(null)}>{t.cancel}</Button>
-            <Button type="primary" loading={saving} onClick={() => void submit()}>
-              {t.save}
-            </Button>
-          </div>
+          activeTab === 'basic' ? (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <Button onClick={() => setEditor(null)}>{t.cancel}</Button>
+              <Button type="primary" loading={saving} onClick={() => void submit()}>
+                {t.save}
+              </Button>
+            </div>
+          ) : null
         }
       >
-        <Form<MaterialFormValues> form={form} layout="vertical" requiredMark={false}>
-          <div className="oc-user-editor__grid">
-            <Form.Item
-              name="key"
-              label={t.materialKeyLabel}
-              rules={[
-                { required: true, message: t.requiredField },
-                { pattern: /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,79}$/, message: t.materialKeyLabel },
-              ]}
-            >
-              <Input maxLength={80} />
-            </Form.Item>
-            <Form.Item
-              name="name"
-              label={t.materialNameLabel}
-              rules={[{ required: true, message: t.requiredField }]}
-            >
-              <Input maxLength={80} />
-            </Form.Item>
-            <Form.Item name="projectTypeId" label={t.selectProjectType}>
-              <Select
-                options={[
-                  { value: '', label: t.globalScope },
-                  ...projectTypes.map((type) => ({ value: type.id, label: type.name })),
-                ]}
-              />
-            </Form.Item>
-            <Form.Item name="isActive" label={t.status} valuePropName="checked">
-              <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
-            </Form.Item>
-          </div>
+        <Tabs
+          activeKey={activeTab}
+          onChange={(key) => setActiveTab(key as 'basic' | 'translations')}
+          items={[
+            {
+              key: 'basic',
+              label: t.basicContentTab,
+              children: (
+                <Form<MaterialFormValues> form={form} layout="vertical" requiredMark={false}>
+                  <div className="oc-user-editor__grid">
+                    <Form.Item
+                      name="key"
+                      label={t.materialKeyLabel}
+                      rules={[
+                        { required: true, message: t.requiredField },
+                        {
+                          pattern: /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,79}$/,
+                          message: t.materialKeyLabel,
+                        },
+                      ]}
+                    >
+                      <Input maxLength={80} />
+                    </Form.Item>
+                    <Form.Item
+                      name="name"
+                      label={t.materialNameLabel}
+                      rules={[{ required: true, message: t.requiredField }]}
+                    >
+                      <Input maxLength={80} />
+                    </Form.Item>
+                    <Form.Item name="projectTypeId" label={t.selectProjectType}>
+                      <Select
+                        options={[
+                          { value: '', label: t.globalScope },
+                          ...projectTypes.map((type) => ({ value: type.id, label: type.name })),
+                        ]}
+                      />
+                    </Form.Item>
+                    <Form.Item name="isActive" label={t.status} valuePropName="checked">
+                      <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
+                    </Form.Item>
+                  </div>
 
-          <Form.Item name="thumbnailUrl" label={t.materialThumbnailLabel}>
-            <ThumbnailUpload />
-          </Form.Item>
+                  <Form.Item name="thumbnailUrl" label={t.materialThumbnailLabel}>
+                    <ThumbnailUpload />
+                  </Form.Item>
 
-          <Typography.Title level={5}>{t.materialParamsLabel}</Typography.Title>
-          <div className="oc-user-editor__grid">
-            <Form.Item
-              name={['params', 'baseColor']}
-              label={t.materialBaseColorLabel}
-              getValueFromEvent={onColorChange}
-            >
-              <ColorPicker format="hex" showText />
-            </Form.Item>
-            <Form.Item
-              name={['params', 'emissive']}
-              label={t.materialEmissiveLabel}
-              getValueFromEvent={onColorChange}
-            >
-              <ColorPicker format="hex" showText />
-            </Form.Item>
-            <Form.Item name={['params', 'metalness']} label={t.materialMetalnessLabel}>
-              <InputNumber min={0} max={1} step={0.05} style={{ width: '100%' }} />
-            </Form.Item>
-            <Form.Item name={['params', 'roughness']} label={t.materialRoughnessLabel}>
-              <InputNumber min={0} max={1} step={0.05} style={{ width: '100%' }} />
-            </Form.Item>
-            <Form.Item name={['params', 'opacity']} label={t.materialOpacityLabel}>
-              <InputNumber min={0} max={1} step={0.05} style={{ width: '100%' }} />
-            </Form.Item>
-            <Form.Item
-              name={['params', 'emissiveIntensity']}
-              label={t.materialEmissiveIntensityLabel}
-            >
-              <InputNumber min={0} max={20} step={0.1} style={{ width: '100%' }} />
-            </Form.Item>
-          </div>
-        </Form>
+                  <Typography.Title level={5}>{t.materialParamsLabel}</Typography.Title>
+                  <div className="oc-user-editor__grid">
+                    <Form.Item
+                      name={['params', 'baseColor']}
+                      label={t.materialBaseColorLabel}
+                      getValueFromEvent={onColorChange}
+                    >
+                      <ColorPicker format="hex" showText />
+                    </Form.Item>
+                    <Form.Item
+                      name={['params', 'emissive']}
+                      label={t.materialEmissiveLabel}
+                      getValueFromEvent={onColorChange}
+                    >
+                      <ColorPicker format="hex" showText />
+                    </Form.Item>
+                    <Form.Item name={['params', 'metalness']} label={t.materialMetalnessLabel}>
+                      <InputNumber min={0} max={1} step={0.05} style={{ width: '100%' }} />
+                    </Form.Item>
+                    <Form.Item name={['params', 'roughness']} label={t.materialRoughnessLabel}>
+                      <InputNumber min={0} max={1} step={0.05} style={{ width: '100%' }} />
+                    </Form.Item>
+                    <Form.Item name={['params', 'opacity']} label={t.materialOpacityLabel}>
+                      <InputNumber min={0} max={1} step={0.05} style={{ width: '100%' }} />
+                    </Form.Item>
+                    <Form.Item
+                      name={['params', 'emissiveIntensity']}
+                      label={t.materialEmissiveIntensityLabel}
+                    >
+                      <InputNumber min={0} max={20} step={0.1} style={{ width: '100%' }} />
+                    </Form.Item>
+                  </div>
+                </Form>
+              ),
+            },
+            {
+              key: 'translations',
+              label: t.translationContentTab,
+              children: (
+                <TranslationMatrixEditor
+                  entity="material"
+                  entityId={editor?.mode === 'edit' ? editor.record.id : null}
+                  canWrite={canWrite}
+                />
+              ),
+            },
+          ]}
+        />
       </Drawer>
     </div>
   )

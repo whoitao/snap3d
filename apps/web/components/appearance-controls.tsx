@@ -1,16 +1,26 @@
 'use client'
 
-import { LOCALE_LABELS } from '@snap3d/shared'
+import { LOCALE_LABELS, type LanguageView } from '@snap3d/shared'
 import { ChevronDown, Globe, Moon, Sun } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { apiFetch } from '@/lib/api'
 import { THEME_MODES, type ThemeMode } from '@/lib/preferences'
+
+interface LanguageOption {
+  value: string
+  label: string
+}
 
 interface AppearanceControlsProps {
   /** header：滑动开关 + 下拉；panel：设置页的三态主题与语言下拉。 */
   variant?: 'header' | 'panel'
 }
+
+const FALLBACK_LANGUAGES: LanguageOption[] = Object.entries(LOCALE_LABELS).map(
+  ([value, label]) => ({ value, label }),
+)
 
 /**
  * 顶栏外观控制，交互与 oceancyber web 一致：
@@ -19,6 +29,27 @@ interface AppearanceControlsProps {
 export function AppearanceControls({ variant = 'header' }: AppearanceControlsProps) {
   const { locale, messages, themeMode, resolvedTheme, setLocale, setThemeMode } =
     useWebPreferences()
+  const [languages, setLanguages] = useState<LanguageOption[]>(FALLBACK_LANGUAGES)
+
+  useEffect(() => {
+    let active = true
+
+    apiFetch<{ items: LanguageView[] }>('/v1/languages')
+      .then((data) => {
+        if (!active) return
+        const options = data.items
+          .filter((language) => language.isEnabled)
+          .map((language) => ({ value: language.code, label: language.nativeName }))
+        if (options.length > 0) setLanguages(options)
+      })
+      .catch(() => {
+        // 加载失败时保留中英文兜底选项。
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   if (variant === 'panel') {
     const themeLabel: Record<ThemeMode, string> = {
@@ -51,9 +82,9 @@ export function AppearanceControls({ variant = 'header' }: AppearanceControlsPro
             onChange={(event) => setLocale(event.target.value)}
             aria-label={messages.languageLabel}
           >
-            {Object.entries(LOCALE_LABELS).map(([value, label]) => (
-              <option value={value} key={value}>
-                {label}
+            {languages.map((language) => (
+              <option value={language.value} key={language.value}>
+                {language.label}
               </option>
             ))}
           </select>
@@ -85,13 +116,17 @@ export function AppearanceControls({ variant = 'header' }: AppearanceControlsPro
         <span className="theme-switch-knob" aria-hidden="true" />
       </button>
 
-      <LocaleSwitcher />
+      <LocaleSwitcher languages={languages} />
     </div>
   )
 }
 
+interface LocaleSwitcherProps {
+  languages: LanguageOption[]
+}
+
 /** 语言下拉：<details> 承载展开态，点击外部或 Esc 收起。 */
-function LocaleSwitcher() {
+function LocaleSwitcher({ languages }: LocaleSwitcherProps) {
   const { locale, messages, setLocale } = useWebPreferences()
   const detailsRef = useRef<HTMLDetailsElement>(null)
 
@@ -114,7 +149,10 @@ function LocaleSwitcher() {
     }
   }, [])
 
-  const currentLabel = LOCALE_LABELS[locale as keyof typeof LOCALE_LABELS] ?? locale
+  const currentLabel =
+    languages.find((language) => language.value === locale)?.label ??
+    LOCALE_LABELS[locale as keyof typeof LOCALE_LABELS] ??
+    locale
 
   return (
     <details className="locale-switcher" ref={detailsRef}>
@@ -127,7 +165,7 @@ function LocaleSwitcher() {
       </summary>
 
       <ul className="locale-menu">
-        {Object.entries(LOCALE_LABELS).map(([value, label]) => (
+        {languages.map(({ value, label }) => (
           <li key={value}>
             <button
               type="button"

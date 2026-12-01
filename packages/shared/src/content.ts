@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { languageCodeSchema, languageDirectionSchema } from './languages'
 import { paginationQuerySchema } from './pagination'
 
 /** M4 冻结的 3D 内容配置契约：Admin 写入与公开读取共用同一份 Zod。 */
@@ -446,6 +447,68 @@ export const DEFAULT_ENVIRONMENT_CONFIG: EnvironmentConfig = {
   ],
 }
 
+// —— 翻译契约：四种目录内容共用同一结构 ——
+export const translationEntityTypeSchema = z.enum([
+  'project_type',
+  'asset_preset',
+  'material',
+  'environment',
+])
+
+export type TranslationEntityType = z.infer<typeof translationEntityTypeSchema>
+
+/** 后台列表的翻译完成度：total 为启用语言数，translated 为已有翻译的语言数。 */
+export const translationStatsSchema = z.strictObject({
+  total: z.number().int(),
+  translated: z.number().int(),
+})
+
+export type TranslationStats = z.infer<typeof translationStatsSchema>
+
+export const upsertTranslationBodySchema = z.strictObject({
+  name: z.string().trim().min(1, '名称不能为空').max(120),
+  description: z.string().trim().max(2000).nullable().default(null),
+})
+
+export type UpsertTranslationBody = z.infer<typeof upsertTranslationBodySchema>
+
+export const batchTranslationItemSchema = upsertTranslationBodySchema.extend({
+  locale: languageCodeSchema,
+})
+
+export type BatchTranslationItem = z.infer<typeof batchTranslationItemSchema>
+
+export const batchTranslationsBodySchema = z.strictObject({
+  translations: z.array(batchTranslationItemSchema).min(1).max(50),
+})
+
+export type BatchTranslationsBody = z.infer<typeof batchTranslationsBodySchema>
+
+/** 单语言翻译编辑视图：未翻译时 name 为 null。 */
+export const translationEntryViewSchema = z.strictObject({
+  locale: z.string(),
+  nativeName: z.string(),
+  direction: languageDirectionSchema,
+  isDefault: z.boolean(),
+  isEnabled: z.boolean(),
+  name: z.string().nullable(),
+  description: z.string().nullable(),
+  translated: z.boolean(),
+  updatedAt: z.string().nullable(),
+})
+
+export type TranslationEntryView = z.infer<typeof translationEntryViewSchema>
+
+export const translationMatrixViewSchema = z.strictObject({
+  entity: translationEntityTypeSchema,
+  entityId: z.string().uuid(),
+  defaultLocale: z.string(),
+  items: z.array(translationEntryViewSchema),
+  missingLocales: z.array(z.string()),
+})
+
+export type TranslationMatrixView = z.infer<typeof translationMatrixViewSchema>
+
 // —— 视图契约：API 返回与后台表格共用 ——
 export const projectTypeViewSchema = z.strictObject({
   id: z.string().uuid(),
@@ -460,17 +523,24 @@ export const projectTypeViewSchema = z.strictObject({
   coverUrl: z.string().nullable(),
   isActive: z.boolean(),
   sortOrder: z.number().int(),
+  translations: translationStatsSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
 })
 
 export type ProjectTypeView = z.infer<typeof projectTypeViewSchema>
 
-export const publicProjectTypeSchema = projectTypeViewSchema.omit({
-  isActive: true,
-  createdAt: true,
-  updatedAt: true,
-})
+export const publicProjectTypeSchema = projectTypeViewSchema
+  .omit({
+    isActive: true,
+    translations: true,
+    createdAt: true,
+    updatedAt: true,
+  })
+  .extend({
+    locale: z.string(),
+    translated: z.boolean(),
+  })
 
 export type PublicProjectType = z.infer<typeof publicProjectTypeSchema>
 
@@ -489,18 +559,26 @@ export const assetPresetViewSchema = z.strictObject({
   isSystem: z.boolean(),
   isActive: z.boolean(),
   sortOrder: z.number().int(),
+  translations: translationStatsSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
 })
 
 export type AssetPresetView = z.infer<typeof assetPresetViewSchema>
 
-export const publicAssetPresetSchema = assetPresetViewSchema.omit({
-  isSystem: true,
-  isActive: true,
-  createdAt: true,
-  updatedAt: true,
-})
+export const publicAssetPresetSchema = assetPresetViewSchema
+  .omit({
+    isSystem: true,
+    isActive: true,
+    translations: true,
+    createdAt: true,
+    updatedAt: true,
+  })
+  .extend({
+    description: z.string().nullable(),
+    locale: z.string(),
+    translated: z.boolean(),
+  })
 
 export type PublicAssetPreset = z.infer<typeof publicAssetPresetSchema>
 
@@ -514,19 +592,27 @@ export const materialViewSchema = z.strictObject({
   thumbnailUrl: z.string().nullable(),
   isSystem: z.boolean(),
   isActive: z.boolean(),
+  translations: translationStatsSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
 })
 
 export type MaterialView = z.infer<typeof materialViewSchema>
 
-export const publicMaterialSchema = materialViewSchema.omit({
-  ownerId: true,
-  isSystem: true,
-  isActive: true,
-  createdAt: true,
-  updatedAt: true,
-})
+export const publicMaterialSchema = materialViewSchema
+  .omit({
+    ownerId: true,
+    isSystem: true,
+    isActive: true,
+    translations: true,
+    createdAt: true,
+    updatedAt: true,
+  })
+  .extend({
+    description: z.string().nullable(),
+    locale: z.string(),
+    translated: z.boolean(),
+  })
 
 export type PublicMaterial = z.infer<typeof publicMaterialSchema>
 
@@ -540,18 +626,26 @@ export const environmentViewSchema = z.strictObject({
   isSystem: z.boolean(),
   isActive: z.boolean(),
   sortOrder: z.number().int(),
+  translations: translationStatsSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
 })
 
 export type EnvironmentView = z.infer<typeof environmentViewSchema>
 
-export const publicEnvironmentSchema = environmentViewSchema.omit({
-  isSystem: true,
-  isActive: true,
-  createdAt: true,
-  updatedAt: true,
-})
+export const publicEnvironmentSchema = environmentViewSchema
+  .omit({
+    isSystem: true,
+    isActive: true,
+    translations: true,
+    createdAt: true,
+    updatedAt: true,
+  })
+  .extend({
+    description: z.string().nullable(),
+    locale: z.string(),
+    translated: z.boolean(),
+  })
 
 export type PublicEnvironment = z.infer<typeof publicEnvironmentSchema>
 
@@ -653,6 +747,8 @@ const displayUnitSchema = z.enum(['m', 'cm'])
 export const projectTypeListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(120).optional(),
   status: z.enum(['all', 'active', 'inactive']).default('all'),
+  /** 后台列表展示语言；不影响公开接口的 locale 解析。 */
+  locale: z.string().trim().max(15).optional(),
 })
 
 export type ProjectTypeListQuery = z.infer<typeof projectTypeListQuerySchema>
@@ -699,6 +795,7 @@ export const assetPresetListQuerySchema = paginationQuerySchema.extend({
   category: z.string().trim().max(40).optional(),
   kind: z.enum(['primitive', 'composite']).optional(),
   status: listStatusSchema,
+  locale: z.string().trim().max(15).optional(),
 })
 
 export type AssetPresetListQuery = z.infer<typeof assetPresetListQuerySchema>
@@ -768,6 +865,7 @@ export const materialListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(120).optional(),
   projectTypeId: optionalUuid.optional(),
   status: listStatusSchema,
+  locale: z.string().trim().max(15).optional(),
 })
 
 export type MaterialListQuery = z.infer<typeof materialListQuerySchema>
@@ -799,6 +897,7 @@ export type UpdateMaterialBody = z.infer<typeof updateMaterialBodySchema>
 export const environmentListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(120).optional(),
   projectTypeId: optionalUuid.optional(),
+  locale: z.string().trim().max(15).optional(),
   status: listStatusSchema,
 })
 
@@ -861,6 +960,7 @@ export const publicLibraryQuerySchema = z.strictObject({
   projectTypeId: optionalUuid.optional(),
   category: z.string().trim().max(40).optional(),
   q: z.string().trim().max(120).optional(),
+  locale: z.string().trim().max(15).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(100),
 })
 

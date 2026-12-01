@@ -1,3 +1,15 @@
+import arSA from './locales/admin/ar-SA'
+import deDE from './locales/admin/de-DE'
+import esES from './locales/admin/es-ES'
+import frFR from './locales/admin/fr-FR'
+import hiIN from './locales/admin/hi-IN'
+import idID from './locales/admin/id-ID'
+import jaJP from './locales/admin/ja-JP'
+import koKR from './locales/admin/ko-KR'
+import ptBR from './locales/admin/pt-BR'
+import ruRU from './locales/admin/ru-RU'
+import viVN from './locales/admin/vi-VN'
+import zhTW from './locales/admin/zh-TW'
 import { DEFAULT_LOCALE, resolveLocale, type Locale } from './messages'
 
 /**
@@ -10,6 +22,7 @@ const zhCN = {
   navDashboard: '概览',
   navProjectTypes: '项目类型',
   navLibrary: '素材库',
+  navLanguages: '语言管理',
   navProjects: '项目管理',
   navUsers: '用户',
   navRoles: '角色权限',
@@ -70,11 +83,30 @@ const zhCN = {
 
   pageProjectTypesDesc: '定义单位、素材分类、材质白名单、环境与导出默认值。',
   pageLibraryDesc: '维护基础几何、预设模型、材质模板与环境预设。',
+  pageLanguagesDesc: '维护站点语言、书写方向、启停与默认语言。',
   pageProjectsDesc: '检索全量项目、查看详情、下架与精选。',
   pageUsersDesc: '管理平台用户、状态与所属角色。',
   pageRolesDesc: '维护角色、权限矩阵与后台访问范围。',
   pageSettingsDesc: '主题、多语言、存储配额与功能开关。',
   pageAuditDesc: '查看登录、用户与角色变更等后台操作记录。',
+
+  createLanguage: '新增语言',
+  editLanguage: '编辑语言',
+  languageCodeLabel: '语言代码',
+  languageCodeHint: '形如 zh-CN，创建后不可修改',
+  languageNativeNameLabel: '本地名称',
+  languageDirectionLabel: '书写方向',
+  languageDirectionLtr: '从左到右（LTR）',
+  languageDirectionRtl: '从右到左（RTL）',
+  languageDefaultLabel: '默认语言',
+  languageSetDefault: '设为默认',
+  languageDeleteConfirm: '确定删除语言 {code} 吗？',
+  languageCreated: '语言已创建',
+  languageUpdated: '语言已更新',
+  languageDeleted: '语言已删除',
+  languageDefaultUpdated: '默认语言已更新',
+  languageLoadFailed: '语言列表加载失败',
+  languageSortOrderLabel: '排序',
 
   modulePendingTitle: '模块占位',
   modulePendingDesc: '该模块将在后续里程碑接入，当前仅验证导航、布局、主题与多语言。',
@@ -249,6 +281,26 @@ const zhCN = {
   materialUpdated: '材质已更新',
   loadMaterialsFailed: '加载材质失败',
 
+  translateAction: '翻译',
+  translationDrawerTitle: '多语言翻译',
+  translationCoverage: '翻译完成度',
+  translationDefault: '默认',
+  translationMissing: '未翻译',
+  translationDisabled: '已停用',
+  translationNameLabel: '名称',
+  translationDescriptionLabel: '描述',
+  translationSaveLocale: '保存',
+  translationDeleteLocale: '删除',
+  translationSaved: '翻译已保存',
+  translationDeleted: '翻译已删除',
+  translationLoadFailed: '加载翻译失败',
+  translationDefaultLocked: '默认语言翻译不可删除',
+  translationNameRequired: '名称不能为空',
+  translationCoverageLabel: '{done}/{total} 种语言',
+  basicContentTab: '基础内容',
+  translationContentTab: '翻译内容',
+  translationCreateHint: '保存后可在此编辑多语言翻译。',
+
   environmentKeyLabel: '环境键',
   environmentNameLabel: '环境名称',
   environmentConfigLabel: '环境配置',
@@ -345,6 +397,7 @@ const enUS: AdminMessages = {
   navDashboard: 'Overview',
   navProjectTypes: 'Project types',
   navLibrary: 'Asset library',
+  navLanguages: 'Languages',
   navProjects: 'Projects',
   navUsers: 'Users',
   navRoles: 'Roles',
@@ -407,11 +460,30 @@ const enUS: AdminMessages = {
   pageProjectTypesDesc:
     'Define units, asset categories, material allowlists, environments and export defaults.',
   pageLibraryDesc: 'Maintain primitives, preset models, material templates and environments.',
+  pageLanguagesDesc: 'Maintain site languages, writing direction, status and the default language.',
   pageProjectsDesc: 'Search all projects, inspect details, unpublish and feature.',
   pageUsersDesc: 'Manage platform users, status and role assignments.',
   pageRolesDesc: 'Maintain roles, permission matrices and admin access scopes.',
   pageSettingsDesc: 'Theme, languages, storage quota and feature flags.',
   pageAuditDesc: 'Review sign-ins, user and role changes across the admin console.',
+
+  createLanguage: 'Add language',
+  editLanguage: 'Edit language',
+  languageCodeLabel: 'Language code',
+  languageCodeHint: 'e.g. zh-CN; immutable after creation',
+  languageNativeNameLabel: 'Native name',
+  languageDirectionLabel: 'Direction',
+  languageDirectionLtr: 'Left to right (LTR)',
+  languageDirectionRtl: 'Right to left (RTL)',
+  languageDefaultLabel: 'Default',
+  languageSetDefault: 'Set default',
+  languageDeleteConfirm: 'Delete language {code}?',
+  languageCreated: 'Language created',
+  languageUpdated: 'Language updated',
+  languageDeleted: 'Language deleted',
+  languageDefaultUpdated: 'Default language updated',
+  languageLoadFailed: 'Failed to load languages',
+  languageSortOrderLabel: 'Sort order',
 
   modulePendingTitle: 'Module placeholder',
   modulePendingDesc:
@@ -592,6 +664,26 @@ const enUS: AdminMessages = {
   materialUpdated: 'Material updated',
   loadMaterialsFailed: 'Failed to load materials',
 
+  translateAction: 'Translate',
+  translationDrawerTitle: 'Translations',
+  translationCoverage: 'Coverage',
+  translationDefault: 'Default',
+  translationMissing: 'Missing',
+  translationDisabled: 'Disabled',
+  translationNameLabel: 'Name',
+  translationDescriptionLabel: 'Description',
+  translationSaveLocale: 'Save',
+  translationDeleteLocale: 'Delete',
+  translationSaved: 'Translation saved',
+  translationDeleted: 'Translation deleted',
+  translationLoadFailed: 'Failed to load translations',
+  translationDefaultLocked: 'Default locale translation cannot be deleted',
+  translationNameRequired: 'Name is required',
+  translationCoverageLabel: '{done}/{total} languages',
+  basicContentTab: 'Basic content',
+  translationContentTab: 'Translations',
+  translationCreateHint: 'Save this item first, then edit translations here.',
+
   environmentKeyLabel: 'Environment key',
   environmentNameLabel: 'Name',
   environmentConfigLabel: 'Environment config',
@@ -679,17 +771,42 @@ const enUS: AdminMessages = {
   footerNote: 'Snap3D · Built on the OceanCyber engineering foundation',
 }
 
-const ADMIN_MESSAGES: Record<Locale, AdminMessages> = {
+const ADMIN_MESSAGES: Record<string, AdminMessages> = {
   'zh-CN': zhCN,
+  'zh-TW': zhTW,
   'en-US': enUS,
+  'ja-JP': jaJP,
+  'ko-KR': koKR,
+  'fr-FR': frFR,
+  'de-DE': deDE,
+  'es-ES': esES,
+  'pt-BR': ptBR,
+  'ru-RU': ruRU,
+  'ar-SA': arSA,
+  'hi-IN': hiIN,
+  'id-ID': idID,
+  'vi-VN': viVN,
 }
 
 export function resolveAdminLocale(value: string | null | undefined): Locale {
   return resolveLocale(value)
 }
 
+/** 按完整语言代码查找，其次按基础语言（如 zh）匹配，最后回退默认语言。 */
 export function getAdminMessages(locale: string | null | undefined): AdminMessages {
-  return ADMIN_MESSAGES[resolveAdminLocale(locale) ?? DEFAULT_LOCALE]
+  const tag = locale?.trim()
+  if (tag) {
+    const exact = ADMIN_MESSAGES[tag]
+    if (exact) return exact
+
+    const base = tag.split('-')[0]?.toLowerCase()
+    const matched = Object.keys(ADMIN_MESSAGES).find(
+      (code) => code.split('-')[0]?.toLowerCase() === base,
+    )
+    if (matched) return ADMIN_MESSAGES[matched]
+  }
+
+  return ADMIN_MESSAGES[DEFAULT_LOCALE]
 }
 
 /** 极简 `{name}` 插值；缺失的占位符原样保留，便于发现漏填。 */

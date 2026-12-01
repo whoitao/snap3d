@@ -64,6 +64,23 @@ export function LibraryPanel(props: LibraryPanelProps) {
     )
   }, [props.assets, query])
 
+  const keyword = query.trim().toLowerCase()
+  const filteredPrimitives = PRIMITIVE_SHAPES.filter(
+    (shape) =>
+      !keyword ||
+      shape.toLowerCase().includes(keyword) ||
+      primitiveLabels[shape].toLowerCase().includes(keyword),
+  )
+
+  const searchPlaceholder =
+    tab === 'primitives'
+      ? messages.editorSearchPrimitives
+      : tab === 'materials'
+        ? messages.editorSearchMaterials
+        : tab === 'environments'
+          ? messages.editorSearchEnvironments
+          : messages.editorSearchAssets
+
   const selectedMaterialId =
     props.selectedNode?.type === 'mesh' ? props.selectedNode.materialId : null
   const activeMaterialSource = selectedMaterialId
@@ -99,35 +116,44 @@ export function LibraryPanel(props: LibraryPanelProps) {
         ))}
       </div>
 
-      {(tab === 'assets' || tab === 'materials' || tab === 'environments') && (
+      {(tab === 'primitives' ||
+        tab === 'assets' ||
+        tab === 'materials' ||
+        tab === 'environments') && (
         <input
           type="search"
           className="editor-search"
           value={query}
-          placeholder={messages.editorSearchAssets}
+          placeholder={searchPlaceholder}
           onChange={(event) => setQuery(event.target.value)}
         />
       )}
 
       <div className="editor-library-body">
-        {tab === 'primitives' && (
-          <div className="primitive-grid">
-            {PRIMITIVE_SHAPES.map((shape) => (
-              <button
-                type="button"
-                key={shape}
-                draggable
-                className="asset-card primitive-card"
-                onDragStart={(event) => setDragPayload(event, { kind: 'primitive', shape })}
-                onClick={() => props.onAddPrimitive(shape)}
-                title={messages.editorDragHint}
-              >
-                <span className={`primitive-icon shape-${shape}`} />
-                <span>{primitiveLabels[shape]}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        {tab === 'primitives' &&
+          (filteredPrimitives.length === 0 ? (
+            <p className="editor-empty">{messages.editorNoAssets}</p>
+          ) : (
+            <div className="asset-list">
+              {filteredPrimitives.map((shape) => (
+                <button
+                  type="button"
+                  key={shape}
+                  draggable
+                  className="asset-card primitive-row"
+                  onDragStart={(event) => setDragPayload(event, { kind: 'primitive', shape })}
+                  onClick={() => props.onAddPrimitive(shape)}
+                  title={messages.editorDragHint}
+                >
+                  <span className={`primitive-icon shape-${shape}`} />
+                  <span className="asset-meta">
+                    <strong>{primitiveLabels[shape]}</strong>
+                    <small>{shape}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ))}
 
         {tab === 'assets' &&
           (filteredAssets.length === 0 ? (

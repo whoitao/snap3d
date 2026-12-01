@@ -12,6 +12,7 @@ import { fail, readClientIp, type AppContext } from '../http'
 import type { AppEnv } from '../types'
 import type { AuthStore } from '../auth/store'
 import type { ContentStore } from '../content/store'
+import { resolveContentLocale } from '../content/locale'
 
 export interface PublicRouteOptions {
   store: ContentStore
@@ -23,8 +24,28 @@ export function createPublicRouter(options: PublicRouteOptions): Hono<AppEnv> {
   const { store, authStore } = options
   const router = new Hono<AppEnv>()
 
+  async function readLocale(c: AppContext, requested: string | undefined) {
+    const languages = await store.listLanguages()
+    return {
+      locale: resolveContentLocale(requested, c.req.header('accept-language'), languages),
+      languages,
+    }
+  }
+
+  router.get('/languages', async (c) => {
+    const languages = await store.listLanguages()
+    return c.json(successResponse({ items: languages.filter((language) => language.isEnabled) }))
+  })
+
   router.get('/project-types', async (c) => {
-    return c.json(successResponse({ items: await store.listPublicProjectTypes() }))
+    const parsed = publicLibraryQuerySchema.safeParse(c.req.query())
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0]
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, issue?.message ?? '查询参数不合法')
+    }
+
+    const { locale } = await readLocale(c, parsed.data.locale)
+    return c.json(successResponse({ items: await store.listPublicProjectTypes(locale), locale }))
   })
 
   router.get('/library/assets', async (c) => {
@@ -34,9 +55,11 @@ export function createPublicRouter(options: PublicRouteOptions): Hono<AppEnv> {
       return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, issue?.message ?? '查询参数不合法')
     }
 
+    const { locale } = await readLocale(c, parsed.data.locale)
     return c.json(
       successResponse({
-        items: await store.listPublicAssets(parsed.data),
+        items: await store.listPublicAssets(parsed.data, locale),
+        locale,
       }),
     )
   })
@@ -48,9 +71,11 @@ export function createPublicRouter(options: PublicRouteOptions): Hono<AppEnv> {
       return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, issue?.message ?? '查询参数不合法')
     }
 
+    const { locale } = await readLocale(c, parsed.data.locale)
     return c.json(
       successResponse({
-        items: await store.listPublicMaterials(parsed.data.projectTypeId),
+        items: await store.listPublicMaterials(parsed.data.projectTypeId, locale),
+        locale,
       }),
     )
   })
@@ -62,9 +87,11 @@ export function createPublicRouter(options: PublicRouteOptions): Hono<AppEnv> {
       return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, issue?.message ?? '查询参数不合法')
     }
 
+    const { locale } = await readLocale(c, parsed.data.locale)
     return c.json(
       successResponse({
-        items: await store.listPublicEnvironments(parsed.data.projectTypeId),
+        items: await store.listPublicEnvironments(parsed.data.projectTypeId, locale),
+        locale,
       }),
     )
   })
@@ -75,7 +102,8 @@ export function createPublicRouter(options: PublicRouteOptions): Hono<AppEnv> {
       return fail(c, ERROR_CODES.NOT_FOUND, 404)
     }
 
-    const project = await store.findPublicProjectBySlug(parsed.data)
+    const { locale } = await readLocale(c, c.req.query('locale'))
+    const project = await store.findPublicProjectBySlug(parsed.data, locale)
     if (!project) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
     return c.json(successResponse(project))
@@ -93,7 +121,8 @@ export function createPublicRouter(options: PublicRouteOptions): Hono<AppEnv> {
       return fail(c, ERROR_CODES.NOT_FOUND, 404)
     }
 
-    const result = await store.findPublicProjectByShareToken(token)
+    const { locale } = await readLocale(c, c.req.query('locale'))
+    const result = await store.findPublicProjectByShareToken(token, locale)
     if (result.status === 'revoked') {
       return fail(c, ERROR_CODES.SHARE_REVOKED, 410, '分享链接已撤销或过期')
     }

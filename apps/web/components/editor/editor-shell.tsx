@@ -63,7 +63,7 @@ interface LibraryData {
 export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps) {
   const { messages } = useWebPreferences()
   const isGuest = mode === 'guest'
-  const AUTO_CLOUD_DEBOUNCE_MS = 3000
+  const AUTO_CLOUD_INTERVAL_MS = 3000
 
   const scene = useEditorStore((state) => state.scene)
   const selectedId = useEditorStore((state) => state.selectedId)
@@ -88,6 +88,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [exportingPng, setExportingPng] = useState(false)
   const [guestSaving, setGuestSaving] = useState(false)
   const [publishOpen, setPublishOpen] = useState(false)
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false)
   const [localRestored, setLocalRestored] = useState(false)
 
   const revisionRef = useRef(project.revision)
@@ -199,7 +200,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   }, [dirty, messages.editorUnsaved])
 
   const saveCloud = useCallback(
-    async (overwrite = false) => {
+    async (overwrite = false, source: 'manual' | 'auto' = 'manual') => {
       if (isGuest || !scene || savingRef.current) return
 
       savingRef.current = true
@@ -228,8 +229,10 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         setProjectName(saved.name)
         setConflict(false)
         setServerRevision(null)
-        setNotice(messages.editorSaved)
         useEditorStore.getState().markSaved()
+
+        // 自动保存保持静默；手动保存成功才弹窗提示。
+        if (source === 'manual') setSaveDialogOpen(true)
 
         saveLocalDraft(project.id, {
           scene,
@@ -260,7 +263,6 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     [
       isGuest,
       messages.editorSaveFailed,
-      messages.editorSaved,
       project.id,
       project.name,
       projectName,
@@ -270,22 +272,24 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     ],
   )
 
-  const saveCloudAuto = useCallback(() => {
-    if (isGuest || !scene || savingRef.current) return
-    void saveCloud(false)
-  }, [isGuest, scene, saveCloud])
+  // 通过 ref 调用最新的 saveCloud，避免定时器随每次编辑重建。
+  const saveCloudRef = useRef(saveCloud)
+  useEffect(() => {
+    saveCloudRef.current = saveCloud
+  }, [saveCloud])
 
-  // 云端自动保存：3s 空闲后 PUT 到 API，打通多浏览器一致。
+  // 云端自动保存：每 3s 检查一次未保存修改并静默同步，打通多浏览器一致。
   // 冲突期间暂停，避免反复 409；等用户点三个选项之一后 conflict=false 再恢复。
   useEffect(() => {
-    if (!dirty || !scene || isGuest || conflict) return
+    if (isGuest || conflict) return
 
-    const timer = window.setTimeout(() => {
-      void saveCloudAuto()
-    }, AUTO_CLOUD_DEBOUNCE_MS)
+    const timer = window.setInterval(() => {
+      if (!useEditorStore.getState().dirty || savingRef.current) return
+      void saveCloudRef.current(false, 'auto')
+    }, AUTO_CLOUD_INTERVAL_MS)
 
-    return () => window.clearTimeout(timer)
-  }, [dirty, scene, isGuest, conflict, saveCloudAuto])
+    return () => window.clearInterval(timer)
+  }, [conflict, isGuest])
 
   // 离开页面前尽力 flush 一次云端（keepalive 确保请求发出），同时保留本地草稿兜底。
   useEffect(() => {
@@ -1035,6 +1039,38 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           onClose={() => setPublishOpen(false)}
           onPublished={() => setNotice(messages.editorPublished)}
         />
+      )}
+
+      {saveDialogOpen && (
+        <div className="modal-backdrop" role="presentation">
+          <section
+            className="modal save-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="editor-save-title"
+          >
+            <header className="modal-header">
+              <h2 id="editor-save-title">{messages.editorSaved}</h2>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={messages.cancel}
+                onClick={() => setSaveDialogOpen(false)}
+              >
+                ×
+              </button>
+            </header>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => setSaveDialogOpen(false)}
+              >
+                {messages.confirm}
+              </button>
+            </div>
+          </section>
+        </div>
       )}
     </div>
   )

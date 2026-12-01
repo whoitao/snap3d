@@ -3,6 +3,7 @@
 import type {
   AdminUser,
   CreateUserBody,
+  LanguageView,
   PaginatedData,
   ResetUserPasswordBody,
   RoleView,
@@ -21,7 +22,7 @@ import { ApiError, apiFetch } from '@/lib/api'
 
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*[0-9]).{8,200}$/
 
-const LOCALE_OPTIONS = [
+const FALLBACK_LOCALE_OPTIONS = [
   { value: 'zh-CN', label: '简体中文' },
   { value: 'en-US', label: 'English' },
 ]
@@ -47,6 +48,27 @@ export function UsersPanel() {
   const { message } = App.useApp()
   const { messages: t, locale } = useAdminPreferences()
   const admin = useAdminProfile()
+  const [localeOptions, setLocaleOptions] = useState(FALLBACK_LOCALE_OPTIONS)
+
+  useEffect(() => {
+    let active = true
+
+    apiFetch<{ items: LanguageView[] }>('/v1/admin/languages')
+      .then((data) => {
+        if (!active) return
+        const options = data.items
+          .filter((language) => language.isEnabled)
+          .map((language) => ({ value: language.code, label: language.nativeName }))
+        if (options.length > 0) setLocaleOptions(options)
+      })
+      .catch(() => {
+        // 加载失败时保留中英文兜底选项。
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
   const canWrite = hasPermission(admin.permissions, ADMIN_PERMISSIONS.USERS_WRITE)
 
   const [form] = Form.useForm<UserFormValues>()
@@ -405,7 +427,7 @@ export function UsersPanel() {
               </Form.Item>
 
               <Form.Item name="preferredLocale" label={t.userPreferredLocaleLabel}>
-                <Select options={LOCALE_OPTIONS} />
+                <Select options={localeOptions} />
               </Form.Item>
 
               <Form.Item

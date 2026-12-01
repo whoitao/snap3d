@@ -1,0 +1,86 @@
+import type { ContentTranslations } from './types'
+
+export const esES: ContentTranslations = {
+  projectTypes: {
+    appliance: {
+      name: 'Presentación de electrodomésticos',
+      description:
+        'Conjunto de electrodomésticos modelado en cm, ideal para fichas de producto e imágenes principales de e-commerce.',
+    },
+    generic: {
+      name: 'Escena genérica',
+      description:
+        'Punto de entrada de ensamblaje genérico para productos, instalaciones y expresiones conceptuales.',
+    },
+    interior: {
+      name: 'Distribución de espacios',
+      description:
+        'Combinaciones de muebles, materiales e iluminación para espacios residenciales y comerciales.',
+    },
+  },
+  materials: {
+    'ceramic.white': { name: 'Cerámica blanca' },
+    'emissive.cool': { name: 'Emisivo frío' },
+    'emissive.warm': { name: 'Emisivo cálido' },
+    'fabric.gray': { name: 'Tejido gris' },
+    'fabric.linen': { name: 'Tejido de lino' },
+    'glass.clear': { name: 'Vidrio transparente' },
+    'glass.frosted': { name: 'Vidrio esmerilado' },
+    'metal.brushed': { name: 'Metal cepillado' },
+    'metal.polished': { name: 'Metal pulido' },
+    'plastic.black': { name: 'Plástico negro' },
+    'plastic.white': { name: 'Plástico blanco' },
+    'rubber.black': { name: 'Goma negra' },
+    'stone.concrete': { name: 'Hormigón visto' },
+    'stone.marble': { name: 'Mármol' },
+    'wood.oak': { name: 'Roble' },
+    'wood.walnut': { name: 'Nogal' },
+  },
+  environments: {
+    'interior.warm': { name: 'Interior cálido' },
+    'outdoor.daylight': { name: 'Luz diurna exterior' },
+    'studio.dark': { name: 'Estudio oscuro con luz dura' },
+    'studio.highKey': { name: 'Estudio high-key blanco' },
+    'studio.soft': { name: 'Estudio con luz suave' },
+  },
+  assets: {
+    'appliance.body.cabinet': { name: 'Armarios de cocina' },
+    'appliance.body.fridge': { name: 'Frigorífico de dos puertas' },
+    'appliance.body.washer': { name: 'Lavadora' },
+    'appliance.door.fridge': { name: 'Puerta de frigorífico' },
+    'appliance.door.glass': { name: 'Puerta de vidrio' },
+    'appliance.door.oven': { name: 'Puerta de horno' },
+    'appliance.parts.handle': { name: 'Tirador de puerta' },
+    'appliance.parts.knob': { name: 'Mando giratorio' },
+    'appliance.parts.leg': { name: 'Pata ajustable' },
+    'appliance.parts.panel': { name: 'Panel de control' },
+    'appliance.parts.shelf': { name: 'Repisa' },
+    'appliance.parts.vent': { name: 'Rejilla de ventilación' },
+    'generic.basic.box': { name: 'Cubo básico' },
+    'generic.basic.cylinder': { name: 'Cilindro básico' },
+    'generic.basic.ring': { name: 'Anillo' },
+    'generic.basic.sphere': { name: 'Esfera básica' },
+    'generic.decor.frame': { name: 'Marco' },
+    'generic.decor.plant': { name: 'Planta' },
+    'generic.decor.rug': { name: 'Alfombra' },
+    'generic.decor.vase': { name: 'Jarrón de suelo' },
+    'generic.furniture.cabinet': { name: 'Armario de almacenamiento' },
+    'generic.furniture.chair': { name: 'Silla de comedor' },
+    'generic.furniture.sofa': { name: 'Sofá de dos plazas' },
+    'generic.furniture.table': { name: 'Mesa de comedor' },
+    'interior.decor.lamp': { name: 'Lámpara de pie' },
+    'interior.decor.painting': { name: 'Cuadro' },
+    'interior.decor.plant': { name: 'Planta de interior' },
+    'interior.floor.platform': { name: 'Tarima' },
+    'interior.floor.rug': { name: 'Alfombra de salón' },
+    'interior.floor.tile': { name: 'Baldosa' },
+    'interior.furniture.shelf': { name: 'Estantería' },
+    'interior.furniture.sofa': { name: 'Sofá de tela' },
+    'interior.furniture.table': { name: 'Mesa de centro' },
+    'interior.wall.door': { name: 'Puerta interior' },
+    'interior.wall.panel': { name: 'Panel de pared' },
+    'interior.wall.window': { name: 'Ventanal' },
+  },
+}
+
+export default esES

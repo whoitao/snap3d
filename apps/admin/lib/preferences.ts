@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, resolveLocale } from '@snap3d/shared'
+import { DEFAULT_LOCALE } from '@snap3d/shared'
 
 /** 外观偏好的 Cookie 名；服务端首帧与客户端切换共用。 */
 export const LOCALE_COOKIE = 's3d_admin_locale'
@@ -11,8 +11,10 @@ export type ResolvedTheme = 'light' | 'dark'
 
 export const THEME_MODES: ThemeMode[] = ['light', 'dark', 'system']
 
+/** 允许保存语言表中的任意语言代码；界面文案由消息表回退。 */
 export function parseLocale(value: string | null | undefined): string {
-  return resolveLocale(value) ?? DEFAULT_LOCALE
+  const tag = value?.trim()
+  return tag || DEFAULT_LOCALE
 }
 
 export function parseThemeMode(value: string | null | undefined): ThemeMode {

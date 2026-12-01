@@ -5,10 +5,12 @@ import type {
   AssetPresetView,
   CreateAssetPresetBody,
   CreateEnvironmentBody,
+  CreateLanguageBody,
   CreateMaterialBody,
   CreateProjectTypeBody,
   EnvironmentListQuery,
   EnvironmentView,
+  LanguageView,
   MaterialListQuery,
   MaterialView,
   ProjectTypeListQuery,
@@ -24,8 +26,13 @@ import type {
   UpdateAssetPresetBody,
   UpdateEnvironmentBody,
   UpdateFeaturedProjectBody,
+  UpdateLanguageBody,
+  TranslationEntityType,
+  TranslationMatrixView,
+  TranslationStats,
   UpdateMaterialBody,
   UpdateProjectTypeBody,
+  UpsertTranslationBody,
 } from '@snap3d/shared'
 import {
   parseAssetGeometry,
@@ -36,17 +43,22 @@ import {
 } from '@snap3d/shared'
 import type { Database } from '@snap3d/db'
 import {
+  assetPresetTranslations,
   assetPresets,
   auditLogs,
   environments,
+  environmentTranslations,
+  languages,
   materials,
+  materialTranslations,
   projectTypes,
+  projectTypeTranslations,
   projectShares,
   projectVersions,
   projects,
   users,
 } from '@snap3d/db'
-import { and, asc, desc, eq, gt, ilike, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
 
 import type { AuditEntry } from '../auth/store'
 
@@ -65,31 +77,57 @@ export interface PublicAssetQuery {
   limit: number
 }
 
+/** 翻译写操作结果：路由按状态映射 HTTP 错误。 */
+export type TranslationMutationStatus =
+  'ok' | 'entity_not_found' | 'locale_not_found' | 'default_locked' | 'translation_not_found'
+
 /** M4 内容配置的数据访问接口；API 路由只依赖该接口，测试可注入内存实现。 */
 export interface ContentStore {
-  listProjectTypes(params: ProjectTypeListQuery): Promise<PageResult<ProjectTypeView>>
-  findProjectTypeById(id: string): Promise<ProjectTypeView | null>
+  listProjectTypes(
+    params: ProjectTypeListQuery,
+    locale?: string,
+  ): Promise<PageResult<ProjectTypeView>>
+  findProjectTypeById(id: string, locale?: string): Promise<ProjectTypeView | null>
   findProjectTypeByCode(code: string): Promise<ProjectTypeView | null>
-  createProjectType(input: CreateProjectTypeBody): Promise<ProjectTypeView>
-  updateProjectType(id: string, patch: UpdateProjectTypeBody): Promise<ProjectTypeView | null>
+  createProjectType(input: CreateProjectTypeBody, locale?: string): Promise<ProjectTypeView>
+  updateProjectType(
+    id: string,
+    patch: UpdateProjectTypeBody,
+    locale?: string,
+  ): Promise<ProjectTypeView | null>
 
-  listAssets(params: AssetPresetListQuery): Promise<PageResult<AssetPresetView>>
-  findAssetById(id: string): Promise<AssetPresetView | null>
+  listAssets(params: AssetPresetListQuery, locale?: string): Promise<PageResult<AssetPresetView>>
+  findAssetById(id: string, locale?: string): Promise<AssetPresetView | null>
   findAssetByKey(key: string): Promise<AssetPresetView | null>
-  createAsset(input: CreateAssetPresetBody): Promise<AssetPresetView>
-  updateAsset(id: string, patch: UpdateAssetPresetBody): Promise<AssetPresetView | null>
+  createAsset(input: CreateAssetPresetBody, locale?: string): Promise<AssetPresetView>
+  updateAsset(
+    id: string,
+    patch: UpdateAssetPresetBody,
+    locale?: string,
+  ): Promise<AssetPresetView | null>
 
-  listMaterials(params: MaterialListQuery): Promise<PageResult<MaterialView>>
-  findMaterialById(id: string): Promise<MaterialView | null>
+  listMaterials(params: MaterialListQuery, locale?: string): Promise<PageResult<MaterialView>>
+  findMaterialById(id: string, locale?: string): Promise<MaterialView | null>
   findMaterialByKey(key: string): Promise<MaterialView | null>
-  createMaterial(input: CreateMaterialBody): Promise<MaterialView>
-  updateMaterial(id: string, patch: UpdateMaterialBody): Promise<MaterialView | null>
+  createMaterial(input: CreateMaterialBody, locale?: string): Promise<MaterialView>
+  updateMaterial(
+    id: string,
+    patch: UpdateMaterialBody,
+    locale?: string,
+  ): Promise<MaterialView | null>
 
-  listEnvironments(params: EnvironmentListQuery): Promise<PageResult<EnvironmentView>>
-  findEnvironmentById(id: string): Promise<EnvironmentView | null>
+  listEnvironments(
+    params: EnvironmentListQuery,
+    locale?: string,
+  ): Promise<PageResult<EnvironmentView>>
+  findEnvironmentById(id: string, locale?: string): Promise<EnvironmentView | null>
   findEnvironmentByKey(key: string): Promise<EnvironmentView | null>
-  createEnvironment(input: CreateEnvironmentBody): Promise<EnvironmentView>
-  updateEnvironment(id: string, patch: UpdateEnvironmentBody): Promise<EnvironmentView | null>
+  createEnvironment(input: CreateEnvironmentBody, locale?: string): Promise<EnvironmentView>
+  updateEnvironment(
+    id: string,
+    patch: UpdateEnvironmentBody,
+    locale?: string,
+  ): Promise<EnvironmentView | null>
 
   listProjects(params: AdminProjectListQuery): Promise<PageResult<AdminProjectView>>
   findProjectById(id: string): Promise<AdminProjectView | null>
@@ -101,12 +139,41 @@ export interface ContentStore {
   listFeaturedPublicProjects(): Promise<PublicFeaturedProject[]>
   getShowcaseStats(): Promise<ShowcaseVisitsStats>
 
-  listPublicProjectTypes(): Promise<PublicProjectType[]>
-  listPublicAssets(query: PublicAssetQuery): Promise<PublicAssetPreset[]>
-  listPublicMaterials(projectTypeId?: string): Promise<PublicMaterial[]>
-  listPublicEnvironments(projectTypeId?: string): Promise<PublicEnvironment[]>
-  findPublicProjectBySlug(slug: string): Promise<PublicShowcase | null>
-  findPublicProjectByShareToken(token: string): Promise<PublicShareLookup>
+  listPublicProjectTypes(locale: string): Promise<PublicProjectType[]>
+  listPublicAssets(query: PublicAssetQuery, locale: string): Promise<PublicAssetPreset[]>
+  listPublicMaterials(projectTypeId: string | undefined, locale: string): Promise<PublicMaterial[]>
+  listPublicEnvironments(
+    projectTypeId: string | undefined,
+    locale: string,
+  ): Promise<PublicEnvironment[]>
+  findPublicProjectBySlug(slug: string, locale: string): Promise<PublicShowcase | null>
+  findPublicProjectByShareToken(token: string, locale: string): Promise<PublicShareLookup>
+
+  listLanguages(): Promise<LanguageView[]>
+  createLanguage(input: CreateLanguageBody): Promise<LanguageView>
+  updateLanguage(code: string, patch: UpdateLanguageBody): Promise<LanguageView | null>
+  setDefaultLanguage(code: string): Promise<LanguageView | null>
+  /** 删除语言；默认语言不可删除。 */
+  deleteLanguage(code: string): Promise<'ok' | 'not_found' | 'default'>
+
+  /** 读取某实体的全部语言翻译矩阵；实体不存在时返回 null。 */
+  listTranslations(
+    entity: TranslationEntityType,
+    entityId: string,
+  ): Promise<TranslationMatrixView | null>
+  /** 写入单语言翻译；默认语言同样走此接口。 */
+  upsertTranslation(
+    entity: TranslationEntityType,
+    entityId: string,
+    locale: string,
+    input: UpsertTranslationBody,
+  ): Promise<TranslationMutationStatus>
+  /** 删除非默认语言翻译；默认语言翻译受保护。 */
+  deleteTranslation(
+    entity: TranslationEntityType,
+    entityId: string,
+    locale: string,
+  ): Promise<TranslationMutationStatus>
 
   writeAudit(entry: AuditEntry): Promise<void>
 }
@@ -115,8 +182,35 @@ type ProjectTypeRow = typeof projectTypes.$inferSelect
 type AssetPresetRow = typeof assetPresets.$inferSelect
 type MaterialRow = typeof materials.$inferSelect
 type EnvironmentRow = typeof environments.$inferSelect
+type LanguageRow = typeof languages.$inferSelect
+
+function toLanguageView(row: LanguageRow): LanguageView {
+  return {
+    code: row.code,
+    nativeName: row.nativeName,
+    direction: row.direction === 'rtl' ? 'rtl' : 'ltr',
+    isEnabled: row.isEnabled,
+    isDefault: row.isDefault,
+    sortOrder: row.sortOrder,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }
+}
 
 const iso = (value: Date | null) => (value ? value.toISOString() : null)
+
+const EMPTY_TRANSLATION_STATS: TranslationStats = { total: 0, translated: 0 }
+
+interface TranslationRecord {
+  name: string
+  description: string | null
+}
+
+/** 展示文本：locale 为实际命中的语言，translated 表示是否命中请求语言。 */
+interface TranslationText extends TranslationRecord {
+  locale: string
+  translated: boolean
+}
 
 function parseDefaultScene(value: unknown): Record<string, unknown> {
   const parsed = projectTypeDefaultSceneSchema.safeParse(value)
@@ -125,12 +219,16 @@ function parseDefaultScene(value: unknown): Record<string, unknown> {
   return {}
 }
 
-function toProjectTypeView(row: ProjectTypeRow): ProjectTypeView {
+function toProjectTypeView(
+  row: ProjectTypeRow,
+  translations: TranslationStats = EMPTY_TRANSLATION_STATS,
+  translation?: TranslationRecord,
+): ProjectTypeView {
   return {
     id: row.id,
     code: row.code,
-    name: row.name,
-    description: row.description,
+    name: translation?.name ?? row.name,
+    description: translation ? translation.description : row.description,
     unit: row.unit === 'cm' ? 'cm' : 'm',
     displayUnit: row.displayUnit === 'cm' ? 'cm' : 'm',
     gridSize: Number(row.gridSize),
@@ -139,35 +237,41 @@ function toProjectTypeView(row: ProjectTypeRow): ProjectTypeView {
     coverUrl: row.coverUrl,
     isActive: row.isActive,
     sortOrder: row.sortOrder,
+    translations,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
 }
 
-function toPublicProjectType(row: ProjectTypeRow): PublicProjectType {
-  const view = toProjectTypeView(row)
+function toPublicProjectType(row: ProjectTypeRow, text: TranslationText): PublicProjectType {
   return {
-    id: view.id,
-    code: view.code,
-    name: view.name,
-    description: view.description,
-    unit: view.unit,
-    displayUnit: view.displayUnit,
-    gridSize: view.gridSize,
-    config: view.config,
-    defaultScene: view.defaultScene,
-    coverUrl: view.coverUrl,
-    sortOrder: view.sortOrder,
+    id: row.id,
+    code: row.code,
+    name: text.name,
+    description: text.description,
+    unit: row.unit === 'cm' ? 'cm' : 'm',
+    displayUnit: row.displayUnit === 'cm' ? 'cm' : 'm',
+    gridSize: Number(row.gridSize),
+    config: parseProjectTypeConfig(row.config),
+    defaultScene: parseDefaultScene(row.defaultScene),
+    coverUrl: row.coverUrl,
+    sortOrder: row.sortOrder,
+    locale: text.locale,
+    translated: text.translated,
   }
 }
 
-function toAssetPresetView(row: AssetPresetRow): AssetPresetView {
+function toAssetPresetView(
+  row: AssetPresetRow,
+  translations: TranslationStats = EMPTY_TRANSLATION_STATS,
+  translation?: TranslationRecord,
+): AssetPresetView {
   return {
     id: row.id,
     key: row.key,
     projectTypeId: row.projectTypeId,
     category: row.category,
-    name: row.name,
+    name: translation?.name ?? row.name,
     kind: row.kind === 'composite' ? 'composite' : 'primitive',
     geometry: parseAssetGeometry(row.geometry),
     materialId: row.materialId,
@@ -177,83 +281,119 @@ function toAssetPresetView(row: AssetPresetRow): AssetPresetView {
     isSystem: row.isSystem,
     isActive: row.isActive,
     sortOrder: row.sortOrder,
+    translations,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
 }
 
-function toPublicAsset(row: AssetPresetRow): PublicAssetPreset {
-  const view = toAssetPresetView(row)
+function toPublicAsset(row: AssetPresetRow, text: TranslationText): PublicAssetPreset {
   return {
-    id: view.id,
-    key: view.key,
-    projectTypeId: view.projectTypeId,
-    category: view.category,
-    name: view.name,
-    kind: view.kind,
-    geometry: view.geometry,
-    materialId: view.materialId,
-    thumbnailUrl: view.thumbnailUrl,
-    triangleCount: view.triangleCount,
-    tags: view.tags,
-    sortOrder: view.sortOrder,
+    id: row.id,
+    key: row.key,
+    projectTypeId: row.projectTypeId,
+    category: row.category,
+    name: text.name,
+    description: text.description,
+    kind: row.kind === 'composite' ? 'composite' : 'primitive',
+    geometry: parseAssetGeometry(row.geometry),
+    materialId: row.materialId,
+    thumbnailUrl: row.thumbnailUrl,
+    triangleCount: row.triangleCount,
+    tags: row.tags,
+    sortOrder: row.sortOrder,
+    locale: text.locale,
+    translated: text.translated,
   }
 }
 
-function toMaterialView(row: MaterialRow): MaterialView {
+function toMaterialView(
+  row: MaterialRow,
+  translations: TranslationStats = EMPTY_TRANSLATION_STATS,
+  translation?: TranslationRecord,
+): MaterialView {
   return {
     id: row.id,
     key: row.key ?? '',
     ownerId: row.ownerId,
     projectTypeId: row.projectTypeId,
-    name: row.name,
+    name: translation?.name ?? row.name,
     params: parseMaterialParams(row.params),
     thumbnailUrl: row.thumbnailUrl,
     isSystem: row.isSystem,
     isActive: row.isActive,
+    translations,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
 }
 
-function toPublicMaterial(row: MaterialRow): PublicMaterial {
-  const view = toMaterialView(row)
+function toPublicMaterial(row: MaterialRow, text: TranslationText): PublicMaterial {
   return {
-    id: view.id,
-    key: view.key,
-    projectTypeId: view.projectTypeId,
-    name: view.name,
-    params: view.params,
-    thumbnailUrl: view.thumbnailUrl,
+    id: row.id,
+    key: row.key ?? '',
+    projectTypeId: row.projectTypeId,
+    name: text.name,
+    description: text.description,
+    params: parseMaterialParams(row.params),
+    thumbnailUrl: row.thumbnailUrl,
+    locale: text.locale,
+    translated: text.translated,
   }
 }
 
-function toEnvironmentView(row: EnvironmentRow): EnvironmentView {
+function toEnvironmentView(
+  row: EnvironmentRow,
+  translations: TranslationStats = EMPTY_TRANSLATION_STATS,
+  translation?: TranslationRecord,
+): EnvironmentView {
   return {
     id: row.id,
     key: row.key,
-    name: row.name,
+    name: translation?.name ?? row.name,
     projectTypeId: row.projectTypeId,
     config: parseEnvironmentConfig(row.config),
     thumbnailUrl: row.thumbnailUrl,
     isSystem: row.isSystem,
     isActive: row.isActive,
     sortOrder: row.sortOrder,
+    translations,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
 }
 
-function toPublicEnvironment(row: EnvironmentRow): PublicEnvironment {
-  const view = toEnvironmentView(row)
+function toPublicEnvironment(row: EnvironmentRow, text: TranslationText): PublicEnvironment {
   return {
-    id: view.id,
-    key: view.key,
-    name: view.name,
-    projectTypeId: view.projectTypeId,
-    config: view.config,
-    thumbnailUrl: view.thumbnailUrl,
-    sortOrder: view.sortOrder,
+    id: row.id,
+    key: row.key,
+    name: text.name,
+    description: text.description,
+    projectTypeId: row.projectTypeId,
+    config: parseEnvironmentConfig(row.config),
+    thumbnailUrl: row.thumbnailUrl,
+    sortOrder: row.sortOrder,
+    locale: text.locale,
+    translated: text.translated,
+  }
+}
+
+/** 回退规则：请求语言 → 默认语言；都缺失时名称留空，不回退主表 name。 */
+function resolveTranslationText(
+  map: Map<string, TranslationRecord>,
+  entityId: string,
+  locale: string,
+  defaultLocale: string,
+): TranslationText {
+  const direct = map.get(`${entityId}:${locale}`)
+  const fallback = map.get(`${entityId}:${defaultLocale}`)
+  const hit = direct ?? fallback
+
+  return {
+    name: hit?.name ?? '',
+    description: hit?.description ?? null,
+    locale: direct ? locale : defaultLocale,
+    translated: direct !== undefined,
   }
 }
 
@@ -325,26 +465,347 @@ function toPublicFeaturedProject(row: {
   }
 }
 
+type TranslationRowResult = {
+  entityId: string
+  locale: string
+  name: string
+  description: string | null
+  updatedAt: Date
+}
+
 /** 默认实现：Drizzle + Postgres，连接在首次调用时建立。 */
 export function createDrizzleContentStore(getDb: () => Database): ContentStore {
-  async function findProjectTypeById(id: string): Promise<ProjectTypeView | null> {
+  async function readLanguages(): Promise<LanguageRow[]> {
+    return getDb().select().from(languages).orderBy(asc(languages.sortOrder), asc(languages.code))
+  }
+
+  async function readDefaultLocale(): Promise<string | null> {
+    const [row] = await getDb()
+      .select({ code: languages.code })
+      .from(languages)
+      .where(eq(languages.isDefault, true))
+      .limit(1)
+    return row?.code ?? null
+  }
+
+  async function entityExists(entity: TranslationEntityType, id: string): Promise<boolean> {
+    const db = getDb()
+    switch (entity) {
+      case 'project_type': {
+        const [row] = await db
+          .select({ id: projectTypes.id })
+          .from(projectTypes)
+          .where(eq(projectTypes.id, id))
+          .limit(1)
+        return Boolean(row)
+      }
+      case 'asset_preset': {
+        const [row] = await db
+          .select({ id: assetPresets.id })
+          .from(assetPresets)
+          .where(eq(assetPresets.id, id))
+          .limit(1)
+        return Boolean(row)
+      }
+      case 'material': {
+        const [row] = await db
+          .select({ id: materials.id })
+          .from(materials)
+          .where(eq(materials.id, id))
+          .limit(1)
+        return Boolean(row)
+      }
+      case 'environment': {
+        const [row] = await db
+          .select({ id: environments.id })
+          .from(environments)
+          .where(eq(environments.id, id))
+          .limit(1)
+        return Boolean(row)
+      }
+    }
+
+    throw new Error(`unsupported translation entity: ${entity}`)
+  }
+
+  async function selectTranslationRows(
+    entity: TranslationEntityType,
+    ids: string[],
+    locales?: string[],
+  ): Promise<TranslationRowResult[]> {
+    if (ids.length === 0) return []
+    if (locales && locales.length === 0) return []
+
+    const db = getDb()
+    switch (entity) {
+      case 'project_type': {
+        const conditions = [inArray(projectTypeTranslations.projectTypeId, ids)]
+        if (locales) conditions.push(inArray(projectTypeTranslations.locale, locales))
+        return db
+          .select({
+            entityId: projectTypeTranslations.projectTypeId,
+            locale: projectTypeTranslations.locale,
+            name: projectTypeTranslations.name,
+            description: projectTypeTranslations.description,
+            updatedAt: projectTypeTranslations.updatedAt,
+          })
+          .from(projectTypeTranslations)
+          .where(and(...conditions))
+      }
+      case 'asset_preset': {
+        const conditions = [inArray(assetPresetTranslations.assetPresetId, ids)]
+        if (locales) conditions.push(inArray(assetPresetTranslations.locale, locales))
+        return db
+          .select({
+            entityId: assetPresetTranslations.assetPresetId,
+            locale: assetPresetTranslations.locale,
+            name: assetPresetTranslations.name,
+            description: assetPresetTranslations.description,
+            updatedAt: assetPresetTranslations.updatedAt,
+          })
+          .from(assetPresetTranslations)
+          .where(and(...conditions))
+      }
+      case 'material': {
+        const conditions = [inArray(materialTranslations.materialId, ids)]
+        if (locales) conditions.push(inArray(materialTranslations.locale, locales))
+        return db
+          .select({
+            entityId: materialTranslations.materialId,
+            locale: materialTranslations.locale,
+            name: materialTranslations.name,
+            description: materialTranslations.description,
+            updatedAt: materialTranslations.updatedAt,
+          })
+          .from(materialTranslations)
+          .where(and(...conditions))
+      }
+      case 'environment': {
+        const conditions = [inArray(environmentTranslations.environmentId, ids)]
+        if (locales) conditions.push(inArray(environmentTranslations.locale, locales))
+        return db
+          .select({
+            entityId: environmentTranslations.environmentId,
+            locale: environmentTranslations.locale,
+            name: environmentTranslations.name,
+            description: environmentTranslations.description,
+            updatedAt: environmentTranslations.updatedAt,
+          })
+          .from(environmentTranslations)
+          .where(and(...conditions))
+      }
+    }
+
+    throw new Error(`unsupported translation entity: ${entity}`)
+  }
+
+  async function loadTranslationStats(
+    entity: TranslationEntityType,
+    ids: string[],
+  ): Promise<Map<string, TranslationStats>> {
+    const stats = new Map<string, TranslationStats>()
+    if (ids.length === 0) return stats
+
+    const enabled = (await readLanguages()).filter((row) => row.isEnabled).map((row) => row.code)
+    if (enabled.length === 0) {
+      ids.forEach((id) => stats.set(id, { total: 0, translated: 0 }))
+      return stats
+    }
+
+    const rows = await selectTranslationRows(entity, ids, enabled)
+    const counts = new Map<string, number>()
+    rows.forEach((row) => counts.set(row.entityId, (counts.get(row.entityId) ?? 0) + 1))
+    ids.forEach((id) => stats.set(id, { total: enabled.length, translated: counts.get(id) ?? 0 }))
+    return stats
+  }
+
+  /**
+   * 后台展示文本：优先当前语言，缺失时回退默认语言。
+   * locale 由请求的 Accept-Language / ?locale 解析后传入。
+   */
+  async function loadDisplayTranslations(
+    entity: TranslationEntityType,
+    ids: string[],
+    locale?: string,
+  ): Promise<Map<string, TranslationRecord>> {
+    const map = new Map<string, TranslationRecord>()
+    if (ids.length === 0) return map
+
+    const defaultLocale = await readDefaultLocale()
+    const effective = locale?.trim() || defaultLocale
+    if (!effective) return map
+
+    const locales =
+      defaultLocale && defaultLocale !== effective ? [effective, defaultLocale] : [effective]
+    const rows = await selectTranslationRows(entity, ids, locales)
+
+    const direct = new Map<string, TranslationRowResult>()
+    const fallback = new Map<string, TranslationRowResult>()
+    rows.forEach((row) => {
+      if (row.locale === effective) direct.set(row.entityId, row)
+      if (defaultLocale && row.locale === defaultLocale) fallback.set(row.entityId, row)
+    })
+
+    ids.forEach((id) => {
+      const hit = direct.get(id) ?? fallback.get(id)
+      if (hit) map.set(id, { name: hit.name, description: hit.description })
+    })
+    return map
+  }
+
+  async function loadTranslationTexts(
+    entity: TranslationEntityType,
+    ids: string[],
+    locales: string[],
+  ): Promise<Map<string, TranslationRecord>> {
+    const map = new Map<string, TranslationRecord>()
+    const unique = [...new Set(locales)]
+    const rows = await selectTranslationRows(entity, ids, unique)
+    rows.forEach((row) =>
+      map.set(`${row.entityId}:${row.locale}`, {
+        name: row.name,
+        description: row.description,
+      }),
+    )
+    return map
+  }
+
+  async function upsertTranslationRow(
+    entity: TranslationEntityType,
+    entityId: string,
+    locale: string,
+    input: UpsertTranslationBody,
+  ): Promise<void> {
+    const db = getDb()
+    const updatedAt = new Date()
+
+    switch (entity) {
+      case 'project_type':
+        await db
+          .insert(projectTypeTranslations)
+          .values({
+            projectTypeId: entityId,
+            locale,
+            name: input.name,
+            description: input.description,
+          })
+          .onConflictDoUpdate({
+            target: [projectTypeTranslations.projectTypeId, projectTypeTranslations.locale],
+            set: { name: input.name, description: input.description, updatedAt },
+          })
+        return
+      case 'asset_preset':
+        await db
+          .insert(assetPresetTranslations)
+          .values({
+            assetPresetId: entityId,
+            locale,
+            name: input.name,
+            description: input.description,
+          })
+          .onConflictDoUpdate({
+            target: [assetPresetTranslations.assetPresetId, assetPresetTranslations.locale],
+            set: { name: input.name, description: input.description, updatedAt },
+          })
+        return
+      case 'material':
+        await db
+          .insert(materialTranslations)
+          .values({
+            materialId: entityId,
+            locale,
+            name: input.name,
+            description: input.description,
+          })
+          .onConflictDoUpdate({
+            target: [materialTranslations.materialId, materialTranslations.locale],
+            set: { name: input.name, description: input.description, updatedAt },
+          })
+        return
+      case 'environment':
+        await db
+          .insert(environmentTranslations)
+          .values({
+            environmentId: entityId,
+            locale,
+            name: input.name,
+            description: input.description,
+          })
+          .onConflictDoUpdate({
+            target: [environmentTranslations.environmentId, environmentTranslations.locale],
+            set: { name: input.name, description: input.description, updatedAt },
+          })
+    }
+  }
+
+  /** 主表 name 仅内部标识；写入内容时同步默认语言翻译，保证覆盖率。 */
+  async function syncDefaultTranslation(
+    entity: TranslationEntityType,
+    entityId: string,
+    name: string,
+    description?: string | null,
+  ): Promise<void> {
+    const defaultLocale = await readDefaultLocale()
+    if (!defaultLocale) {
+      console.error('[snap3d-api] default language is not configured; translation skipped')
+      return
+    }
+
+    // description 未提供时保留翻译表现有值，避免改名时清空描述。
+    let resolvedDescription = description ?? null
+    if (description === undefined) {
+      const [existing] = await selectTranslationRows(entity, [entityId], [defaultLocale])
+      resolvedDescription = existing?.description ?? null
+    }
+
+    await upsertTranslationRow(entity, entityId, defaultLocale, {
+      name,
+      description: resolvedDescription,
+    })
+  }
+
+  async function findProjectTypeById(id: string, locale?: string): Promise<ProjectTypeView | null> {
     const [row] = await getDb().select().from(projectTypes).where(eq(projectTypes.id, id)).limit(1)
-    return row ? toProjectTypeView(row) : null
+    if (!row) return null
+
+    const [stats, display] = await Promise.all([
+      loadTranslationStats('project_type', [id]),
+      loadDisplayTranslations('project_type', [id], locale),
+    ])
+    return toProjectTypeView(row, stats.get(id), display.get(id))
   }
 
-  async function findAssetById(id: string): Promise<AssetPresetView | null> {
+  async function findAssetById(id: string, locale?: string): Promise<AssetPresetView | null> {
     const [row] = await getDb().select().from(assetPresets).where(eq(assetPresets.id, id)).limit(1)
-    return row ? toAssetPresetView(row) : null
+    if (!row) return null
+
+    const [stats, display] = await Promise.all([
+      loadTranslationStats('asset_preset', [id]),
+      loadDisplayTranslations('asset_preset', [id], locale),
+    ])
+    return toAssetPresetView(row, stats.get(id), display.get(id))
   }
 
-  async function findMaterialById(id: string): Promise<MaterialView | null> {
+  async function findMaterialById(id: string, locale?: string): Promise<MaterialView | null> {
     const [row] = await getDb().select().from(materials).where(eq(materials.id, id)).limit(1)
-    return row ? toMaterialView(row) : null
+    if (!row) return null
+
+    const [stats, display] = await Promise.all([
+      loadTranslationStats('material', [id]),
+      loadDisplayTranslations('material', [id], locale),
+    ])
+    return toMaterialView(row, stats.get(id), display.get(id))
   }
 
-  async function findEnvironmentById(id: string): Promise<EnvironmentView | null> {
+  async function findEnvironmentById(id: string, locale?: string): Promise<EnvironmentView | null> {
     const [row] = await getDb().select().from(environments).where(eq(environments.id, id)).limit(1)
-    return row ? toEnvironmentView(row) : null
+    if (!row) return null
+
+    const [stats, display] = await Promise.all([
+      loadTranslationStats('environment', [id]),
+      loadDisplayTranslations('environment', [id], locale),
+    ])
+    return toEnvironmentView(row, stats.get(id), display.get(id))
   }
 
   async function findProjectById(id: string): Promise<AdminProjectView | null> {
@@ -360,7 +821,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
   }
 
   return {
-    async listProjectTypes({ page, limit, q, status }) {
+    async listProjectTypes({ page, limit, q, status }, locale) {
       const conditions = []
       if (q) {
         const pattern = `%${q}%`
@@ -386,7 +847,16 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           .where(where),
       ])
 
-      return { items: rows.map(toProjectTypeView), total: totalRows[0]?.value ?? 0 }
+      const ids = rows.map((row) => row.id)
+      const [stats, display] = await Promise.all([
+        loadTranslationStats('project_type', ids),
+        loadDisplayTranslations('project_type', ids, locale),
+      ])
+
+      return {
+        items: rows.map((row) => toProjectTypeView(row, stats.get(row.id), display.get(row.id))),
+        total: totalRows[0]?.value ?? 0,
+      }
     },
 
     findProjectTypeById,
@@ -400,7 +870,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       return row ? toProjectTypeView(row) : null
     },
 
-    async createProjectType(input) {
+    async createProjectType(input, locale) {
       const [inserted] = await getDb()
         .insert(projectTypes)
         .values({
@@ -419,12 +889,18 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         .returning({ id: projectTypes.id })
 
       if (!inserted) throw new Error('failed to create project type')
-      const created = await findProjectTypeById(inserted.id)
+      await syncDefaultTranslation(
+        'project_type',
+        inserted.id,
+        input.name,
+        input.description ?? null,
+      )
+      const created = await findProjectTypeById(inserted.id, locale)
       if (!created) throw new Error('created project type not found')
       return created
     },
 
-    async updateProjectType(id, patch) {
+    async updateProjectType(id, patch, locale) {
       const set: Partial<typeof projectTypes.$inferInsert> = { updatedAt: new Date() }
       if (patch.name !== undefined) set.name = patch.name
       if (patch.description !== undefined) set.description = patch.description
@@ -438,10 +914,27 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       if (patch.sortOrder !== undefined) set.sortOrder = patch.sortOrder
 
       await getDb().update(projectTypes).set(set).where(eq(projectTypes.id, id))
-      return findProjectTypeById(id)
+
+      if (patch.name !== undefined || patch.description !== undefined) {
+        const [row] = await getDb()
+          .select({ name: projectTypes.name, description: projectTypes.description })
+          .from(projectTypes)
+          .where(eq(projectTypes.id, id))
+          .limit(1)
+        if (row) {
+          await syncDefaultTranslation(
+            'project_type',
+            id,
+            patch.name ?? row.name,
+            patch.description !== undefined ? patch.description : row.description,
+          )
+        }
+      }
+
+      return findProjectTypeById(id, locale)
     },
 
-    async listAssets({ page, limit, q, projectTypeId, category, kind, status }) {
+    async listAssets({ page, limit, q, projectTypeId, category, kind, status }, locale) {
       const conditions = []
       if (q) {
         const pattern = `%${q}%`
@@ -470,7 +963,16 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           .where(where),
       ])
 
-      return { items: rows.map(toAssetPresetView), total: totalRows[0]?.value ?? 0 }
+      const ids = rows.map((row) => row.id)
+      const [stats, display] = await Promise.all([
+        loadTranslationStats('asset_preset', ids),
+        loadDisplayTranslations('asset_preset', ids, locale),
+      ])
+
+      return {
+        items: rows.map((row) => toAssetPresetView(row, stats.get(row.id), display.get(row.id))),
+        total: totalRows[0]?.value ?? 0,
+      }
     },
 
     findAssetById,
@@ -484,7 +986,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       return row ? toAssetPresetView(row) : null
     },
 
-    async createAsset(input) {
+    async createAsset(input, locale) {
       const [inserted] = await getDb()
         .insert(assetPresets)
         .values({
@@ -505,12 +1007,13 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         .returning({ id: assetPresets.id })
 
       if (!inserted) throw new Error('failed to create asset preset')
-      const created = await findAssetById(inserted.id)
+      await syncDefaultTranslation('asset_preset', inserted.id, input.name)
+      const created = await findAssetById(inserted.id, locale)
       if (!created) throw new Error('created asset preset not found')
       return created
     },
 
-    async updateAsset(id, patch) {
+    async updateAsset(id, patch, locale) {
       const set: Partial<typeof assetPresets.$inferInsert> = { updatedAt: new Date() }
       if (patch.key !== undefined) set.key = patch.key
       if (patch.projectTypeId !== undefined) set.projectTypeId = patch.projectTypeId
@@ -526,10 +1029,13 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       if (patch.sortOrder !== undefined) set.sortOrder = patch.sortOrder
 
       await getDb().update(assetPresets).set(set).where(eq(assetPresets.id, id))
-      return findAssetById(id)
+      if (patch.name !== undefined) {
+        await syncDefaultTranslation('asset_preset', id, patch.name)
+      }
+      return findAssetById(id, locale)
     },
 
-    async listMaterials({ page, limit, q, projectTypeId, status }) {
+    async listMaterials({ page, limit, q, projectTypeId, status }, locale) {
       const conditions = []
       if (q) {
         const pattern = `%${q}%`
@@ -556,7 +1062,16 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           .where(where),
       ])
 
-      return { items: rows.map(toMaterialView), total: totalRows[0]?.value ?? 0 }
+      const ids = rows.map((row) => row.id)
+      const [stats, display] = await Promise.all([
+        loadTranslationStats('material', ids),
+        loadDisplayTranslations('material', ids, locale),
+      ])
+
+      return {
+        items: rows.map((row) => toMaterialView(row, stats.get(row.id), display.get(row.id))),
+        total: totalRows[0]?.value ?? 0,
+      }
     },
 
     findMaterialById,
@@ -566,7 +1081,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       return row ? toMaterialView(row) : null
     },
 
-    async createMaterial(input) {
+    async createMaterial(input, locale) {
       const [inserted] = await getDb()
         .insert(materials)
         .values({
@@ -582,12 +1097,13 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         .returning({ id: materials.id })
 
       if (!inserted) throw new Error('failed to create material')
-      const created = await findMaterialById(inserted.id)
+      await syncDefaultTranslation('material', inserted.id, input.name)
+      const created = await findMaterialById(inserted.id, locale)
       if (!created) throw new Error('created material not found')
       return created
     },
 
-    async updateMaterial(id, patch) {
+    async updateMaterial(id, patch, locale) {
       const set: Partial<typeof materials.$inferInsert> = { updatedAt: new Date() }
       if (patch.key !== undefined) set.key = patch.key
       if (patch.projectTypeId !== undefined) set.projectTypeId = patch.projectTypeId
@@ -597,10 +1113,13 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       if (patch.isActive !== undefined) set.isActive = patch.isActive
 
       await getDb().update(materials).set(set).where(eq(materials.id, id))
-      return findMaterialById(id)
+      if (patch.name !== undefined) {
+        await syncDefaultTranslation('material', id, patch.name)
+      }
+      return findMaterialById(id, locale)
     },
 
-    async listEnvironments({ page, limit, q, projectTypeId, status }) {
+    async listEnvironments({ page, limit, q, projectTypeId, status }, locale) {
       const conditions = []
       if (q) {
         const pattern = `%${q}%`
@@ -627,7 +1146,16 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           .where(where),
       ])
 
-      return { items: rows.map(toEnvironmentView), total: totalRows[0]?.value ?? 0 }
+      const ids = rows.map((row) => row.id)
+      const [stats, display] = await Promise.all([
+        loadTranslationStats('environment', ids),
+        loadDisplayTranslations('environment', ids, locale),
+      ])
+
+      return {
+        items: rows.map((row) => toEnvironmentView(row, stats.get(row.id), display.get(row.id))),
+        total: totalRows[0]?.value ?? 0,
+      }
     },
 
     findEnvironmentById,
@@ -641,7 +1169,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       return row ? toEnvironmentView(row) : null
     },
 
-    async createEnvironment(input) {
+    async createEnvironment(input, locale) {
       const [inserted] = await getDb()
         .insert(environments)
         .values({
@@ -657,12 +1185,13 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         .returning({ id: environments.id })
 
       if (!inserted) throw new Error('failed to create environment')
-      const created = await findEnvironmentById(inserted.id)
+      await syncDefaultTranslation('environment', inserted.id, input.name)
+      const created = await findEnvironmentById(inserted.id, locale)
       if (!created) throw new Error('created environment not found')
       return created
     },
 
-    async updateEnvironment(id, patch) {
+    async updateEnvironment(id, patch, locale) {
       const set: Partial<typeof environments.$inferInsert> = { updatedAt: new Date() }
       if (patch.key !== undefined) set.key = patch.key
       if (patch.name !== undefined) set.name = patch.name
@@ -673,7 +1202,10 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       if (patch.sortOrder !== undefined) set.sortOrder = patch.sortOrder
 
       await getDb().update(environments).set(set).where(eq(environments.id, id))
-      return findEnvironmentById(id)
+      if (patch.name !== undefined) {
+        await syncDefaultTranslation('environment', id, patch.name)
+      }
+      return findEnvironmentById(id, locale)
     },
 
     async listProjects({ page, limit, q, status, visibility, projectTypeId, featured }) {
@@ -810,16 +1342,26 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       }
     },
 
-    async listPublicProjectTypes() {
+    async listPublicProjectTypes(locale) {
       const rows = await getDb()
         .select()
         .from(projectTypes)
         .where(eq(projectTypes.isActive, true))
         .orderBy(asc(projectTypes.sortOrder), asc(projectTypes.code))
-      return rows.map(toPublicProjectType)
+
+      const defaultLocale = (await readDefaultLocale()) ?? locale
+      const texts = await loadTranslationTexts(
+        'project_type',
+        rows.map((row) => row.id),
+        [locale, defaultLocale],
+      )
+
+      return rows.map((row) =>
+        toPublicProjectType(row, resolveTranslationText(texts, row.id, locale, defaultLocale)),
+      )
     },
 
-    async listPublicAssets({ projectTypeId, category, q, limit }) {
+    async listPublicAssets({ projectTypeId, category, q, limit }, locale) {
       const conditions = [eq(assetPresets.isSystem, true), eq(assetPresets.isActive, true)]
       if (projectTypeId) {
         const scope = or(
@@ -842,10 +1384,19 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         .orderBy(asc(assetPresets.sortOrder), asc(assetPresets.name))
         .limit(limit)
 
-      return rows.map(toPublicAsset)
+      const defaultLocale = (await readDefaultLocale()) ?? locale
+      const texts = await loadTranslationTexts(
+        'asset_preset',
+        rows.map((row) => row.id),
+        [locale, defaultLocale],
+      )
+
+      return rows.map((row) =>
+        toPublicAsset(row, resolveTranslationText(texts, row.id, locale, defaultLocale)),
+      )
     },
 
-    async listPublicMaterials(projectTypeId) {
+    async listPublicMaterials(projectTypeId, locale) {
       const conditions = [eq(materials.isSystem, true), eq(materials.isActive, true)]
       if (projectTypeId) {
         const scope = or(
@@ -861,10 +1412,19 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         .where(and(...conditions))
         .orderBy(asc(materials.name))
 
-      return rows.map(toPublicMaterial)
+      const defaultLocale = (await readDefaultLocale()) ?? locale
+      const texts = await loadTranslationTexts(
+        'material',
+        rows.map((row) => row.id),
+        [locale, defaultLocale],
+      )
+
+      return rows.map((row) =>
+        toPublicMaterial(row, resolveTranslationText(texts, row.id, locale, defaultLocale)),
+      )
     },
 
-    async listPublicEnvironments(projectTypeId) {
+    async listPublicEnvironments(projectTypeId, locale) {
       const conditions = [eq(environments.isSystem, true), eq(environments.isActive, true)]
       if (projectTypeId) {
         const scope = or(
@@ -880,10 +1440,19 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         .where(and(...conditions))
         .orderBy(asc(environments.sortOrder), asc(environments.name))
 
-      return rows.map(toPublicEnvironment)
+      const defaultLocale = (await readDefaultLocale()) ?? locale
+      const texts = await loadTranslationTexts(
+        'environment',
+        rows.map((row) => row.id),
+        [locale, defaultLocale],
+      )
+
+      return rows.map((row) =>
+        toPublicEnvironment(row, resolveTranslationText(texts, row.id, locale, defaultLocale)),
+      )
     },
 
-    async findPublicProjectBySlug(slug) {
+    async findPublicProjectBySlug(slug, locale) {
       const [row] = await getDb()
         .select({
           id: projects.id,
@@ -921,6 +1490,13 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
 
       if (!row || !row.slug) return null
 
+      const defaultLocale = (await readDefaultLocale()) ?? locale
+      const texts = await loadTranslationTexts(
+        'project_type',
+        [row.projectTypeId],
+        [locale, defaultLocale],
+      )
+
       return {
         id: row.id,
         name: row.name,
@@ -931,7 +1507,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         projectType: {
           id: row.projectTypeId,
           code: row.projectTypeCode,
-          name: row.projectTypeName,
+          name: resolveTranslationText(texts, row.projectTypeId, locale, defaultLocale).name,
           unit: row.unit === 'cm' ? 'cm' : 'm',
           displayUnit: row.displayUnit === 'cm' ? 'cm' : 'm',
           gridSize: Number(row.gridSize),
@@ -947,7 +1523,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       }
     },
 
-    async findPublicProjectByShareToken(token) {
+    async findPublicProjectByShareToken(token, locale) {
       const [row] = await getDb()
         .select({
           shareToken: projectShares.token,
@@ -991,6 +1567,13 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         return { status: 'missing' }
       }
 
+      const defaultLocale = (await readDefaultLocale()) ?? locale
+      const texts = await loadTranslationTexts(
+        'project_type',
+        [row.projectTypeId],
+        [locale, defaultLocale],
+      )
+
       return {
         status: 'ok',
         showcase: {
@@ -1003,7 +1586,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           projectType: {
             id: row.projectTypeId,
             code: row.projectTypeCode,
-            name: row.projectTypeName,
+            name: resolveTranslationText(texts, row.projectTypeId, locale, defaultLocale).name,
             unit: row.unit === 'cm' ? 'cm' : 'm',
             displayUnit: row.displayUnit === 'cm' ? 'cm' : 'm',
             gridSize: Number(row.gridSize),
@@ -1021,6 +1604,190 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           shareToken: row.shareToken,
         },
       }
+    },
+
+    async listLanguages() {
+      const rows = await getDb()
+        .select()
+        .from(languages)
+        .orderBy(asc(languages.sortOrder), asc(languages.code))
+      return rows.map(toLanguageView)
+    },
+
+    async createLanguage(input) {
+      const [row] = await getDb()
+        .insert(languages)
+        .values({
+          code: input.code,
+          nativeName: input.nativeName,
+          direction: input.direction,
+          isEnabled: input.isEnabled,
+          sortOrder: input.sortOrder,
+        })
+        .returning()
+
+      if (!row) throw new Error('failed to create language')
+      return toLanguageView(row)
+    },
+
+    async updateLanguage(code, patch) {
+      const set: Partial<typeof languages.$inferInsert> = { updatedAt: new Date() }
+      if (patch.nativeName !== undefined) set.nativeName = patch.nativeName
+      if (patch.direction !== undefined) set.direction = patch.direction
+      if (patch.isEnabled !== undefined) set.isEnabled = patch.isEnabled
+      if (patch.sortOrder !== undefined) set.sortOrder = patch.sortOrder
+
+      const [row] = await getDb()
+        .update(languages)
+        .set(set)
+        .where(eq(languages.code, code))
+        .returning()
+
+      return row ? toLanguageView(row) : null
+    },
+
+    async setDefaultLanguage(code) {
+      return getDb().transaction(async (tx) => {
+        const [target] = await tx.select().from(languages).where(eq(languages.code, code)).limit(1)
+        if (!target) return null
+
+        // 部分唯一索引只允许一个默认语言：先清空旧默认，再设置新默认。
+        await tx
+          .update(languages)
+          .set({ isDefault: false, updatedAt: new Date() })
+          .where(eq(languages.isDefault, true))
+
+        const [row] = await tx
+          .update(languages)
+          .set({ isDefault: true, isEnabled: true, updatedAt: new Date() })
+          .where(eq(languages.code, code))
+          .returning()
+
+        return row ? toLanguageView(row) : null
+      })
+    },
+
+    async deleteLanguage(code) {
+      const [row] = await getDb()
+        .select({ isDefault: languages.isDefault })
+        .from(languages)
+        .where(eq(languages.code, code))
+        .limit(1)
+
+      if (!row) return 'not_found'
+      if (row.isDefault) return 'default'
+
+      await getDb().delete(languages).where(eq(languages.code, code))
+      return 'ok'
+    },
+
+    async listTranslations(entity, entityId) {
+      if (!(await entityExists(entity, entityId))) return null
+
+      const [languageRows, rows] = await Promise.all([
+        readLanguages(),
+        selectTranslationRows(entity, [entityId]),
+      ])
+      const defaultLocale = languageRows.find((row) => row.isDefault)?.code ?? ''
+      const byLocale = new Map(rows.map((row) => [row.locale, row]))
+
+      const items = languageRows.map((language) => {
+        const row = byLocale.get(language.code)
+        return {
+          locale: language.code,
+          nativeName: language.nativeName,
+          direction: language.direction === 'rtl' ? ('rtl' as const) : ('ltr' as const),
+          isDefault: language.isDefault,
+          isEnabled: language.isEnabled,
+          name: row?.name ?? null,
+          description: row?.description ?? null,
+          translated: Boolean(row),
+          updatedAt: row ? row.updatedAt.toISOString() : null,
+        }
+      })
+
+      return {
+        entity,
+        entityId,
+        defaultLocale,
+        items,
+        // 只有启用语言才算待补；停用语言保留历史翻译但不计入完成度。
+        missingLocales: items
+          .filter((item) => item.isEnabled && !item.translated)
+          .map((item) => item.locale),
+      }
+    },
+
+    async upsertTranslation(entity, entityId, locale, input) {
+      if (!(await entityExists(entity, entityId))) return 'entity_not_found'
+
+      const language = (await readLanguages()).find((row) => row.code === locale)
+      if (!language) return 'locale_not_found'
+
+      await upsertTranslationRow(entity, entityId, locale, input)
+      return 'ok'
+    },
+
+    async deleteTranslation(entity, entityId, locale) {
+      if (!(await entityExists(entity, entityId))) return 'entity_not_found'
+
+      const language = (await readLanguages()).find((row) => row.code === locale)
+      if (!language) return 'locale_not_found'
+      if (language.isDefault) return 'default_locked'
+
+      const db = getDb()
+      switch (entity) {
+        case 'project_type': {
+          const deleted = await db
+            .delete(projectTypeTranslations)
+            .where(
+              and(
+                eq(projectTypeTranslations.projectTypeId, entityId),
+                eq(projectTypeTranslations.locale, locale),
+              ),
+            )
+            .returning({ locale: projectTypeTranslations.locale })
+          return deleted.length > 0 ? 'ok' : 'translation_not_found'
+        }
+        case 'asset_preset': {
+          const deleted = await db
+            .delete(assetPresetTranslations)
+            .where(
+              and(
+                eq(assetPresetTranslations.assetPresetId, entityId),
+                eq(assetPresetTranslations.locale, locale),
+              ),
+            )
+            .returning({ locale: assetPresetTranslations.locale })
+          return deleted.length > 0 ? 'ok' : 'translation_not_found'
+        }
+        case 'material': {
+          const deleted = await db
+            .delete(materialTranslations)
+            .where(
+              and(
+                eq(materialTranslations.materialId, entityId),
+                eq(materialTranslations.locale, locale),
+              ),
+            )
+            .returning({ locale: materialTranslations.locale })
+          return deleted.length > 0 ? 'ok' : 'translation_not_found'
+        }
+        case 'environment': {
+          const deleted = await db
+            .delete(environmentTranslations)
+            .where(
+              and(
+                eq(environmentTranslations.environmentId, entityId),
+                eq(environmentTranslations.locale, locale),
+              ),
+            )
+            .returning({ locale: environmentTranslations.locale })
+          return deleted.length > 0 ? 'ok' : 'translation_not_found'
+        }
+      }
+
+      throw new Error(`unsupported translation entity: ${entity}`)
     },
 
     async writeAudit(entry: AuditEntry) {
