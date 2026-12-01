@@ -109,7 +109,7 @@ const koKR: WebMessages = {
   changePassword: '비밀번호 변경',
   passwordChanged: '비밀번호가 변경되었습니다',
   currentPasswordWrong: '현재 비밀번호가 올바르지 않습니다',
-  appearanceTitle: '모양과 언어',
+  appearanceTitle: '설정',
   appearanceHint: '이 브라우저에 저장되며 새로고침 후에도 유지됩니다.',
   accountTitle: '현재 계정',
   accountEmailLabel: '이메일',

@@ -111,7 +111,7 @@ const ruRU: WebMessages = {
   changePassword: 'Изменить пароль',
   passwordChanged: 'Пароль изменён',
   currentPasswordWrong: 'Текущий пароль неверен',
-  appearanceTitle: 'Оформление и язык',
+  appearanceTitle: 'Настройки',
   appearanceHint: 'Сохраняется в этом браузере и не сбрасывается при перезагрузке.',
   accountTitle: 'Текущая учётная запись',
   accountEmailLabel: 'Эл. почта',

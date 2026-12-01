@@ -112,7 +112,7 @@ const idID: WebMessages = {
   changePassword: 'Ubah kata sandi',
   passwordChanged: 'Kata sandi diubah',
   currentPasswordWrong: 'Kata sandi saat ini salah',
-  appearanceTitle: 'Tampilan dan bahasa',
+  appearanceTitle: 'Pengaturan',
   appearanceHint: 'Disimpan di browser ini dan tetap ada setelah dimuat ulang.',
   accountTitle: 'Akun saat ini',
   accountEmailLabel: 'Email',

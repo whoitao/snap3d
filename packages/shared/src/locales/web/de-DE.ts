@@ -110,7 +110,7 @@ const deDE: WebMessages = {
   changePassword: 'Passwort ändern',
   passwordChanged: 'Passwort geändert',
   currentPasswordWrong: 'Das aktuelle Passwort ist falsch',
-  appearanceTitle: 'Darstellung und Sprache',
+  appearanceTitle: 'Einstellungen',
   appearanceHint: 'Wird in diesem Browser gespeichert und bleibt über Neuladungen hinweg erhalten.',
   accountTitle: 'Aktuelles Konto',
   accountEmailLabel: 'E-Mail',

@@ -111,7 +111,7 @@ const hiIN: WebMessages = {
   changePassword: 'पासवर्ड बदलें',
   passwordChanged: 'पासवर्ड बदल दिया गया',
   currentPasswordWrong: 'वर्तमान पासवर्ड गलत है',
-  appearanceTitle: 'रूप और भाषा',
+  appearanceTitle: 'सेटिंग्स',
   appearanceHint: 'इस ब्राउज़र में संग्रहीत, रीलोड के बाद भी बना रहता है।',
   accountTitle: 'वर्तमान खाता',
   accountEmailLabel: 'ईमेल',

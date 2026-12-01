@@ -106,7 +106,7 @@ const zhTW: WebMessages = {
   changePassword: '變更密碼',
   passwordChanged: '密碼已變更',
   currentPasswordWrong: '目前密碼不正確',
-  appearanceTitle: '外觀與語言',
+  appearanceTitle: '設定',
   appearanceHint: '儲存在此瀏覽器，重新載入後仍會保留。',
   accountTitle: '目前帳號',
   accountEmailLabel: '電子郵件',

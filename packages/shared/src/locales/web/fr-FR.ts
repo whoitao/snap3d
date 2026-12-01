@@ -112,7 +112,7 @@ const frFR: WebMessages = {
   changePassword: 'Changer le mot de passe',
   passwordChanged: 'Mot de passe modifié',
   currentPasswordWrong: 'Le mot de passe actuel est incorrect',
-  appearanceTitle: 'Apparence et langue',
+  appearanceTitle: 'Paramètres',
   appearanceHint: 'Stocké dans ce navigateur et conservé entre les rechargements.',
   accountTitle: 'Compte actuel',
   accountEmailLabel: 'E-mail',

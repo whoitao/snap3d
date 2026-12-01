@@ -111,7 +111,7 @@ const ptBR: WebMessages = {
   changePassword: 'Alterar senha',
   passwordChanged: 'Senha alterada',
   currentPasswordWrong: 'A senha atual está incorreta',
-  appearanceTitle: 'Aparência e idioma',
+  appearanceTitle: 'Configurações',
   appearanceHint: 'Armazenado neste navegador e mantido entre recarregamentos.',
   accountTitle: 'Conta atual',
   accountEmailLabel: 'E-mail',

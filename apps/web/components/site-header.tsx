@@ -1,7 +1,7 @@
 'use client'
 
 import type { SessionUser } from '@snap3d/shared'
-import { ClipboardList, Lock, LogOut, Palette, User, type LucideIcon } from 'lucide-react'
+import { Lock, LogOut, Palette, User, type LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -24,15 +24,14 @@ interface AccountSection {
 const ACCOUNT_MENU_SECTIONS = (
   messages: ReturnType<typeof useWebPreferences>['messages'],
 ): AccountSection[] => [
-  { id: 'profile', href: '/settings#profile', icon: User, label: messages.profileTitle },
-  { id: 'password', href: '/settings#password', icon: Lock, label: messages.passwordTitle },
+  { id: 'profile', href: '/user#profile', icon: User, label: messages.profileTitle },
+  { id: 'password', href: '/user#password', icon: Lock, label: messages.passwordTitle },
   {
     id: 'appearance',
-    href: '/settings#appearance',
+    href: '/user#appearance',
     icon: Palette,
     label: messages.appearanceTitle,
   },
-  { id: 'account', href: '/settings#account', icon: ClipboardList, label: messages.accountTitle },
 ]
 
 export function SiteHeader({ user }: SiteHeaderProps) {

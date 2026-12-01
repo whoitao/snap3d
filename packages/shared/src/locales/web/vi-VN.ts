@@ -109,7 +109,7 @@ const viVN: WebMessages = {
   changePassword: 'Đổi mật khẩu',
   passwordChanged: 'Đã đổi mật khẩu',
   currentPasswordWrong: 'Mật khẩu hiện tại không đúng',
-  appearanceTitle: 'Giao diện và ngôn ngữ',
+  appearanceTitle: 'Cài đặt',
   appearanceHint: 'Được lưu trong trình duyệt này và giữ lại qua các lần tải lại.',
   accountTitle: 'Tài khoản hiện tại',
   accountEmailLabel: 'Email',

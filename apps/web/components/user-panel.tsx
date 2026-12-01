@@ -1,7 +1,13 @@
 'use client'
 
-import type { PublicProjectType, SessionUser, SessionView } from '@snap3d/shared'
-import { ClipboardList, Lock, Palette, User, type LucideIcon } from 'lucide-react'
+import {
+  LOCALE_LABELS,
+  type LanguageView,
+  type PublicProjectType,
+  type SessionUser,
+  type SessionView,
+} from '@snap3d/shared'
+import { Lock, Palette, User, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { AppearanceControls } from '@/components/appearance-controls'
@@ -13,22 +19,30 @@ import {
   writeClientPreference,
 } from '@/lib/preferences'
 
-interface SettingsPanelProps {
+interface UserPanelProps {
   user: SessionUser
 }
 
-type SectionId = 'profile' | 'password' | 'appearance' | 'account'
+type SectionId = 'profile' | 'password' | 'appearance'
 
 interface SectionDef {
   id: SectionId
   icon: LucideIcon
 }
 
+interface LanguageOption {
+  value: string
+  label: string
+}
+
+const FALLBACK_LANGUAGES: LanguageOption[] = Object.entries(LOCALE_LABELS).map(
+  ([value, label]) => ({ value, label }),
+)
+
 const SECTIONS: SectionDef[] = [
   { id: 'profile', icon: User },
   { id: 'password', icon: Lock },
   { id: 'appearance', icon: Palette },
-  { id: 'account', icon: ClipboardList },
 ]
 
 function readHash(): SectionId {
@@ -37,7 +51,7 @@ function readHash(): SectionId {
   return SECTIONS.some((s) => s.id === raw) ? raw : 'profile'
 }
 
-export function SettingsPanel({ user }: SettingsPanelProps) {
+export function UserPanel({ user }: UserPanelProps) {
   const { messages, setLocale } = useWebPreferences()
 
   const [section, setSection] = useState<SectionId>('profile')
@@ -45,6 +59,7 @@ export function SettingsPanel({ user }: SettingsPanelProps) {
   const [displayName, setDisplayName] = useState(user.displayName)
   const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl ?? '')
   const [preferredLocale, setPreferredLocale] = useState(user.preferredLocale)
+  const [languages, setLanguages] = useState<LanguageOption[]>(FALLBACK_LANGUAGES)
   const [profileSaving, setProfileSaving] = useState(false)
   const [profileError, setProfileError] = useState('')
   const [profileNotice, setProfileNotice] = useState('')
@@ -73,6 +88,26 @@ export function SettingsPanel({ user }: SettingsPanelProps) {
     }
     setSection(id)
   }
+
+  useEffect(() => {
+    let active = true
+
+    void apiFetch<{ items: LanguageView[] }>('/v1/languages')
+      .then((data) => {
+        if (!active) return
+        const options = data.items
+          .filter((language) => language.isEnabled)
+          .map((language) => ({ value: language.code, label: language.nativeName }))
+        if (options.length > 0) setLanguages(options)
+      })
+      .catch(() => {
+        // 加载失败时保留内置语言兜底选项。
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -166,7 +201,6 @@ export function SettingsPanel({ user }: SettingsPanelProps) {
     profile: messages.profileTitle,
     password: messages.passwordTitle,
     appearance: messages.appearanceTitle,
-    account: messages.accountTitle,
   }
 
   return (
@@ -232,8 +266,11 @@ export function SettingsPanel({ user }: SettingsPanelProps) {
                     value={preferredLocale}
                     onChange={(event) => setPreferredLocale(event.target.value)}
                   >
-                    <option value="zh-CN">简体中文</option>
-                    <option value="en-US">English</option>
+                    {languages.map((language) => (
+                      <option value={language.value} key={language.value}>
+                        {language.label}
+                      </option>
+                    ))}
                   </select>
                 </label>
 
@@ -331,27 +368,6 @@ export function SettingsPanel({ user }: SettingsPanelProps) {
                   {preferenceNotice}
                 </div>
               )}
-            </section>
-          )}
-
-          {section === 'account' && (
-            <section className="panel">
-              <h2>{messages.accountTitle}</h2>
-              <dl className="account-list">
-                <div>
-                  <dt>{messages.accountEmailLabel}</dt>
-                  <dd>{user.email}</dd>
-                </div>
-                <div>
-                  <dt>{messages.accountUsernameLabel}</dt>
-                  <dd>{user.username}</dd>
-                </div>
-                <div>
-                  <dt>{messages.accountRoleLabel}</dt>
-                  <dd>{user.roleName}</dd>
-                </div>
-              </dl>
-              <p className="muted">{messages.signOutHint}</p>
             </section>
           )}
         </div>

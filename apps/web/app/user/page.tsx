@@ -1,18 +1,18 @@
 import { redirect } from 'next/navigation'
 
-import { SettingsPanel } from '@/components/settings-panel'
+import { UserPanel } from '@/components/user-panel'
 import { getWebSession } from '@/lib/session'
 
-export default async function SettingsPage() {
+export default async function UserPage() {
   const session = await getWebSession()
 
   if (!session) {
-    redirect('/login?next=%2Fsettings')
+    redirect('/login?next=%2Fuser')
   }
 
   return (
     <main className="container main-content">
-      <SettingsPanel user={session.user} />
+      <UserPanel user={session.user} />
     </main>
   )
 }

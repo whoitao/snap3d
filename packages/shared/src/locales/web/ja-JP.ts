@@ -111,7 +111,7 @@ const jaJP: WebMessages = {
   changePassword: 'パスワードを変更',
   passwordChanged: 'パスワードを変更しました',
   currentPasswordWrong: '現在のパスワードが正しくありません',
-  appearanceTitle: '外観と言語',
+  appearanceTitle: '設定',
   appearanceHint: 'このブラウザに保存され、再読み込み後も保持されます。',
   accountTitle: '現在のアカウント',
   accountEmailLabel: 'メールアドレス',

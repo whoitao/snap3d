@@ -112,7 +112,7 @@ const esES: WebMessages = {
   changePassword: 'Cambiar contraseña',
   passwordChanged: 'Contraseña cambiada',
   currentPasswordWrong: 'La contraseña actual es incorrecta',
-  appearanceTitle: 'Apariencia e idioma',
+  appearanceTitle: 'Configuración',
   appearanceHint: 'Se guarda en este navegador y se mantiene tras recargar.',
   accountTitle: 'Cuenta actual',
   accountEmailLabel: 'Correo electrónico',

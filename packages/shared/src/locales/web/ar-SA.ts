@@ -112,7 +112,7 @@ const arSA: WebMessages = {
   changePassword: 'تغيير كلمة المرور',
   passwordChanged: 'تم تغيير كلمة المرور',
   currentPasswordWrong: 'كلمة المرور الحالية غير صحيحة',
-  appearanceTitle: 'المظهر واللغة',
+  appearanceTitle: 'الإعدادات',
   appearanceHint: 'يُحفظ في هذا المتصفح ويبقى بعد إعادة التحميل.',
   accountTitle: 'الحساب الحالي',
   accountEmailLabel: 'البريد الإلكتروني',
