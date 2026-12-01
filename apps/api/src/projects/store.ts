@@ -50,6 +50,16 @@ export interface ProjectStore {
   revokeShare(id: string, shareId: string, ownerId: string): Promise<boolean>
 }
 
+/** 项目类型名称取默认语言翻译，缺失时回退类型代码。 */
+const projectTypeNameSql = sql<string>`coalesce(
+  (
+    select pt.name from project_type_translations pt
+    where pt.project_type_id = ${projectTypes.id}
+      and pt.locale = (select code from languages where is_default = true limit 1)
+  ),
+  ${projectTypes.code}
+)`
+
 const projectColumns = {
   id: projects.id,
   ownerId: projects.ownerId,
@@ -57,7 +67,7 @@ const projectColumns = {
   description: projects.description,
   projectTypeId: projects.projectTypeId,
   projectTypeCode: projectTypes.code,
-  projectTypeName: projectTypes.name,
+  projectTypeName: projectTypeNameSql,
   status: projects.status,
   visibility: projects.visibility,
   thumbnailUrl: projects.thumbnailUrl,

@@ -391,36 +391,38 @@ export function InspectorPanel({ scene, node }: { scene: Scene; node: SceneNode 
                       }
                     />
                   </label>
-                  <NumberField
-                    label={messages.editorMaterialMetalness}
-                    value={currentMaterial.metalness}
-                    step={0.02}
-                    min={0}
-                    max={1}
-                    onChange={(value) =>
-                      patchMaterial(node.materialId!, { metalness: value }, { record: false })
-                    }
-                  />
-                  <NumberField
-                    label={messages.editorMaterialRoughness}
-                    value={currentMaterial.roughness}
-                    step={0.02}
-                    min={0}
-                    max={1}
-                    onChange={(value) =>
-                      patchMaterial(node.materialId!, { roughness: value }, { record: false })
-                    }
-                  />
-                  <NumberField
-                    label={messages.editorMaterialOpacity}
-                    value={currentMaterial.opacity}
-                    step={0.02}
-                    min={0}
-                    max={1}
-                    onChange={(value) =>
-                      patchMaterial(node.materialId!, { opacity: value }, { record: false })
-                    }
-                  />
+                  <div className="param-grid equal-3">
+                    <NumberField
+                      label={messages.editorMaterialMetalness}
+                      value={currentMaterial.metalness}
+                      step={0.02}
+                      min={0}
+                      max={1}
+                      onChange={(value) =>
+                        patchMaterial(node.materialId!, { metalness: value }, { record: false })
+                      }
+                    />
+                    <NumberField
+                      label={messages.editorMaterialRoughness}
+                      value={currentMaterial.roughness}
+                      step={0.02}
+                      min={0}
+                      max={1}
+                      onChange={(value) =>
+                        patchMaterial(node.materialId!, { roughness: value }, { record: false })
+                      }
+                    />
+                    <NumberField
+                      label={messages.editorMaterialOpacity}
+                      value={currentMaterial.opacity}
+                      step={0.02}
+                      min={0}
+                      max={1}
+                      onChange={(value) =>
+                        patchMaterial(node.materialId!, { opacity: value }, { record: false })
+                      }
+                    />
+                  </div>
                   <label className="field inline">
                     <span>{messages.editorMaterialEmissive}</span>
                     <input

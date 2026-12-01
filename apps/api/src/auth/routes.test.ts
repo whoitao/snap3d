@@ -467,6 +467,32 @@ describe('认证与管理接口', () => {
     ).toBe(true)
   })
 
+  it('同一浏览器同时存在 web 与 admin 会话时，登出清理全部会话', async () => {
+    const registered = await app.request('/v1/auth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'http://localhost:3002' },
+      body: JSON.stringify({ email: 'both@snap3d.local', password: 'Passw0rd!' }),
+    })
+    expect(registered.status).toBe(201)
+    const webCookie = cookieHeader(registered, ['s3d_user_session', 's3d_user_csrf'])
+    const webCsrf = readCookie(registered, 's3d_user_csrf') ?? ''
+
+    const admin = await login(app, 'admin@snap3d.local', 'Passw0rd!')
+
+    const response = await app.request('/v1/auth/logout', {
+      method: 'POST',
+      headers: { cookie: `${webCookie}; ${admin.cookie}`, 'x-csrf-token': webCsrf },
+    })
+
+    expect(response.status).toBe(200)
+    const setCookies = response.headers.getSetCookie()
+    for (const name of ['s3d_user_session', 's3d_admin_session']) {
+      expect(
+        setCookies.some((value) => value.startsWith(`${name}=`) && value.includes('Max-Age=0')),
+      ).toBe(true)
+    }
+  })
+
   it('内容管理员可读用户但不可写用户或读取审计', async () => {
     const { cookie, csrf } = await login(app, 'editor@snap3d.local', 'Passw0rd!')
 

@@ -204,12 +204,12 @@
 CREATE INDEX material_translations_locale_idx
   ON material_translations (locale);</code></pre>
       <p>其余三张表结构一致，仅把 <code>material_id</code> 换成 <code>environment_id</code>、<code>project_type_id</code>、<code>asset_preset_id</code>。主键 <code>(entity_id, locale)</code> 天然防重；<code>locale</code> 外键指向 <code>languages.code</code>，删除语言时 RESTRICT 阻止破坏翻译。</p>
-      <p>默认语言（如 <code>zh-CN</code>）同样以 <code>(entity_id, 'zh-CN')</code> 写入翻译表，不存在「默认语言只存主表」的特例；主表 <code>name</code> 仅作内部标识。</p>
+      <p>默认语言同样写入翻译表，不存在「默认语言只存主表」的特例；主表已删除 <code>name</code>（项目类型同时删除 <code>description</code>），名称/描述只存翻译表，内部标识使用 <code>code</code> / <code>key</code>。</p>
       <h3>4.3 主表字段怎么办</h3>
       <table>
         <thead><tr><th>方案</th><th>做法</th><th>评价</th></tr></thead>
         <tbody>
-          <tr><td><span class="tag green">推荐</span> 全量翻译表</td><td>默认语言也写入翻译表；主表 <code>name</code> 保留，但仅作内部标识（日志、导出、运维排查），不再作为展示文案</td><td>语义统一，所有语言平等，前台读取路径只有翻译表一条；代价是必须保证默认语言翻译 100% 覆盖，且读写路径统一改造</td></tr>
+          <tr><td><span class="tag green">已实现</span> 全量翻译表</td><td>默认语言也写入翻译表；主表不保留 <code>name</code> / <code>description</code></td><td>语义统一，所有语言平等，读取路径只有翻译表一条；代价是必须保证默认语言翻译 100% 覆盖，且读写路径统一改造</td></tr>
           <tr><td><span class="tag amber">备选</span> 保留单语主字段</td><td>主表 <code>name</code> 继续作为默认语言内容与兜底显示；翻译表只补其他语言</td><td>改动小、兼容历史数据，但默认语言与其他语言存储位置不一致，长期容易出现双写不一致</td></tr>
           <tr><td><span class="tag gray">不推荐</span> JSONB 列</td><td>在 <code>materials.name_i18n</code> 存 <code>{"zh-CN":"…"}</code></td><td>无法用外键保证语言合法、无法按语言建索引、并发更新易互相覆盖</td></tr>
         </tbody>
@@ -217,8 +217,8 @@ CREATE INDEX material_translations_locale_idx
       <div class="note"><strong>采用全量翻译表后的三条硬约束：</strong>
         <ol>
           <li>新增 / 导入内容时必须同时写入默认语言翻译，后台表单的默认语言为必填项，缺失不允许保存。</li>
-          <li>上线前执行一次性回填：把主表 <code>name</code> 写入默认语言翻译行，校验默认语言覆盖率 100% 后才切换读取路径。</li>
-          <li>展示层只读翻译表；主表 <code>name</code> 不出现在 API 展示字段中，只用于内部标识与运维排查。</li>
+          <li>迁移时先回填默认语言翻译，校验默认语言覆盖率 100% 后，再删除主表 <code>name</code> / <code>description</code>。</li>
+          <li>展示层只读翻译表；主表已无名称字段，内部标识与检索使用 <code>code</code> / <code>key</code>。</li>
         </ol>
       </div>
       <div class="note warn"><strong>关键约束：</strong>如果素材名称会被快照进项目的 <code>scene</code> JSON 或发布版本，翻译只应作用于「目录读取时刻」，不能回写历史快照；展示时按当前语言重新查翻译表。</div>
@@ -226,7 +226,7 @@ CREATE INDEX material_translations_locale_idx
       <ol>
         <li>请求语言 = 用户选择 / <code>Accept-Language</code> / 默认语言（依次尝试）。</li>
         <li>未命中翻译 → 回退默认语言的翻译。</li>
-        <li>默认语言翻译也缺失 → 视为数据不完整：接口返回 <code>translated: false</code>，名称留空并由前端显示占位，后台标记为「待补翻译」；不回退主表 <code>name</code>（仅内部标识）。正常数据不应出现该情况。</li>
+        <li>默认语言翻译也缺失 → 视为数据不完整：接口返回 <code>translated: false</code>，名称留空并由前端显示占位，后台标记为「待补翻译」；不回退任何主表字段（主表已无 <code>name</code>）。正常数据不应出现该情况。</li>
         <li>语言被停用 → 不参与前台语言列表，但历史翻译保留。</li>
       </ol>
     </section>
@@ -296,10 +296,10 @@ Accept-Language: en-US
       <h3>迁移顺序</h3>
       <ol>
         <li>执行语言迁移与种子（<code>pnpm db:migrate && pnpm db:seed</code>），确认后台可见 14 种语言。</li>
-        <li>新增翻译表迁移，并在同一迁移内把主表 <code>name</code> 回填为默认语言翻译行（幂等，<code>ON CONFLICT DO NOTHING</code>）。</li>
+        <li>新增翻译表并回填默认语言翻译（幂等），校验覆盖率 100% 后由后续迁移删除主表 <code>name</code> / <code>description</code>。</li>
         <li>后台翻译编辑已上线：默认语言必填、不可删除；其余启用语言可逐条增删改。</li>
         <li>公开接口切换为只读翻译表：<code>?locale</code> → <code>Accept-Language</code> → 默认语言依次回退，并返回 <code>locale</code> / <code>translated</code>。</li>
-        <li>默认语言翻译缺失时返回空名称与 <code>translated: false</code>，由前端占位；不回退主表 <code>name</code>。</li>
+        <li>默认语言翻译缺失时返回空名称与 <code>translated: false</code>，由前端占位；主表已无 <code>name</code> 可回退。</li>
       </ol>
     </section>
 
@@ -333,7 +333,7 @@ Accept-Language: en-US
       <ul class="checklist">
         <li>四张翻译表的 <code>locale</code> 外键与 <code>(entity_id, locale)</code> 主键生效。</li>
         <li>每个实体的默认语言翻译覆盖率 100%，后台禁止删除默认语言翻译。</li>
-        <li>展示层只读翻译表，主表 <code>name</code> 不出现在 API 展示字段中。</li>
+        <li>展示层只读翻译表，主表不再保留名称字段。</li>
         <li>公开接口按 locale 返回翻译，缺失时回退默认语言；默认语言也缺失则名称为空且 <code>translated: false</code>。</li>
         <li>后台可查看每种语言的翻译完成度并逐条编辑。</li>
         <li>删除被翻译引用的语言被拒绝并给出明确提示。</li>

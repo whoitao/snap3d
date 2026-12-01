@@ -86,8 +86,6 @@ export const projectTypes = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     code: varchar('code', { length: 40 }).notNull(),
-    name: varchar('name', { length: 80 }).notNull(),
-    description: text('description'),
     unit: varchar('unit', { length: 10 }).notNull().default('m'),
     displayUnit: varchar('display_unit', { length: 10 }).notNull().default('m'),
     gridSize: numeric('grid_size', { precision: 10, scale: 4 })
@@ -194,7 +192,6 @@ export const materials = pgTable(
     projectTypeId: uuid('project_type_id').references(() => projectTypes.id, {
       onDelete: 'set null',
     }),
-    name: varchar('name', { length: 80 }).notNull(),
     params: jsonb('params')
       .notNull()
       .default(sql`'{}'::jsonb`),
@@ -217,7 +214,6 @@ export const environments = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     key: varchar('key', { length: 80 }).notNull(),
-    name: varchar('name', { length: 80 }).notNull(),
     projectTypeId: uuid('project_type_id').references(() => projectTypes.id, {
       onDelete: 'set null',
     }),
@@ -247,7 +243,6 @@ export const assetPresets = pgTable(
       onDelete: 'set null',
     }),
     category: varchar('category', { length: 40 }).notNull(),
-    name: varchar('name', { length: 120 }).notNull(),
     kind: varchar('kind', { length: 20 }).notNull().default('primitive'),
     geometry: jsonb('geometry')
       .notNull()

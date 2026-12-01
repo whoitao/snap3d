@@ -1800,9 +1800,19 @@ html[data-theme='dark'] .button-primary {
 }
 
 .param-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
+}
+
+.param-grid > .number-field {
+  flex: 1 1 0;
+  min-width: 64px;
+}
+
+.param-grid.equal-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .check-field {

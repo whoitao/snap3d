@@ -263,21 +263,26 @@ export function createAuthRouter(options: AuthRouteOptions): Hono<AppEnv> {
       return fail(c, ERROR_CODES.INTERNAL_ERROR, 500, '服务端会话密钥未配置')
     }
 
-    const matched = (['admin', 'web'] as const)
-      .map((item) => ({ audience: item, payload: readAudienceSession(c, secret, item) }))
-      .find((item) => item.payload !== null)
+    // 同一浏览器可能同时存在 admin 与 web 会话；登出需清理所有命中的会话，
+    // 否则只清掉 admin 后 web 仍处于登录态。CSRF 只需匹配其中任一受众。
+    const sessions = (['admin', 'web'] as const)
+      .map((audience) => ({ audience, payload: readAudienceSession(c, secret, audience) }))
+      .filter((item) => item.payload !== null)
 
-    if (!matched?.payload) return fail(c, ERROR_CODES.UNAUTHORIZED, 401)
-    if (!csrfMatches(c, matched.audience)) return forbidden(c)
+    if (sessions.length === 0) return fail(c, ERROR_CODES.UNAUTHORIZED, 401)
+    if (!sessions.some((item) => csrfMatches(c, item.audience))) return forbidden(c)
 
-    clearSessionCookies(c, matched.audience, { domain: options.cookieDomain })
+    for (const session of sessions) {
+      clearSessionCookies(c, session.audience, { domain: options.cookieDomain })
+    }
 
+    const primary = sessions[0]
     await recordAudit(options.store, {
-      actorId: matched.payload.sub,
-      actorEmail: matched.payload.email,
+      actorId: primary.payload!.sub,
+      actorEmail: primary.payload!.email,
       action: AUDIT_ACTIONS.LOGOUT,
       ...auditContext(c),
-      metadata: { audience: matched.audience },
+      metadata: { audience: sessions.map((item) => item.audience).join(',') },
     })
 
     return c.json(successResponse(null))

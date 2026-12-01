@@ -924,14 +924,14 @@ export async function seedContent(db: Database): Promise<void> {
     .where(eq(languages.isDefault, true))
     .limit(1)
   const defaultLocale = defaultLanguage?.code
+  // 默认语言不是 zh-CN 时，优先使用词表中的对应语言，避免把中文种子写入默认翻译。
+  const localized = defaultLocale ? CONTENT_TRANSLATIONS[defaultLocale] : undefined
 
   for (const seed of PROJECT_TYPE_SEEDS) {
     const [row] = await db
       .insert(projectTypes)
       .values({
         code: seed.code,
-        name: seed.name,
-        description: seed.description,
         unit: seed.unit,
         displayUnit: seed.displayUnit,
         gridSize: String(seed.gridSize),
@@ -943,8 +943,6 @@ export async function seedContent(db: Database): Promise<void> {
       .onConflictDoUpdate({
         target: projectTypes.code,
         set: {
-          name: seed.name,
-          description: seed.description,
           unit: seed.unit,
           displayUnit: seed.displayUnit,
           gridSize: String(seed.gridSize),
@@ -966,12 +964,16 @@ export async function seedContent(db: Database): Promise<void> {
         .values({
           projectTypeId: row.id,
           locale: defaultLocale,
-          name: seed.name,
-          description: seed.description,
+          name: localized?.projectTypes[seed.code]?.name ?? seed.name,
+          description: localized?.projectTypes[seed.code]?.description ?? seed.description,
         })
         .onConflictDoUpdate({
           target: [projectTypeTranslations.projectTypeId, projectTypeTranslations.locale],
-          set: { name: seed.name, description: seed.description, updatedAt: now },
+          set: {
+            name: localized?.projectTypes[seed.code]?.name ?? seed.name,
+            description: localized?.projectTypes[seed.code]?.description ?? seed.description,
+            updatedAt: now,
+          },
         })
     }
   }
@@ -985,7 +987,6 @@ export async function seedContent(db: Database): Promise<void> {
         key: seed.key,
         ownerId: null,
         projectTypeId: null,
-        name: seed.name,
         params: seed.params,
         isSystem: true,
         isActive: true,
@@ -993,7 +994,6 @@ export async function seedContent(db: Database): Promise<void> {
       .onConflictDoUpdate({
         target: materials.key,
         set: {
-          name: seed.name,
           params: seed.params,
           isSystem: true,
           isActive: true,
@@ -1008,10 +1008,14 @@ export async function seedContent(db: Database): Promise<void> {
     if (defaultLocale) {
       await db
         .insert(materialTranslations)
-        .values({ materialId: row.id, locale: defaultLocale, name: seed.name })
+        .values({
+          materialId: row.id,
+          locale: defaultLocale,
+          name: localized?.materials[seed.key]?.name ?? seed.name,
+        })
         .onConflictDoUpdate({
           target: [materialTranslations.materialId, materialTranslations.locale],
-          set: { name: seed.name, updatedAt: now },
+          set: { name: localized?.materials[seed.key]?.name ?? seed.name, updatedAt: now },
         })
     }
   }
@@ -1023,7 +1027,6 @@ export async function seedContent(db: Database): Promise<void> {
       .insert(environments)
       .values({
         key: seed.key,
-        name: seed.name,
         projectTypeId: null,
         config: seed.config,
         isSystem: true,
@@ -1033,7 +1036,6 @@ export async function seedContent(db: Database): Promise<void> {
       .onConflictDoUpdate({
         target: environments.key,
         set: {
-          name: seed.name,
           config: seed.config,
           isSystem: true,
           isActive: true,
@@ -1049,10 +1051,14 @@ export async function seedContent(db: Database): Promise<void> {
     if (defaultLocale) {
       await db
         .insert(environmentTranslations)
-        .values({ environmentId: row.id, locale: defaultLocale, name: seed.name })
+        .values({
+          environmentId: row.id,
+          locale: defaultLocale,
+          name: localized?.environments[seed.key]?.name ?? seed.name,
+        })
         .onConflictDoUpdate({
           target: [environmentTranslations.environmentId, environmentTranslations.locale],
-          set: { name: seed.name, updatedAt: now },
+          set: { name: localized?.environments[seed.key]?.name ?? seed.name, updatedAt: now },
         })
     }
   }
@@ -1077,7 +1083,6 @@ export async function seedContent(db: Database): Promise<void> {
         key: seed.key,
         projectTypeId,
         category: seed.category,
-        name: seed.name,
         kind: 'primitive',
         geometry,
         materialId,
@@ -1092,7 +1097,6 @@ export async function seedContent(db: Database): Promise<void> {
         set: {
           projectTypeId,
           category: seed.category,
-          name: seed.name,
           kind: 'primitive',
           geometry,
           materialId,
@@ -1112,10 +1116,14 @@ export async function seedContent(db: Database): Promise<void> {
     if (defaultLocale) {
       await db
         .insert(assetPresetTranslations)
-        .values({ assetPresetId: row.id, locale: defaultLocale, name: seed.name })
+        .values({
+          assetPresetId: row.id,
+          locale: defaultLocale,
+          name: localized?.assets[seed.key]?.name ?? seed.name,
+        })
         .onConflictDoUpdate({
           target: [assetPresetTranslations.assetPresetId, assetPresetTranslations.locale],
-          set: { name: seed.name, updatedAt: now },
+          set: { name: localized?.assets[seed.key]?.name ?? seed.name, updatedAt: now },
         })
     }
   }

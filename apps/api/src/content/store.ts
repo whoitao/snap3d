@@ -58,7 +58,7 @@ import {
   projects,
   users,
 } from '@snap3d/db'
-import { and, asc, desc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
 
 import type { AuditEntry } from '../auth/store'
 
@@ -227,8 +227,8 @@ function toProjectTypeView(
   return {
     id: row.id,
     code: row.code,
-    name: translation?.name ?? row.name,
-    description: translation ? translation.description : row.description,
+    name: translation?.name ?? '',
+    description: translation?.description ?? null,
     unit: row.unit === 'cm' ? 'cm' : 'm',
     displayUnit: row.displayUnit === 'cm' ? 'cm' : 'm',
     gridSize: Number(row.gridSize),
@@ -271,7 +271,7 @@ function toAssetPresetView(
     key: row.key,
     projectTypeId: row.projectTypeId,
     category: row.category,
-    name: translation?.name ?? row.name,
+    name: translation?.name ?? '',
     kind: row.kind === 'composite' ? 'composite' : 'primitive',
     geometry: parseAssetGeometry(row.geometry),
     materialId: row.materialId,
@@ -317,7 +317,7 @@ function toMaterialView(
     key: row.key ?? '',
     ownerId: row.ownerId,
     projectTypeId: row.projectTypeId,
-    name: translation?.name ?? row.name,
+    name: translation?.name ?? '',
     params: parseMaterialParams(row.params),
     thumbnailUrl: row.thumbnailUrl,
     isSystem: row.isSystem,
@@ -350,7 +350,7 @@ function toEnvironmentView(
   return {
     id: row.id,
     key: row.key,
-    name: translation?.name ?? row.name,
+    name: translation?.name ?? '',
     projectTypeId: row.projectTypeId,
     config: parseEnvironmentConfig(row.config),
     thumbnailUrl: row.thumbnailUrl,
@@ -397,6 +397,16 @@ function resolveTranslationText(
   }
 }
 
+/** 项目类型名称取默认语言翻译，缺失时回退类型代码。 */
+const projectTypeNameSql = sql<string>`coalesce(
+  (
+    select pt.name from project_type_translations pt
+    where pt.project_type_id = ${projectTypes.id}
+      and pt.locale = (select code from languages where is_default = true limit 1)
+  ),
+  ${projectTypes.code}
+)`
+
 const projectColumns = {
   id: projects.id,
   name: projects.name,
@@ -406,7 +416,7 @@ const projectColumns = {
   ownerDisplayName: users.displayName,
   projectTypeId: projects.projectTypeId,
   projectTypeCode: projectTypes.code,
-  projectTypeName: projectTypes.name,
+  projectTypeName: projectTypeNameSql,
   status: projects.status,
   visibility: projects.visibility,
   slug: projects.slug,
@@ -825,7 +835,22 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       const conditions = []
       if (q) {
         const pattern = `%${q}%`
-        conditions.push(or(ilike(projectTypes.name, pattern), ilike(projectTypes.code, pattern)))
+        conditions.push(
+          or(
+            ilike(projectTypes.code, pattern),
+            exists(
+              getDb()
+                .select({ value: sql`1` })
+                .from(projectTypeTranslations)
+                .where(
+                  and(
+                    eq(projectTypeTranslations.projectTypeId, projectTypes.id),
+                    ilike(projectTypeTranslations.name, pattern),
+                  ),
+                ),
+            ),
+          ),
+        )
       }
       if (status === 'active') conditions.push(eq(projectTypes.isActive, true))
       if (status === 'inactive') conditions.push(eq(projectTypes.isActive, false))
@@ -875,8 +900,6 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         .insert(projectTypes)
         .values({
           code: input.code,
-          name: input.name,
-          description: input.description,
           unit: input.unit,
           displayUnit: input.displayUnit,
           gridSize: String(input.gridSize),
@@ -902,8 +925,6 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
 
     async updateProjectType(id, patch, locale) {
       const set: Partial<typeof projectTypes.$inferInsert> = { updatedAt: new Date() }
-      if (patch.name !== undefined) set.name = patch.name
-      if (patch.description !== undefined) set.description = patch.description
       if (patch.unit !== undefined) set.unit = patch.unit
       if (patch.displayUnit !== undefined) set.displayUnit = patch.displayUnit
       if (patch.gridSize !== undefined) set.gridSize = String(patch.gridSize)
@@ -916,19 +937,13 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       await getDb().update(projectTypes).set(set).where(eq(projectTypes.id, id))
 
       if (patch.name !== undefined || patch.description !== undefined) {
-        const [row] = await getDb()
-          .select({ name: projectTypes.name, description: projectTypes.description })
-          .from(projectTypes)
-          .where(eq(projectTypes.id, id))
-          .limit(1)
-        if (row) {
-          await syncDefaultTranslation(
-            'project_type',
-            id,
-            patch.name ?? row.name,
-            patch.description !== undefined ? patch.description : row.description,
-          )
-        }
+        const existing = (await loadDisplayTranslations('project_type', [id])).get(id)
+        await syncDefaultTranslation(
+          'project_type',
+          id,
+          patch.name ?? existing?.name ?? '',
+          patch.description !== undefined ? patch.description : (existing?.description ?? null),
+        )
       }
 
       return findProjectTypeById(id, locale)
@@ -938,7 +953,22 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       const conditions = []
       if (q) {
         const pattern = `%${q}%`
-        conditions.push(or(ilike(assetPresets.name, pattern), ilike(assetPresets.key, pattern)))
+        conditions.push(
+          or(
+            ilike(assetPresets.key, pattern),
+            exists(
+              getDb()
+                .select({ value: sql`1` })
+                .from(assetPresetTranslations)
+                .where(
+                  and(
+                    eq(assetPresetTranslations.assetPresetId, assetPresets.id),
+                    ilike(assetPresetTranslations.name, pattern),
+                  ),
+                ),
+            ),
+          ),
+        )
       }
       if (projectTypeId) conditions.push(eq(assetPresets.projectTypeId, projectTypeId))
       if (category) conditions.push(eq(assetPresets.category, category))
@@ -954,7 +984,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           .select()
           .from(assetPresets)
           .where(where)
-          .orderBy(asc(assetPresets.sortOrder), asc(assetPresets.name))
+          .orderBy(asc(assetPresets.sortOrder), asc(assetPresets.key))
           .limit(limit)
           .offset((page - 1) * limit),
         db
@@ -993,7 +1023,6 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           key: input.key,
           projectTypeId: input.projectTypeId,
           category: input.category,
-          name: input.name,
           kind: input.kind,
           geometry: input.geometry,
           materialId: input.materialId,
@@ -1018,7 +1047,6 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       if (patch.key !== undefined) set.key = patch.key
       if (patch.projectTypeId !== undefined) set.projectTypeId = patch.projectTypeId
       if (patch.category !== undefined) set.category = patch.category
-      if (patch.name !== undefined) set.name = patch.name
       if (patch.kind !== undefined) set.kind = patch.kind
       if (patch.geometry !== undefined) set.geometry = patch.geometry
       if (patch.materialId !== undefined) set.materialId = patch.materialId
@@ -1039,7 +1067,22 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       const conditions = []
       if (q) {
         const pattern = `%${q}%`
-        conditions.push(or(ilike(materials.name, pattern), ilike(materials.key, pattern)))
+        conditions.push(
+          or(
+            ilike(materials.key, pattern),
+            exists(
+              getDb()
+                .select({ value: sql`1` })
+                .from(materialTranslations)
+                .where(
+                  and(
+                    eq(materialTranslations.materialId, materials.id),
+                    ilike(materialTranslations.name, pattern),
+                  ),
+                ),
+            ),
+          ),
+        )
       }
       if (projectTypeId) conditions.push(eq(materials.projectTypeId, projectTypeId))
       if (status === 'active') conditions.push(eq(materials.isActive, true))
@@ -1053,7 +1096,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           .select()
           .from(materials)
           .where(where)
-          .orderBy(asc(materials.name))
+          .orderBy(asc(materials.key))
           .limit(limit)
           .offset((page - 1) * limit),
         db
@@ -1088,7 +1131,6 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           key: input.key,
           ownerId: null,
           projectTypeId: input.projectTypeId,
-          name: input.name,
           params: input.params,
           thumbnailUrl: input.thumbnailUrl,
           isSystem: true,
@@ -1107,7 +1149,6 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       const set: Partial<typeof materials.$inferInsert> = { updatedAt: new Date() }
       if (patch.key !== undefined) set.key = patch.key
       if (patch.projectTypeId !== undefined) set.projectTypeId = patch.projectTypeId
-      if (patch.name !== undefined) set.name = patch.name
       if (patch.params !== undefined) set.params = patch.params
       if (patch.thumbnailUrl !== undefined) set.thumbnailUrl = patch.thumbnailUrl
       if (patch.isActive !== undefined) set.isActive = patch.isActive
@@ -1123,7 +1164,22 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       const conditions = []
       if (q) {
         const pattern = `%${q}%`
-        conditions.push(or(ilike(environments.name, pattern), ilike(environments.key, pattern)))
+        conditions.push(
+          or(
+            ilike(environments.key, pattern),
+            exists(
+              getDb()
+                .select({ value: sql`1` })
+                .from(environmentTranslations)
+                .where(
+                  and(
+                    eq(environmentTranslations.environmentId, environments.id),
+                    ilike(environmentTranslations.name, pattern),
+                  ),
+                ),
+            ),
+          ),
+        )
       }
       if (projectTypeId) conditions.push(eq(environments.projectTypeId, projectTypeId))
       if (status === 'active') conditions.push(eq(environments.isActive, true))
@@ -1137,7 +1193,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           .select()
           .from(environments)
           .where(where)
-          .orderBy(asc(environments.sortOrder), asc(environments.name))
+          .orderBy(asc(environments.sortOrder), asc(environments.key))
           .limit(limit)
           .offset((page - 1) * limit),
         db
@@ -1174,7 +1230,6 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         .insert(environments)
         .values({
           key: input.key,
-          name: input.name,
           projectTypeId: input.projectTypeId,
           config: input.config,
           thumbnailUrl: input.thumbnailUrl,
@@ -1194,7 +1249,6 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
     async updateEnvironment(id, patch, locale) {
       const set: Partial<typeof environments.$inferInsert> = { updatedAt: new Date() }
       if (patch.key !== undefined) set.key = patch.key
-      if (patch.name !== undefined) set.name = patch.name
       if (patch.projectTypeId !== undefined) set.projectTypeId = patch.projectTypeId
       if (patch.config !== undefined) set.config = patch.config
       if (patch.thumbnailUrl !== undefined) set.thumbnailUrl = patch.thumbnailUrl
@@ -1373,7 +1427,20 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       if (category) conditions.push(eq(assetPresets.category, category))
       if (q) {
         const pattern = `%${q}%`
-        const search = or(ilike(assetPresets.name, pattern), ilike(assetPresets.key, pattern))
+        const search = or(
+          ilike(assetPresets.key, pattern),
+          exists(
+            getDb()
+              .select({ value: sql`1` })
+              .from(assetPresetTranslations)
+              .where(
+                and(
+                  eq(assetPresetTranslations.assetPresetId, assetPresets.id),
+                  ilike(assetPresetTranslations.name, pattern),
+                ),
+              ),
+          ),
+        )
         if (search) conditions.push(search)
       }
 
@@ -1381,7 +1448,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         .select()
         .from(assetPresets)
         .where(and(...conditions))
-        .orderBy(asc(assetPresets.sortOrder), asc(assetPresets.name))
+        .orderBy(asc(assetPresets.sortOrder), asc(assetPresets.key))
         .limit(limit)
 
       const defaultLocale = (await readDefaultLocale()) ?? locale
@@ -1410,7 +1477,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         .select()
         .from(materials)
         .where(and(...conditions))
-        .orderBy(asc(materials.name))
+        .orderBy(asc(materials.key))
 
       const defaultLocale = (await readDefaultLocale()) ?? locale
       const texts = await loadTranslationTexts(
@@ -1438,7 +1505,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         .select()
         .from(environments)
         .where(and(...conditions))
-        .orderBy(asc(environments.sortOrder), asc(environments.name))
+        .orderBy(asc(environments.sortOrder), asc(environments.key))
 
       const defaultLocale = (await readDefaultLocale()) ?? locale
       const texts = await loadTranslationTexts(
@@ -1468,7 +1535,6 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           ownerUsername: users.username,
           projectTypeId: projectTypes.id,
           projectTypeCode: projectTypes.code,
-          projectTypeName: projectTypes.name,
           unit: projectTypes.unit,
           displayUnit: projectTypes.displayUnit,
           gridSize: projectTypes.gridSize,
@@ -1544,7 +1610,6 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           ownerUsername: users.username,
           projectTypeId: projectTypes.id,
           projectTypeCode: projectTypes.code,
-          projectTypeName: projectTypes.name,
           unit: projectTypes.unit,
           displayUnit: projectTypes.displayUnit,
           gridSize: projectTypes.gridSize,
