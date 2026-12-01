@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react'
 
 import { AppearanceControls } from '@/components/appearance-controls'
 import { useWebPreferences } from '@/components/preferences-provider'
+import { SelectField } from '@/components/select-field'
 import { ApiError, apiFetch } from '@/lib/api'
 import {
   DEFAULT_PROJECT_TYPE_COOKIE,
@@ -260,19 +261,15 @@ export function UserPanel({ user }: UserPanelProps) {
                   />
                 </label>
 
-                <label className="field">
+                <div className="field">
                   <span>{messages.preferredLocaleLabel}</span>
-                  <select
+                  <SelectField
+                    ariaLabel={messages.preferredLocaleLabel}
                     value={preferredLocale}
-                    onChange={(event) => setPreferredLocale(event.target.value)}
-                  >
-                    {languages.map((language) => (
-                      <option value={language.value} key={language.value}>
-                        {language.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onChange={setPreferredLocale}
+                    options={languages}
+                  />
+                </div>
 
                 <button type="submit" className="button button-primary" disabled={profileSaving}>
                   {profileSaving ? messages.saving : messages.saveProfile}
@@ -347,21 +344,19 @@ export function UserPanel({ user }: UserPanelProps) {
               <p className="muted">{messages.appearanceHint}</p>
               <AppearanceControls variant="panel" />
 
-              <label className="field">
+              <div className="field">
                 <span>{messages.defaultProjectTypeLabel}</span>
-                <select
+                <SelectField
+                  ariaLabel={messages.defaultProjectTypeLabel}
                   value={defaultType}
-                  onChange={(event) => saveDefaultType(event.target.value)}
-                >
-                  <option value="">{messages.projectTypePlaceholder}</option>
-                  {types.map((type) => (
-                    <option value={type.id} key={type.id}>
-                      {type.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={saveDefaultType}
+                  options={[
+                    { value: '', label: messages.projectTypePlaceholder },
+                    ...types.map((type) => ({ value: type.id, label: type.name })),
+                  ]}
+                />
                 <small className="field-hint">{messages.defaultProjectTypeHint}</small>
-              </label>
+              </div>
 
               {preferenceNotice && (
                 <div className="alert alert-success" role="status">

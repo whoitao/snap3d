@@ -1,7 +1,7 @@
 'use client'
 
 import type { SessionUser } from '@snap3d/shared'
-import { Lock, LogOut, Palette, User, type LucideIcon } from 'lucide-react'
+import { ChevronDown, Lock, LogOut, Palette, User, type LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -98,6 +98,9 @@ export function SiteHeader({ user }: SiteHeaderProps) {
     [],
   )
 
+  // 编辑器使用自有顶栏，隐藏全站头部，保持单层导航与满屏画布。
+  if (pathname?.startsWith('/editor')) return null
+
   const navLink = (href: string, label: string) => (
     <Link href={href} className={pathname === href ? 'nav-link is-active' : 'nav-link'}>
       {label}
@@ -114,7 +117,7 @@ export function SiteHeader({ user }: SiteHeaderProps) {
           <span>{messages.appName}</span>
         </Link>
 
-        <nav className="site-nav">{user && navLink('/workspace', messages.navWorkspace)}</nav>
+        {user && <nav className="site-nav">{navLink('/workspace', messages.navWorkspace)}</nav>}
 
         <div className="header-actions">
           <AppearanceControls />
@@ -139,9 +142,7 @@ export function SiteHeader({ user }: SiteHeaderProps) {
                   {user.displayName.slice(0, 1).toUpperCase()}
                 </span>
                 <span className="account-display">{user.displayName}</span>
-                <span className="account-caret" aria-hidden="true">
-                  ▾
-                </span>
+                <ChevronDown size={14} className="account-caret" aria-hidden="true" />
               </button>
 
               {menuOpen && (

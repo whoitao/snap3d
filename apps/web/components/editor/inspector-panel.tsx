@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { SelectField } from '@/components/select-field'
 
 import { useEditorStore } from './editor-store'
 
@@ -76,14 +77,12 @@ function VectorField({
   onChange,
   step = 0.01,
   min,
-  unit,
 }: {
   label: string
   value: [number, number, number]
   onChange: (value: [number, number, number]) => void
   step?: number
   min?: number
-  unit?: string
 }) {
   return (
     <div className="vector-field">
@@ -92,7 +91,7 @@ function VectorField({
         {(['X', 'Y', 'Z'] as const).map((axis, index) => (
           <NumberField
             key={axis}
-            label={`${axis}${unit ? ` ${unit}` : ''}`}
+            label={axis}
             value={value[index]}
             step={step}
             min={min}
@@ -276,20 +275,18 @@ export function InspectorPanel({ scene, node }: { scene: Scene; node: SceneNode 
           </label>
         </div>
 
-        <label className="field">
+        <div className="field">
           <span>{messages.editorParent}</span>
-          <select
+          <SelectField
+            ariaLabel={messages.editorParent}
             value={node.parentId ?? ''}
-            onChange={(event) => setParent(node.id, event.target.value || null)}
-          >
-            <option value="">—</option>
-            {parentOptions.map((item) => (
-              <option value={item.id} key={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(next) => setParent(node.id, next || null)}
+            options={[
+              { value: '', label: '—' },
+              ...parentOptions.map((item) => ({ value: item.id, label: item.name })),
+            ]}
+          />
+        </div>
 
         <div className="inspector-section">
           <h3>{messages.editorTransform}</h3>
@@ -329,7 +326,7 @@ export function InspectorPanel({ scene, node }: { scene: Scene; node: SceneNode 
           <>
             <div className="inspector-section">
               <h3>{messages.editorGeometry}</h3>
-              <p className="muted">{node.geometry.shape}</p>
+              <p className="enum-chip">{node.geometry.shape}</p>
               <div className="param-grid">
                 {Object.entries(node.geometry.params).map(([key, value]) => {
                   const integer = key.includes('Segments')
@@ -360,20 +357,21 @@ export function InspectorPanel({ scene, node }: { scene: Scene; node: SceneNode 
 
             <div className="inspector-section">
               <h3>{messages.editorMaterial}</h3>
-              <label className="field">
+              <div className="field">
                 <span>{messages.editorMaterial}</span>
-                <select
+                <SelectField
+                  ariaLabel={messages.editorMaterial}
                   value={node.materialId ?? ''}
-                  onChange={(event) => setMaterialRef(node.id, event.target.value || null)}
-                >
-                  <option value="">{messages.editorDefaultMaterial}</option>
-                  {Object.entries(scene.materials).map(([id, material]) => (
-                    <option value={id} key={id}>
-                      {material.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={(next) => setMaterialRef(node.id, next || null)}
+                  options={[
+                    { value: '', label: messages.editorDefaultMaterial },
+                    ...Object.entries(scene.materials).map(([id, material]) => ({
+                      value: id,
+                      label: material.name,
+                    })),
+                  ]}
+                />
+              </div>
 
               {currentMaterial && (
                 <div className="inspector-section material-params">
@@ -489,7 +487,7 @@ export function InspectorPanel({ scene, node }: { scene: Scene; node: SceneNode 
         {node.type === 'light' && (
           <div className="inspector-section">
             <h3>{messages.editorLight}</h3>
-            <p className="muted">{node.light.kind}</p>
+            <p className="enum-chip">{node.light.kind}</p>
             <label className="field inline">
               <span>{messages.editorLightColor}</span>
               <input
@@ -529,29 +527,31 @@ export function InspectorPanel({ scene, node }: { scene: Scene; node: SceneNode 
         {node.type === 'camera' && (
           <div className="inspector-section">
             <h3>{messages.editorCamera}</h3>
-            <p className="muted">{node.camera.kind}</p>
-            <NumberField
-              label={messages.editorCameraFov}
-              value={node.camera.fov}
-              step={1}
-              min={10}
-              max={120}
-              onChange={(value) => setCamera(node.id, { fov: value })}
-            />
-            <NumberField
-              label={messages.editorCameraNear}
-              value={node.camera.near}
-              step={0.01}
-              min={0.001}
-              onChange={(value) => setCamera(node.id, { near: value })}
-            />
-            <NumberField
-              label={messages.editorCameraFar}
-              value={node.camera.far}
-              step={1}
-              min={0.1}
-              onChange={(value) => setCamera(node.id, { far: value })}
-            />
+            <p className="enum-chip">{node.camera.kind}</p>
+            <div className="param-grid equal-3">
+              <NumberField
+                label={messages.editorCameraFov}
+                value={node.camera.fov}
+                step={1}
+                min={10}
+                max={120}
+                onChange={(value) => setCamera(node.id, { fov: value })}
+              />
+              <NumberField
+                label={messages.editorCameraNear}
+                value={node.camera.near}
+                step={0.01}
+                min={0.001}
+                onChange={(value) => setCamera(node.id, { near: value })}
+              />
+              <NumberField
+                label={messages.editorCameraFar}
+                value={node.camera.far}
+                step={1}
+                min={0.1}
+                onChange={(value) => setCamera(node.id, { far: value })}
+              />
+            </div>
             <VectorField
               label={messages.editorCameraTarget}
               value={node.camera.target}

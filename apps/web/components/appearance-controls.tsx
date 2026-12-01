@@ -1,10 +1,11 @@
 'use client'
 
 import { LOCALE_LABELS, type LanguageView } from '@snap3d/shared'
-import { ChevronDown, Globe, Moon, Sun } from 'lucide-react'
+import { Check, ChevronDown, Globe, Moon, Sun } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { SelectField } from '@/components/select-field'
 import { apiFetch } from '@/lib/api'
 import { THEME_MODES, type ThemeMode } from '@/lib/preferences'
 
@@ -60,35 +61,25 @@ export function AppearanceControls({ variant = 'header' }: AppearanceControlsPro
 
     return (
       <div className="appearance-panel">
-        <label className="field">
+        <div className="field">
           <span>{messages.themeLabel}</span>
-          <select
+          <SelectField
+            ariaLabel={messages.themeLabel}
             value={themeMode}
-            onChange={(event) => setThemeMode(event.target.value as ThemeMode)}
-            aria-label={messages.themeLabel}
-          >
-            {THEME_MODES.map((mode) => (
-              <option value={mode} key={mode}>
-                {themeLabel[mode]}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(next) => setThemeMode(next as ThemeMode)}
+            options={THEME_MODES.map((mode) => ({ value: mode, label: themeLabel[mode] }))}
+          />
+        </div>
 
-        <label className="field">
+        <div className="field">
           <span>{messages.languageLabel}</span>
-          <select
+          <SelectField
+            ariaLabel={messages.languageLabel}
             value={locale}
-            onChange={(event) => setLocale(event.target.value)}
-            aria-label={messages.languageLabel}
-          >
-            {languages.map((language) => (
-              <option value={language.value} key={language.value}>
-                {language.label}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={setLocale}
+            options={languages}
+          />
+        </div>
       </div>
     )
   }
@@ -177,7 +168,7 @@ function LocaleSwitcher({ languages }: LocaleSwitcherProps) {
               }}
             >
               <span>{label}</span>
-              {value === locale && <span aria-hidden="true">✓</span>}
+              {value === locale && <Check size={14} aria-hidden="true" />}
             </button>
           </li>
         ))}

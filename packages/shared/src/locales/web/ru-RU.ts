@@ -142,6 +142,7 @@ const ruRU: WebMessages = {
   editorConflictSaveCopy: 'Сохранить копию',
   editorConflictDiscard: 'Отменить локальные изменения',
   editorConflictCopyCreated: 'Сохранено как копия и открыто',
+  editorExport: 'Экспорт',
   editorExportGlb: 'Экспорт GLB',
   editorExporting: 'Экспорт…',
   editorExportFailed: 'Не удалось экспортировать',

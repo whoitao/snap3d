@@ -145,6 +145,7 @@ const esES: WebMessages = {
   editorConflictSaveCopy: 'Guardar una copia',
   editorConflictDiscard: 'Descartar cambios locales',
   editorConflictCopyCreated: 'Guardado como copia y abierto',
+  editorExport: 'Exportar',
   editorExportGlb: 'Exportar GLB',
   editorExporting: 'Exportando…',
   editorExportFailed: 'Error al exportar',

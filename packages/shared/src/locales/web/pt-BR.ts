@@ -143,6 +143,7 @@ const ptBR: WebMessages = {
   editorConflictSaveCopy: 'Salvar uma cópia',
   editorConflictDiscard: 'Descartar alterações locais',
   editorConflictCopyCreated: 'Salvo como cópia e aberto',
+  editorExport: 'Exportar',
   editorExportGlb: 'Exportar GLB',
   editorExporting: 'Exportando…',
   editorExportFailed: 'Falha na exportação',

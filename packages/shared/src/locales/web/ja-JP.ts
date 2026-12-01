@@ -143,6 +143,7 @@ const jaJP: WebMessages = {
   editorConflictSaveCopy: 'コピーを保存',
   editorConflictDiscard: 'ローカルの変更を破棄',
   editorConflictCopyCreated: 'コピーとして保存して開きました',
+  editorExport: '書き出し',
   editorExportGlb: 'GLB を書き出し',
   editorExporting: '書き出し中…',
   editorExportFailed: '書き出しに失敗しました',

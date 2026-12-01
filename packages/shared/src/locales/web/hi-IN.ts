@@ -144,6 +144,7 @@ const hiIN: WebMessages = {
   editorConflictSaveCopy: 'प्रति सहेजें',
   editorConflictDiscard: 'स्थानीय परिवर्तन छोड़ें',
   editorConflictCopyCreated: 'प्रति के रूप में सहेजा और खोला गया',
+  editorExport: 'एक्सपोर्ट',
   editorExportGlb: 'GLB एक्सपोर्ट करें',
   editorExporting: 'एक्सपोर्ट हो रहा है…',
   editorExportFailed: 'एक्सपोर्ट विफल',

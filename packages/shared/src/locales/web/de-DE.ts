@@ -142,6 +142,7 @@ const deDE: WebMessages = {
   editorConflictSaveCopy: 'Kopie speichern',
   editorConflictDiscard: 'Lokale Änderungen verwerfen',
   editorConflictCopyCreated: 'Als Kopie gespeichert und geöffnet',
+  editorExport: 'Exportieren',
   editorExportGlb: 'GLB exportieren',
   editorExporting: 'Export läuft…',
   editorExportFailed: 'Export fehlgeschlagen',

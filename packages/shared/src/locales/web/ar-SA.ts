@@ -145,6 +145,7 @@ const arSA: WebMessages = {
   editorConflictSaveCopy: 'حفظ نسخة',
   editorConflictDiscard: 'تجاهل التغييرات المحلية',
   editorConflictCopyCreated: 'تم الحفظ كنسخة وفتحها',
+  editorExport: 'تصدير',
   editorExportGlb: 'تصدير GLB',
   editorExporting: 'جارٍ التصدير…',
   editorExportFailed: 'فشل التصدير',

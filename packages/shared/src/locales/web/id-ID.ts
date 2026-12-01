@@ -143,6 +143,7 @@ const idID: WebMessages = {
   editorConflictSaveCopy: 'Simpan salinan',
   editorConflictDiscard: 'Buang perubahan lokal',
   editorConflictCopyCreated: 'Disimpan sebagai salinan dan dibuka',
+  editorExport: 'Ekspor',
   editorExportGlb: 'Ekspor GLB',
   editorExporting: 'Mengekspor…',
   editorExportFailed: 'Ekspor gagal',

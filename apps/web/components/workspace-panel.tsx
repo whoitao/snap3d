@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { SelectField } from '@/components/select-field'
 import { ApiError, apiFetch } from '@/lib/api'
 import { clearPendingGuestProject, loadPendingGuestProject } from '@/lib/editor-storage'
 import { DEFAULT_PROJECT_TYPE_COOKIE, readClientCookie } from '@/lib/preferences'
@@ -246,28 +247,6 @@ export function WorkspacePanel() {
 
   return (
     <div className="workspace">
-      <header className="page-heading">
-        <div>
-          <h1>{messages.workspaceTitle}</h1>
-        </div>
-        <div className="page-heading-actions">
-          <span className="quota-badge">
-            {formatWebMessage(messages.workspaceQuota, {
-              used: quota.usedProjects,
-              max: quota.maxProjects,
-            })}
-          </span>
-          <button
-            type="button"
-            className="button button-primary"
-            onClick={openCreate}
-            disabled={types.length === 0}
-          >
-            {messages.createProject}
-          </button>
-        </div>
-      </header>
-
       {types.length === 0 && !loading && (
         <div className="alert alert-info">{messages.noProjectTypes}</div>
       )}
@@ -290,26 +269,45 @@ export function WorkspacePanel() {
           placeholder={messages.searchProjectsPlaceholder}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
-          <option value="">{messages.allProjectTypes}</option>
-          {types.map((type) => (
-            <option value={type.id} key={type.id}>
-              {type.name}
-            </option>
-          ))}
-        </select>
-        <select
+        <SelectField
+          ariaLabel={messages.allProjectTypes}
+          value={typeFilter}
+          onChange={setTypeFilter}
+          options={[
+            { value: '', label: messages.allProjectTypes },
+            ...types.map((type) => ({ value: type.id, label: type.name })),
+          ]}
+        />
+        <SelectField
+          ariaLabel={messages.allStatuses}
           value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
-        >
-          <option value="all">{messages.allStatuses}</option>
-          <option value="draft">{messages.projectStatusDraft}</option>
-          <option value="published">{messages.projectStatusPublished}</option>
-          <option value="archived">{messages.projectStatusArchived}</option>
-        </select>
+          onChange={(next) => setStatusFilter(next as StatusFilter)}
+          options={[
+            { value: 'all', label: messages.allStatuses },
+            { value: 'draft', label: messages.projectStatusDraft },
+            { value: 'published', label: messages.projectStatusPublished },
+            { value: 'archived', label: messages.projectStatusArchived },
+          ]}
+        />
         <span className="toolbar-count">
           {formatWebMessage(messages.projectCount, { count: projects.length })}
         </span>
+        <div className="toolbar-actions">
+          <span className="quota-badge">
+            {formatWebMessage(messages.workspaceQuota, {
+              used: quota.usedProjects,
+              max: quota.maxProjects,
+            })}
+          </span>
+          <button
+            type="button"
+            className="button button-primary"
+            onClick={openCreate}
+            disabled={types.length === 0}
+          >
+            {messages.createProject}
+          </button>
+        </div>
       </div>
 
       {loading ? (
@@ -432,21 +430,18 @@ export function WorkspacePanel() {
                 />
               </label>
 
-              <label className="field">
+              <div className="field">
                 <span>{messages.projectTypeLabel}</span>
-                <select
+                <SelectField
+                  ariaLabel={messages.projectTypeLabel}
                   value={projectTypeId}
-                  required
-                  onChange={(event) => setProjectTypeId(event.target.value)}
-                >
-                  <option value="">{messages.projectTypePlaceholder}</option>
-                  {types.map((type) => (
-                    <option value={type.id} key={type.id}>
-                      {type.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={setProjectTypeId}
+                  options={[
+                    { value: '', label: messages.projectTypePlaceholder },
+                    ...types.map((type) => ({ value: type.id, label: type.name })),
+                  ]}
+                />
+              </div>
 
               <label className="field">
                 <span>{messages.projectDescriptionLabel}</span>

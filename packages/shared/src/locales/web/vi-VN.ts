@@ -141,6 +141,7 @@ const viVN: WebMessages = {
   editorConflictSaveCopy: 'Lưu bản sao',
   editorConflictDiscard: 'Bỏ thay đổi cục bộ',
   editorConflictCopyCreated: 'Đã lưu thành bản sao và mở nó',
+  editorExport: 'Xuất',
   editorExportGlb: 'Xuất GLB',
   editorExporting: 'Đang xuất…',
   editorExportFailed: 'Xuất thất bại',

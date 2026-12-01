@@ -19,6 +19,7 @@ import type {
   SessionUser,
 } from '@snap3d/shared'
 import { formatWebMessage } from '@snap3d/shared'
+import { ArrowLeft, ChevronDown, Download, Redo2, Undo2, X } from 'lucide-react'
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -89,8 +90,8 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [guestSaving, setGuestSaving] = useState(false)
   const [publishOpen, setPublishOpen] = useState(false)
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
-  const [localRestored, setLocalRestored] = useState(false)
 
+  const exportMenuRef = useRef<HTMLDetailsElement>(null)
   const revisionRef = useRef(project.revision)
   const projectTypeRef = useRef<PublicProjectType | null>(null)
   const fallbackRef = useRef<Scene>(createDefaultScene({ projectType: project.projectTypeCode }))
@@ -147,7 +148,6 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         ) {
           initial = normalizeScene(local.scene, fallback)
           initialSelection = local.selectedId
-          setLocalRestored(true)
         }
 
         useEditorStore.getState().init(initial, initialSelection)
@@ -332,7 +332,6 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       setProjectName(latest.name)
       setConflict(false)
       setServerRevision(null)
-      setLocalRestored(false)
       clearLocalDraft(project.id)
       useEditorStore.getState().init(restored, null)
     } catch (caught) {
@@ -678,6 +677,24 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     window.dispatchEvent(new Event('s3d:focus-selected'))
   }, [])
 
+  // 导出菜单：点击外部或 Esc 收起。
+  useEffect(() => {
+    const onPointerDown = (event: MouseEvent) => {
+      const menu = exportMenuRef.current
+      if (menu?.open && !menu.contains(event.target as Node)) menu.open = false
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && exportMenuRef.current) exportMenuRef.current.open = false
+    }
+
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [])
+
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
@@ -750,11 +767,18 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     )
   }
 
+  const backLabel = isGuest ? messages.editorBackHome : messages.editorBackWorkspace
+  const runExport = (action: () => void) => {
+    if (exportMenuRef.current) exportMenuRef.current.open = false
+    action()
+  }
+
   return (
     <div className="editor-shell">
       <header className="editor-topbar">
-        <Link className="editor-back" href={isGuest ? '/' : '/workspace'}>
-          ← {isGuest ? messages.editorBackHome : messages.editorBackWorkspace}
+        <Link className="editor-back" href={isGuest ? '/' : '/workspace'} title={backLabel}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>{backLabel}</span>
         </Link>
 
         {isGuest && <span className="editor-guest-badge">{messages.editorGuestBadge}</span>}
@@ -770,29 +794,33 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         />
 
         <span className={`editor-status status-${saveStatus}`}>{statusText}</span>
-        {localRestored && (
-          <span className="editor-status status-local">{messages.editorLocalSaved}</span>
-        )}
+
+        {isGuest && <span className="editor-guest-hint">{messages.editorGuestHint}</span>}
 
         <div className="editor-topbar-actions">
-          <button
-            type="button"
-            className="button button-ghost button-sm"
-            title={messages.editorUndo}
-            disabled={pastLength === 0}
-            onClick={() => useEditorStore.getState().undo()}
-          >
-            ↶
-          </button>
-          <button
-            type="button"
-            className="button button-ghost button-sm"
-            title={messages.editorRedo}
-            disabled={futureLength === 0}
-            onClick={() => useEditorStore.getState().redo()}
-          >
-            ↷
-          </button>
+          <div className="editor-icon-group">
+            <button
+              type="button"
+              className="icon-button"
+              title={messages.editorUndo}
+              aria-label={messages.editorUndo}
+              disabled={pastLength === 0}
+              onClick={() => useEditorStore.getState().undo()}
+            >
+              <Undo2 size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="icon-button"
+              title={messages.editorRedo}
+              aria-label={messages.editorRedo}
+              disabled={futureLength === 0}
+              onClick={() => useEditorStore.getState().redo()}
+            >
+              <Redo2 size={15} aria-hidden="true" />
+            </button>
+          </div>
+
           {isGuest ? (
             <button
               type="button"
@@ -826,46 +854,51 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
               </button>
             </>
           )}
-          <button
-            type="button"
-            className="button button-ghost button-sm"
-            disabled={exporting}
-            onClick={() => void handleExport()}
-          >
-            {exporting ? messages.editorExporting : messages.editorExportGlb}
-          </button>
-          <button
-            type="button"
-            className="button button-ghost button-sm"
-            disabled={exportingPng}
-            onClick={() => void handleExportPng()}
-          >
-            {messages.editorExportPng}
-          </button>
-          <button
-            type="button"
-            className="button button-ghost button-sm"
-            onClick={handleExportJson}
-          >
-            {messages.editorExportJson}
-          </button>
+
+          <details className="editor-menu" ref={exportMenuRef}>
+            <summary className="button button-ghost button-sm">
+              <Download size={14} aria-hidden="true" />
+              {messages.editorExport}
+              <ChevronDown size={14} className="editor-menu-chevron" aria-hidden="true" />
+            </summary>
+            <div className="editor-menu-list" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                disabled={exporting}
+                onClick={() => runExport(() => void handleExport())}
+              >
+                {exporting ? messages.editorExporting : messages.editorExportGlb}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={exportingPng}
+                onClick={() => runExport(() => void handleExportPng())}
+              >
+                {messages.editorExportPng}
+              </button>
+              <button type="button" role="menuitem" onClick={() => runExport(handleExportJson)}>
+                {messages.editorExportJson}
+              </button>
+            </div>
+          </details>
         </div>
       </header>
-
-      {isGuest && <div className="editor-guest-hint">{messages.editorGuestHint}</div>}
 
       {(notice || actionError) && (
         <div className={actionError ? 'editor-banner is-error' : 'editor-banner'}>
           {actionError || notice}
           <button
             type="button"
-            className="link-button"
+            className="icon-button"
+            aria-label={messages.cancel}
             onClick={() => {
               setNotice('')
               setActionError('')
             }}
           >
-            ×
+            <X size={14} aria-hidden="true" />
           </button>
         </div>
       )}
@@ -1057,7 +1090,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
                 aria-label={messages.cancel}
                 onClick={() => setSaveDialogOpen(false)}
               >
-                ×
+                <X size={16} aria-hidden="true" />
               </button>
             </header>
             <div className="modal-actions">

@@ -140,6 +140,7 @@ const koKR: WebMessages = {
   editorConflictSaveCopy: '사본 저장',
   editorConflictDiscard: '로컬 변경 사항 버리기',
   editorConflictCopyCreated: '사본으로 저장하고 열었습니다',
+  editorExport: '내보내기',
   editorExportGlb: 'GLB 내보내기',
   editorExporting: '내보내는 중…',
   editorExportFailed: '내보내기에 실패했습니다',

@@ -145,6 +145,7 @@ const frFR: WebMessages = {
   editorConflictSaveCopy: 'Enregistrer une copie',
   editorConflictDiscard: 'Abandonner les modifications locales',
   editorConflictCopyCreated: 'Enregistré comme copie et ouvert',
+  editorExport: 'Exporter',
   editorExportGlb: 'Exporter en GLB',
   editorExporting: 'Exportation…',
   editorExportFailed: 'Échec de l’exportation',

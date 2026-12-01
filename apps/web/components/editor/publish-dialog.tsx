@@ -7,9 +7,11 @@ import {
   type ProjectShareView,
   type PublishProjectResult,
 } from '@snap3d/shared'
+import { X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { SelectField } from '@/components/select-field'
 import { ApiError, apiFetch } from '@/lib/api'
 
 interface PublishDialogProps {
@@ -175,7 +177,7 @@ export function PublishDialog({ project, onClose, onPublished }: PublishDialogPr
             aria-label={messages.cancel}
             onClick={onClose}
           >
-            ×
+            <X size={16} aria-hidden="true" />
           </button>
         </header>
 
@@ -192,16 +194,18 @@ export function PublishDialog({ project, onClose, onPublished }: PublishDialogPr
           </div>
         )}
 
-        <label className="field">
+        <div className="field">
           <span>{messages.editorVisibility}</span>
-          <select
+          <SelectField
+            ariaLabel={messages.editorVisibility}
             value={visibility}
-            onChange={(event) => setVisibility(event.target.value as 'unlisted' | 'public')}
-          >
-            <option value="unlisted">{messages.editorVisibilityUnlisted}</option>
-            <option value="public">{messages.editorVisibilityPublic}</option>
-          </select>
-        </label>
+            onChange={(next) => setVisibility(next as 'unlisted' | 'public')}
+            options={[
+              { value: 'unlisted', label: messages.editorVisibilityUnlisted },
+              { value: 'public', label: messages.editorVisibilityPublic },
+            ]}
+          />
+        </div>
 
         {result && (
           <div className="publish-result">

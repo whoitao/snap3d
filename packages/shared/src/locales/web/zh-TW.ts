@@ -136,6 +136,7 @@ const zhTW: WebMessages = {
   editorConflictSaveCopy: '另存副本',
   editorConflictDiscard: '捨棄本機變更',
   editorConflictCopyCreated: '已另存副本並開啟',
+  editorExport: '匯出',
   editorExportGlb: '匯出 GLB',
   editorExporting: '匯出中…',
   editorExportFailed: '匯出失敗',

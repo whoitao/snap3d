@@ -61,6 +61,17 @@ const PARAM_LABEL_KEYS: Record<string, AdminMessageKey> = {
   segments: 'paramSegments',
 }
 
+const SHAPE_LABEL_KEYS: Record<PrimitiveShape, AdminMessageKey> = {
+  box: 'assetShapeBox',
+  sphere: 'assetShapeSphere',
+  cylinder: 'assetShapeCylinder',
+  cone: 'assetShapeCone',
+  torus: 'assetShapeTorus',
+  plane: 'assetShapePlane',
+  capsule: 'assetShapeCapsule',
+  roundedBox: 'assetShapeRoundedBox',
+}
+
 interface AssetFormValues {
   key: string
   projectTypeId: string
@@ -571,7 +582,10 @@ export function AssetPresetPanel() {
                     <>
                       <Form.Item name="shape" label={t.assetShapeLabel}>
                         <Select
-                          options={PRIMITIVE_SHAPES.map((value) => ({ value, label: value }))}
+                          options={PRIMITIVE_SHAPES.map((value) => ({
+                            value,
+                            label: t[SHAPE_LABEL_KEYS[value]],
+                          }))}
                           onChange={(value: PrimitiveShape) => {
                             form.setFieldValue('shape', value)
                             form.setFieldValue('params', { ...DEFAULT_PRIMITIVE_PARAMS[value] })

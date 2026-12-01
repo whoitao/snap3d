@@ -1,6 +1,7 @@
 'use client'
 
 import { canReparent, type Scene, type SceneNode } from '@snap3d/scene'
+import { Box, Boxes, Copy, Sun, Video, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
@@ -24,11 +25,11 @@ function flatten(scene: Scene, parentId: string | null = null, depth = 0): Hiera
   return rows
 }
 
-function nodeIcon(node: SceneNode): string {
-  if (node.type === 'group') return '▣'
-  if (node.type === 'light') return '☀'
-  if (node.type === 'camera') return '⌖'
-  return '◆'
+function NodeIcon({ type }: { type: SceneNode['type'] }) {
+  if (type === 'group') return <Boxes size={13} aria-hidden="true" />
+  if (type === 'light') return <Sun size={13} aria-hidden="true" />
+  if (type === 'camera') return <Video size={13} aria-hidden="true" />
+  return <Box size={13} aria-hidden="true" />
 }
 
 export function HierarchyPanel({ scene }: { scene: Scene }) {
@@ -64,7 +65,8 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
             <li
               key={node.id}
               className={selectedId === node.id ? 'hierarchy-row is-selected' : 'hierarchy-row'}
-              style={{ paddingLeft: `${12 + depth * 14}px` }}
+              style={{ paddingInlineStart: `${12 + depth * 14}px` }}
+              tabIndex={0}
               draggable={node.type !== 'camera'}
               onDragStart={(event) => {
                 event.dataTransfer.setData('text/x-snap3d-node', node.id)
@@ -82,8 +84,17 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
                 }
               }}
               onClick={() => select(node.id)}
+              onKeyDown={(event) => {
+                if (event.target !== event.currentTarget) return
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  select(node.id)
+                }
+              }}
             >
-              <span className="hierarchy-icon">{nodeIcon(node)}</span>
+              <span className="hierarchy-icon">
+                <NodeIcon type={node.type} />
+              </span>
 
               {renamingId === node.id ? (
                 <input
@@ -123,23 +134,25 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
                     type="button"
                     className="icon-button tiny"
                     title={messages.editorDuplicateNode}
+                    aria-label={messages.editorDuplicateNode}
                     onClick={(event) => {
                       event.stopPropagation()
                       duplicateNode(node.id)
                     }}
                   >
-                    ⧉
+                    <Copy size={12} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     className="icon-button tiny danger"
                     title={messages.editorDeleteNode}
+                    aria-label={messages.editorDeleteNode}
                     onClick={(event) => {
                       event.stopPropagation()
                       if (window.confirm(messages.editorDeleteConfirm)) removeNode(node.id)
                     }}
                   >
-                    ×
+                    <X size={12} aria-hidden="true" />
                   </button>
                 </span>
               )}
