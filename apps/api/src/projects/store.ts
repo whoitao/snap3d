@@ -10,6 +10,9 @@ import { EMPTY_PROJECT_SCENE } from '@snap3d/shared'
 import type { Database } from '@snap3d/db'
 import { projectShares, projectTypes, projectVersions, projects } from '@snap3d/db'
 import { and, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm'
+
+import { fillSceneMaterialTextures } from '../lib/scene'
+
 import { randomBytes } from 'node:crypto'
 
 export interface PageResult<T> {
@@ -149,7 +152,10 @@ export function createDrizzleProjectStore(getDb: () => Database): ProjectStore {
       .where(and(eq(projects.id, id), eq(projects.ownerId, ownerId), isNull(projects.deletedAt)))
       .limit(1)
 
-    return row ? toDetail(row) : null
+    if (!row) return null
+    const base = toDetail(row)
+    const scene = await fillSceneMaterialTextures(getDb(), base.scene)
+    return { ...base, scene }
   }
 
   return {

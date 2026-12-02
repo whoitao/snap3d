@@ -151,6 +151,19 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           initialSelection = local.selectedId
         }
 
+        // 用 catalog 材质的贴图字段回填场景材质中为空的 map/normalMap/roughnessMap——
+        // 场景创建时这些字段是 catalog 的快照副本，catalog 后续更新（如 admin 上传贴图）
+        // 不会自动同步，这里在加载时补齐，避免用户看到空白。
+        const catalogById = new Map(materialsResult.items.map((m) => [m.id, m.params] as const))
+        for (const material of Object.values(initial.materials)) {
+          if (!material.sourceMaterialId) continue
+          const src = catalogById.get(material.sourceMaterialId)
+          if (!src) continue
+          if (!material.map && src.map) material.map = src.map
+          if (!material.normalMap && src.normalMap) material.normalMap = src.normalMap
+          if (!material.roughnessMap && src.roughnessMap) material.roughnessMap = src.roughnessMap
+        }
+
         useEditorStore.getState().init(initial, initialSelection)
         setLibrary({
           types: typesResult.items,

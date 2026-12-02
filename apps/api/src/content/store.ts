@@ -61,6 +61,7 @@ import {
 import { and, asc, desc, eq, exists, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
 
 import type { AuditEntry } from '../auth/store'
+import { fillSceneMaterialTextures } from '../lib/scene'
 
 export interface PageResult<T> {
   items: T[]
@@ -1646,7 +1647,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           name: row.name,
           description: row.description,
           slug: row.slug,
-          scene: row.scene as Record<string, unknown>,
+          scene: await fillSceneMaterialTextures(getDb(), row.scene as Record<string, unknown>),
           thumbnailUrl: row.thumbnailUrl,
           projectType: {
             id: row.projectTypeId,
