@@ -199,6 +199,8 @@ const hiIN: WebMessages = {
   editorLightIntensity: 'तीव्रता',
   editorLightTarget: 'लक्ष्य',
   editorCamera: 'कैमरा',
+  editorMoveUp: 'ऊपर ले जाएं',
+  editorMoveDown: 'नीचे ले जाएं',
   editorCameraFov: 'FOV',
   editorCameraNear: 'निकट',
   editorCameraFar: 'दूर',

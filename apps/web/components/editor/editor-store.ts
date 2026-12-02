@@ -60,6 +60,7 @@ export interface EditorState {
   setParent: (id: string, parentId: string | null) => void
   removeNode: (id: string) => void
   duplicateNode: (id: string) => string | null
+  moveNode: (id: string, direction: -1 | 1) => void
 
   upsertMaterial: (id: string, material: SceneMaterial, options?: PatchOptions) => void
   patchMaterial: (id: string, patch: Partial<SceneMaterial>, options?: PatchOptions) => void
@@ -282,6 +283,26 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const rootId = map.get(id) ?? null
       if (rootId) set({ selectedId: rootId })
       return rootId
+    },
+
+    moveNode: (id, direction) => {
+      const state = get()
+      if (!state.scene) return
+      const node = getNode(state.scene, id)
+      if (!node) return
+
+      const siblings = state.scene.nodes.filter((item) => item.parentId === node.parentId)
+      const index = siblings.findIndex((item) => item.id === id)
+      const target = index + direction
+      if (index < 0 || target < 0 || target >= siblings.length) return
+
+      const targetId = siblings[target].id
+      const nodes = [...state.scene.nodes]
+      const a = nodes.findIndex((item) => item.id === id)
+      const b = nodes.findIndex((item) => item.id === targetId)
+      ;[nodes[a], nodes[b]] = [nodes[b], nodes[a]]
+
+      commit(touch({ ...state.scene, nodes }))
     },
 
     upsertMaterial: (id, material, options) => {

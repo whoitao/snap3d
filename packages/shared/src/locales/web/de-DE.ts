@@ -197,6 +197,8 @@ const deDE: WebMessages = {
   editorLightIntensity: 'Intensität',
   editorLightTarget: 'Zielpunkt',
   editorCamera: 'Kamera',
+  editorMoveUp: 'Nach oben',
+  editorMoveDown: 'Nach unten',
   editorCameraFov: 'FOV',
   editorCameraNear: 'Nah',
   editorCameraFar: 'Fern',

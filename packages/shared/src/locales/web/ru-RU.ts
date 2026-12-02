@@ -197,6 +197,8 @@ const ruRU: WebMessages = {
   editorLightIntensity: 'Интенсивность',
   editorLightTarget: 'Цель',
   editorCamera: 'Камера',
+  editorMoveUp: 'Вверх',
+  editorMoveDown: 'Вниз',
   editorCameraFov: 'FOV',
   editorCameraNear: 'Ближняя',
   editorCameraFar: 'Дальняя',

@@ -195,6 +195,8 @@ const koKR: WebMessages = {
   editorLightIntensity: '강도',
   editorLightTarget: '대상',
   editorCamera: '카메라',
+  editorMoveUp: '위로 이동',
+  editorMoveDown: '아래로 이동',
   editorCameraFov: 'FOV',
   editorCameraNear: '근거리',
   editorCameraFar: '원거리',

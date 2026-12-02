@@ -200,6 +200,8 @@ const esES: WebMessages = {
   editorLightIntensity: 'Intensidad',
   editorLightTarget: 'Objetivo',
   editorCamera: 'Cámara',
+  editorMoveUp: 'Subir',
+  editorMoveDown: 'Bajar',
   editorCameraFov: 'FOV',
   editorCameraNear: 'Cercano',
   editorCameraFar: 'Lejano',

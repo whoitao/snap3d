@@ -7,7 +7,7 @@ import {
   type Scene,
   type SceneNode,
 } from '@snap3d/scene'
-import { Box, Boxes, Copy, FolderPlus, Sun, Video, X } from 'lucide-react'
+import { Box, Boxes, ChevronDown, ChevronUp, Copy, FolderPlus, Sun, Video, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
@@ -17,17 +17,22 @@ import { useEditorStore } from './editor-store'
 interface HierarchyRow {
   node: SceneNode
   depth: number
+  index: number
+  count: number
 }
 
-function flatten(scene: Scene, parentId: string | null = null, depth = 0): HierarchyRow[] {
+function flatten(scene: Scene): HierarchyRow[] {
   const rows: HierarchyRow[] = []
 
-  for (const node of scene.nodes) {
-    if (node.parentId !== parentId) continue
-    rows.push({ node, depth })
-    rows.push(...flatten(scene, node.id, depth + 1))
+  const walk = (parentId: string | null, depth: number) => {
+    const siblings = scene.nodes.filter((node) => node.parentId === parentId)
+    siblings.forEach((node, index) => {
+      rows.push({ node, depth, index, count: siblings.length })
+      walk(node.id, depth + 1)
+    })
   }
 
+  walk(null, 0)
   return rows
 }
 
@@ -47,6 +52,7 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
   const duplicateNode = useEditorStore((state) => state.duplicateNode)
   const setParent = useEditorStore((state) => state.setParent)
   const addNodes = useEditorStore((state) => state.addNodes)
+  const moveNode = useEditorStore((state) => state.moveNode)
 
   const [renamingId, setRenamingId] = useState('')
   const [renameValue, setRenameValue] = useState('')
@@ -97,7 +103,7 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
         <p className="editor-empty">{messages.editorNoNodes}</p>
       ) : (
         <ul className="hierarchy-list">
-          {rows.map(({ node, depth }) => (
+          {rows.map(({ node, depth, index, count }) => (
             <li
               key={node.id}
               className={selectedId === node.id ? 'hierarchy-row is-selected' : 'hierarchy-row'}
@@ -189,6 +195,37 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
                     }}
                   >
                     <X size={12} aria-hidden="true" />
+                  </button>
+                </span>
+              )}
+
+              {node.type !== 'camera' && (
+                <span className="hierarchy-move">
+                  <button
+                    type="button"
+                    className="icon-button tiny"
+                    title={messages.editorMoveUp}
+                    aria-label={messages.editorMoveUp}
+                    disabled={index === 0}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      moveNode(node.id, -1)
+                    }}
+                  >
+                    <ChevronUp size={12} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button tiny"
+                    title={messages.editorMoveDown}
+                    aria-label={messages.editorMoveDown}
+                    disabled={index === count - 1}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      moveNode(node.id, 1)
+                    }}
+                  >
+                    <ChevronDown size={12} aria-hidden="true" />
                   </button>
                 </span>
               )}

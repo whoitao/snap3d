@@ -198,6 +198,8 @@ const idID: WebMessages = {
   editorLightIntensity: 'Intensitas',
   editorLightTarget: 'Target',
   editorCamera: 'Kamera',
+  editorMoveUp: 'Naikkan',
+  editorMoveDown: 'Turunkan',
   editorCameraFov: 'FOV',
   editorCameraNear: 'Dekat',
   editorCameraFar: 'Jauh',

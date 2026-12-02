@@ -1962,6 +1962,21 @@ html[data-theme='dark'] .button-primary {
   margin-inline-start: auto;
 }
 
+.hierarchy-move {
+  display: inline-flex;
+  gap: 2px;
+  margin-inline-start: auto;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hierarchy-row:hover .hierarchy-move,
+.hierarchy-row:focus-within .hierarchy-move,
+.hierarchy-row.is-selected .hierarchy-move {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .icon-button.tiny {
   width: 22px;
   height: 22px;

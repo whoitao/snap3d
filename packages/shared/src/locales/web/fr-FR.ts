@@ -200,6 +200,8 @@ const frFR: WebMessages = {
   editorLightIntensity: 'Intensité',
   editorLightTarget: 'Cible',
   editorCamera: 'Caméra',
+  editorMoveUp: 'Monter',
+  editorMoveDown: 'Descendre',
   editorCameraFov: 'FOV',
   editorCameraNear: 'Proche',
   editorCameraFar: 'Loin',

@@ -198,6 +198,8 @@ const jaJP: WebMessages = {
   editorLightIntensity: '強度',
   editorLightTarget: 'ターゲット',
   editorCamera: 'カメラ',
+  editorMoveUp: '上へ移動',
+  editorMoveDown: '下へ移動',
   editorCameraFov: 'FOV',
   editorCameraNear: 'ニア',
   editorCameraFar: 'ファー',

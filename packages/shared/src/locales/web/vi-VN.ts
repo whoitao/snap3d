@@ -196,6 +196,8 @@ const viVN: WebMessages = {
   editorLightIntensity: 'Cường độ',
   editorLightTarget: 'Mục tiêu',
   editorCamera: 'Camera',
+  editorMoveUp: 'Di chuyển lên',
+  editorMoveDown: 'Di chuyển xuống',
   editorCameraFov: 'FOV',
   editorCameraNear: 'Gần',
   editorCameraFar: 'Xa',

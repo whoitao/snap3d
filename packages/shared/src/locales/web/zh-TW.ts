@@ -191,6 +191,8 @@ const zhTW: WebMessages = {
   editorLightIntensity: '強度',
   editorLightTarget: '目標',
   editorCamera: '相機',
+  editorMoveUp: '上移',
+  editorMoveDown: '下移',
   editorCameraFov: 'FOV',
   editorCameraNear: '近裁切',
   editorCameraFar: '遠裁切',

@@ -200,6 +200,8 @@ const arSA: WebMessages = {
   editorLightIntensity: 'الشدة',
   editorLightTarget: 'الهدف',
   editorCamera: 'الكاميرا',
+  editorMoveUp: 'تحريك لأعلى',
+  editorMoveDown: 'تحريك لأسفل',
   editorCameraFov: 'FOV',
   editorCameraNear: 'قريب',
   editorCameraFar: 'بعيد',

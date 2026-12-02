@@ -198,6 +198,8 @@ const ptBR: WebMessages = {
   editorLightIntensity: 'Intensidade',
   editorLightTarget: 'Alvo',
   editorCamera: 'Câmera',
+  editorMoveUp: 'Mover para cima',
+  editorMoveDown: 'Mover para baixo',
   editorCameraFov: 'FOV',
   editorCameraNear: 'Próximo',
   editorCameraFar: 'Distante',
