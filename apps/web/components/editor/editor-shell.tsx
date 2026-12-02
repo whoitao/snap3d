@@ -19,7 +19,21 @@ import type {
   SessionUser,
 } from '@snap3d/shared'
 import { formatWebMessage } from '@snap3d/shared'
-import { ArrowLeft, ChevronDown, Download, Redo2, Undo2, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  ChevronDown,
+  Download,
+  Focus,
+  Globe,
+  Grid3x3,
+  Magnet,
+  Move,
+  Redo2,
+  RotateCw,
+  Scaling,
+  Undo2,
+  X,
+} from 'lucide-react'
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -814,17 +828,21 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
         {isGuest && <span className="editor-guest-badge">{messages.editorGuestBadge}</span>}
 
-        <input
-          className="editor-project-name"
-          value={projectName}
-          maxLength={120}
-          onChange={(event) => setProjectName(event.target.value)}
-          onBlur={() => {
-            if (!projectName.trim()) setProjectName(project.name)
-          }}
-        />
-
-        <span className={`editor-status status-${saveStatus}`}>{statusText}</span>
+        <div className="editor-doc">
+          <input
+            className="editor-project-name"
+            value={projectName}
+            maxLength={120}
+            onChange={(event) => setProjectName(event.target.value)}
+            onBlur={() => {
+              if (!projectName.trim()) setProjectName(project.name)
+            }}
+          />
+          <span className={`editor-status status-${saveStatus}`} role="status">
+            <span className="editor-status-dot" aria-hidden="true" />
+            {statusText}
+          </span>
+        </div>
 
         {isGuest && <span className="editor-guest-hint">{messages.editorGuestHint}</span>}
 
@@ -865,10 +883,10 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
             <>
               <button
                 type="button"
-                className="button button-primary button-sm"
+                className="button button-ghost button-sm"
                 disabled={saveStatus === 'saving'}
                 onClick={() => void saveCloud(conflict)}
-                title={conflict ? messages.editorConflictOverwrite : undefined}
+                title={conflict ? messages.editorConflictOverwrite : messages.editorSave}
               >
                 {saveStatus === 'saving'
                   ? messages.editorSaving
@@ -878,7 +896,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
               </button>
               <button
                 type="button"
-                className="button button-ghost button-sm"
+                className="button button-primary button-sm"
                 onClick={() => setPublishOpen(true)}
               >
                 {messages.editorPublish}
@@ -914,6 +932,17 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
               </button>
             </div>
           </details>
+
+          {user && (
+            <Link
+              className="editor-account"
+              href="/user"
+              title={user.displayName}
+              aria-label={messages.accountTitle}
+            >
+              <span aria-hidden="true">{user.displayName.slice(0, 1).toUpperCase()}</span>
+            </Link>
+          )}
         </div>
       </header>
 
@@ -993,59 +1022,71 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
             <div className="tool-group">
               {(
                 [
-                  ['translate', messages.editorToolTranslate, 'W'],
-                  ['rotate', messages.editorToolRotate, 'E'],
-                  ['scale', messages.editorToolScale, 'R'],
+                  ['translate', messages.editorToolTranslate, 'W', Move],
+                  ['rotate', messages.editorToolRotate, 'E', RotateCw],
+                  ['scale', messages.editorToolScale, 'R', Scaling],
                 ] as const
-              ).map(([value, label, hint]) => (
+              ).map(([value, label, hint, Icon]) => (
                 <button
                   type="button"
                   key={value}
-                  className={tool === value ? 'tool-button is-active' : 'tool-button'}
+                  className={
+                    tool === value ? 'tool-button is-icon is-active' : 'tool-button is-icon'
+                  }
                   onClick={() => useEditorStore.getState().setTool(value)}
                   title={`${label} (${hint})`}
+                  aria-label={label}
                 >
-                  {label}
+                  <Icon size={15} aria-hidden="true" />
                 </button>
               ))}
             </div>
 
-            <button
-              type="button"
-              className={space === 'local' ? 'tool-button is-active' : 'tool-button'}
-              onClick={() =>
-                useEditorStore.getState().setSpace(space === 'world' ? 'local' : 'world')
-              }
-            >
-              {space === 'world' ? messages.editorSpaceWorld : messages.editorSpaceLocal}
-            </button>
+            <div className="tool-group">
+              <button
+                type="button"
+                className={
+                  space === 'local' ? 'tool-button is-icon is-active' : 'tool-button is-icon'
+                }
+                onClick={() =>
+                  useEditorStore.getState().setSpace(space === 'world' ? 'local' : 'world')
+                }
+                title={space === 'world' ? messages.editorSpaceWorld : messages.editorSpaceLocal}
+                aria-label={
+                  space === 'world' ? messages.editorSpaceWorld : messages.editorSpaceLocal
+                }
+              >
+                <Globe size={15} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={snapEnabled ? 'tool-button is-icon is-active' : 'tool-button is-icon'}
+                onClick={() => useEditorStore.getState().toggleSnap()}
+                title={messages.editorSnap}
+                aria-label={messages.editorSnap}
+              >
+                <Magnet size={15} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={gridVisible ? 'tool-button is-icon is-active' : 'tool-button is-icon'}
+                onClick={() => useEditorStore.getState().toggleGrid()}
+                title={messages.editorGrid}
+                aria-label={messages.editorGrid}
+              >
+                <Grid3x3 size={15} aria-hidden="true" />
+              </button>
+            </div>
 
             <button
               type="button"
-              className={snapEnabled ? 'tool-button is-active' : 'tool-button'}
-              onClick={() => useEditorStore.getState().toggleSnap()}
+              className="tool-button is-icon"
+              onClick={focusSelected}
+              title={messages.editorFocus}
+              aria-label={messages.editorFocus}
             >
-              {messages.editorSnap}
+              <Focus size={15} aria-hidden="true" />
             </button>
-
-            <button
-              type="button"
-              className={gridVisible ? 'tool-button is-active' : 'tool-button'}
-              onClick={() => useEditorStore.getState().toggleGrid()}
-            >
-              {messages.editorGrid}
-            </button>
-
-            <button type="button" className="tool-button" onClick={focusSelected}>
-              {messages.editorFocus}
-            </button>
-
-            <span className="editor-stats">
-              {formatWebMessage(messages.editorStats, {
-                nodes: scene.nodes.length,
-                triangles: estimateTriangleCount(scene),
-              })}
-            </span>
           </div>
 
           <EditorCanvas
@@ -1093,9 +1134,27 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       </div>
 
       <footer className="editor-footer">
-        <span>{user?.displayName ?? messages.editorGuestBadge}</span>
-        <span>{messages.editorShortcuts}</span>
-        <span>rev {revision}</span>
+        <span className="editor-footer-user">{user?.displayName ?? messages.editorGuestBadge}</span>
+        <div className="editor-footer-right">
+          <span className="editor-stats">
+            {formatWebMessage(messages.editorStats, {
+              nodes: scene.nodes.length,
+              triangles: estimateTriangleCount(scene),
+            })}
+          </span>
+          <span className="editor-footer-rev">rev {revision}</span>
+          <details className="editor-help">
+            <summary
+              title={messages.editorShortcutsTitle}
+              aria-label={messages.editorShortcutsTitle}
+            >
+              ?
+            </summary>
+            <div className="editor-help-panel">
+              <p>{messages.editorShortcuts}</p>
+            </div>
+          </details>
+        </div>
       </footer>
 
       {publishOpen && !isGuest && (

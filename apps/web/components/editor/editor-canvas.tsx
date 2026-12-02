@@ -266,18 +266,12 @@ function SceneNodeView({ node, scene }: { node: SceneNode; scene: Scene }) {
 }
 
 /**
- * 薄壁/平面几何（如墙板）用 Outlines 会因屏幕空间外扩退化成一整片色块，
- * 改为绘制真实棱边。
+ * 平面与盒体（墙、地面、屋顶等大尺寸板件）统一绘制真实棱边。
+ * Outlines 的反向外壳按世界单位外扩，在大平面上会退化成一整片色块，
+ * 只保留给球、柱、圆环等曲面小件。
  */
-function isThinGeometry(geometry: PrimitiveGeometry): boolean {
-  if (geometry.shape === 'plane') return true
-  if (geometry.shape === 'box' || geometry.shape === 'roundedBox') {
-    const { width, height, depth } = geometry.params
-    const min = Math.min(width, height, depth)
-    const max = Math.max(width, height, depth)
-    return max > 0 && min / max < 0.08
-  }
-  return false
+function usesEdgeHighlight(geometry: PrimitiveGeometry): boolean {
+  return geometry.shape === 'plane' || geometry.shape === 'box' || geometry.shape === 'roundedBox'
 }
 
 function MeshNode({
@@ -294,7 +288,7 @@ function MeshNode({
 
   const material = node.materialId ? scene.materials[node.materialId] : undefined
   const textures = useMaterialTextures(material)
-  const thin = useMemo(() => isThinGeometry(node.geometry), [node.geometry])
+  const edgeHighlight = useMemo(() => usesEdgeHighlight(node.geometry), [node.geometry])
   const materialRef = useRef<THREE.MeshStandardMaterial>(null)
 
   // 贴图异步加载完成或移除后，着色器需要重新编译。
@@ -329,7 +323,7 @@ function MeshNode({
         depthWrite={(material?.opacity ?? 1) >= 1}
       />
       {selected &&
-        (thin ? (
+        (edgeHighlight ? (
           <Edges color="#38bdf8" threshold={15} />
         ) : (
           <Outlines thickness={2.4} color="#38bdf8" screenspace />

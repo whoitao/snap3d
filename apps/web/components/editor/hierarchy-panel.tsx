@@ -7,8 +7,8 @@ import {
   type Scene,
   type SceneNode,
 } from '@snap3d/scene'
-import { Box, Boxes, ChevronDown, ChevronUp, Copy, FolderPlus, Sun, Video, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Box, Boxes, ChevronDown, ChevronUp, Ellipsis, FolderPlus, Sun, Video } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
 
@@ -56,7 +56,22 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
 
   const [renamingId, setRenamingId] = useState('')
   const [renameValue, setRenameValue] = useState('')
+  const [menuId, setMenuId] = useState('')
   const rows = useMemo(() => flatten(scene), [scene])
+
+  useEffect(() => setMenuId(''), [selectedId])
+
+  useEffect(() => {
+    if (!menuId) return
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (!target.closest('.hierarchy-actions') && !target.closest('.hierarchy-menu-bar')) {
+        setMenuId('')
+      }
+    }
+    window.addEventListener('mousedown', onPointerDown)
+    return () => window.removeEventListener('mousedown', onPointerDown)
+  }, [menuId])
 
   const commitRename = (node: SceneNode) => {
     const value = renameValue.trim()
@@ -170,32 +185,23 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
                 <span className="hierarchy-badge">{messages.editorCamera}</span>
               )}
 
-              {selectedId === node.id && node.type !== 'camera' && (
+              {node.type !== 'camera' && (
                 <span className="hierarchy-actions">
-                  <button
-                    type="button"
-                    className="icon-button tiny"
-                    title={messages.editorDuplicateNode}
-                    aria-label={messages.editorDuplicateNode}
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      duplicateNode(node.id)
-                    }}
-                  >
-                    <Copy size={12} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-button tiny danger"
-                    title={messages.editorDeleteNode}
-                    aria-label={messages.editorDeleteNode}
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      if (window.confirm(messages.editorDeleteConfirm)) removeNode(node.id)
-                    }}
-                  >
-                    <X size={12} aria-hidden="true" />
-                  </button>
+                  {selectedId === node.id && (
+                    <button
+                      type="button"
+                      className="icon-button tiny"
+                      title={messages.editorMoreActions}
+                      aria-label={messages.editorMoreActions}
+                      aria-expanded={menuId === node.id}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        setMenuId((current) => (current === node.id ? '' : node.id))
+                      }}
+                    >
+                      <Ellipsis size={12} aria-hidden="true" />
+                    </button>
+                  )}
                 </span>
               )}
 
@@ -228,6 +234,34 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
                     <ChevronDown size={12} aria-hidden="true" />
                   </button>
                 </span>
+              )}
+
+              {menuId === node.id && (
+                <div className="hierarchy-menu-bar" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setMenuId('')
+                      duplicateNode(node.id)
+                    }}
+                  >
+                    {messages.editorDuplicateNode}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="is-danger"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setMenuId('')
+                      if (window.confirm(messages.editorDeleteConfirm)) removeNode(node.id)
+                    }}
+                  >
+                    {messages.editorDeleteNode}
+                  </button>
+                </div>
               )}
             </li>
           ))}

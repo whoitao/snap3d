@@ -16,7 +16,7 @@ import { storageUrl } from '@/lib/storage'
 import type { LightKind } from './scene-factory'
 import { setDragPayload } from './scene-factory'
 
-type LibraryTab = 'primitives' | 'assets' | 'materials' | 'environments' | 'lights'
+type LibraryTab = 'primitives' | 'assets' | 'materials' | 'scene'
 
 export interface LibraryPanelProps {
   scene: Scene
@@ -137,9 +137,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
       ? messages.editorSearchPrimitives
       : tab === 'materials'
         ? messages.editorSearchMaterials
-        : tab === 'environments'
-          ? messages.editorSearchEnvironments
-          : messages.editorSearchAssets
+        : messages.editorSearchAssets
 
   const selectedMaterialId =
     props.selectedNode?.type === 'mesh' ? props.selectedNode.materialId : null
@@ -151,8 +149,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
     { id: 'primitives', label: messages.editorTabPrimitives },
     { id: 'assets', label: messages.editorTabAssets },
     { id: 'materials', label: messages.editorTabMaterials },
-    { id: 'environments', label: messages.editorTabEnvironments },
-    { id: 'lights', label: messages.editorTabLights },
+    { id: 'scene', label: messages.editorTabScene },
   ]
 
   return (
@@ -176,10 +173,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
         ))}
       </div>
 
-      {(tab === 'primitives' ||
-        tab === 'assets' ||
-        tab === 'materials' ||
-        tab === 'environments') && (
+      {(tab === 'primitives' || tab === 'assets' || tab === 'materials') && (
         <input
           type="search"
           className="editor-search"
@@ -273,9 +267,13 @@ export function LibraryPanel(props: LibraryPanelProps) {
                     <span className="material-swatch" style={{ background: swatchBg }} />
                     <span className="asset-meta">
                       <strong>{material.name}</strong>
-                      <small>
-                        {hasMap ? '🖼 ' : ''}M {material.params.metalness.toFixed(2)} · R{' '}
-                        {material.params.roughness.toFixed(2)}
+                      <small
+                        className="material-meta-line"
+                        title={`${messages.editorMaterialMetalness} / ${messages.editorMaterialRoughness}`}
+                      >
+                        <span>M {material.params.metalness.toFixed(2)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>R {material.params.roughness.toFixed(2)}</span>
                       </small>
                     </span>
                   </button>
@@ -284,7 +282,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
             </div>
           ))}
 
-        {tab === 'environments' && (
+        {tab === 'scene' && (
           <>
             <EnvironmentSettings scene={props.scene} onUpdate={props.onUpdateEnvironment} />
             {props.environments.length === 0 ? (
@@ -316,35 +314,34 @@ export function LibraryPanel(props: LibraryPanelProps) {
                 ))}
               </div>
             )}
+
+            <div className="inspector-section">
+              <h3>{messages.editorTabLights}</h3>
+              <div className="asset-list">
+                {lightEntries.map((entry) => (
+                  <button
+                    type="button"
+                    key={entry.kind}
+                    draggable
+                    className="asset-card light-row"
+                    onDragStart={(event) =>
+                      setDragPayload(event, { kind: 'light', lightKind: entry.kind })
+                    }
+                    onClick={() => props.onAddLight(entry.kind)}
+                    title={messages.editorDragHint}
+                  >
+                    <span className={`light-icon light-${entry.kind}`} />
+                    <span className="asset-meta">
+                      <strong>{entry.label}</strong>
+                      <small>{entry.kind}</small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </>
         )}
-
-        {tab === 'lights' && (
-          <div className="asset-list">
-            {lightEntries.map((entry) => (
-              <button
-                type="button"
-                key={entry.kind}
-                draggable
-                className="asset-card light-row"
-                onDragStart={(event) =>
-                  setDragPayload(event, { kind: 'light', lightKind: entry.kind })
-                }
-                onClick={() => props.onAddLight(entry.kind)}
-                title={messages.editorDragHint}
-              >
-                <span className={`light-icon light-${entry.kind}`} />
-                <span className="asset-meta">
-                  <strong>{entry.label}</strong>
-                  <small>{entry.kind}</small>
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
       </div>
-
-      <footer className="editor-panel-foot">{messages.editorDragHint}</footer>
     </aside>
   )
 }

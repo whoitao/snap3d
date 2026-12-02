@@ -2,7 +2,8 @@
 
 import type { PrimitiveGeometry, PublicMaterial } from '@snap3d/shared'
 import { canReparent, createSceneId, type Scene, type SceneNode } from '@snap3d/scene'
-import { useEffect, useRef, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 
 import { useWebPreferences } from '@/components/preferences-provider'
@@ -241,6 +242,25 @@ function TextureSlot({
   )
 }
 
+function InspectorBlock({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(true)
+
+  return (
+    <section className={open ? 'inspector-block is-open' : 'inspector-block'}>
+      <button
+        type="button"
+        className="inspector-block-head"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <ChevronRight size={12} aria-hidden="true" />
+        <span>{title}</span>
+      </button>
+      {open && <div className="inspector-block-body">{children}</div>}
+    </section>
+  )
+}
+
 const PARAM_LABEL_KEYS: Record<string, keyof ReturnType<typeof useWebPreferences>['messages']> = {
   width: 'editorParamWidth',
   height: 'editorParamHeight',
@@ -361,20 +381,20 @@ export function InspectorPanel({
       {node.locked && <div className="alert alert-info">{messages.editorLockedHint}</div>}
 
       <div className="inspector-body">
-        <label className="field">
-          <span>{messages.editorNodeName}</span>
-          <input
-            value={name}
-            maxLength={120}
-            onChange={(event) => setNameValue(event.target.value)}
-            onBlur={commitName}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') commitName()
-            }}
-          />
-        </label>
+        <div className="inspector-name-row">
+          <label className="field inline">
+            <span>{messages.editorNodeName}</span>
+            <input
+              value={name}
+              maxLength={120}
+              onChange={(event) => setNameValue(event.target.value)}
+              onBlur={commitName}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') commitName()
+              }}
+            />
+          </label>
 
-        <div className="inspector-row">
           <label className="check-field">
             <input
               type="checkbox"
@@ -393,7 +413,7 @@ export function InspectorPanel({
           </label>
         </div>
 
-        <div className="field">
+        <div className="field inline">
           <span>{messages.editorParent}</span>
           <SelectField
             ariaLabel={messages.editorParent}
@@ -406,8 +426,7 @@ export function InspectorPanel({
           />
         </div>
 
-        <div className="inspector-section">
-          <h3>{messages.editorTransform}</h3>
+        <InspectorBlock title={messages.editorTransform}>
           <VectorField
             label={`${messages.editorPosition} (m)`}
             value={node.transform.position}
@@ -438,12 +457,11 @@ export function InspectorPanel({
               )
             }
           />
-        </div>
+        </InspectorBlock>
 
         {node.type === 'mesh' && (
           <>
-            <div className="inspector-section">
-              <h3>{messages.editorGeometry}</h3>
+            <InspectorBlock title={messages.editorGeometry}>
               <p className="enum-chip">{node.geometry.shape}</p>
               <div className="param-grid">
                 {Object.entries(node.geometry.params).map(([key, value]) => {
@@ -471,10 +489,9 @@ export function InspectorPanel({
                   )
                 })}
               </div>
-            </div>
+            </InspectorBlock>
 
-            <div className="inspector-section">
-              <h3>{messages.editorMaterial}</h3>
+            <InspectorBlock title={messages.editorMaterial}>
               <div className="field">
                 <span>{messages.editorMaterial}</span>
                 <SelectField
@@ -633,7 +650,6 @@ export function InspectorPanel({
                   {materialNotice && <p className="muted">{materialNotice}</p>}
                 </div>
               )}
-
               <div className="inspector-row">
                 <label className="check-field">
                   <input
@@ -654,7 +670,7 @@ export function InspectorPanel({
                   <span>{messages.editorReceiveShadow}</span>
                 </label>
               </div>
-            </div>
+            </InspectorBlock>
           </>
         )}
 

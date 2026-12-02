@@ -1386,7 +1386,7 @@ html[data-theme='dark'] .button-primary {
 }
 
 .editor-project-name {
-  width: min(120px, 12vw);
+  width: min(160px, 16vw);
   min-height: var(--s3d-control-sm);
   padding: 4px 8px;
   border-color: transparent;
@@ -1401,7 +1401,17 @@ html[data-theme='dark'] .button-primary {
   background: var(--s3d-elevated);
 }
 
+.editor-doc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .editor-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 2px 9px;
   border-radius: 999px;
   background: var(--s3d-elevated);
@@ -1409,6 +1419,14 @@ html[data-theme='dark'] .button-primary {
   font-size: var(--s3d-font-xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.editor-status-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .editor-status.status-dirty {
@@ -1453,6 +1471,31 @@ html[data-theme='dark'] .button-primary {
 
 .editor-icon-group .icon-button:hover:not(:disabled) {
   border-color: transparent;
+}
+
+.editor-account {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--s3d-border);
+  border-radius: 50%;
+  background: var(--s3d-elevated);
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.editor-account:hover {
+  border-color: var(--s3d-brand);
+  color: var(--s3d-brand-strong);
+}
+
+.editor-account:focus-visible {
+  outline: none;
+  box-shadow: var(--s3d-ring);
 }
 
 .editor-menu {
@@ -1626,7 +1669,12 @@ html[data-theme='dark'] .button-primary {
   gap: 2px;
   padding: 6px 8px;
   overflow-x: auto;
+  scrollbar-width: none;
   border-bottom: 1px solid var(--s3d-border);
+}
+
+.editor-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .editor-tab {
@@ -1668,13 +1716,6 @@ html[data-theme='dark'] .button-primary {
   flex: 1;
   padding: 10px;
   overflow-y: auto;
-}
-
-.editor-panel-foot {
-  padding: 6px 10px;
-  border-top: 1px solid var(--s3d-border);
-  color: var(--s3d-text-muted);
-  font-size: var(--s3d-font-xs);
 }
 
 .asset-card {
@@ -1781,6 +1822,12 @@ html[data-theme='dark'] .button-primary {
   white-space: nowrap;
 }
 
+.material-meta-line {
+  display: inline-flex;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
 .material-swatch {
   width: 26px;
   height: 26px;
@@ -1868,6 +1915,14 @@ html[data-theme='dark'] .button-primary {
   font-weight: 600;
 }
 
+.tool-button.is-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  padding: 0;
+}
+
 .editor-stats {
   padding: 0 6px;
   color: var(--s3d-text-muted);
@@ -1933,10 +1988,14 @@ html[data-theme='dark'] .button-primary {
   white-space: nowrap;
 }
 
-.hierarchy-rename {
-  width: 100%;
-  min-height: 22px;
-  padding: 1px 6px;
+/* 提高优先级以覆盖全局 input 14px 字号；不参与 flex 增长，右侧按钮簇始终贴右。 */
+.editor-hierarchy .hierarchy-list .hierarchy-row input.hierarchy-rename {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 180px;
+  min-width: 0;
+  min-height: 20px;
+  padding: 0 4px;
   font-size: var(--s3d-font-sm);
 }
 
@@ -1962,10 +2021,10 @@ html[data-theme='dark'] .button-primary {
   margin-inline-start: auto;
 }
 
+/* 与 ⋯ 同簇，右缘由 actions 的自动外边距统一决定。 */
 .hierarchy-move {
   display: inline-flex;
   gap: 2px;
-  margin-inline-start: auto;
   opacity: 0;
   pointer-events: none;
 }
@@ -1975,6 +2034,43 @@ html[data-theme='dark'] .button-primary {
 .hierarchy-row.is-selected .hierarchy-move {
   opacity: 1;
   pointer-events: auto;
+}
+
+.hierarchy-row {
+  flex-wrap: wrap;
+}
+
+.hierarchy-menu-bar {
+  display: flex;
+  flex-basis: 100%;
+  gap: 6px;
+  padding: 2px 10px 6px;
+}
+
+.hierarchy-menu-bar button {
+  padding: 3px 8px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: var(--s3d-surface);
+  color: var(--s3d-text);
+  font: inherit;
+  font-size: var(--s3d-font-xs);
+  cursor: pointer;
+}
+
+.hierarchy-menu-bar button:hover {
+  border-color: var(--s3d-brand);
+  color: var(--s3d-brand-strong);
+}
+
+.hierarchy-menu-bar button.is-danger:hover {
+  border-color: var(--s3d-danger);
+  color: var(--s3d-danger);
+}
+
+.hierarchy-menu-bar button:focus-visible {
+  outline: none;
+  box-shadow: var(--s3d-ring);
 }
 
 .icon-button.tiny {
@@ -2023,6 +2119,50 @@ html[data-theme='dark'] .button-primary {
   font-size: var(--s3d-font-sm);
 }
 
+/* 表单控件默认按 14px 渲染，属性面板收窄到 12px、24px 高。 */
+.editor-shell .editor-inspector .inspector-body .field input,
+.editor-shell .editor-inspector .inspector-body .field select,
+.editor-shell .editor-inspector .inspector-body .field textarea {
+  min-height: 24px;
+  padding: 1px 6px;
+  font-size: var(--s3d-font-sm);
+}
+
+.editor-shell .editor-inspector .inspector-body .select-trigger {
+  min-height: 24px;
+  font-size: var(--s3d-font-sm);
+}
+
+.inspector-body .check-field {
+  font-size: var(--s3d-font-xs);
+}
+
+.inspector-body .field.inline > span {
+  flex: none;
+}
+
+.inspector-body .field.inline .select-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.inspector-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inspector-name-row .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.inspector-name-row .field input {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+}
+
 .inspector-row {
   display: flex;
   gap: 12px;
@@ -2056,6 +2196,57 @@ html[data-theme='dark'] .button-primary {
   font-size: var(--s3d-font-xs);
 }
 
+.inspector-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--s3d-border);
+}
+
+.inspector-block-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  align-self: stretch;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--s3d-text-muted);
+  font: inherit;
+  font-size: var(--s3d-font-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: start;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.inspector-block-head:hover {
+  color: var(--s3d-text);
+}
+
+.inspector-block-head:focus-visible {
+  outline: none;
+  box-shadow: var(--s3d-ring);
+  border-radius: var(--s3d-radius-xs);
+}
+
+.inspector-block-head svg {
+  transition: transform 0.15s ease;
+}
+
+.inspector-block.is-open .inspector-block-head svg {
+  transform: rotate(90deg);
+}
+
+.inspector-block-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .enum-chip {
   align-self: flex-start;
   margin: 0;
@@ -2082,6 +2273,13 @@ html[data-theme='dark'] .button-primary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
+}
+
+/* 提高优先级以覆盖全局 input 14px 字号。 */
+.editor-shell .editor-inspector .inspector-body .number-field input {
+  min-height: 22px;
+  padding: 1px 6px;
+  font-size: var(--s3d-font-sm);
 }
 
 .number-field {
@@ -2281,6 +2479,78 @@ html[data-theme='dark'] .button-primary {
   color: var(--s3d-text-muted);
   font-size: var(--s3d-font-xs);
   font-variant-numeric: tabular-nums;
+}
+
+.editor-footer-user {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.editor-footer-rev {
+  font-family: var(--oc-font-mono);
+  font-size: var(--s3d-font-xs);
+}
+
+.editor-help {
+  position: relative;
+  display: inline-flex;
+}
+
+.editor-help summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--s3d-border);
+  border-radius: 50%;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.editor-help summary::-webkit-details-marker {
+  display: none;
+}
+
+.editor-help summary:hover,
+.editor-help[open] summary {
+  border-color: var(--s3d-brand);
+  color: var(--s3d-brand-strong);
+}
+
+.editor-help summary:focus-visible {
+  outline: none;
+  box-shadow: var(--s3d-ring);
+}
+
+.editor-help-panel {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  inset-inline-end: 0;
+  z-index: 60;
+  width: 250px;
+  padding: 10px 12px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-card);
+  background: var(--s3d-surface);
+  box-shadow: var(--s3d-shadow);
+  color: var(--s3d-text);
+  font-size: var(--s3d-font-xs);
+  line-height: 1.6;
+}
+
+.editor-help-panel p {
+  margin: 0;
 }
 
 .editor-loading {
