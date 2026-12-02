@@ -1,14 +1,17 @@
 'use client'
 
 import type { UploadResult } from '@snap3d/shared'
-import { App, Button, Image, Space, Upload, type UploadProps } from 'antd'
+import { QuestionCircleOutlined } from '@ant-design/icons'
+import { App, Spin, Tooltip, Upload, type UploadFile, type UploadProps } from 'antd'
 import { useState } from 'react'
 
 import { useAdminPreferences } from '@/components/preferences-provider'
 import { ApiError, apiFetch } from '@/lib/api'
+import { compressImage } from '@/lib/compress-image'
+import { storageUrl } from '@/lib/storage'
 
 const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']
-const MAX_BYTES = 5 * 1024 * 1024
+const MAX_BYTES = 4 * 1024 * 1024
 
 interface ThumbnailUploadProps {
   value?: string | null
@@ -16,11 +19,22 @@ interface ThumbnailUploadProps {
   disabled?: boolean
 }
 
-/** 上传缩略图并回填公开 URL；与 antd Form.Item 的 value/onChange 直接兼容。 */
+/** 上传缩略图并回填相对存储路径；用 antd picture-card 展示预览。 */
 export function ThumbnailUpload({ value, onChange, disabled }: ThumbnailUploadProps) {
   const { message } = App.useApp()
   const { messages: t } = useAdminPreferences()
   const [uploading, setUploading] = useState(false)
+
+  const fileList: UploadFile[] = value
+    ? [
+        {
+          uid: 'current',
+          name: 'thumbnail',
+          status: 'done',
+          url: storageUrl(value) ?? undefined,
+        },
+      ]
+    : []
 
   const beforeUpload: UploadProps['beforeUpload'] = (file) => {
     if (!ACCEPTED_TYPES.includes(file.type)) {
@@ -35,7 +49,7 @@ export function ThumbnailUpload({ value, onChange, disabled }: ThumbnailUploadPr
   }
 
   const customRequest: UploadProps['customRequest'] = async (options) => {
-    const file = options.file as File
+    const file = (await compressImage(options.file as File)) as File
     const form = new FormData()
     form.append('file', file)
 
@@ -45,7 +59,7 @@ export function ThumbnailUpload({ value, onChange, disabled }: ThumbnailUploadPr
         method: 'POST',
         body: form,
       })
-      onChange?.(result.url)
+      onChange?.(result.path)
       options.onSuccess?.(result)
     } catch (caught) {
       message.error(caught instanceof ApiError ? caught.message : t.uploadFailed)
@@ -56,36 +70,34 @@ export function ThumbnailUpload({ value, onChange, disabled }: ThumbnailUploadPr
   }
 
   return (
-    <Space orientation="vertical" size={8} style={{ width: '100%' }}>
-      {value ? (
-        <Space size={10} align="start" wrap>
-          <Image
-            src={value}
-            alt="thumbnail"
-            width={120}
-            height={80}
-            style={{ objectFit: 'cover', borderRadius: 8 }}
-          />
-          <Space orientation="vertical" size={4}>
-            <Button size="small" danger disabled={disabled} onClick={() => onChange?.(null)}>
-              {t.removeThumbnail}
-            </Button>
-          </Space>
-        </Space>
-      ) : null}
-
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <Upload
         accept={ACCEPTED_TYPES.join(',')}
-        showUploadList={false}
+        listType="picture-card"
+        fileList={fileList}
+        maxCount={1}
         beforeUpload={beforeUpload}
         customRequest={customRequest}
+        onRemove={() => {
+          onChange?.(null)
+          return true
+        }}
         disabled={disabled || uploading}
       >
-        <Button loading={uploading} disabled={disabled}>
-          {t.uploadThumbnail}
-        </Button>
+        {fileList.length === 0 ? (
+          uploading ? (
+            <Spin size="small" />
+          ) : (
+            <div style={{ fontSize: 12 }}>
+              <div style={{ fontSize: 22, lineHeight: 1 }}>+</div>
+              <div style={{ marginTop: 4 }}>{t.uploadThumbnail}</div>
+            </div>
+          )
+        ) : null}
       </Upload>
-      <span style={{ fontSize: 12, color: 'var(--oc-text-secondary)' }}>{t.uploadHint}</span>
-    </Space>
+      <Tooltip title={t.uploadHint}>
+        <QuestionCircleOutlined style={{ color: 'var(--oc-text-secondary)' }} />
+      </Tooltip>
+    </div>
   )
 }

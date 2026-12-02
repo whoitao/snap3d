@@ -22,14 +22,8 @@ const MATERIAL_IDS = {
 
 function material(name: string, params: Partial<SceneMaterial>): SceneMaterial {
   return {
+    ...createDefaultMaterial(),
     name,
-    sourceMaterialId: null,
-    baseColor: '#c9ced6',
-    metalness: 0.1,
-    roughness: 0.6,
-    opacity: 1,
-    emissive: '#000000',
-    emissiveIntensity: 0,
     ...params,
   }
 }

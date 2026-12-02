@@ -282,6 +282,16 @@ export function normalizeScene(value: unknown, fallback?: Scene): Scene {
         opacity: finiteNumber(material.opacity, 1),
         emissive: typeof material.emissive === 'string' ? material.emissive : '#000000',
         emissiveIntensity: finiteNumber(material.emissiveIntensity, 0),
+        map: typeof material.map === 'string' ? material.map : null,
+        normalMap: typeof material.normalMap === 'string' ? material.normalMap : null,
+        roughnessMap: typeof material.roughnessMap === 'string' ? material.roughnessMap : null,
+        mapRepeat:
+          Array.isArray(material.mapRepeat) && material.mapRepeat.length === 2
+            ? ([finiteNumber(material.mapRepeat[0], 1), finiteNumber(material.mapRepeat[1], 1)] as [
+                number,
+                number,
+              ])
+            : ([1, 1] as [number, number]),
       }
     }
   }

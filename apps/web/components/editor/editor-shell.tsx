@@ -31,6 +31,7 @@ import {
   saveLocalDraft,
   savePendingGuestProject,
 } from '@/lib/editor-storage'
+import { resolveSceneTextures } from '@/lib/storage'
 
 import { captureEditorCanvas, EditorCanvas } from './editor-canvas'
 import { useEditorStore } from './editor-store'
@@ -375,7 +376,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     setActionError('')
 
     try {
-      const glb = await exportSceneToGlb(scene, {
+      const glb = await exportSceneToGlb(resolveSceneTextures(scene), {
         includeLights: projectType.config.exportDefaults.includeLights,
         includeCameras: projectType.config.exportDefaults.includeCameras,
       })

@@ -7,6 +7,7 @@ import * as THREE from 'three'
 
 import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
+import { storageUrl } from '@/lib/storage'
 
 import { useEditorStore } from './editor-store'
 
@@ -446,6 +447,75 @@ export function InspectorPanel({ scene, node }: { scene: Scene; node: SceneNode 
                         patchMaterial(
                           node.materialId!,
                           { emissiveIntensity: value },
+                          { record: false },
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="param-grid equal-3">
+                    <div className="field">
+                      <span>{messages.editorMaterialMap}</span>
+                      {currentMaterial.map ? (
+                        <img
+                          src={storageUrl(currentMaterial.map) ?? ''}
+                          alt=""
+                          className="texture-preview"
+                          draggable={false}
+                        />
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </div>
+                    <div className="field">
+                      <span>{messages.editorMaterialNormalMap}</span>
+                      {currentMaterial.normalMap ? (
+                        <img
+                          src={storageUrl(currentMaterial.normalMap) ?? ''}
+                          alt=""
+                          className="texture-preview"
+                          draggable={false}
+                        />
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </div>
+                    <div className="field">
+                      <span>{messages.editorMaterialRoughnessMap}</span>
+                      {currentMaterial.roughnessMap ? (
+                        <img
+                          src={storageUrl(currentMaterial.roughnessMap) ?? ''}
+                          alt=""
+                          className="texture-preview"
+                          draggable={false}
+                        />
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="field-pair">
+                    <NumberField
+                      label={messages.editorMaterialMapRepeat}
+                      value={currentMaterial.mapRepeat[0]}
+                      step={0.5}
+                      min={0}
+                      onChange={(value) =>
+                        patchMaterial(
+                          node.materialId!,
+                          { mapRepeat: [value, currentMaterial.mapRepeat[1]] },
+                          { record: false },
+                        )
+                      }
+                    />
+                    <NumberField
+                      label={messages.editorMaterialMapRepeat}
+                      value={currentMaterial.mapRepeat[1]}
+                      step={0.5}
+                      min={0}
+                      onChange={(value) =>
+                        patchMaterial(
+                          node.materialId!,
+                          { mapRepeat: [currentMaterial.mapRepeat[0], value] },
                           { record: false },
                         )
                       }

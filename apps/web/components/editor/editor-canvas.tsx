@@ -13,6 +13,7 @@ import type { EnvironmentConfig, PrimitiveGeometry } from '@snap3d/shared'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 
+import { useMaterialTextures } from '../use-material-textures'
 import { useEditorStore } from './editor-store'
 import { readDragPayload, type DragPayload } from './scene-factory'
 
@@ -292,6 +293,7 @@ function MeshNode({
   useEffect(() => () => geometry.dispose(), [geometry])
 
   const material = node.materialId ? scene.materials[node.materialId] : undefined
+  const textures = useMaterialTextures(material)
   const thin = useMemo(() => isThinGeometry(node.geometry), [node.geometry])
 
   return (
@@ -307,6 +309,9 @@ function MeshNode({
       <primitive object={geometry} attach="geometry" />
       <meshStandardMaterial
         color={material?.baseColor ?? '#c9ced6'}
+        map={textures.map}
+        normalMap={textures.normalMap}
+        roughnessMap={textures.roughnessMap}
         metalness={material?.metalness ?? 0.1}
         roughness={material?.roughness ?? 0.6}
         opacity={material?.opacity ?? 1}

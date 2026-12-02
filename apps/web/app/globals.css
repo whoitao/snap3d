@@ -2129,6 +2129,15 @@ html[data-theme='dark'] .button-primary {
   border-radius: var(--s3d-radius-control);
 }
 
+.texture-preview {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: var(--s3d-radius-control);
+  border: 1px solid var(--s3d-border);
+  background: var(--s3d-bg-inset, transparent);
+}
+
 .check-field {
   display: inline-flex;
   align-items: center;

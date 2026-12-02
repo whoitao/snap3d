@@ -11,7 +11,7 @@ export function SettingsPanel() {
   const admin = useAdminProfile()
 
   return (
-    <div style={{ padding: 24, display: 'grid', gap: 18, maxWidth: 960 }}>
+    <div style={{ padding: 24, display: 'grid', gap: 18 }}>
       <Card title={t.settingsAppearanceTitle}>
         <Space orientation="vertical" size={14} style={{ width: '100%' }}>
           <Typography.Text type="secondary">{t.settingsAppearanceHint}</Typography.Text>

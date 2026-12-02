@@ -11,6 +11,7 @@ import type { Scene, SceneNode } from '@snap3d/scene'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { storageUrl } from '@/lib/storage'
 
 import type { LightKind } from './scene-factory'
 import { setDragPayload } from './scene-factory'
@@ -232,7 +233,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
                   title={messages.editorDragHint}
                 >
                   {asset.thumbnailUrl ? (
-                    <img src={asset.thumbnailUrl} alt="" />
+                    <img src={storageUrl(asset.thumbnailUrl) ?? ''} alt="" />
                   ) : (
                     <span className="asset-thumb" />
                   )}

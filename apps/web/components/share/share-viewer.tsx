@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { useMaterialTextures } from '../use-material-textures'
 
 type ShareMode = 'orbit' | 'walk' | 'tour'
 
@@ -227,12 +228,16 @@ function ViewerMesh({ node, scene }: { node: Extract<SceneNode, { type: 'mesh' }
   useEffect(() => () => geometry.dispose(), [geometry])
 
   const material = node.materialId ? scene.materials[node.materialId] : undefined
+  const textures = useMaterialTextures(material)
 
   return (
     <mesh castShadow={node.castShadow} receiveShadow={node.receiveShadow}>
       <primitive object={geometry} attach="geometry" />
       <meshStandardMaterial
         color={material?.baseColor ?? '#c9ced6'}
+        map={textures.map}
+        normalMap={textures.normalMap}
+        roughnessMap={textures.roughnessMap}
         metalness={material?.metalness ?? 0.1}
         roughness={material?.roughness ?? 0.6}
         opacity={material?.opacity ?? 1}

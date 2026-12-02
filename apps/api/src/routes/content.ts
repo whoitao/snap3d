@@ -35,7 +35,8 @@ import type { AppEnv } from '../types'
 import type { ContentStore, TranslationMutationStatus } from '../content/store'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
+const MAX_TEXTURE_UPLOAD_BYTES = MAX_UPLOAD_BYTES
 
 export interface ContentRouteOptions {
   store: ContentStore
@@ -568,17 +569,56 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
         })
       }
       if (file.size > MAX_UPLOAD_BYTES) {
-        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '图片不能超过 5 MB', {
-          file: '图片不能超过 5 MB',
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '图片不能超过 4 MB', {
+          file: '图片不能超过 4 MB',
         })
       }
 
       try {
-        const uploaded = await uploadPublicImage(await file.arrayBuffer(), file.type)
-        return c.json(successResponse(uploaded), 201)
+        const uploaded = await uploadPublicImage(await file.arrayBuffer(), file.type, 'thumbnails')
+        return c.json(successResponse({ path: uploaded.path }), 201)
       } catch (error) {
         console.error('[snap3d-api] upload thumbnail failed', error)
         return fail(c, ERROR_CODES.INTERNAL_ERROR, 500, '缩略图上传失败')
+      }
+    },
+  )
+
+  // —— 纹理上传：材质 PBR 贴图（map / normal / roughness），落到 textures 路径前缀 ——
+  router.post(
+    '/uploads/texture',
+    requireAnyPermission(ADMIN_PERMISSIONS.LIBRARY_WRITE),
+    async (c) => {
+      let form: FormData
+      try {
+        form = await c.req.formData()
+      } catch {
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '请求必须是 multipart/form-data')
+      }
+
+      const file = form.get('file')
+      if (!(file instanceof File)) {
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '缺少 file 字段', {
+          file: '缺少 file 字段',
+        })
+      }
+      if (!Object.hasOwn(IMAGE_EXTENSIONS, file.type)) {
+        return fail(c, ERROR_CODES.UNSUPPORTED_FORMAT, 415, '仅支持 PNG / JPEG / WebP / SVG', {
+          file: '仅支持 PNG / JPEG / WebP / SVG',
+        })
+      }
+      if (file.size > MAX_TEXTURE_UPLOAD_BYTES) {
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '纹理图片不能超过 4 MB', {
+          file: '纹理图片不能超过 4 MB',
+        })
+      }
+
+      try {
+        const uploaded = await uploadPublicImage(await file.arrayBuffer(), file.type, 'textures')
+        return c.json(successResponse({ path: uploaded.path }), 201)
+      } catch (error) {
+        console.error('[snap3d-api] upload texture failed', error)
+        return fail(c, ERROR_CODES.INTERNAL_ERROR, 500, '纹理上传失败')
       }
     },
   )

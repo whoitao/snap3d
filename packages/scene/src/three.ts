@@ -3,6 +3,7 @@ import { GLTFExporter, RoundedBoxGeometry } from 'three-stdlib'
 
 import type { PrimitiveGeometry } from '@snap3d/shared'
 
+import { createDefaultMaterial } from './defaults'
 import type { Scene, SceneMaterial, SceneNode } from './schema'
 
 export interface BuildSceneOptions {
@@ -73,8 +74,36 @@ function buildGeometry(geometry: PrimitiveGeometry): THREE.BufferGeometry {
   }
 }
 
-function buildMaterial(material: SceneMaterial): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
+const textureLoader = new THREE.TextureLoader()
+
+async function loadTexture(
+  url: string | null | undefined,
+  colorSpace: THREE.ColorSpace,
+): Promise<THREE.Texture | null> {
+  if (!url) return null
+  try {
+    const texture = await textureLoader.loadAsync(url)
+    texture.colorSpace = colorSpace
+    texture.wrapS = THREE.RepeatWrapping
+    texture.wrapT = THREE.RepeatWrapping
+    return texture
+  } catch {
+    return null
+  }
+}
+
+async function buildMaterial(material: SceneMaterial): Promise<THREE.MeshStandardMaterial> {
+  const [map, normalMap, roughnessMap] = await Promise.all([
+    loadTexture(material.map, THREE.SRGBColorSpace),
+    loadTexture(material.normalMap, THREE.NoColorSpace),
+    loadTexture(material.roughnessMap, THREE.NoColorSpace),
+  ])
+  const [repeatX, repeatY] = material.mapRepeat
+  for (const texture of [map, normalMap, roughnessMap]) {
+    if (texture) texture.repeat.set(repeatX, repeatY)
+  }
+
+  const built = new THREE.MeshStandardMaterial({
     color: material.baseColor,
     metalness: material.metalness,
     roughness: material.roughness,
@@ -85,6 +114,11 @@ function buildMaterial(material: SceneMaterial): THREE.MeshStandardMaterial {
     side: THREE.DoubleSide,
     depthWrite: material.opacity >= 1,
   })
+  if (map) built.map = map
+  if (normalMap) built.normalMap = normalMap
+  if (roughnessMap) built.roughnessMap = roughnessMap
+  if (map || normalMap || roughnessMap) built.needsUpdate = true
+  return built
 }
 
 function createLight(node: Extract<SceneNode, { type: 'light' }>): THREE.Light {
@@ -129,7 +163,10 @@ function createCamera(node: Extract<SceneNode, { type: 'camera' }>): THREE.Camer
  * 把 Scene Schema v1 转为 three 对象树，供 GLB 导出与测试使用。
  * 渲染层使用 R3F 声明式节点，避免把 gizmo / 网格等编辑器辅助对象带入导出。
  */
-export function buildSceneGroup(scene: Scene, options: BuildSceneOptions = {}): BuiltScene {
+export async function buildSceneGroup(
+  scene: Scene,
+  options: BuildSceneOptions = {},
+): Promise<BuiltScene> {
   const includeLights = options.includeLights ?? true
   const includeCameras = options.includeCameras ?? true
 
@@ -140,8 +177,14 @@ export function buildSceneGroup(scene: Scene, options: BuildSceneOptions = {}): 
   const materials = new Map<string, THREE.MeshStandardMaterial>()
   const geometries: THREE.BufferGeometry[] = []
 
-  for (const [materialId, material] of Object.entries(scene.materials)) {
-    materials.set(materialId, buildMaterial(material))
+  const builtMaterials = await Promise.all(
+    Object.entries(scene.materials).map(async ([materialId, material]) => {
+      const built = await buildMaterial(material)
+      return [materialId, built] as const
+    }),
+  )
+  for (const [materialId, material] of builtMaterials) {
+    materials.set(materialId, material)
   }
 
   for (const node of scene.nodes) {
@@ -157,16 +200,7 @@ export function buildSceneGroup(scene: Scene, options: BuildSceneOptions = {}): 
       geometries.push(geometry)
       const material = node.materialId ? materials.get(node.materialId) : undefined
       if (!material) {
-        const defaultMaterial = buildMaterial({
-          name: '默认灰',
-          sourceMaterialId: null,
-          baseColor: '#c9ced6',
-          metalness: 0.1,
-          roughness: 0.6,
-          opacity: 1,
-          emissive: '#000000',
-          emissiveIntensity: 0,
-        })
+        const defaultMaterial = await buildMaterial(createDefaultMaterial())
         materials.set(`fallback_${node.id}`, defaultMaterial)
         object = new THREE.Mesh(geometry, defaultMaterial)
       } else {
@@ -239,7 +273,7 @@ export async function exportSceneToGlb(
   scene: Scene,
   options: ExportSceneOptions = {},
 ): Promise<Uint8Array> {
-  const built = buildSceneGroup(scene, options)
+  const built = await buildSceneGroup(scene, options)
   const exporter = new GLTFExporter()
 
   try {

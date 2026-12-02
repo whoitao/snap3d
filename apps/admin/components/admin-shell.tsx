@@ -108,9 +108,6 @@ export function AdminShell({ admin, children }: { admin: SessionUser; children: 
             {!collapsed && (
               <span style={{ lineHeight: 1.15, minWidth: 0 }}>
                 <span style={{ display: 'block', fontSize: 16, fontWeight: 700 }}>Snap3D</span>
-                <span style={{ display: 'block', fontSize: 10, color: colorTextSecondary }}>
-                  Admin
-                </span>
               </span>
             )}
           </div>

@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 
 import { loadEnv } from './env'
 
-const BUCKET_SUFFIXES = ['covers', 'thumbnails', 'textures'] as const
+/** 唯一公开桶下的路径分类前缀，用于区分封面 / 缩略图 / 纹理。 */
+export type StorageCategory = 'covers' | 'thumbnails' | 'textures'
 
 /** 后台缩略图上传允许的 MIME 与落库扩展名。 */
 export const IMAGE_EXTENSIONS: Record<string, string> = {
@@ -11,7 +12,6 @@ export const IMAGE_EXTENSIONS: Record<string, string> = {
   'image/webp': 'webp',
   'image/svg+xml': 'svg',
 }
-const TEST_BUCKET_SUFFIX = 'thumbnails'
 const TEST_FILE = 'healthcheck/1x1.png'
 
 // 1×1 透明 PNG，用于验证上传与公开读取链路。
@@ -40,10 +40,6 @@ function readStorageConfig(): StorageConfig {
     serviceKey,
     prefix: process.env.STORAGE_BUCKET?.trim() || 'snap3d',
   }
-}
-
-export function storageBucketNames(prefix: string): string[] {
-  return BUCKET_SUFFIXES.map((suffix) => `${prefix}-${suffix}`)
 }
 
 function authHeaders(config: StorageConfig): Record<string, string> {
@@ -108,42 +104,37 @@ async function makeBucketPublic(config: StorageConfig, name: string): Promise<vo
   }
 }
 
-/** 创建缺失的封面 / 缩略图 / 纹理桶，并确保为公开读。 */
+/** 确保唯一的公开存储桶存在并为公开读，返回桶名。 */
 export async function ensureStorageBuckets(prefix?: string): Promise<string[]> {
   const config = readStorageConfig()
-  const names = storageBucketNames(prefix ?? config.prefix)
+  const name = prefix ?? config.prefix
   const existing = await listBuckets(config)
-  const existingMap = new Map(existing.map((bucket) => [bucket.name, bucket]))
+  const bucket = existing.find((item) => item.name === name)
 
-  for (const name of names) {
-    const bucket = existingMap.get(name)
-    if (!bucket) {
-      await createBucket(config, name)
-      continue
-    }
-
-    if (!bucket.public) {
-      await makeBucketPublic(config, name)
-    }
+  if (!bucket) {
+    await createBucket(config, name)
+  } else if (!bucket.public) {
+    await makeBucketPublic(config, name)
   }
 
-  return names
+  return [name]
 }
 
-/** 上传缩略图到公开读的 `${prefix}-thumbnails` 桶，返回可直接入库的公开 URL。 */
+/** 上传图片到唯一公开桶，返回 `{ bucket, 相对路径 }`（相对路径入库，渲染时再解析 URL）。 */
 export async function uploadPublicImage(
   bytes: ArrayBuffer,
   contentType: string,
-): Promise<{ bucket: string; path: string; url: string }> {
+  category: StorageCategory = 'thumbnails',
+): Promise<{ bucket: string; path: string }> {
   const extension = Object.hasOwn(IMAGE_EXTENSIONS, contentType)
     ? IMAGE_EXTENSIONS[contentType]
     : undefined
   if (!extension) throw new Error(`不支持的图片类型：${contentType}`)
 
   const config = readStorageConfig()
-  const bucket = `${config.prefix}-${TEST_BUCKET_SUFFIX}`
+  const bucket = config.prefix
   const day = new Date().toISOString().slice(0, 10)
-  const path = `uploads/${day}/${randomUUID()}.${extension}`
+  const path = `${category}/uploads/${day}/${randomUUID()}.${extension}`
 
   const response = await fetch(
     `${config.url}/storage/v1/object/${encodeURIComponent(bucket)}/${path}`,
@@ -163,16 +154,12 @@ export async function uploadPublicImage(
     throw new Error(`上传缩略图失败：${await readError(response)}`)
   }
 
-  return {
-    bucket,
-    path,
-    url: `${config.url}/storage/v1/object/public/${encodeURIComponent(bucket)}/${path}`,
-  }
+  return { bucket, path }
 }
 
 export async function uploadTestObject(): Promise<{ bucket: string; path: string }> {
   const config = readStorageConfig()
-  const bucket = `${config.prefix}-${TEST_BUCKET_SUFFIX}`
+  const bucket = config.prefix
 
   const response = await fetch(
     `${config.url}/storage/v1/object/${encodeURIComponent(bucket)}/${TEST_FILE}`,

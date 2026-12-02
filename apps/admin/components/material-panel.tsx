@@ -40,6 +40,7 @@ import { TranslationMatrixEditor } from '@/components/content-translation-drawer
 import { useAdminPreferences } from '@/components/preferences-provider'
 import { FIXED_ACTIONS_COLUMN } from '@/components/table-actions'
 import { useTabAction, type TabActionRegister } from '@/components/tab-action'
+import { TextureUpload } from '@/components/texture-upload'
 import { ThumbnailUpload } from '@/components/thumbnail-upload'
 import { ApiError, apiFetch } from '@/lib/api'
 
@@ -475,6 +476,42 @@ export function MaterialPanel({ registerTabAction }: MaterialPanelProps) {
                       label={t.materialEmissiveIntensityLabel}
                     >
                       <InputNumber min={0} max={20} step={0.1} style={{ width: '100%' }} />
+                    </Form.Item>
+                  </div>
+
+                  <Typography.Title level={5} style={{ marginTop: 8 }}>
+                    纹理贴图
+                  </Typography.Title>
+                  <div className="oc-user-editor__grid">
+                    <Form.Item name={['params', 'map']} label={t.materialMapLabel}>
+                      <TextureUpload />
+                    </Form.Item>
+                    <Form.Item name={['params', 'normalMap']} label={t.materialNormalMapLabel}>
+                      <TextureUpload />
+                    </Form.Item>
+                    <Form.Item
+                      name={['params', 'roughnessMap']}
+                      label={t.materialRoughnessMapLabel}
+                    >
+                      <TextureUpload />
+                    </Form.Item>
+                  </div>
+                  <div className="oc-user-editor__grid">
+                    <Form.Item label={t.materialMapRepeatLabel}>
+                      <Space.Compact block>
+                        <Form.Item name={['params', 'mapRepeat', 0]} noStyle>
+                          <InputNumber min={0} step={0.5} style={{ width: '100%' }} />
+                        </Form.Item>
+                        <Input value={t.materialMapRepeatX} disabled style={{ width: 36 }} />
+                      </Space.Compact>
+                    </Form.Item>
+                    <Form.Item label={t.materialMapRepeatLabel}>
+                      <Space.Compact block>
+                        <Form.Item name={['params', 'mapRepeat', 1]} noStyle>
+                          <InputNumber min={0} step={0.5} style={{ width: '100%' }} />
+                        </Form.Item>
+                        <Input value={t.materialMapRepeatY} disabled style={{ width: 36 }} />
+                      </Space.Compact>
                     </Form.Item>
                   </div>
                 </Form>

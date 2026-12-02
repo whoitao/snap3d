@@ -141,6 +141,10 @@ export function PreferencesProvider({
           tagBorderlessBg: 'var(--oc-tag-bg)',
         },
         Table: {
+          // 默认 / 紧凑两种尺寸的单元格上下内边距统一为 6px（对应 --ant-table-cell-padding-block）。
+          cellPaddingBlock: 6,
+          cellPaddingBlockSM: 6,
+
           borderRadius: 0,
           headerBorderRadius: 0,
           headerBg: 'var(--oc-table-head-bg)',

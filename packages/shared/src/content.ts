@@ -345,6 +345,9 @@ export const projectTypeDefaultSceneSchema = z
 export type ProjectTypeDefaultScene = z.infer<typeof projectTypeDefaultSceneSchema>
 
 // —— 材质模板 ——
+// 贴图存相对路径（如 textures/uploads/...），渲染时由 resolveStorageUrl 解析，不做 URL 校验。
+const texturePathSchema = z.string().trim().max(2048).nullable().default(null)
+
 export const materialParamsSchema = z.strictObject({
   baseColor: hexColorSchema.default('#c9ced6'),
   metalness: z.number().min(0).max(1).default(0.1),
@@ -352,6 +355,10 @@ export const materialParamsSchema = z.strictObject({
   opacity: z.number().min(0).max(1).default(1),
   emissive: hexColorSchema.default('#000000'),
   emissiveIntensity: z.number().min(0).max(20).default(0),
+  map: texturePathSchema,
+  normalMap: texturePathSchema,
+  roughnessMap: texturePathSchema,
+  mapRepeat: z.tuple([z.number().min(0).default(1), z.number().min(0).default(1)]).default([1, 1]),
 })
 
 export type MaterialParams = z.infer<typeof materialParamsSchema>
@@ -363,6 +370,10 @@ export const DEFAULT_MATERIAL_PARAMS: MaterialParams = {
   opacity: 1,
   emissive: '#000000',
   emissiveIntensity: 0,
+  map: null,
+  normalMap: null,
+  roughnessMap: null,
+  mapRepeat: [1, 1],
 }
 
 // —— 环境预设 ——
@@ -734,9 +745,7 @@ export const publicSharedShowcaseSchema = publicShowcaseSchema.extend({
 export type PublicSharedShowcase = z.infer<typeof publicSharedShowcaseSchema>
 
 export const uploadResultSchema = z.strictObject({
-  bucket: z.string(),
-  path: z.string(),
-  url: z.string(),
+  path: z.string().trim().min(1),
 })
 
 export type UploadResult = z.infer<typeof uploadResultSchema>
@@ -762,7 +771,7 @@ export const createProjectTypeBodySchema = z.strictObject({
   gridSize: z.number().positive('网格必须大于 0').max(1000).default(0.1),
   config: projectTypeConfigSchema.default(DEFAULT_PROJECT_TYPE_CONFIG),
   defaultScene: projectTypeDefaultSceneSchema.default({}),
-  coverUrl: z.string().trim().url('封面必须是合法 URL').max(2048).nullable().default(null),
+  coverUrl: z.string().trim().max(2048).nullable().default(null),
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(9999).default(0),
 })
@@ -778,7 +787,7 @@ export const updateProjectTypeBodySchema = z
     gridSize: z.number().positive('网格必须大于 0').max(1000).optional(),
     config: projectTypeConfigSchema.optional(),
     defaultScene: projectTypeDefaultSceneSchema.optional(),
-    coverUrl: z.string().trim().url('封面必须是合法 URL').max(2048).nullable().optional(),
+    coverUrl: z.string().trim().max(2048).nullable().optional(),
     isActive: z.boolean().optional(),
     sortOrder: z.number().int().min(0).max(9999).optional(),
   })
@@ -807,7 +816,7 @@ const assetPresetFields = {
   name: z.string().trim().min(1, '名称不能为空').max(120),
   geometry: assetGeometrySchema,
   materialId: optionalUuid.nullable().default(null),
-  thumbnailUrl: z.string().trim().url('缩略图必须是合法 URL').max(2048).nullable().default(null),
+  thumbnailUrl: z.string().trim().max(2048).nullable().default(null),
   triangleCount: z.number().int().min(0).max(10_000_000).nullable().default(null),
   tags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
   isActive: z.boolean().default(true),
@@ -851,7 +860,7 @@ export const updateAssetPresetBodySchema = z
     kind: z.enum(['primitive', 'composite']).optional(),
     geometry: assetGeometrySchema.optional(),
     materialId: optionalUuid.nullable().optional(),
-    thumbnailUrl: z.string().trim().url('缩略图必须是合法 URL').max(2048).nullable().optional(),
+    thumbnailUrl: z.string().trim().max(2048).nullable().optional(),
     triangleCount: z.number().int().min(0).max(10_000_000).nullable().optional(),
     tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
     isActive: z.boolean().optional(),
@@ -875,7 +884,7 @@ export const createMaterialBodySchema = z.strictObject({
   projectTypeId: optionalUuid.nullable().default(null),
   name: z.string().trim().min(1, '名称不能为空').max(80),
   params: materialParamsSchema.default(DEFAULT_MATERIAL_PARAMS),
-  thumbnailUrl: z.string().trim().url('缩略图必须是合法 URL').max(2048).nullable().default(null),
+  thumbnailUrl: z.string().trim().max(2048).nullable().default(null),
   isActive: z.boolean().default(true),
 })
 
@@ -887,7 +896,7 @@ export const updateMaterialBodySchema = z
     projectTypeId: optionalUuid.nullable().optional(),
     name: z.string().trim().min(1, '名称不能为空').max(80).optional(),
     params: materialParamsSchema.optional(),
-    thumbnailUrl: z.string().trim().url('缩略图必须是合法 URL').max(2048).nullable().optional(),
+    thumbnailUrl: z.string().trim().max(2048).nullable().optional(),
     isActive: z.boolean().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个可更新字段' })
@@ -908,7 +917,7 @@ export const createEnvironmentBodySchema = z.strictObject({
   name: z.string().trim().min(1, '名称不能为空').max(80),
   projectTypeId: optionalUuid.nullable().default(null),
   config: environmentConfigSchema.default(DEFAULT_ENVIRONMENT_CONFIG),
-  thumbnailUrl: z.string().trim().url('缩略图必须是合法 URL').max(2048).nullable().default(null),
+  thumbnailUrl: z.string().trim().max(2048).nullable().default(null),
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(9999).default(0),
 })
@@ -921,7 +930,7 @@ export const updateEnvironmentBodySchema = z
     name: z.string().trim().min(1, '名称不能为空').max(80).optional(),
     projectTypeId: optionalUuid.nullable().optional(),
     config: environmentConfigSchema.optional(),
-    thumbnailUrl: z.string().trim().url('缩略图必须是合法 URL').max(2048).nullable().optional(),
+    thumbnailUrl: z.string().trim().max(2048).nullable().optional(),
     isActive: z.boolean().optional(),
     sortOrder: z.number().int().min(0).max(9999).optional(),
   })

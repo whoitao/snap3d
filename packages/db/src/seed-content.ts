@@ -4,7 +4,7 @@ import type {
   PrimitiveShape,
   ProjectTypeConfig,
 } from '@snap3d/shared'
-import { assetGeometrySchema } from '@snap3d/shared'
+import { assetGeometrySchema, DEFAULT_MATERIAL_PARAMS } from '@snap3d/shared'
 import { eq } from 'drizzle-orm'
 
 import type { Database } from './client'
@@ -36,7 +36,7 @@ interface ProjectTypeSeed {
 interface MaterialSeed {
   key: string
   name: string
-  params: MaterialParams
+  params: Partial<MaterialParams>
 }
 
 interface EnvironmentSeed {
@@ -987,14 +987,14 @@ export async function seedContent(db: Database): Promise<void> {
         key: seed.key,
         ownerId: null,
         projectTypeId: null,
-        params: seed.params,
+        params: { ...DEFAULT_MATERIAL_PARAMS, ...seed.params },
         isSystem: true,
         isActive: true,
       })
       .onConflictDoUpdate({
         target: materials.key,
         set: {
-          params: seed.params,
+          params: { ...DEFAULT_MATERIAL_PARAMS, ...seed.params },
           isSystem: true,
           isActive: true,
           updatedAt: now,
