@@ -64,8 +64,9 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
   useEffect(() => {
     if (!menuId) return
     const onPointerDown = (event: MouseEvent) => {
-      const target = event.target as Node
-      if (!target.closest('.hierarchy-actions') && !target.closest('.hierarchy-menu-bar')) {
+      const target = event.target
+      const element = target instanceof Element ? target : null
+      if (!element?.closest('.hierarchy-actions') && !element?.closest('.hierarchy-menu-bar')) {
         setMenuId('')
       }
     }
