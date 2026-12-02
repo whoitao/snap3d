@@ -219,8 +219,6 @@ const deDE: WebMessages = {
   editorFocus: 'Auswahl fokussieren',
   editorSceneLimit: 'Knotenlimit des Projekttyps erreicht',
   editorCopySuffix: 'Kopie',
-  editorMoveUp: 'Nach oben',
-  editorMoveDown: 'Nach unten',
   editorLockedHint: 'Objekt ist gesperrt; zum Bearbeiten entsperren',
   editorPrimitiveBox: 'Würfel',
   editorPrimitiveSphere: 'Kugel',

@@ -218,8 +218,6 @@ const ruRU: WebMessages = {
   editorFocus: 'Фокус на выбранном',
   editorSceneLimit: 'Достигнут лимит узлов типа проекта',
   editorCopySuffix: 'копия',
-  editorMoveUp: 'Переместить вверх',
-  editorMoveDown: 'Переместить вниз',
   editorLockedHint: 'Объект заблокирован; разблокируйте его для редактирования',
   editorPrimitiveBox: 'Куб',
   editorPrimitiveSphere: 'Сфера',

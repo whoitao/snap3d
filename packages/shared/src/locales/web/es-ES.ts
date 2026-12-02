@@ -221,8 +221,6 @@ const esES: WebMessages = {
   editorFocus: 'Enfocar selección',
   editorSceneLimit: 'Se ha alcanzado el límite de nodos del tipo de proyecto',
   editorCopySuffix: 'copia',
-  editorMoveUp: 'Subir',
-  editorMoveDown: 'Bajar',
   editorLockedHint: 'El objeto está bloqueado; desbloquéalo para editarlo',
   editorPrimitiveBox: 'Cubo',
   editorPrimitiveSphere: 'Esfera',

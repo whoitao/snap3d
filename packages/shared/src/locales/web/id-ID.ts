@@ -218,8 +218,6 @@ const idID: WebMessages = {
   editorFocus: 'Fokuskan pilihan',
   editorSceneLimit: 'Batas node jenis proyek tercapai',
   editorCopySuffix: 'salinan',
-  editorMoveUp: 'Naikkan',
-  editorMoveDown: 'Turunkan',
   editorLockedHint: 'Objek terkunci; buka kuncinya untuk mengedit',
   editorPrimitiveBox: 'Kubus',
   editorPrimitiveSphere: 'Bola',

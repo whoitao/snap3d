@@ -215,8 +215,6 @@ const koKR: WebMessages = {
   editorFocus: '선택 항목에 포커스',
   editorSceneLimit: '프로젝트 유형 노드 한도에 도달했습니다',
   editorCopySuffix: '사본',
-  editorMoveUp: '위로 이동',
-  editorMoveDown: '아래로 이동',
   editorLockedHint: '객체가 잠겨 있습니다. 편집하려면 잠금을 해제하세요',
   editorPrimitiveBox: '상자',
   editorPrimitiveSphere: '구',

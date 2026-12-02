@@ -219,8 +219,6 @@ const hiIN: WebMessages = {
   editorFocus: 'चयनित पर फ़ोकस करें',
   editorSceneLimit: 'प्रोजेक्ट प्रकार की नोड सीमा पूरी हो गई',
   editorCopySuffix: 'प्रति',
-  editorMoveUp: 'ऊपर ले जाएँ',
-  editorMoveDown: 'नीचे ले जाएँ',
   editorLockedHint: 'ऑब्जेक्ट लॉक है; संपादित करने के लिए अनलॉक करें',
   editorPrimitiveBox: 'बॉक्स',
   editorPrimitiveSphere: 'गोला',

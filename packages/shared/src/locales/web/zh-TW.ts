@@ -211,8 +211,6 @@ const zhTW: WebMessages = {
   editorFocus: '對焦選取物件',
   editorSceneLimit: '已達專案類型的節點上限',
   editorCopySuffix: '副本',
-  editorMoveUp: '上移',
-  editorMoveDown: '下移',
   editorLockedHint: '物件已鎖定，請解除鎖定後再編輯',
   editorPrimitiveBox: '方塊',
   editorPrimitiveSphere: '球體',

@@ -221,8 +221,6 @@ const frFR: WebMessages = {
   editorFocus: 'Cibler la sélection',
   editorSceneLimit: 'Limite de nœuds du type de projet atteinte',
   editorCopySuffix: 'copie',
-  editorMoveUp: 'Monter',
-  editorMoveDown: 'Descendre',
   editorLockedHint: 'L’objet est verrouillé ; déverrouillez-le pour le modifier',
   editorPrimitiveBox: 'Boîte',
   editorPrimitiveSphere: 'Sphère',

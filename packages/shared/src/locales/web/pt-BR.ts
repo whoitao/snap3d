@@ -218,8 +218,6 @@ const ptBR: WebMessages = {
   editorFocus: 'Focar selecionado',
   editorSceneLimit: 'Limite de nós do tipo de projeto atingido',
   editorCopySuffix: 'cópia',
-  editorMoveUp: 'Mover para cima',
-  editorMoveDown: 'Mover para baixo',
   editorLockedHint: 'O objeto está bloqueado; desbloqueie para editar',
   editorPrimitiveBox: 'Caixa',
   editorPrimitiveSphere: 'Esfera',

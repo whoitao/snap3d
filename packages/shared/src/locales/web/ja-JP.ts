@@ -218,8 +218,6 @@ const jaJP: WebMessages = {
   editorFocus: '選択項目にフォーカス',
   editorSceneLimit: 'プロジェクト種別のノード上限に達しました',
   editorCopySuffix: 'コピー',
-  editorMoveUp: '上へ移動',
-  editorMoveDown: '下へ移動',
   editorLockedHint: 'オブジェクトはロックされています。ロックを解除して編集してください',
   editorPrimitiveBox: 'ボックス',
   editorPrimitiveSphere: '球',

@@ -220,8 +220,6 @@ const arSA: WebMessages = {
   editorFocus: 'تركيز المحدد',
   editorSceneLimit: 'تم بلوغ حد العقد لنوع المشروع',
   editorCopySuffix: 'نسخة',
-  editorMoveUp: 'نقل لأعلى',
-  editorMoveDown: 'نقل لأسفل',
   editorLockedHint: 'الكائن مقفل؛ ألغِ القفل لتعديله',
   editorPrimitiveBox: 'مكعب',
   editorPrimitiveSphere: 'كرة',

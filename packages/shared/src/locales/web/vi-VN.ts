@@ -216,8 +216,6 @@ const viVN: WebMessages = {
   editorFocus: 'Lấy nét mục đã chọn',
   editorSceneLimit: 'Đã đạt giới hạn số nút của loại dự án',
   editorCopySuffix: 'bản sao',
-  editorMoveUp: 'Di chuyển lên',
-  editorMoveDown: 'Di chuyển xuống',
   editorLockedHint: 'Đối tượng đã bị khóa; hãy mở khóa để chỉnh sửa',
   editorPrimitiveBox: 'Hộp',
   editorPrimitiveSphere: 'Hình cầu',
