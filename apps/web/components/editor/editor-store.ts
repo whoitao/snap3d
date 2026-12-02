@@ -4,6 +4,7 @@ import { create } from 'zustand'
 
 import type { PrimitiveGeometry } from '@snap3d/shared'
 import {
+  createSceneId,
   getNode,
   getNodeMap,
   type CameraNodeConfig,
@@ -225,6 +226,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
       const map = new Map<string, string>()
       const subtree: SceneNode[] = []
+      // 材质也要复制：新节点引用独立材质，避免改副本影响原对象。
+      const materialMap = new Map<string, string>()
+      const clonedMaterials: Record<string, SceneMaterial> = {}
       const collect = (nodeId: string, parentId: string | null) => {
         const node = getNode(state.scene!, nodeId)
         if (!node) return
@@ -235,6 +239,18 @@ export const useEditorStore = create<EditorState>((set, get) => {
         const cloned = structuredClone(node) as SceneNode
         cloned.id = cloneId
         cloned.parentId = parentId
+        if (cloned.type === 'mesh' && cloned.materialId) {
+          const source = state.scene!.materials[cloned.materialId]
+          if (source) {
+            let cloneMaterialId = materialMap.get(cloned.materialId)
+            if (!cloneMaterialId) {
+              cloneMaterialId = createSceneId('mat')
+              materialMap.set(cloned.materialId, cloneMaterialId)
+              clonedMaterials[cloneMaterialId] = structuredClone(source)
+            }
+            cloned.materialId = cloneMaterialId
+          }
+        }
         if (nodeId === id) {
           cloned.name = `${node.name} 副本`.slice(0, 120)
           cloned.transform = {
@@ -256,7 +272,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
       collect(id, root.parentId)
       if (subtree.length === 0) return null
 
-      commit(touch({ ...state.scene, nodes: [...state.scene.nodes, ...subtree] }))
+      commit(
+        touch({
+          ...state.scene,
+          materials: { ...state.scene.materials, ...clonedMaterials },
+          nodes: [...state.scene.nodes, ...subtree],
+        }),
+      )
       const rootId = map.get(id) ?? null
       if (rootId) set({ selectedId: rootId })
       return rootId
