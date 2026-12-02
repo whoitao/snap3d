@@ -234,6 +234,7 @@ const ptBR: AdminMessages = {
   assetKindComposite: 'Nós compostos',
   assetShapeLabel: 'Geometria',
   assetShapeBox: 'Caixa',
+  assetShapeWedge: 'Cunha',
   assetShapeSphere: 'Esfera',
   assetShapeCylinder: 'Cilindro',
   assetShapeCone: 'Cone',

@@ -240,6 +240,7 @@ const frFR: AdminMessages = {
   assetKindComposite: 'Nœuds composites',
   assetShapeLabel: 'Géométrie',
   assetShapeBox: 'Boîte',
+  assetShapeWedge: 'Prisme triangulaire',
   assetShapeSphere: 'Sphère',
   assetShapeCylinder: 'Cylindre',
   assetShapeCone: 'Cône',

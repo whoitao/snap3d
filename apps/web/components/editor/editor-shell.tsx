@@ -564,6 +564,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       const ensured = ensureDefaultMaterial(current)
       const labels: Record<PrimitiveShape, string> = {
         box: messages.editorPrimitiveBox,
+        wedge: messages.editorPrimitiveWedge,
         sphere: messages.editorPrimitiveSphere,
         cylinder: messages.editorPrimitiveCylinder,
         cone: messages.editorPrimitiveCone,

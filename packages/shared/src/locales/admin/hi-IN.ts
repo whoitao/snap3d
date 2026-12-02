@@ -245,6 +245,7 @@ const hiIN: AdminMessages = {
   assetKindComposite: 'संयुक्त नोड',
   assetShapeLabel: 'ज्यामिति',
   assetShapeBox: 'बॉक्स',
+  assetShapeWedge: 'वेज',
   assetShapeSphere: 'गोला',
   assetShapeCylinder: 'सिलेंडर',
   assetShapeCone: 'शंकु',

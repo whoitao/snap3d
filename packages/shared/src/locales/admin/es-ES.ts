@@ -237,6 +237,7 @@ const esES: AdminMessages = {
   assetKindComposite: 'Nodos compuestos',
   assetShapeLabel: 'Geometría',
   assetShapeBox: 'Caja',
+  assetShapeWedge: 'Cuña',
   assetShapeSphere: 'Esfera',
   assetShapeCylinder: 'Cilindro',
   assetShapeCone: 'Cono',

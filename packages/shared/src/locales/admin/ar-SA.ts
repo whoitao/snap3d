@@ -247,6 +247,7 @@ const arSA: AdminMessages = {
   assetKindComposite: 'عقد مركّبة',
   assetShapeLabel: 'الشكل الهندسي',
   assetShapeBox: 'مكعب',
+  assetShapeWedge: 'إسفين',
   assetShapeSphere: 'كرة',
   assetShapeCylinder: 'أسطوانة',
   assetShapeCone: 'مخروط',

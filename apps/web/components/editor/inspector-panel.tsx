@@ -323,6 +323,8 @@ export function InspectorPanel({
 
   const materialId = node.type === 'mesh' ? node.materialId : null
   const currentMaterial = materialId ? (scene.materials[materialId] ?? null) : null
+  const wedgeParams =
+    node.type === 'mesh' && node.geometry.shape === 'wedge' ? node.geometry.params : null
 
   // 素材库中所有可用贴图（三个槽位去重），供 Inspector 贴图槽选择。
   const textureOptions: TextureOption[] = []
@@ -465,6 +467,7 @@ export function InspectorPanel({
               <p className="enum-chip">{node.geometry.shape}</p>
               <div className="param-grid">
                 {Object.entries(node.geometry.params).map(([key, value]) => {
+                  if (key === 'uvRotation') return null
                   const integer = key.includes('Segments')
                   return (
                     <NumberField
@@ -488,6 +491,51 @@ export function InspectorPanel({
                     />
                   )
                 })}
+                {wedgeParams && (
+                  <NumberField
+                    label={messages.editorParamApexAngle}
+                    value={Number(
+                      (
+                        2 *
+                        Math.atan(wedgeParams.width / 2 / wedgeParams.height) *
+                        (180 / Math.PI)
+                      ).toFixed(1),
+                    )}
+                    step={1}
+                    min={5}
+                    max={175}
+                    onChange={(next) => {
+                      const height = wedgeParams.width / 2 / Math.tan((next * Math.PI) / 360)
+                      setGeometry(
+                        node.id,
+                        {
+                          ...(node.geometry as PrimitiveGeometry),
+                          params: { ...wedgeParams, height },
+                        } as PrimitiveGeometry,
+                        { record: false },
+                      )
+                    }}
+                  />
+                )}
+                {wedgeParams && (
+                  <NumberField
+                    label={messages.editorParamTextureAngle}
+                    value={wedgeParams.uvRotation ?? 0}
+                    step={1}
+                    min={-180}
+                    max={180}
+                    onChange={(next) => {
+                      setGeometry(
+                        node.id,
+                        {
+                          ...(node.geometry as PrimitiveGeometry),
+                          params: { ...wedgeParams, uvRotation: next },
+                        } as PrimitiveGeometry,
+                        { record: false },
+                      )
+                    }}
+                  />
+                )}
               </div>
             </InspectorBlock>
 

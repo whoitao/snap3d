@@ -71,24 +71,20 @@ export default function LoginPage() {
         }}
       >
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <div
+          <img
+            src="/favicon.svg"
+            alt=""
+            width={46}
+            height={46}
             style={{
+              display: 'block',
               width: 46,
               height: 46,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
               margin: '0 auto 12px',
               borderRadius: 15,
-              background: 'linear-gradient(145deg, #38bdf8, #0284c7)',
               boxShadow: '0 12px 30px rgba(2, 132, 199, 0.35)',
-              color: '#FFFFFF',
-              fontSize: 22,
-              fontWeight: 800,
             }}
-          >
-            S
-          </div>
+          />
           <h1
             style={{
               color: '#FFFFFF',

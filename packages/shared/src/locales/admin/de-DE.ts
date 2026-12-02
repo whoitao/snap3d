@@ -233,6 +233,7 @@ const deDE: AdminMessages = {
   assetKindComposite: 'Zusammengesetzte Knoten',
   assetShapeLabel: 'Geometrie',
   assetShapeBox: 'Würfel',
+  assetShapeWedge: 'Keil',
   assetShapeSphere: 'Kugel',
   assetShapeCylinder: 'Zylinder',
   assetShapeCone: 'Kegel',

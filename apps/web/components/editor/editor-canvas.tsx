@@ -271,7 +271,12 @@ function SceneNodeView({ node, scene }: { node: SceneNode; scene: Scene }) {
  * 只保留给球、柱、圆环等曲面小件。
  */
 function usesEdgeHighlight(geometry: PrimitiveGeometry): boolean {
-  return geometry.shape === 'plane' || geometry.shape === 'box' || geometry.shape === 'roundedBox'
+  return (
+    geometry.shape === 'plane' ||
+    geometry.shape === 'box' ||
+    geometry.shape === 'wedge' ||
+    geometry.shape === 'roundedBox'
+  )
 }
 
 function MeshNode({

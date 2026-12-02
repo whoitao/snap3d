@@ -20,6 +20,72 @@ export function createThreeGeometry(geometry: PrimitiveGeometry): THREE.BufferGe
   return buildGeometry(geometry)
 }
 
+/**
+ * 三棱柱（山墙/坡屋顶）：横截面为直角三角形，竖直面在 -X 侧，
+ * 斜面从 +X 底部升到 -X 顶部，沿 Z 挤出；几何中心在包围盒中心。
+ */
+function createWedgeGeometry(
+  width: number,
+  height: number,
+  depth: number,
+  uvRotation = 0,
+): THREE.BufferGeometry {
+  const hw = width / 2
+  const hh = height / 2
+  const hd = depth / 2
+
+  const positions: number[] = []
+  const uvs: number[] = []
+
+  const quad = (
+    a: [number, number, number],
+    b: [number, number, number],
+    c: [number, number, number],
+    d: [number, number, number],
+  ) => {
+    positions.push(...a, ...b, ...c, ...a, ...c, ...d)
+    uvs.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1)
+  }
+
+  const triangle = (
+    a: [number, number, number],
+    b: [number, number, number],
+    c: [number, number, number],
+  ) => {
+    positions.push(...a, ...b, ...c)
+    uvs.push(0, 0, 1, 0, 0.5, 1)
+  }
+
+  // 底面（法线 -Y）
+  quad([hw, -hh, hd], [-hw, -hh, hd], [-hw, -hh, -hd], [hw, -hh, -hd])
+  // 左坡面（法线 -X/+Y）
+  quad([-hw, -hh, hd], [0, hh, hd], [0, hh, -hd], [-hw, -hh, -hd])
+  // 右坡面（法线 +X/+Y）
+  quad([hw, -hh, hd], [hw, -hh, -hd], [0, hh, -hd], [0, hh, hd])
+  // 后三角端面（-Z）
+  triangle([-hw, -hh, -hd], [0, hh, -hd], [hw, -hh, -hd])
+  // 前三角端面（+Z）
+  triangle([-hw, -hh, hd], [hw, -hh, hd], [0, hh, hd])
+
+  if (uvRotation) {
+    const theta = (uvRotation * Math.PI) / 180
+    const cos = Math.cos(theta)
+    const sin = Math.sin(theta)
+    for (let i = 0; i < uvs.length; i += 2) {
+      const du = uvs[i] - 0.5
+      const dv = uvs[i + 1] - 0.5
+      uvs[i] = 0.5 + du * cos - dv * sin
+      uvs[i + 1] = 0.5 + du * sin + dv * cos
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  geometry.computeVertexNormals()
+  return geometry
+}
+
 function buildGeometry(geometry: PrimitiveGeometry): THREE.BufferGeometry {
   switch (geometry.shape) {
     case 'box':
@@ -27,6 +93,13 @@ function buildGeometry(geometry: PrimitiveGeometry): THREE.BufferGeometry {
         geometry.params.width,
         geometry.params.height,
         geometry.params.depth,
+      )
+    case 'wedge':
+      return createWedgeGeometry(
+        geometry.params.width,
+        geometry.params.height,
+        geometry.params.depth,
+        geometry.params.uvRotation,
       )
     case 'sphere':
       return new THREE.SphereGeometry(

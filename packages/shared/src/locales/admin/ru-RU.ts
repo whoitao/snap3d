@@ -235,6 +235,7 @@ const ruRU: AdminMessages = {
   assetKindComposite: 'Составные узлы',
   assetShapeLabel: 'Геометрия',
   assetShapeBox: 'Куб',
+  assetShapeWedge: 'Клин',
   assetShapeSphere: 'Сфера',
   assetShapeCylinder: 'Цилиндр',
   assetShapeCone: 'Конус',

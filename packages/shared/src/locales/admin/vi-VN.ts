@@ -234,6 +234,7 @@ const viVN: AdminMessages = {
   assetKindComposite: 'Nút tổng hợp',
   assetShapeLabel: 'Hình học',
   assetShapeBox: 'Hộp',
+  assetShapeWedge: 'Nêm',
   assetShapeSphere: 'Hình cầu',
   assetShapeCylinder: 'Hình trụ',
   assetShapeCone: 'Hình nón',

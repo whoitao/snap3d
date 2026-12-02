@@ -224,6 +224,7 @@ const zhTW: AdminMessages = {
   assetKindComposite: '組合節點',
   assetShapeLabel: '幾何',
   assetShapeBox: '立方體',
+  assetShapeWedge: '三角牆',
   assetShapeSphere: '球體',
   assetShapeCylinder: '圓柱',
   assetShapeCone: '圓錐',

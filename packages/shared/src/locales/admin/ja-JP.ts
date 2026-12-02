@@ -231,6 +231,7 @@ const jaJP: AdminMessages = {
   assetKindComposite: '複合ノード',
   assetShapeLabel: 'ジオメトリ',
   assetShapeBox: 'ボックス',
+  assetShapeWedge: '三角柱',
   assetShapeSphere: '球',
   assetShapeCylinder: 'シリンダー',
   assetShapeCone: 'コーン',

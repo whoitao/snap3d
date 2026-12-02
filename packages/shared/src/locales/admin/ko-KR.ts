@@ -230,6 +230,7 @@ const koKR: AdminMessages = {
   assetKindComposite: '복합 노드',
   assetShapeLabel: '지오메트리',
   assetShapeBox: '박스',
+  assetShapeWedge: '삼각기둥',
   assetShapeSphere: '구',
   assetShapeCylinder: '실린더',
   assetShapeCone: '원뿔',

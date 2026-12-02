@@ -88,23 +88,13 @@ export function AdminShell({ admin, children }: { admin: SessionUser; children: 
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-            <span
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: 9,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#fff',
-                fontWeight: 700,
-                fontSize: 15,
-                background: 'linear-gradient(135deg, #38bdf8, #0284c7)',
-                flex: '0 0 auto',
-              }}
-            >
-              S
-            </span>
+            <img
+              src="/favicon.svg"
+              alt=""
+              width={28}
+              height={28}
+              style={{ flex: '0 0 auto', display: 'block' }}
+            />
             {!collapsed && (
               <span style={{ lineHeight: 1.15, minWidth: 0 }}>
                 <span style={{ display: 'block', fontSize: 16, fontWeight: 700 }}>Snap3D</span>

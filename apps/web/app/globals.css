@@ -1001,44 +1001,48 @@ html[data-theme='dark'] .button-primary {
   gap: 12px;
 }
 
-.project-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
-}
-
-.project-card {
+.project-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 16px;
+}
+
+.project-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 14px;
   border: 1px solid var(--s3d-border);
   border-radius: var(--s3d-radius-card);
   background: var(--s3d-surface);
-  transition:
-    border-color 0.15s ease,
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 
-.project-card:hover {
+.project-row:hover {
   border-color: var(--s3d-border-strong);
-  box-shadow: var(--s3d-shadow);
-  transform: translateY(-1px);
 }
 
-.project-card h2 {
-  margin: 2px 0 0;
+.project-row-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.project-row-main h2 {
+  margin: 0;
   overflow: hidden;
-  font-size: 15px;
+  font-size: var(--s3d-font-md);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.project-card-top {
+.project-row-meta {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex: none;
+  align-items: center;
+  gap: 8px;
 }
 
 .tag {
@@ -1072,25 +1076,24 @@ html[data-theme='dark'] .button-primary {
   margin: 0;
   overflow: hidden;
   color: var(--s3d-text-muted);
-  font-size: var(--s3d-font-sm);
+  font-size: var(--s3d-font-xs);
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
 }
 
 .project-meta {
   margin: 0;
   color: var(--s3d-text-muted);
   font-size: var(--s3d-font-xs);
+  white-space: nowrap;
 }
 
 .project-actions {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: auto;
-  padding-top: 8px;
-  border-top: 1px solid var(--s3d-border);
 }
 
 .pending-note {
@@ -1323,6 +1326,15 @@ html[data-theme='dark'] .button-primary {
 
   .toolbar-count {
     margin-inline-start: 0;
+  }
+
+  .project-row {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+
+  .project-row-main {
+    flex-basis: 100%;
   }
 
   .settings-layout {
@@ -1785,6 +1797,10 @@ html[data-theme='dark'] .button-primary {
 
 .primitive-icon.shape-roundedBox {
   border-radius: var(--s3d-radius-control);
+}
+
+.primitive-icon.shape-wedge {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
 .asset-list {
@@ -2747,8 +2763,9 @@ html[data-theme='dark'] .button-primary {
   --share-panel: color-mix(in srgb, #0d1420 74%, transparent);
   --share-on-accent: #04202c;
 
-  position: fixed;
-  inset: 0;
+  position: relative;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
   background: var(--share-bg);
   color: var(--share-fg);

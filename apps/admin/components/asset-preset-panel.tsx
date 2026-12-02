@@ -64,6 +64,7 @@ const PARAM_LABEL_KEYS: Record<string, AdminMessageKey> = {
 
 const SHAPE_LABEL_KEYS: Record<PrimitiveShape, AdminMessageKey> = {
   box: 'assetShapeBox',
+  wedge: 'assetShapeWedge',
   sphere: 'assetShapeSphere',
   cylinder: 'assetShapeCylinder',
   cone: 'assetShapeCone',

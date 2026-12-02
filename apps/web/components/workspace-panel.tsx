@@ -326,50 +326,50 @@ export function WorkspacePanel() {
           </button>
         </section>
       ) : (
-        <div className="project-grid">
+        <div className="project-list">
           {projects.map((project) => (
-            <article className="project-card" key={project.id}>
-              <div className="project-card-top">
-                <span className="tag">{project.projectTypeName}</span>
-                <span className={`tag tag-${project.status}`}>{statusLabels[project.status]}</span>
+            <article className="project-row" key={project.id}>
+              <div className="project-row-main">
+                {renamingId === project.id ? (
+                  <form
+                    className="rename-form"
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      void submitRename(project)
+                    }}
+                  >
+                    <input
+                      value={renameValue}
+                      maxLength={120}
+                      autoFocus
+                      onChange={(event) => setRenameValue(event.target.value)}
+                    />
+                    <button type="submit" className="button button-primary button-sm">
+                      {messages.save}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-ghost button-sm"
+                      onClick={() => setRenamingId('')}
+                    >
+                      {messages.cancel}
+                    </button>
+                  </form>
+                ) : (
+                  <h2>{project.name}</h2>
+                )}
+                {project.description && <p className="project-desc">{project.description}</p>}
               </div>
 
-              {renamingId === project.id ? (
-                <form
-                  className="rename-form"
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    void submitRename(project)
-                  }}
-                >
-                  <input
-                    value={renameValue}
-                    maxLength={120}
-                    autoFocus
-                    onChange={(event) => setRenameValue(event.target.value)}
-                  />
-                  <button type="submit" className="button button-primary button-sm">
-                    {messages.save}
-                  </button>
-                  <button
-                    type="button"
-                    className="button button-ghost button-sm"
-                    onClick={() => setRenamingId('')}
-                  >
-                    {messages.cancel}
-                  </button>
-                </form>
-              ) : (
-                <h2>{project.name}</h2>
-              )}
-
-              {project.description && <p className="project-desc">{project.description}</p>}
-
-              <p className="project-meta">
-                {formatWebMessage(messages.updatedAtLabel, {
-                  time: formatDate(project.updatedAt),
-                })}
-              </p>
+              <div className="project-row-meta">
+                <span className="tag">{project.projectTypeName}</span>
+                <span className={`tag tag-${project.status}`}>{statusLabels[project.status]}</span>
+                <span className="project-meta">
+                  {formatWebMessage(messages.updatedAtLabel, {
+                    time: formatDate(project.updatedAt),
+                  })}
+                </span>
+              </div>
 
               <div className="project-actions">
                 <Link className="button button-primary button-sm" href={`/editor/${project.id}`}>

@@ -233,6 +233,7 @@ const idID: AdminMessages = {
   assetKindComposite: 'Node komposit',
   assetShapeLabel: 'Geometri',
   assetShapeBox: 'Kotak',
+  assetShapeWedge: 'Baji',
   assetShapeSphere: 'Bola',
   assetShapeCylinder: 'Silinder',
   assetShapeCone: 'Kerucut',

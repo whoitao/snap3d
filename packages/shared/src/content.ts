@@ -41,9 +41,10 @@ export const projectTypeCodeSchema = z
 
 const positiveSize = z.number().positive('尺寸必须大于 0').max(10000)
 
-// —— 基础几何：8 种参数化几何体（PRD 3.5） ——
+// —— 基础几何：9 种参数化几何体（PRD 3.5） ——
 export const PRIMITIVE_SHAPES = [
   'box',
+  'wedge',
   'sphere',
   'cylinder',
   'cone',
@@ -59,6 +60,15 @@ export const boxParamsSchema = z.strictObject({
   width: positiveSize.default(1),
   height: positiveSize.default(1),
   depth: positiveSize.default(1),
+})
+
+/** 三棱柱：底面沿 X，竖直面在 -X 侧，用于山墙、坡屋顶、斜撑。 */
+export const wedgeParamsSchema = z.strictObject({
+  width: positiveSize.default(1),
+  height: positiveSize.default(1),
+  depth: positiveSize.default(1),
+  /** 纹理角度（度）：UV 绕面中心旋转，用于让砖缝贴合斜面。 */
+  uvRotation: z.number().min(-180).max(180).default(0),
 })
 
 export const sphereParamsSchema = z.strictObject({
@@ -115,6 +125,11 @@ export const primitiveGeometrySchema = z.discriminatedUnion('shape', [
   }),
   z.strictObject({
     kind: z.literal('primitive').default('primitive'),
+    shape: z.literal('wedge'),
+    params: wedgeParamsSchema,
+  }),
+  z.strictObject({
+    kind: z.literal('primitive').default('primitive'),
     shape: z.literal('sphere'),
     params: sphereParamsSchema,
   }),
@@ -154,6 +169,7 @@ export type PrimitiveGeometry = z.infer<typeof primitiveGeometrySchema>
 
 export const DEFAULT_PRIMITIVE_PARAMS: Record<PrimitiveShape, Record<string, number>> = {
   box: { width: 1, height: 1, depth: 1 },
+  wedge: { width: 1, height: 1, depth: 1 },
   sphere: { radius: 0.5, widthSegments: 32, heightSegments: 16 },
   cylinder: { radiusTop: 0.5, radiusBottom: 0.5, height: 1, radialSegments: 32 },
   cone: { radius: 0.5, height: 1, radialSegments: 32 },

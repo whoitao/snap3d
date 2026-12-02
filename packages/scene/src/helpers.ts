@@ -129,6 +129,8 @@ export function estimateTriangleCount(scene: Scene): number {
       case 'box':
       case 'roundedBox':
         return total + 12
+      case 'wedge':
+        return total + 8
       case 'plane':
         return total + 2
       case 'sphere':
@@ -163,6 +165,7 @@ export function getGroundOffset(node: SceneNode): number {
 
   switch (geometry.shape) {
     case 'box':
+    case 'wedge':
     case 'roundedBox':
       offset = geometry.params.height / 2
       break
