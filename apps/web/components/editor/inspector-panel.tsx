@@ -1,6 +1,6 @@
 'use client'
 
-import type { PrimitiveGeometry } from '@snap3d/shared'
+import type { PrimitiveGeometry, PublicMaterial } from '@snap3d/shared'
 import { canReparent, createSceneId, type Scene, type SceneNode } from '@snap3d/scene'
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -144,6 +144,103 @@ function EulerField({
   )
 }
 
+interface TextureOption {
+  path: string
+  label: string
+}
+
+function TextureSlot({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string | null | undefined
+  options: TextureOption[]
+  onChange: (value: string | null) => void
+}) {
+  const { messages } = useWebPreferences()
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    window.addEventListener('mousedown', onPointerDown)
+    return () => window.removeEventListener('mousedown', onPointerDown)
+  }, [open])
+
+  return (
+    <div className="field texture-slot" ref={rootRef}>
+      <span>{label}</span>
+      <button
+        type="button"
+        className={value ? 'texture-slot-button' : 'texture-slot-button is-empty'}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`${label} · ${messages.editorTexturePick}`}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {value ? (
+          <img src={storageUrl(value) ?? ''} alt="" className="texture-preview" draggable={false} />
+        ) : (
+          <span>{messages.editorTextureNone}</span>
+        )}
+      </button>
+
+      {open && (
+        <div className="texture-picker" role="listbox" aria-label={label}>
+          <button
+            type="button"
+            role="option"
+            aria-selected={!value}
+            className={
+              value ? 'texture-picker-item is-none' : 'texture-picker-item is-none is-active'
+            }
+            onClick={() => {
+              onChange(null)
+              setOpen(false)
+            }}
+          >
+            {messages.editorTextureNone}
+          </button>
+          {options.length === 0 ? (
+            <p className="texture-picker-empty">{messages.editorTextureEmpty}</p>
+          ) : (
+            options.map((option) => (
+              <button
+                key={option.path}
+                type="button"
+                role="option"
+                aria-selected={value === option.path}
+                title={option.label}
+                className={
+                  value === option.path ? 'texture-picker-item is-active' : 'texture-picker-item'
+                }
+                onClick={() => {
+                  onChange(option.path)
+                  setOpen(false)
+                }}
+              >
+                <img
+                  src={storageUrl(option.path) ?? ''}
+                  alt=""
+                  className="texture-picker-thumb"
+                  draggable={false}
+                />
+                <span className="texture-picker-label">{option.label}</span>
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 const PARAM_LABEL_KEYS: Record<string, keyof ReturnType<typeof useWebPreferences>['messages']> = {
   width: 'editorParamWidth',
   height: 'editorParamHeight',
@@ -161,7 +258,15 @@ const PARAM_LABEL_KEYS: Record<string, keyof ReturnType<typeof useWebPreferences
   capSegments: 'editorParamCapSegments',
 }
 
-export function InspectorPanel({ scene, node }: { scene: Scene; node: SceneNode | null }) {
+export function InspectorPanel({
+  scene,
+  node,
+  materials,
+}: {
+  scene: Scene
+  node: SceneNode | null
+  materials: PublicMaterial[]
+}) {
   const { messages } = useWebPreferences()
   const setName = useEditorStore((state) => state.setName)
   const patchNode = useEditorStore((state) => state.patchNode)
@@ -198,6 +303,18 @@ export function InspectorPanel({ scene, node }: { scene: Scene; node: SceneNode 
 
   const materialId = node.type === 'mesh' ? node.materialId : null
   const currentMaterial = materialId ? (scene.materials[materialId] ?? null) : null
+
+  // 素材库中所有可用贴图（三个槽位去重），供 Inspector 贴图槽选择。
+  const textureOptions: TextureOption[] = []
+  const seenPaths = new Set<string>()
+  for (const item of materials) {
+    for (const path of [item.params.map, item.params.normalMap, item.params.roughnessMap]) {
+      if (path && !seenPaths.has(path)) {
+        seenPaths.add(path)
+        textureOptions.push({ path, label: item.name })
+      }
+    }
+  }
 
   const duplicateMaterial = () => {
     if (!materialId || !currentMaterial) return
@@ -453,49 +570,34 @@ export function InspectorPanel({ scene, node }: { scene: Scene; node: SceneNode 
                     />
                   </div>
                   <div className="param-grid equal-3">
-                    <div className="field">
-                      <span>{messages.editorMaterialMap}</span>
-                      {currentMaterial.map ? (
-                        <img
-                          src={storageUrl(currentMaterial.map) ?? ''}
-                          alt=""
-                          className="texture-preview"
-                          draggable={false}
-                        />
-                      ) : (
-                        <span className="muted">—</span>
-                      )}
-                    </div>
-                    <div className="field">
-                      <span>{messages.editorMaterialNormalMap}</span>
-                      {currentMaterial.normalMap ? (
-                        <img
-                          src={storageUrl(currentMaterial.normalMap) ?? ''}
-                          alt=""
-                          className="texture-preview"
-                          draggable={false}
-                        />
-                      ) : (
-                        <span className="muted">—</span>
-                      )}
-                    </div>
-                    <div className="field">
-                      <span>{messages.editorMaterialRoughnessMap}</span>
-                      {currentMaterial.roughnessMap ? (
-                        <img
-                          src={storageUrl(currentMaterial.roughnessMap) ?? ''}
-                          alt=""
-                          className="texture-preview"
-                          draggable={false}
-                        />
-                      ) : (
-                        <span className="muted">—</span>
-                      )}
-                    </div>
+                    <TextureSlot
+                      label={messages.editorMaterialMap}
+                      value={currentMaterial.map}
+                      options={textureOptions}
+                      onChange={(value) =>
+                        patchMaterial(node.materialId!, { map: value }, { record: true })
+                      }
+                    />
+                    <TextureSlot
+                      label={messages.editorMaterialNormalMap}
+                      value={currentMaterial.normalMap}
+                      options={textureOptions}
+                      onChange={(value) =>
+                        patchMaterial(node.materialId!, { normalMap: value }, { record: true })
+                      }
+                    />
+                    <TextureSlot
+                      label={messages.editorMaterialRoughnessMap}
+                      value={currentMaterial.roughnessMap}
+                      options={textureOptions}
+                      onChange={(value) =>
+                        patchMaterial(node.materialId!, { roughnessMap: value }, { record: true })
+                      }
+                    />
                   </div>
                   <div className="field-pair">
                     <NumberField
-                      label={messages.editorMaterialMapRepeat}
+                      label={messages.editorMaterialMapRepeatX}
                       value={currentMaterial.mapRepeat[0]}
                       step={0.5}
                       min={0}
@@ -508,7 +610,7 @@ export function InspectorPanel({ scene, node }: { scene: Scene; node: SceneNode 
                       }
                     />
                     <NumberField
-                      label={messages.editorMaterialMapRepeat}
+                      label={messages.editorMaterialMapRepeatY}
                       value={currentMaterial.mapRepeat[1]}
                       step={0.5}
                       min={0}

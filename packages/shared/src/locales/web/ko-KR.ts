@@ -167,6 +167,8 @@ const koKR: WebMessages = {
   editorNoAssets: '이 프로젝트 유형에 사용 가능한 에셋이 없습니다',
   editorNoMaterials: '사용 가능한 머티리얼이 없습니다',
   editorNoEnvironments: '사용 가능한 환경이 없습니다',
+
+  editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: '계층',
   editorNewGroup: '새 그룹',
   editorNoNodes: '장면이 비어 있습니다',
@@ -291,6 +293,9 @@ const koKR: WebMessages = {
   editorMaterialMapRepeat: 'Tiling',
   editorMaterialMapRepeatX: 'X',
   editorMaterialMapRepeatY: 'Y',
+  editorTexturePick: '텍스처 선택',
+  editorTextureNone: '없음',
+  editorTextureEmpty: '라이브러리에 텍스처가 없습니다',
   editorMaterialDuplicate: '새 머티리얼로 복제',
   editorMaterialDuplicated: '새 머티리얼로 복제되었습니다',
   homeTryFree: '계정 없이 사용해 보기',

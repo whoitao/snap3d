@@ -92,7 +92,7 @@ function EnvironmentSettings({
 
 export function LibraryPanel(props: LibraryPanelProps) {
   const { messages } = useWebPreferences()
-  const [tab, setTab] = useState<LibraryTab>('primitives')
+  const [tab, setTab] = useState<LibraryTab>('materials')
   const [query, setQuery] = useState('')
 
   const primitiveLabels: Record<PrimitiveShape, string> = {
@@ -251,31 +251,36 @@ export function LibraryPanel(props: LibraryPanelProps) {
             <p className="editor-empty">{messages.editorNoMaterials}</p>
           ) : (
             <div className="asset-list">
-              {props.materials.map((material) => (
-                <button
-                  type="button"
-                  key={material.id}
-                  className={
-                    activeMaterialSource === material.id
-                      ? 'asset-card material-row is-active'
-                      : 'asset-card material-row'
-                  }
-                  onClick={() => props.onApplyMaterial(material)}
-                  disabled={!props.selectedNode || props.selectedNode.type !== 'mesh'}
-                >
-                  <span
-                    className="material-swatch"
-                    style={{ background: material.params.baseColor }}
-                  />
-                  <span className="asset-meta">
-                    <strong>{material.name}</strong>
-                    <small>
-                      M {material.params.metalness.toFixed(2)} · R{' '}
-                      {material.params.roughness.toFixed(2)}
-                    </small>
-                  </span>
-                </button>
-              ))}
+              {props.materials.map((material) => {
+                const hasMap = Boolean(material.params.map)
+                const swatchBg = hasMap
+                  ? `url(${storageUrl(material.params.map as string)}) center/cover no-repeat, ${material.params.baseColor}`
+                  : material.params.baseColor
+                const disabled = !props.selectedNode || props.selectedNode.type !== 'mesh'
+                return (
+                  <button
+                    type="button"
+                    key={material.id}
+                    className={
+                      activeMaterialSource === material.id
+                        ? 'asset-card material-row is-active'
+                        : 'asset-card material-row'
+                    }
+                    onClick={() => props.onApplyMaterial(material)}
+                    disabled={disabled}
+                    title={disabled ? messages.editorSelectMeshFirst : undefined}
+                  >
+                    <span className="material-swatch" style={{ background: swatchBg }} />
+                    <span className="asset-meta">
+                      <strong>{material.name}</strong>
+                      <small>
+                        {hasMap ? '🖼 ' : ''}M {material.params.metalness.toFixed(2)} · R{' '}
+                        {material.params.roughness.toFixed(2)}
+                      </small>
+                    </span>
+                  </button>
+                )
+              })}
             </div>
           ))}
 

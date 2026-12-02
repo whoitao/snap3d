@@ -2138,6 +2138,102 @@ html[data-theme='dark'] .button-primary {
   background: var(--s3d-bg-inset, transparent);
 }
 
+.texture-slot {
+  position: relative;
+}
+
+.texture-slot-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 56px;
+  padding: 0;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: var(--s3d-elevated);
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.texture-slot-button:hover {
+  border-color: var(--s3d-border-strong);
+}
+
+.texture-slot-button .texture-preview {
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: calc(var(--s3d-radius-control) - 1px);
+}
+
+.texture-picker {
+  position: absolute;
+  top: calc(100% + 4px);
+  inset-inline-start: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 180px;
+  max-height: 220px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-card);
+  background: var(--s3d-surface);
+  box-shadow: var(--s3d-shadow);
+}
+
+.texture-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border: none;
+  border-radius: var(--s3d-radius-xs);
+  background: transparent;
+  color: var(--s3d-text);
+  font-size: var(--s3d-font-xs);
+  font-weight: 400;
+  text-align: start;
+  cursor: pointer;
+}
+
+.texture-picker-item:hover,
+.texture-picker-item.is-active {
+  background: var(--s3d-elevated);
+}
+
+.texture-picker-item.is-none {
+  padding-block: 6px;
+  color: var(--s3d-text-muted);
+}
+
+.texture-picker-thumb {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  object-fit: cover;
+  border-radius: var(--s3d-radius-xs);
+  border: 1px solid var(--s3d-border);
+}
+
+.texture-picker-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.texture-picker-empty {
+  margin: 0;
+  padding: 6px 4px;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+}
+
 .check-field {
   display: inline-flex;
   align-items: center;

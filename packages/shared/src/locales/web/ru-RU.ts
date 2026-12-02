@@ -169,6 +169,8 @@ const ruRU: WebMessages = {
   editorNoAssets: 'Для этого типа проекта нет доступных ресурсов',
   editorNoMaterials: 'Нет доступных материалов',
   editorNoEnvironments: 'Нет доступных окружений',
+
+  editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: 'Иерархия',
   editorNewGroup: 'Новая группа',
   editorNoNodes: 'Сцена пуста',
@@ -295,6 +297,9 @@ const ruRU: WebMessages = {
   editorMaterialMapRepeat: 'Tiling',
   editorMaterialMapRepeatX: 'X',
   editorMaterialMapRepeatY: 'Y',
+  editorTexturePick: 'Выбрать текстуру',
+  editorTextureNone: 'Нет',
+  editorTextureEmpty: 'В библиотеке нет текстур',
   editorMaterialDuplicate: 'Дублировать как новый материал',
   editorMaterialDuplicated: 'Продублировано как новый материал',
   homeTryFree: 'Попробовать без учётной записи',

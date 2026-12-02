@@ -170,6 +170,8 @@ const idID: WebMessages = {
   editorNoAssets: 'Tidak ada aset yang tersedia untuk jenis proyek ini',
   editorNoMaterials: 'Tidak ada material yang tersedia',
   editorNoEnvironments: 'Tidak ada lingkungan yang tersedia',
+
+  editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: 'Hierarki',
   editorNewGroup: 'Grup baru',
   editorNoNodes: 'Adegan kosong',
@@ -295,6 +297,9 @@ const idID: WebMessages = {
   editorMaterialMapRepeat: 'Tiling',
   editorMaterialMapRepeatX: 'X',
   editorMaterialMapRepeatY: 'Y',
+  editorTexturePick: 'Pilih tekstur',
+  editorTextureNone: 'Tidak ada',
+  editorTextureEmpty: 'Tidak ada tekstur di pustaka',
   editorMaterialDuplicate: 'Duplikat sebagai material baru',
   editorMaterialDuplicated: 'Diduplikasi sebagai material baru',
   homeTryFree: 'Coba tanpa akun',

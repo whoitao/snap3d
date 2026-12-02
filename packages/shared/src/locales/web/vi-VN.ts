@@ -168,6 +168,8 @@ const viVN: WebMessages = {
   editorNoAssets: 'Không có tài nguyên nào cho loại dự án này',
   editorNoMaterials: 'Không có vật liệu nào khả dụng',
   editorNoEnvironments: 'Không có môi trường nào khả dụng',
+
+  editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: 'Phân cấp',
   editorNewGroup: 'Nhóm mới',
   editorNoNodes: 'Cảnh trống',
@@ -293,6 +295,9 @@ const viVN: WebMessages = {
   editorMaterialMapRepeat: 'Tiling',
   editorMaterialMapRepeatX: 'X',
   editorMaterialMapRepeatY: 'Y',
+  editorTexturePick: 'Chọn hoạ tiết',
+  editorTextureNone: 'Không có',
+  editorTextureEmpty: 'Thư viện chưa có hoạ tiết',
   editorMaterialDuplicate: 'Nhân bản thành vật liệu mới',
   editorMaterialDuplicated: 'Đã nhân bản thành vật liệu mới',
   homeTryFree: 'Dùng thử không cần tài khoản',

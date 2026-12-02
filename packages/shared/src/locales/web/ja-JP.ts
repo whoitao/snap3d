@@ -170,6 +170,8 @@ const jaJP: WebMessages = {
   editorNoAssets: 'このプロジェクト種別で利用できるアセットがありません',
   editorNoMaterials: '利用できるマテリアルがありません',
   editorNoEnvironments: '利用できる環境がありません',
+
+  editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: '階層',
   editorNewGroup: '新しいグループ',
   editorNoNodes: 'シーンは空です',
@@ -296,6 +298,9 @@ const jaJP: WebMessages = {
   editorMaterialMapRepeat: 'Tiling',
   editorMaterialMapRepeatX: 'X',
   editorMaterialMapRepeatY: 'Y',
+  editorTexturePick: 'テクスチャを選択',
+  editorTextureNone: 'なし',
+  editorTextureEmpty: 'ライブラリにテクスチャがありません',
   editorMaterialDuplicate: '新しいマテリアルとして複製',
   editorMaterialDuplicated: '新しいマテリアルとして複製しました',
   homeTryFree: 'アカウントなしで試す',

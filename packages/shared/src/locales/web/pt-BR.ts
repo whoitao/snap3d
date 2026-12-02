@@ -170,6 +170,8 @@ const ptBR: WebMessages = {
   editorNoAssets: 'Nenhum recurso disponível para este tipo de projeto',
   editorNoMaterials: 'Nenhum material disponível',
   editorNoEnvironments: 'Nenhum ambiente disponível',
+
+  editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: 'Hierarquia',
   editorNewGroup: 'Novo grupo',
   editorNoNodes: 'A cena está vazia',
@@ -295,6 +297,9 @@ const ptBR: WebMessages = {
   editorMaterialMapRepeat: 'Tiling',
   editorMaterialMapRepeatX: 'X',
   editorMaterialMapRepeatY: 'Y',
+  editorTexturePick: 'Escolher textura',
+  editorTextureNone: 'Nenhuma',
+  editorTextureEmpty: 'Nenhuma textura na biblioteca',
   editorMaterialDuplicate: 'Duplicar como novo material',
   editorMaterialDuplicated: 'Duplicado como novo material',
   homeTryFree: 'Experimente sem conta',

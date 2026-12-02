@@ -229,11 +229,18 @@ function ViewerMesh({ node, scene }: { node: Extract<SceneNode, { type: 'mesh' }
 
   const material = node.materialId ? scene.materials[node.materialId] : undefined
   const textures = useMaterialTextures(material)
+  const materialRef = useRef<THREE.MeshStandardMaterial>(null)
+
+  // 贴图异步加载完成或移除后，着色器需要重新编译。
+  useEffect(() => {
+    if (materialRef.current) materialRef.current.needsUpdate = true
+  }, [textures])
 
   return (
     <mesh castShadow={node.castShadow} receiveShadow={node.receiveShadow}>
       <primitive object={geometry} attach="geometry" />
       <meshStandardMaterial
+        ref={materialRef}
         color={material?.baseColor ?? '#c9ced6'}
         map={textures.map}
         normalMap={textures.normalMap}

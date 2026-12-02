@@ -172,6 +172,8 @@ const arSA: WebMessages = {
   editorNoAssets: 'لا توجد أصول متاحة لنوع المشروع هذا',
   editorNoMaterials: 'لا توجد مواد متاحة',
   editorNoEnvironments: 'لا توجد بيئات متاحة',
+
+  editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: 'التسلسل الهرمي',
   editorNewGroup: 'مجموعة جديدة',
   editorNoNodes: 'المشهد فارغ',
@@ -297,6 +299,9 @@ const arSA: WebMessages = {
   editorMaterialMapRepeat: 'Tiling',
   editorMaterialMapRepeatX: 'X',
   editorMaterialMapRepeatY: 'Y',
+  editorTexturePick: 'اختيار نسيج',
+  editorTextureNone: 'لا شيء',
+  editorTextureEmpty: 'لا توجد نسيج في المكتبة',
   editorMaterialDuplicate: 'تكرار كمادة جديدة',
   editorMaterialDuplicated: 'تم التكرار كمادة جديدة',
   homeTryFree: 'جرّب دون حساب',

@@ -644,6 +644,12 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         ...source.params,
       }
       materials = { ...materials, [materialId]: material }
+    } else {
+      // 命中场景内的同源快照时，用素材库最新参数覆盖，避免 admin 端改动不同步。
+      materials = {
+        ...materials,
+        [materialId]: { ...source.params, name: source.name, sourceMaterialId: source.id },
+      }
     }
 
     state.applyScene({
@@ -1082,7 +1088,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
         <aside className="editor-side">
           <HierarchyPanel scene={scene} />
-          <InspectorPanel scene={scene} node={selectedNode} />
+          <InspectorPanel scene={scene} node={selectedNode} materials={library.materials} />
         </aside>
       </div>
 

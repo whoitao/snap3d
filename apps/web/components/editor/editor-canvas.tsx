@@ -295,6 +295,12 @@ function MeshNode({
   const material = node.materialId ? scene.materials[node.materialId] : undefined
   const textures = useMaterialTextures(material)
   const thin = useMemo(() => isThinGeometry(node.geometry), [node.geometry])
+  const materialRef = useRef<THREE.MeshStandardMaterial>(null)
+
+  // 贴图异步加载完成或移除后，着色器需要重新编译。
+  useEffect(() => {
+    if (materialRef.current) materialRef.current.needsUpdate = true
+  }, [textures])
 
   return (
     <mesh
@@ -308,6 +314,7 @@ function MeshNode({
     >
       <primitive object={geometry} attach="geometry" />
       <meshStandardMaterial
+        ref={materialRef}
         color={material?.baseColor ?? '#c9ced6'}
         map={textures.map}
         normalMap={textures.normalMap}

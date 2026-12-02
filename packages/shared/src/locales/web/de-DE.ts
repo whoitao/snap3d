@@ -169,6 +169,8 @@ const deDE: WebMessages = {
   editorNoAssets: 'Für diesen Projekttyp sind keine Assets verfügbar',
   editorNoMaterials: 'Keine Materialien verfügbar',
   editorNoEnvironments: 'Keine Umgebungen verfügbar',
+
+  editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: 'Hierarchie',
   editorNewGroup: 'Neue Gruppe',
   editorNoNodes: 'Die Szene ist leer',
@@ -296,6 +298,9 @@ const deDE: WebMessages = {
   editorMaterialMapRepeat: 'Tiling',
   editorMaterialMapRepeatX: 'X',
   editorMaterialMapRepeatY: 'Y',
+  editorTexturePick: 'Textur wählen',
+  editorTextureNone: 'Keine',
+  editorTextureEmpty: 'Keine Texturen in der Bibliothek',
   editorMaterialDuplicate: 'Als neues Material duplizieren',
   editorMaterialDuplicated: 'Als neues Material dupliziert',
   homeTryFree: 'Ohne Konto ausprobieren',

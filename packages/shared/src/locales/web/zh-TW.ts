@@ -163,6 +163,8 @@ const zhTW: WebMessages = {
   editorNoAssets: '此專案類型沒有可用的素材',
   editorNoMaterials: '沒有可用的材質',
   editorNoEnvironments: '沒有可用的環境',
+
+  editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: '階層',
   editorNewGroup: '新增群組',
   editorNoNodes: '場景是空的',
@@ -286,6 +288,9 @@ const zhTW: WebMessages = {
   editorMaterialMapRepeat: 'Tiling',
   editorMaterialMapRepeatX: 'X',
   editorMaterialMapRepeatY: 'Y',
+  editorTexturePick: '選擇貼圖',
+  editorTextureNone: '無',
+  editorTextureEmpty: '素材庫暫無貼圖',
   editorMaterialDuplicate: '複製為新材質',
   editorMaterialDuplicated: '已複製為新材質',
   homeTryFree: '免帳號試用',
