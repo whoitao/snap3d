@@ -192,16 +192,12 @@ export interface AssetInstantiation {
   materials: Record<string, SceneMaterial>
 }
 
+/** 每次实例化都生成独立材质快照，避免不同素材实例/网格之间串改参数。 */
 function resolveSceneMaterial(
-  scene: Scene,
   source: PublicMaterial | undefined,
   generated: Record<string, SceneMaterial>,
 ): string | null {
   if (!source) return null
-
-  for (const [id, material] of Object.entries({ ...scene.materials, ...generated })) {
-    if (material.sourceMaterialId === source.id) return id
-  }
 
   const id = createSceneId('mat')
   generated[id] = {
@@ -215,7 +211,6 @@ function resolveSceneMaterial(
 export interface InstantiateAssetOptions {
   asset: PublicAssetPreset
   material: PublicMaterial | undefined
-  scene: Scene
   drop: [number, number, number]
   unitScale: number
   /** 组合素材根节点落点默认贴地，可按需求关掉。 */
@@ -224,9 +219,9 @@ export interface InstantiateAssetOptions {
 
 /** 把后台素材转换为 Scene v1 节点；组合素材展开为 group + 子节点。 */
 export function instantiateAsset(options: InstantiateAssetOptions): AssetInstantiation {
-  const { asset, material, scene, drop, unitScale } = options
+  const { asset, material, drop, unitScale } = options
   const generated: Record<string, SceneMaterial> = {}
-  const materialId = resolveSceneMaterial(scene, material, generated)
+  const materialId = resolveSceneMaterial(material, generated)
 
   if (asset.geometry.kind === 'primitive') {
     const root = createPrimitiveNode({

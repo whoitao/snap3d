@@ -1666,8 +1666,8 @@ html[data-theme='dark'] .button-primary {
 
 .editor-tabs {
   display: flex;
-  gap: 2px;
-  padding: 6px 8px;
+  gap: 0;
+  padding: 4px;
   overflow-x: auto;
   scrollbar-width: none;
   border-bottom: 1px solid var(--s3d-border);
@@ -1678,14 +1678,18 @@ html[data-theme='dark'] .button-primary {
 }
 
 .editor-tab {
-  padding: 4px 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 4px 5px;
   border: none;
   border-radius: var(--s3d-radius-control);
   background: transparent;
   color: var(--s3d-text-muted);
   font: inherit;
-  font-size: var(--s3d-font-sm);
+  font-size: var(--s3d-font-xs);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
 
@@ -2330,6 +2334,23 @@ html[data-theme='dark'] .button-primary {
 
 .field-pair > .field > span,
 .field-pair > .number-field > span {
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  font-weight: 400;
+}
+
+/* 属性面板内所有表单标签保持单行，避免多语言换行导致行高/布局跳动。 */
+.inspector-body .field > span,
+.inspector-body .number-field > span,
+.inspector-body .vector-label,
+.inspector-body .check-field > span,
+.inspector-body .texture-slot > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.inspector-body .param-grid .texture-slot > span {
   color: var(--s3d-text-muted);
   font-size: var(--s3d-font-xs);
   font-weight: 400;

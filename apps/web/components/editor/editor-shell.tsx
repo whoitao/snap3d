@@ -601,7 +601,6 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       const instantiated = instantiateAsset({
         asset,
         material,
-        scene: current,
         drop: position,
         unitScale,
       })
@@ -645,12 +644,28 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     const selected = current ? getNode(current, state.selectedId) : null
     if (!current || !selected || selected.type !== 'mesh') return
 
-    let materialId = Object.entries(current.materials).find(
-      ([, material]) => material.sourceMaterialId === source.id,
-    )?.[0]
+    const currentMaterialId = selected.materialId
+    const currentNodeMaterial = currentMaterialId ? current.materials[currentMaterialId] : null
+    const shared = currentMaterialId
+      ? current.nodes.some(
+          (node) =>
+            node.id !== selected.id &&
+            node.type === 'mesh' &&
+            node.materialId === currentMaterialId,
+        )
+      : false
 
+    let materialId: string
     let materials = current.materials
-    if (!materialId) {
+    if (currentNodeMaterial && currentNodeMaterial.sourceMaterialId === source.id && !shared) {
+      // 同一网格重复应用同一素材：用素材库最新参数刷新自己这份快照。
+      materialId = currentMaterialId!
+      materials = {
+        ...materials,
+        [materialId]: { ...source.params, name: source.name, sourceMaterialId: source.id },
+      }
+    } else {
+      // 每次应用都建独立快照，各网格后续调参互不影响。
       materialId = `mat_${Math.random().toString(36).slice(2, 14).padEnd(12, '0')}`
       const material: SceneMaterial = {
         name: source.name,
@@ -658,12 +673,6 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         ...source.params,
       }
       materials = { ...materials, [materialId]: material }
-    } else {
-      // 命中场景内的同源快照时，用素材库最新参数覆盖，避免 admin 端改动不同步。
-      materials = {
-        ...materials,
-        [materialId]: { ...source.params, name: source.name, sourceMaterialId: source.id },
-      }
     }
 
     state.applyScene({

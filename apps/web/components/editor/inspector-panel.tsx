@@ -298,7 +298,7 @@ export function InspectorPanel({
   const setParent = useEditorStore((state) => state.setParent)
   const removeNode = useEditorStore((state) => state.removeNode)
   const duplicateNode = useEditorStore((state) => state.duplicateNode)
-  const patchMaterial = useEditorStore((state) => state.patchMaterial)
+  const patchNodeMaterial = useEditorStore((state) => state.patchNodeMaterial)
   const upsertMaterial = useEditorStore((state) => state.upsertMaterial)
 
   const [name, setNameValue] = useState(node?.name ?? '')
@@ -516,8 +516,8 @@ export function InspectorPanel({
                       type="color"
                       value={currentMaterial.baseColor}
                       onChange={(event) =>
-                        patchMaterial(
-                          node.materialId!,
+                        patchNodeMaterial(
+                          node.id,
                           { baseColor: event.target.value },
                           { record: true },
                         )
@@ -532,7 +532,7 @@ export function InspectorPanel({
                       min={0}
                       max={1}
                       onChange={(value) =>
-                        patchMaterial(node.materialId!, { metalness: value }, { record: false })
+                        patchNodeMaterial(node.id, { metalness: value }, { record: false })
                       }
                     />
                     <NumberField
@@ -542,7 +542,7 @@ export function InspectorPanel({
                       min={0}
                       max={1}
                       onChange={(value) =>
-                        patchMaterial(node.materialId!, { roughness: value }, { record: false })
+                        patchNodeMaterial(node.id, { roughness: value }, { record: false })
                       }
                     />
                     <NumberField
@@ -552,7 +552,7 @@ export function InspectorPanel({
                       min={0}
                       max={1}
                       onChange={(value) =>
-                        patchMaterial(node.materialId!, { opacity: value }, { record: false })
+                        patchNodeMaterial(node.id, { opacity: value }, { record: false })
                       }
                     />
                   </div>
@@ -563,8 +563,8 @@ export function InspectorPanel({
                         type="color"
                         value={currentMaterial.emissive}
                         onChange={(event) =>
-                          patchMaterial(
-                            node.materialId!,
+                          patchNodeMaterial(
+                            node.id,
                             { emissive: event.target.value },
                             { record: true },
                           )
@@ -578,11 +578,7 @@ export function InspectorPanel({
                       min={0}
                       max={20}
                       onChange={(value) =>
-                        patchMaterial(
-                          node.materialId!,
-                          { emissiveIntensity: value },
-                          { record: false },
-                        )
+                        patchNodeMaterial(node.id, { emissiveIntensity: value }, { record: false })
                       }
                     />
                   </div>
@@ -592,7 +588,7 @@ export function InspectorPanel({
                       value={currentMaterial.map}
                       options={textureOptions}
                       onChange={(value) =>
-                        patchMaterial(node.materialId!, { map: value }, { record: true })
+                        patchNodeMaterial(node.id, { map: value }, { record: true })
                       }
                     />
                     <TextureSlot
@@ -600,7 +596,7 @@ export function InspectorPanel({
                       value={currentMaterial.normalMap}
                       options={textureOptions}
                       onChange={(value) =>
-                        patchMaterial(node.materialId!, { normalMap: value }, { record: true })
+                        patchNodeMaterial(node.id, { normalMap: value }, { record: true })
                       }
                     />
                     <TextureSlot
@@ -608,7 +604,7 @@ export function InspectorPanel({
                       value={currentMaterial.roughnessMap}
                       options={textureOptions}
                       onChange={(value) =>
-                        patchMaterial(node.materialId!, { roughnessMap: value }, { record: true })
+                        patchNodeMaterial(node.id, { roughnessMap: value }, { record: true })
                       }
                     />
                   </div>
@@ -619,8 +615,8 @@ export function InspectorPanel({
                       step={0.5}
                       min={0}
                       onChange={(value) =>
-                        patchMaterial(
-                          node.materialId!,
+                        patchNodeMaterial(
+                          node.id,
                           { mapRepeat: [value, currentMaterial.mapRepeat[1]] },
                           { record: false },
                         )
@@ -632,8 +628,8 @@ export function InspectorPanel({
                       step={0.5}
                       min={0}
                       onChange={(value) =>
-                        patchMaterial(
-                          node.materialId!,
+                        patchNodeMaterial(
+                          node.id,
                           { mapRepeat: [currentMaterial.mapRepeat[0], value] },
                           { record: false },
                         )

@@ -64,6 +64,8 @@ export interface EditorState {
 
   upsertMaterial: (id: string, material: SceneMaterial, options?: PatchOptions) => void
   patchMaterial: (id: string, patch: Partial<SceneMaterial>, options?: PatchOptions) => void
+  /** 按节点改材质：材质被多个网格共用时先克隆，保证各网格参数互不影响。 */
+  patchNodeMaterial: (nodeId: string, patch: Partial<SceneMaterial>, options?: PatchOptions) => void
   setEnvironment: (environment: SceneEnvironment, options?: PatchOptions) => void
 
   beginInteraction: () => void
@@ -323,6 +325,39 @@ export const useEditorStore = create<EditorState>((set, get) => {
         touch({
           ...state.scene,
           materials: { ...state.scene.materials, [id]: { ...existing, ...patch } },
+        }),
+        options,
+      )
+    },
+
+    patchNodeMaterial: (nodeId, patch, options) => {
+      const state = get()
+      if (!state.scene) return
+      const node = getNode(state.scene, nodeId)
+      if (!node || node.type !== 'mesh' || !node.materialId) return
+      const materialId = node.materialId
+      const existing = state.scene.materials[materialId]
+      if (!existing) return
+
+      const shared = state.scene.nodes.some(
+        (item) => item.id !== nodeId && item.type === 'mesh' && item.materialId === materialId,
+      )
+      if (!shared) {
+        get().patchMaterial(materialId, patch, options)
+        return
+      }
+
+      const clonedId = createSceneId('mat')
+      commit(
+        touch({
+          ...state.scene,
+          nodes: state.scene.nodes.map((item) =>
+            item.id === nodeId ? { ...item, materialId: clonedId } : item,
+          ),
+          materials: {
+            ...state.scene.materials,
+            [clonedId]: { ...existing, ...patch },
+          },
         }),
         options,
       )
