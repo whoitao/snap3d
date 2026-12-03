@@ -1489,7 +1489,7 @@ html[data-theme='dark'] .button-primary {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 244px;
+  width: 200px;
   min-width: 0;
   padding-inline: 8px;
 }
@@ -1762,7 +1762,7 @@ html[data-theme='dark'] .button-primary {
 .editor-body {
   display: grid;
   flex: 1;
-  grid-template-columns: 244px minmax(0, 1fr) auto;
+  grid-template-columns: 200px minmax(0, 1fr) auto;
   min-height: 0;
 }
 
@@ -1770,7 +1770,8 @@ html[data-theme='dark'] .button-primary {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--s3d-surface);
+  background: color-mix(in srgb, var(--s3d-surface) 86%, transparent);
+  backdrop-filter: blur(10px);
   border-inline-end: 1px solid var(--s3d-border);
 }
 
@@ -1781,7 +1782,8 @@ html[data-theme='dark'] .button-primary {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--s3d-surface);
+  background: color-mix(in srgb, var(--s3d-surface) 86%, transparent);
+  backdrop-filter: blur(10px);
   border-inline-start: 1px solid var(--s3d-border);
 }
 
@@ -2226,6 +2228,28 @@ html[data-theme='dark'] .button-primary {
 }
 
 .hierarchy-list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--s3d-border-strong);
+}
+
+.editor-library-body,
+.inspector-body {
+  scrollbar-width: thin;
+  scrollbar-color: var(--s3d-border-strong) transparent;
+}
+
+.editor-library-body::-webkit-scrollbar,
+.inspector-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.editor-library-body::-webkit-scrollbar-track,
+.inspector-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.editor-library-body::-webkit-scrollbar-thumb,
+.inspector-body::-webkit-scrollbar-thumb {
   border-radius: 999px;
   background: var(--s3d-border-strong);
 }
