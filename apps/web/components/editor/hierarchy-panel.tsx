@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   ChevronUp,
   FolderPlus,
+  Lock,
   Sun,
   Video,
 } from 'lucide-react'
@@ -184,10 +185,24 @@ export function HierarchyPanel({ scene, onCollapse }: { scene: Scene; onCollapse
                 />
               )}
 
-              {!node.visible && <span className="hierarchy-flag">{messages.editorFlagHidden}</span>}
-              {node.locked && <span className="hierarchy-flag">{messages.editorFlagLocked}</span>}
-              {node.id === scene.editor.activeCameraId && (
-                <span className="hierarchy-badge">{messages.editorCamera}</span>
+              {(!node.visible || node.locked || node.id === scene.editor.activeCameraId) && (
+                <span className="hierarchy-tags">
+                  {!node.visible && (
+                    <span className="hierarchy-flag">{messages.editorFlagHidden}</span>
+                  )}
+                  {node.locked && (
+                    <span
+                      className="hierarchy-flag is-icon"
+                      title={messages.editorFlagLocked}
+                      aria-label={messages.editorFlagLocked}
+                    >
+                      <Lock size={10} aria-hidden="true" />
+                    </span>
+                  )}
+                  {node.id === scene.editor.activeCameraId && (
+                    <span className="hierarchy-badge">{messages.editorCamera}</span>
+                  )}
+                </span>
               )}
 
               {node.type !== 'camera' && (
@@ -203,7 +218,7 @@ export function HierarchyPanel({ scene, onCollapse }: { scene: Scene; onCollapse
                       moveNode(node.id, -1)
                     }}
                   >
-                    <ChevronUp size={12} aria-hidden="true" />
+                    <ChevronUp size={10} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
@@ -216,7 +231,7 @@ export function HierarchyPanel({ scene, onCollapse }: { scene: Scene; onCollapse
                       moveNode(node.id, 1)
                     }}
                   >
-                    <ChevronDown size={12} aria-hidden="true" />
+                    <ChevronDown size={10} aria-hidden="true" />
                   </button>
                 </span>
               )}

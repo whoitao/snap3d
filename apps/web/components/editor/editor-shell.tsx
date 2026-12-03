@@ -89,7 +89,7 @@ interface LibraryData {
   lights: PublicLight[]
 }
 
-const HIERARCHY_DEFAULT_WIDTH = 180
+const HIERARCHY_DEFAULT_WIDTH = 200
 const HIERARCHY_MIN_WIDTH = 176
 const HIERARCHY_MAX_WIDTH = 320
 const INSPECTOR_WIDTH = 270

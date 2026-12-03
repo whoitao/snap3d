@@ -1799,7 +1799,7 @@ html[data-theme='dark'] .button-primary {
 }
 
 .editor-dock-col.is-hierarchy {
-  flex: 0 0 var(--hierarchy-width, 180px);
+  flex: 0 0 var(--hierarchy-width, 200px);
 }
 
 .editor-dock-col.is-inspector {
@@ -2213,9 +2213,25 @@ html[data-theme='dark'] .button-primary {
   padding: 4px 0;
   overflow-y: auto;
   list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--s3d-border-strong) transparent;
+}
+
+.hierarchy-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.hierarchy-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.hierarchy-list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--s3d-border-strong);
 }
 
 .hierarchy-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2269,12 +2285,26 @@ html[data-theme='dark'] .button-primary {
   font-size: var(--s3d-font-sm);
 }
 
+.hierarchy-tags {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
 .hierarchy-flag {
   padding: 0 4px;
   border-radius: var(--s3d-radius-xs);
   background: var(--s3d-elevated);
   color: var(--s3d-text-muted);
   font-size: var(--s3d-font-xs);
+}
+
+.hierarchy-flag.is-icon {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 3px;
 }
 
 .hierarchy-badge {
@@ -2285,12 +2315,28 @@ html[data-theme='dark'] .button-primary {
   font-size: var(--s3d-font-xs);
 }
 
+/* 悬停时上下移按钮浮在行尾，覆盖锁定标记，避免行内布局跳动。 */
 .hierarchy-move {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 4px;
+  z-index: 1;
   display: inline-flex;
   gap: 2px;
-  margin-inline-start: auto;
+  padding-inline: 2px;
+  border-radius: var(--s3d-radius-xs);
+  background: var(--s3d-surface);
   opacity: 0;
   pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.hierarchy-row:hover .hierarchy-move {
+  background: var(--s3d-elevated);
+}
+
+.hierarchy-row.is-selected .hierarchy-move {
+  background: var(--s3d-brand-soft);
 }
 
 .hierarchy-row:hover .hierarchy-move,
@@ -2298,6 +2344,11 @@ html[data-theme='dark'] .button-primary {
 .hierarchy-row.is-selected .hierarchy-move {
   opacity: 1;
   pointer-events: auto;
+}
+
+.hierarchy-move .icon-button.tiny {
+  width: 20px;
+  height: 20px;
 }
 
 .icon-button.tiny {
