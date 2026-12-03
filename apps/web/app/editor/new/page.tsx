@@ -2,12 +2,13 @@ import {
   formatWebMessage,
   getWebMessages,
   type ProjectDetail,
+  type PublicAssetPreset,
   type PublicProjectType,
   type PublicShowcase,
 } from '@snap3d/shared'
-import { createTemplateScene } from '@snap3d/scene'
 
 import { EditorShell } from '@/components/editor/editor-shell'
+import { buildStarterScene } from '@/lib/starter-scene'
 import { getWebPreferences } from '@/lib/server-preferences'
 import { getWebSession } from '@/lib/session'
 import { serverApiFetch } from '@/lib/server-api'
@@ -51,6 +52,15 @@ export default async function NewEditorPage({ searchParams }: NewEditorPageProps
         .data
     : null
 
+  const assets =
+    projectType.code === 'interior'
+      ? ((
+          await serverApiFetch<{ items: PublicAssetPreset[] }>(
+            `/v1/library/assets?projectTypeId=${encodeURIComponent(projectType.id)}&limit=200`,
+          )
+        ).data?.items ?? [])
+      : []
+
   const now = new Date().toISOString()
   const project: ProjectDetail = {
     id: `guest:${projectType.code}`,
@@ -68,8 +78,10 @@ export default async function NewEditorPage({ searchParams }: NewEditorPageProps
     schemaVersion: 1,
     scene:
       showcase?.scene ??
-      createTemplateScene(projectType.code, {
+      buildStarterScene(projectType.code, {
         camera: projectType.config.defaultCamera,
+        unitScale: projectType.config.exportDefaults.unitScale,
+        assets,
       }),
     lastSavedAt: null,
     createdAt: now,

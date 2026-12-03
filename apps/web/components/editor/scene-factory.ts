@@ -244,7 +244,6 @@ export function instantiateAsset(options: InstantiateAssetOptions): AssetInstant
     return { nodes: [root], rootId: root.id, materials: generated }
   }
 
-  const rootId = createSceneId('n')
   const idMap = new Map<string, string>()
   /** 同一素材内参数完全相同的节点材质只生成一份。 */
   const inlineMaterialIds = new Map<string, string>()
@@ -269,19 +268,26 @@ export function instantiateAsset(options: InstantiateAssetOptions): AssetInstant
     idMap.set(node.id, createSceneId('n'))
   }
 
-  const root: SceneNode = {
-    id: rootId,
-    type: 'group',
-    name: asset.name,
-    parentId: null,
-    transform: createIdentityTransform(drop),
-    visible: true,
-    locked: false,
-  }
+  const rootNodes = asset.geometry.nodes.filter((node) => !node.parentId)
+  /** 只有一个根节点时直接复用它，避免素材外壳与本根节点形成同名两层分组。 */
+  const singleRootId = rootNodes.length === 1 ? idMap.get(rootNodes[0].id)! : null
+  const wrapperId = singleRootId ?? createSceneId('n')
 
   const children: SceneNode[] = asset.geometry.nodes.map((node) => {
-    const parentId = node.parentId ? (idMap.get(node.parentId) ?? rootId) : rootId
+    const isSingleRoot = singleRootId !== null && !node.parentId
+    const parentId = isSingleRoot
+      ? null
+      : node.parentId
+        ? (idMap.get(node.parentId) ?? wrapperId)
+        : wrapperId
     const transform = node.transform ?? createIdentityTransform()
+    const position: [number, number, number] = isSingleRoot
+      ? [
+          transform.position[0] + drop[0],
+          transform.position[1] + drop[1],
+          transform.position[2] + drop[2],
+        ]
+      : transform.position
 
     if (node.type === 'group') {
       return {
@@ -289,7 +295,7 @@ export function instantiateAsset(options: InstantiateAssetOptions): AssetInstant
         type: 'group',
         name: node.name,
         parentId,
-        transform: { ...transform },
+        transform: { ...transform, position },
         visible: node.visible ?? true,
         locked: false,
       }
@@ -300,7 +306,7 @@ export function instantiateAsset(options: InstantiateAssetOptions): AssetInstant
       type: 'mesh',
       name: node.name,
       parentId,
-      transform: { ...transform },
+      transform: { ...transform, position },
       geometry: node.geometry!,
       materialId: node.material
         ? resolveInlineMaterial(node.material, node.name)
@@ -312,7 +318,18 @@ export function instantiateAsset(options: InstantiateAssetOptions): AssetInstant
     }
   })
 
-  return { nodes: [root, ...children], rootId, materials: generated }
+  if (singleRootId) return { nodes: children, rootId: singleRootId, materials: generated }
+
+  const wrapper: SceneNode = {
+    id: wrapperId,
+    type: 'group',
+    name: asset.name,
+    parentId: null,
+    transform: createIdentityTransform(drop),
+    visible: true,
+    locked: false,
+  }
+  return { nodes: [wrapper, ...children], rootId: wrapperId, materials: generated }
 }
 
 /** 默认材质不存在时补齐，保证新场景总能渲染。 */

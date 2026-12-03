@@ -5,9 +5,9 @@ import {
   type Pagination,
   type ProjectListData,
   type ProjectSummary,
+  type PublicAssetPreset,
   type PublicProjectType,
 } from '@snap3d/shared'
-import { createTemplateScene } from '@snap3d/scene'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 
@@ -16,6 +16,7 @@ import { SelectField } from '@/components/select-field'
 import { ApiError, apiFetch } from '@/lib/api'
 import { clearPendingGuestProject, loadPendingGuestProject } from '@/lib/editor-storage'
 import { DEFAULT_PROJECT_TYPE_COOKIE, readClientCookie } from '@/lib/preferences'
+import { buildStarterScene } from '@/lib/starter-scene'
 
 type StatusFilter = 'all' | 'draft' | 'published' | 'archived'
 
@@ -192,9 +193,18 @@ export function WorkspacePanel() {
 
     try {
       const selectedType = types.find((item) => item.id === projectTypeId)
+      const assets = selectedType
+        ? await apiFetch<{ items: PublicAssetPreset[] }>(
+            `/v1/library/assets?projectTypeId=${encodeURIComponent(selectedType.id)}&limit=200`,
+          )
+            .then((result) => result.items)
+            .catch(() => [])
+        : []
       const scene = selectedType
-        ? createTemplateScene(selectedType.code, {
+        ? buildStarterScene(selectedType.code, {
             camera: selectedType.config.defaultCamera,
+            unitScale: selectedType.config.exportDefaults.unitScale,
+            assets,
           })
         : undefined
 

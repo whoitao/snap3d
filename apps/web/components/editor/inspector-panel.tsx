@@ -310,6 +310,7 @@ export function InspectorPanel({
   const setName = useEditorStore((state) => state.setName)
   const patchNode = useEditorStore((state) => state.patchNode)
   const setTransform = useEditorStore((state) => state.setTransform)
+  const setLocked = useEditorStore((state) => state.setLocked)
   const setGeometry = useEditorStore((state) => state.setGeometry)
   const setMaterialRef = useEditorStore((state) => state.setMaterialRef)
   const setLight = useEditorStore((state) => state.setLight)
@@ -440,7 +441,7 @@ export function InspectorPanel({
             <input
               type="checkbox"
               checked={node.locked}
-              onChange={(event) => patchNode(node.id, { locked: event.target.checked })}
+              onChange={(event) => setLocked(node.id, event.target.checked)}
             />
             <span>{messages.editorNodeLocked}</span>
           </label>

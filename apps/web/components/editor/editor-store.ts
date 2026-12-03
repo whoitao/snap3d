@@ -53,6 +53,8 @@ export interface EditorState {
   patchNode: (id: string, patch: Record<string, unknown>, options?: PatchOptions) => void
   setName: (id: string, name: string, options?: PatchOptions) => void
   setTransform: (id: string, transform: SceneTransform, options?: PatchOptions) => void
+  /** 分组锁定会同步到全部后代，避免逐个解锁/锁定。 */
+  setLocked: (id: string, locked: boolean, options?: PatchOptions) => void
   setGeometry: (id: string, geometry: PrimitiveGeometry, options?: PatchOptions) => void
   setMaterialRef: (id: string, materialId: string | null, options?: PatchOptions) => void
   setLight: (id: string, patch: Partial<LightNodeConfig>, options?: PatchOptions) => void
@@ -170,6 +172,31 @@ export const useEditorStore = create<EditorState>((set, get) => {
     setName: (id, name, options) => get().patchNode(id, { name }, options),
 
     setTransform: (id, transform, options) => get().patchNode(id, { transform }, options),
+
+    setLocked: (id, locked, options) => {
+      const state = get()
+      if (!state.scene) return
+
+      const targets = new Set<string>([id])
+      const root = getNode(state.scene, id)
+      if (root?.type === 'group') {
+        const queue = [id]
+        while (queue.length > 0) {
+          const parentId = queue.shift()!
+          for (const node of state.scene.nodes) {
+            if (node.parentId !== parentId || targets.has(node.id)) continue
+            targets.add(node.id)
+            if (node.type === 'group') queue.push(node.id)
+          }
+        }
+      }
+
+      const next = touch({
+        ...state.scene,
+        nodes: state.scene.nodes.map((node) => (targets.has(node.id) ? { ...node, locked } : node)),
+      })
+      commit(next, options)
+    },
 
     setGeometry: (id, geometry, options) => get().patchNode(id, { geometry }, options),
 
