@@ -223,10 +223,19 @@ export function LightPanel({ registerTabAction }: LightPanelProps) {
     if (!parsedConfig.success) {
       const issue = parsedConfig.error.issues[0]
       const path = issue?.path ?? []
-      const field = path[0] === 'angle' || path[0] === 'penumbra' ? 'angle' : path[0]
+      const field = path[0]
+      const name =
+        field === 'angle' || field === 'penumbra'
+          ? 'angle'
+          : field === 'color' ||
+              field === 'intensity' ||
+              field === 'castShadow' ||
+              field === 'distance'
+            ? field
+            : 'intensity'
       form.setFields([
         {
-          name: field === 'distance' ? 'distance' : (field ?? 'intensity'),
+          name,
           errors: [
             path.length > 0 ? `${path.join('.')}: ${issue?.message}` : (issue?.message ?? ''),
           ],
