@@ -1096,6 +1096,57 @@ html[data-theme='dark'] .button-primary {
   gap: 8px;
 }
 
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.pager-status {
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  white-space: nowrap;
+}
+
+/* 宽屏用固定列对齐：名称 | 类型 | 状态 | 更新时间 | 操作 */
+@media (min-width: 861px) {
+  .project-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 150px 84px 190px max-content;
+    gap: 16px;
+  }
+
+  .project-row-meta {
+    display: contents;
+  }
+
+  .project-row-meta > .tag {
+    justify-self: start;
+  }
+
+  .project-row-meta > .project-meta {
+    max-width: 100%;
+    overflow: hidden;
+    justify-self: end;
+    text-overflow: ellipsis;
+  }
+
+  .project-row > .project-actions {
+    justify-self: end;
+  }
+
+  .project-type-tag {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .pending-note {
   color: var(--s3d-text-muted);
   font-size: var(--s3d-font-xs);

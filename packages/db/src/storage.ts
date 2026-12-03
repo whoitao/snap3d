@@ -157,6 +157,20 @@ export async function uploadPublicImage(
   return { bucket, path }
 }
 
+/**
+ * 删除指定分类目录下的公开图片，用于替换上传后清理旧文件。
+ * 仅允许删除该分类前缀内的对象，避免误删其他资源。
+ */
+export async function removePublicImage(path: string, category: StorageCategory): Promise<void> {
+  const normalized = path.trim()
+  if (!normalized.startsWith(`${category}/`) || normalized.includes('..')) {
+    throw new Error(`非法的图片路径：${path}`)
+  }
+
+  const config = readStorageConfig()
+  await removeObject(config.prefix, normalized)
+}
+
 export async function uploadTestObject(): Promise<{ bucket: string; path: string }> {
   const config = readStorageConfig()
   const bucket = config.prefix

@@ -12,6 +12,10 @@ import { storageUrl } from '@/lib/storage'
 
 const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']
 const MAX_BYTES = 4 * 1024 * 1024
+/** 缩略图上传前的目标压缩体积上限。 */
+const THUMBNAIL_MAX_BYTES = 20 * 1024
+/** 缩略图最长边像素上限，体积目标很小时先降分辨率避免反复编码。 */
+const THUMBNAIL_MAX_DIMENSION = 512
 
 interface ThumbnailUploadProps {
   value?: string | null
@@ -49,9 +53,14 @@ export function ThumbnailUpload({ value, onChange, disabled }: ThumbnailUploadPr
   }
 
   const customRequest: UploadProps['customRequest'] = async (options) => {
-    const file = (await compressImage(options.file as File)) as File
+    const file = await compressImage(options.file as File, {
+      maxBytes: THUMBNAIL_MAX_BYTES,
+      maxDimension: THUMBNAIL_MAX_DIMENSION,
+    })
     const form = new FormData()
     form.append('file', file)
+    // 已有缩略图时带上旧路径，服务端在新图上传成功后删除旧文件，避免残留垃圾数据。
+    if (value) form.append('replace', value)
 
     setUploading(true)
     try {

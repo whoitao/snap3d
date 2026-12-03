@@ -956,6 +956,8 @@ export type UpdateEnvironmentBody = z.infer<typeof updateEnvironmentBodySchema>
 
 export const adminProjectListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(120).optional(),
+  /** 按所有者邮箱或显示名搜索。 */
+  owner: z.string().trim().max(120).optional(),
   status: z.enum(['all', 'draft', 'published', 'archived']).default('all'),
   visibility: z.enum(['all', 'private', 'unlisted', 'public']).default('all'),
   projectTypeId: optionalUuid.optional(),

@@ -1,12 +1,6 @@
 'use client'
 
-import {
-  findAdminPage,
-  formatAdminMessage,
-  hasPermission,
-  visibleAdminPages,
-  type SessionUser,
-} from '@snap3d/shared'
+import { findAdminPage, hasPermission, visibleAdminPages, type SessionUser } from '@snap3d/shared'
 import { Button, Layout, Menu, theme as antdTheme } from 'antd'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
@@ -26,7 +20,7 @@ export function AdminShell({ admin, children }: { admin: SessionUser; children: 
   const [headerActions, setHeaderActions] = useState<ReactNode>(null)
   const [headerNav, setHeaderNav] = useState<ReactNode>(null)
   const {
-    token: { colorBgContainer, colorBorderSecondary, colorTextSecondary },
+    token: { colorBgContainer, colorBorderSecondary },
   } = antdTheme.useToken()
 
   const headerContext = useMemo(() => ({ setActions: setHeaderActions, setNav: setHeaderNav }), [])
@@ -162,7 +156,12 @@ export function AdminShell({ admin, children }: { admin: SessionUser; children: 
             gap: 16,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>{headerNav}</div>
+          <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+            {headerNav ??
+              (activePage ? (
+                <span style={{ fontSize: 16, fontWeight: 600 }}>{t[activePage.titleKey]}</span>
+              ) : null)}
+          </div>
 
           <div
             style={{
@@ -175,11 +174,6 @@ export function AdminShell({ admin, children }: { admin: SessionUser; children: 
             }}
           >
             {headerActions}
-            {headerActions ? null : (
-              <span style={{ fontSize: 12, color: colorTextSecondary }}>
-                {formatAdminMessage(t.adminRoleLabel, { role: admin.roleName })}
-              </span>
-            )}
           </div>
         </div>
 

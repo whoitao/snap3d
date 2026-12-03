@@ -49,6 +49,7 @@ export function ProjectPanel() {
   const [featured, setFeatured] = useState<'all' | 'true' | 'false'>('all')
   const [typeFilter, setTypeFilter] = useState('')
   const [query, setQuery] = useState('')
+  const [ownerQuery, setOwnerQuery] = useState('')
   const [target, setTarget] = useState<AdminProjectView | null>(null)
   const [reason, setReason] = useState('')
   const [unpublishing, setUnpublishing] = useState(false)
@@ -64,6 +65,7 @@ export function ProjectPanel() {
         featured,
       })
       if (query.trim()) params.set('q', query.trim())
+      if (ownerQuery.trim()) params.set('owner', ownerQuery.trim())
       if (typeFilter) params.set('projectTypeId', typeFilter)
 
       setResult(await apiFetch<PaginatedData<AdminProjectView>>(`/v1/admin/projects?${params}`))
@@ -72,7 +74,17 @@ export function ProjectPanel() {
     } finally {
       setLoading(false)
     }
-  }, [page, status, visibility, featured, typeFilter, query, message, t.loadProjectsFailed])
+  }, [
+    page,
+    status,
+    visibility,
+    featured,
+    typeFilter,
+    query,
+    ownerQuery,
+    message,
+    t.loadProjectsFailed,
+  ])
 
   useEffect(() => {
     void load()
@@ -137,6 +149,14 @@ export function ProjectPanel() {
           placeholder={t.searchProjectsPlaceholder}
           onSearch={(value) => {
             setQuery(value)
+            setPage(1)
+          }}
+        />
+        <Input.Search
+          allowClear
+          placeholder={t.searchUsersPlaceholder}
+          onSearch={(value) => {
+            setOwnerQuery(value)
             setPage(1)
           }}
         />
@@ -219,15 +239,8 @@ export function ProjectPanel() {
           {
             title: t.projectTypeLabel,
             key: 'type',
-            width: 160,
-            render: (_, record) => (
-              <Space orientation="vertical" size={0}>
-                <Typography.Text>{record.projectTypeName}</Typography.Text>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {record.projectTypeCode}
-                </Typography.Text>
-              </Space>
-            ),
+            width: 220,
+            render: (_, record) => <Typography.Text>{record.projectTypeName}</Typography.Text>,
           },
           {
             title: t.projectOwnerLabel,

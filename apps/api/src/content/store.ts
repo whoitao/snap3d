@@ -130,7 +130,10 @@ export interface ContentStore {
     locale?: string,
   ): Promise<EnvironmentView | null>
 
-  listProjects(params: AdminProjectListQuery): Promise<PageResult<AdminProjectView>>
+  listProjects(
+    params: AdminProjectListQuery,
+    locale?: string,
+  ): Promise<PageResult<AdminProjectView>>
   findProjectById(id: string): Promise<AdminProjectView | null>
   unpublishProject(id: string): Promise<AdminProjectView | null>
   updateFeaturedProject(
@@ -1263,7 +1266,10 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       return findEnvironmentById(id, locale)
     },
 
-    async listProjects({ page, limit, q, status, visibility, projectTypeId, featured }) {
+    async listProjects(
+      { page, limit, q, owner, status, visibility, projectTypeId, featured },
+      locale,
+    ) {
       const conditions = [isNull(projects.deletedAt)]
       if (q) {
         const pattern = `%${q}%`
@@ -1273,6 +1279,11 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           ilike(users.email, pattern),
           ilike(users.displayName, pattern),
         )
+        if (condition) conditions.push(condition)
+      }
+      if (owner) {
+        const pattern = `%${owner}%`
+        const condition = or(ilike(users.email, pattern), ilike(users.displayName, pattern))
         if (condition) conditions.push(condition)
       }
       if (status !== 'all') conditions.push(eq(projects.status, status))
@@ -1301,7 +1312,20 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           .where(where),
       ])
 
-      return { items: rows.map(toAdminProjectView), total: totalRows[0]?.value ?? 0 }
+      // 项目类型名称按后台展示语言解析，与项目类型下拉框保持一致；缺失时回退 SQL 中的默认语言。
+      const display = await loadDisplayTranslations(
+        'project_type',
+        [...new Set(rows.map((row) => row.projectTypeId as string))],
+        locale,
+      )
+
+      const items = rows.map((row) => {
+        const view = toAdminProjectView(row)
+        const translated = display.get(view.projectTypeId)
+        return translated?.name ? { ...view, projectTypeName: translated.name } : view
+      })
+
+      return { items, total: totalRows[0]?.value ?? 0 }
     },
 
     findProjectById,

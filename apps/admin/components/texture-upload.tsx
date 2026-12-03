@@ -52,6 +52,8 @@ export function TextureUpload({ value, onChange, disabled }: TextureUploadProps)
     const file = (await compressImage(options.file as File)) as File
     const form = new FormData()
     form.append('file', file)
+    // 已有纹理时带上旧路径，服务端在新图上传成功后删除旧文件，避免残留垃圾数据。
+    if (value) form.append('replace', value)
 
     setUploading(true)
     try {

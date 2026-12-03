@@ -18,10 +18,11 @@ import { hashPassword } from '@snap3d/db'
 import { Hono, type MiddlewareHandler } from 'hono'
 import { z } from 'zod'
 
-import type { ContentStore } from '../content/store'
 import { recordAudit } from '../audit'
 import { requireCsrf, requirePermission } from '../auth/guards'
 import type { AuthStore } from '../auth/store'
+import { resolveContentLocale } from '../content/locale'
+import type { ContentStore } from '../content/store'
 import { fail, readClientIp, readJson, type AppContext } from '../http'
 import type { AppEnv } from '../types'
 
@@ -283,7 +284,13 @@ export function createAdminRouter(options: AdminRouteOptions): Hono<AppEnv> {
     if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
 
     const { page, limit } = query.data
-    const { items, total } = await contentStore.listProjects(query.data)
+    const languages = await contentStore.listLanguages()
+    const locale = resolveContentLocale(
+      c.req.query('locale'),
+      c.req.header('accept-language'),
+      languages,
+    )
+    const { items, total } = await contentStore.listProjects(query.data, locale)
 
     return c.json(
       successResponse({

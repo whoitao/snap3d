@@ -23,7 +23,12 @@ import {
   type AdminPermission,
   type TranslationEntityType,
 } from '@snap3d/shared'
-import { IMAGE_EXTENSIONS, uploadPublicImage } from '@snap3d/db'
+import {
+  IMAGE_EXTENSIONS,
+  removePublicImage,
+  uploadPublicImage,
+  type StorageCategory,
+} from '@snap3d/db'
 import { Hono, type MiddlewareHandler } from 'hono'
 import { z } from 'zod'
 
@@ -37,6 +42,19 @@ import type { ContentStore, TranslationMutationStatus } from '../content/store'
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
 const MAX_TEXTURE_UPLOAD_BYTES = MAX_UPLOAD_BYTES
+
+/** 上传成功后再删除被替换的旧图片；删除失败只记日志，不影响本次上传结果。 */
+async function deleteReplacedImage(value: unknown, category: StorageCategory): Promise<void> {
+  if (typeof value !== 'string') return
+  const path = value.trim()
+  if (!path) return
+
+  try {
+    await removePublicImage(path, category)
+  } catch (error) {
+    console.error(`[snap3d-api] 删除被替换的旧图片失败：${path}`, error)
+  }
+}
 
 export interface ContentRouteOptions {
   store: ContentStore
@@ -503,7 +521,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
     if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
 
     const { page, limit } = query.data
-    const { items, total } = await store.listProjects(query.data)
+    const { items, total } = await store.listProjects(query.data, await readDisplayLocale(c))
 
     return c.json(successResponse({ items, pagination: buildPagination(page, limit, total) }))
   })
@@ -576,6 +594,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
 
       try {
         const uploaded = await uploadPublicImage(await file.arrayBuffer(), file.type, 'thumbnails')
+        await deleteReplacedImage(form.get('replace'), 'thumbnails')
         return c.json(successResponse({ path: uploaded.path }), 201)
       } catch (error) {
         console.error('[snap3d-api] upload thumbnail failed', error)
@@ -615,6 +634,7 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
 
       try {
         const uploaded = await uploadPublicImage(await file.arrayBuffer(), file.type, 'textures')
+        await deleteReplacedImage(form.get('replace'), 'textures')
         return c.json(successResponse({ path: uploaded.path }), 201)
       } catch (error) {
         console.error('[snap3d-api] upload texture failed', error)

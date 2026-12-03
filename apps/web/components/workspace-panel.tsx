@@ -2,6 +2,7 @@
 
 import {
   formatWebMessage,
+  type Pagination,
   type ProjectListData,
   type ProjectSummary,
   type PublicProjectType,
@@ -18,17 +19,26 @@ import { DEFAULT_PROJECT_TYPE_COOKIE, readClientCookie } from '@/lib/preferences
 
 type StatusFilter = 'all' | 'draft' | 'published' | 'archived'
 
+const PAGE_SIZE = 10
+
 export function WorkspacePanel() {
   const { locale, messages } = useWebPreferences()
 
   const [projects, setProjects] = useState<ProjectSummary[]>([])
   const [types, setTypes] = useState<PublicProjectType[]>([])
   const [quota, setQuota] = useState({ maxProjects: 0, usedProjects: 0 })
+  const [pagination, setPagination] = useState<Pagination>({
+    page: 1,
+    limit: PAGE_SIZE,
+    total: 0,
+    totalPages: 0,
+  })
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [notice, setNotice] = useState('')
 
   const [query, setQuery] = useState('')
+  const [page, setPage] = useState(1)
   const [typeFilter, setTypeFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
 
@@ -54,6 +64,9 @@ export function WorkspacePanel() {
     [messages],
   )
 
+  /** 与筛选下拉共用本地化类型名；取不到时回退到项目自带的类型名。 */
+  const typeNameById = useMemo(() => new Map(types.map((type) => [type.id, type.name])), [types])
+
   const formatDate = useCallback(
     (value: string) =>
       new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
@@ -70,18 +83,25 @@ export function WorkspacePanel() {
     if (query.trim()) params.set('q', query.trim())
     if (typeFilter) params.set('projectTypeId', typeFilter)
     if (statusFilter !== 'all') params.set('status', statusFilter)
-    params.set('limit', '100')
+    params.set('page', String(page))
+    params.set('limit', String(PAGE_SIZE))
 
     try {
       const data = await apiFetch<ProjectListData>(`/v1/projects?${params.toString()}`)
       setProjects(data.items)
       setQuota(data.quota)
+      setPagination(data.pagination)
+
+      // 删除末页最后一条后自动回到上一页。
+      if (data.items.length === 0 && data.pagination.page > 1) {
+        setPage(data.pagination.page - 1)
+      }
     } catch (caught) {
       setLoadError(caught instanceof ApiError ? caught.message : messages.loadProjectsFailed)
     } finally {
       setLoading(false)
     }
-  }, [messages.loadProjectsFailed, query, statusFilter, typeFilter])
+  }, [messages.loadProjectsFailed, page, query, statusFilter, typeFilter])
 
   useEffect(() => {
     let cancelled = false
@@ -190,7 +210,11 @@ export function WorkspacePanel() {
 
       setCreateOpen(false)
       setNotice(messages.projectCreated)
-      await loadProjects()
+      if (page === 1) {
+        await loadProjects()
+      } else {
+        setPage(1)
+      }
     } catch (caught) {
       const error = caught instanceof ApiError ? caught : null
       setCreateError(
@@ -267,12 +291,18 @@ export function WorkspacePanel() {
           type="search"
           value={query}
           placeholder={messages.searchProjectsPlaceholder}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value)
+            setPage(1)
+          }}
         />
         <SelectField
           ariaLabel={messages.allProjectTypes}
           value={typeFilter}
-          onChange={setTypeFilter}
+          onChange={(next) => {
+            setTypeFilter(next)
+            setPage(1)
+          }}
           options={[
             { value: '', label: messages.allProjectTypes },
             ...types.map((type) => ({ value: type.id, label: type.name })),
@@ -281,7 +311,10 @@ export function WorkspacePanel() {
         <SelectField
           ariaLabel={messages.allStatuses}
           value={statusFilter}
-          onChange={(next) => setStatusFilter(next as StatusFilter)}
+          onChange={(next) => {
+            setStatusFilter(next as StatusFilter)
+            setPage(1)
+          }}
           options={[
             { value: 'all', label: messages.allStatuses },
             { value: 'draft', label: messages.projectStatusDraft },
@@ -290,7 +323,7 @@ export function WorkspacePanel() {
           ]}
         />
         <span className="toolbar-count">
-          {formatWebMessage(messages.projectCount, { count: projects.length })}
+          {formatWebMessage(messages.projectCount, { count: pagination.total })}
         </span>
         <div className="toolbar-actions">
           <span className="quota-badge">
@@ -362,7 +395,9 @@ export function WorkspacePanel() {
               </div>
 
               <div className="project-row-meta">
-                <span className="tag">{project.projectTypeName}</span>
+                <span className="tag project-type-tag">
+                  {typeNameById.get(project.projectTypeId) ?? project.projectTypeName}
+                </span>
                 <span className={`tag tag-${project.status}`}>{statusLabels[project.status]}</span>
                 <span className="project-meta">
                   {formatWebMessage(messages.updatedAtLabel, {
@@ -389,6 +424,33 @@ export function WorkspacePanel() {
             </article>
           ))}
         </div>
+      )}
+
+      {!loading && projects.length > 0 && pagination.totalPages > 1 && (
+        <nav className="pager">
+          <button
+            type="button"
+            className="button button-ghost button-sm"
+            disabled={pagination.page <= 1}
+            onClick={() => setPage(pagination.page - 1)}
+          >
+            {messages.paginationPrev}
+          </button>
+          <span className="pager-status">
+            {formatWebMessage(messages.paginationPage, {
+              page: pagination.page,
+              total: pagination.totalPages,
+            })}
+          </span>
+          <button
+            type="button"
+            className="button button-ghost button-sm"
+            disabled={pagination.page >= pagination.totalPages}
+            onClick={() => setPage(pagination.page + 1)}
+          >
+            {messages.paginationNext}
+          </button>
+        </nav>
       )}
 
       {createOpen && (
