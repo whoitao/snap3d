@@ -16,6 +16,7 @@ const ENTITY_PATHS: Record<TranslationEntityType, string> = {
   asset_preset: 'library/assets',
   material: 'library/materials',
   environment: 'library/environments',
+  light: 'library/lights',
 }
 
 interface Draft {

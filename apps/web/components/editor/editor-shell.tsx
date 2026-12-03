@@ -14,6 +14,7 @@ import type {
   ProjectDetail,
   PublicAssetPreset,
   PublicEnvironment,
+  PublicLight,
   PublicMaterial,
   PublicProjectType,
   SessionUser,
@@ -70,7 +71,6 @@ import {
   ensureDefaultMaterial,
   instantiateAsset,
   type DragPayload,
-  type LightKind,
 } from './scene-factory'
 
 interface EditorShellProps {
@@ -85,6 +85,7 @@ interface LibraryData {
   assets: PublicAssetPreset[]
   materials: PublicMaterial[]
   environments: PublicEnvironment[]
+  lights: PublicLight[]
 }
 
 const HIERARCHY_DEFAULT_WIDTH = 200
@@ -151,12 +152,14 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     void (async () => {
       try {
         const query = `projectTypeId=${encodeURIComponent(project.projectTypeId)}`
-        const [typesResult, assetsResult, materialsResult, environmentsResult] = await Promise.all([
-          apiFetch<{ items: PublicProjectType[] }>('/v1/project-types'),
-          apiFetch<{ items: PublicAssetPreset[] }>(`/v1/library/assets?${query}&limit=200`),
-          apiFetch<{ items: PublicMaterial[] }>(`/v1/library/materials?${query}`),
-          apiFetch<{ items: PublicEnvironment[] }>(`/v1/library/environments?${query}`),
-        ])
+        const [typesResult, assetsResult, materialsResult, environmentsResult, lightsResult] =
+          await Promise.all([
+            apiFetch<{ items: PublicProjectType[] }>('/v1/project-types'),
+            apiFetch<{ items: PublicAssetPreset[] }>(`/v1/library/assets?${query}&limit=200`),
+            apiFetch<{ items: PublicMaterial[] }>(`/v1/library/materials?${query}`),
+            apiFetch<{ items: PublicEnvironment[] }>(`/v1/library/environments?${query}`),
+            apiFetch<{ items: PublicLight[] }>(`/v1/library/lights?${query}`),
+          ])
 
         if (cancelled) return
 
@@ -206,6 +209,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           assets: assetsResult.items,
           materials: materialsResult.items,
           environments: environmentsResult.items,
+          lights: lightsResult.items,
         })
       } catch (caught) {
         if (!cancelled) {
@@ -639,26 +643,18 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   )
 
   const addLight = useCallback(
-    (kind: LightKind, position: [number, number, number] = [0, 2, 0]) => {
+    (light: PublicLight, position: [number, number, number] = [0, 2, 0]) => {
       const current = useEditorStore.getState().scene
       if (!current) return
 
-      const labels: Record<LightKind, string> = {
-        ambient: messages.editorLightAmbient,
-        hemisphere: messages.editorLightHemisphere,
-        directional: messages.editorLightDirectional,
-        point: messages.editorLightPoint,
-        spot: messages.editorLightSpot,
-      }
-
-      const node = createLightNode(kind, labels[kind], position)
+      const node = createLightNode(light, position)
       useEditorStore.getState().applyScene({
         ...current,
         nodes: [...current.nodes, node],
       })
       useEditorStore.getState().select(node.id)
     },
-    [messages],
+    [],
   )
 
   const applyMaterial = useCallback((source: PublicMaterial) => {
@@ -741,7 +737,10 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const handleDrop = useCallback(
     (payload: DragPayload, position: [number, number, number]) => {
       if (payload.kind === 'primitive') addPrimitive(payload.shape, position)
-      if (payload.kind === 'light') addLight(payload.lightKind, position)
+      if (payload.kind === 'light' && library) {
+        const light = library.lights.find((item) => item.id === payload.lightId)
+        if (light) addLight(light, position)
+      }
       if (payload.kind === 'asset' && library) {
         const asset = library.assets.find((item) => item.id === payload.assetId)
         if (asset) addAsset(asset, position)
@@ -1067,12 +1066,13 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           assets={library.assets}
           materials={library.materials}
           environments={library.environments}
+          lights={library.lights}
           onAddPrimitive={(shape) => addPrimitive(shape, [0, 0, 0])}
           onAddAsset={(asset) => addAsset(asset, [0, 0, 0])}
           onApplyMaterial={applyMaterial}
           onApplyEnvironment={applyEnvironment}
           onUpdateEnvironment={updateEnvironment}
-          onAddLight={(kind) => addLight(kind, [0, 2, 0])}
+          onAddLight={(light) => addLight(light, [0, 2, 0])}
         />
 
         <section className="editor-viewport">

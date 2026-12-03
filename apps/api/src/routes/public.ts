@@ -96,6 +96,22 @@ export function createPublicRouter(options: PublicRouteOptions): Hono<AppEnv> {
     )
   })
 
+  router.get('/library/lights', async (c) => {
+    const parsed = publicLibraryQuerySchema.safeParse(c.req.query())
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0]
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, issue?.message ?? '查询参数不合法')
+    }
+
+    const { locale } = await readLocale(c, parsed.data.locale)
+    return c.json(
+      successResponse({
+        items: await store.listPublicLights(parsed.data.projectTypeId, locale),
+        locale,
+      }),
+    )
+  })
+
   router.get('/showcase/:slug', async (c: AppContext) => {
     const parsed = showcaseSlugSchema.safeParse(c.req.param('slug'))
     if (!parsed.success) {

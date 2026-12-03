@@ -43,6 +43,13 @@ export const ptBR: ContentTranslations = {
     'studio.highKey': { name: 'Estúdio high-key branco' },
     'studio.soft': { name: 'Estúdio com luz suave' },
   },
+  lights: {
+    'light.ambient': { name: 'Luz ambiente' },
+    'light.hemisphere': { name: 'Luz hemisférica' },
+    'light.directional': { name: 'Luz direcional' },
+    'light.point': { name: 'Luz pontual' },
+    'light.spot': { name: 'Foco' },
+  },
   assets: {
     'appliance.body.cabinet': { name: 'Armários de cozinha' },
     'appliance.body.fridge': { name: 'Geladeira duas portas' },

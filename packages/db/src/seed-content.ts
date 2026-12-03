@@ -1,10 +1,12 @@
 import type {
   EnvironmentConfig,
+  LightConfig,
+  LightKind,
   MaterialParams,
   PrimitiveShape,
   ProjectTypeConfig,
 } from '@snap3d/shared'
-import { assetGeometrySchema, DEFAULT_MATERIAL_PARAMS } from '@snap3d/shared'
+import { assetGeometrySchema, DEFAULT_LIGHT_CONFIGS, DEFAULT_MATERIAL_PARAMS } from '@snap3d/shared'
 import { eq } from 'drizzle-orm'
 
 import type { Database } from './client'
@@ -15,6 +17,8 @@ import {
   environmentTranslations,
   environments,
   languages,
+  lightTranslations,
+  lights,
   materialTranslations,
   materials,
   projectTypeTranslations,
@@ -44,6 +48,14 @@ interface EnvironmentSeed {
   name: string
   sortOrder: number
   config: EnvironmentConfig
+}
+
+interface LightSeed {
+  key: string
+  name: string
+  kind: LightKind
+  sortOrder: number
+  config: LightConfig
 }
 
 interface AssetSeed {
@@ -505,6 +517,44 @@ const ENVIRONMENT_SEEDS: EnvironmentSeed[] = [
         },
       ],
     },
+  },
+]
+
+const LIGHT_SEEDS: LightSeed[] = [
+  {
+    key: 'light.ambient',
+    name: '环境光',
+    kind: 'ambient',
+    sortOrder: 1,
+    config: DEFAULT_LIGHT_CONFIGS.ambient,
+  },
+  {
+    key: 'light.hemisphere',
+    name: '半球光',
+    kind: 'hemisphere',
+    sortOrder: 2,
+    config: DEFAULT_LIGHT_CONFIGS.hemisphere,
+  },
+  {
+    key: 'light.directional',
+    name: '平行光',
+    kind: 'directional',
+    sortOrder: 3,
+    config: DEFAULT_LIGHT_CONFIGS.directional,
+  },
+  {
+    key: 'light.point',
+    name: '点光',
+    kind: 'point',
+    sortOrder: 4,
+    config: DEFAULT_LIGHT_CONFIGS.point,
+  },
+  {
+    key: 'light.spot',
+    name: '聚光',
+    kind: 'spot',
+    sortOrder: 5,
+    config: DEFAULT_LIGHT_CONFIGS.spot,
   },
 ]
 
@@ -1063,6 +1113,60 @@ export async function seedContent(db: Database): Promise<void> {
     }
   }
 
+  const lightIds = new Map<string, string>()
+
+  for (const seed of LIGHT_SEEDS) {
+    const [row] = await db
+      .insert(lights)
+      .values({
+        key: seed.key,
+        projectTypeId: null,
+        kind: seed.kind,
+        config: seed.config,
+        isSystem: true,
+        isActive: true,
+        sortOrder: seed.sortOrder,
+      })
+      .onConflictDoUpdate({
+        target: lights.key,
+        set: {
+          kind: seed.kind,
+          config: seed.config,
+          isSystem: true,
+          isActive: true,
+          sortOrder: seed.sortOrder,
+          updatedAt: now,
+        },
+      })
+      .returning({ id: lights.id })
+
+    if (!row) throw new Error(`failed to seed light ${seed.key}`)
+    lightIds.set(seed.key, row.id)
+
+    if (defaultLocale) {
+      await db
+        .insert(lightTranslations)
+        .values({
+          lightId: row.id,
+          locale: defaultLocale,
+          name: localized?.lights[seed.key]?.name ?? seed.name,
+        })
+        .onConflictDoUpdate({
+          target: [lightTranslations.lightId, lightTranslations.locale],
+          set: { name: localized?.lights[seed.key]?.name ?? seed.name, updatedAt: now },
+        })
+    }
+
+    // 语言包不含 zh-CN（默认语言是 en-US 时），灯光种子名本身就是简体中文，单独回填。
+    await db
+      .insert(lightTranslations)
+      .values({ lightId: row.id, locale: 'zh-CN', name: seed.name })
+      .onConflictDoUpdate({
+        target: [lightTranslations.lightId, lightTranslations.locale],
+        set: { name: seed.name, updatedAt: now },
+      })
+  }
+
   const assetIds = new Map<string, string>()
 
   for (const [index, seed] of ASSET_SEEDS.entries()) {
@@ -1167,6 +1271,18 @@ export async function seedContent(db: Database): Promise<void> {
         .values({ environmentId: id, locale, name: text.name })
         .onConflictDoUpdate({
           target: [environmentTranslations.environmentId, environmentTranslations.locale],
+          set: { name: text.name, updatedAt: now },
+        })
+    }
+
+    for (const [key, text] of Object.entries(pack.lights)) {
+      const id = lightIds.get(key)
+      if (!id) continue
+      await db
+        .insert(lightTranslations)
+        .values({ lightId: id, locale, name: text.name })
+        .onConflictDoUpdate({
+          target: [lightTranslations.lightId, lightTranslations.locale],
           set: { name: text.name, updatedAt: now },
         })
     }

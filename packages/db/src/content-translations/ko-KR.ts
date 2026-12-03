@@ -40,6 +40,13 @@ export const koKR: ContentTranslations = {
     'studio.highKey': { name: '하이키 화이트 스튜디오' },
     'studio.soft': { name: '소프트 스튜디오' },
   },
+  lights: {
+    'light.ambient': { name: '환경광' },
+    'light.hemisphere': { name: '반구광' },
+    'light.directional': { name: '평행광' },
+    'light.point': { name: '점광' },
+    'light.spot': { name: '스포트광' },
+  },
   assets: {
     'appliance.body.cabinet': { name: '주방 캐비닛' },
     'appliance.body.fridge': { name: '프렌치도어 냉장고' },

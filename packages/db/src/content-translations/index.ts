@@ -13,7 +13,7 @@ import { viVN } from './vi-VN'
 import { zhTW } from './zh-TW'
 import type { ContentTranslations } from './types'
 
-/** 除默认语言 zh-CN 外的全部内容翻译；默认语言由主表回填。 */
+/** 默认语言（当前为 en-US）之外的 13 种语言翻译；默认语言翻译由主表回填。zh-CN 暂无词表包。 */
 export const CONTENT_TRANSLATIONS: Record<string, ContentTranslations> = {
   'zh-TW': zhTW,
   'en-US': enUS,

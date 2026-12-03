@@ -173,6 +173,7 @@ const koKR: WebMessages = {
   editorNoAssets: '이 프로젝트 유형에 사용 가능한 에셋이 없습니다',
   editorNoMaterials: '사용 가능한 머티리얼이 없습니다',
   editorNoEnvironments: '사용 가능한 환경이 없습니다',
+  editorNoLights: '사용 가능한 조명이 없습니다',
 
   editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: '계층',
@@ -308,7 +309,8 @@ const koKR: WebMessages = {
   editorTextureNone: '없음',
   editorTextureEmpty: '라이브러리에 텍스처가 없습니다',
   editorMaterialDuplicate: '새 머티리얼로 복제',
-  editorMaterialDuplicated: '새 머티리얼로 복제되었습니다',
+  editorMaterialDelete: '머티리얼 삭제',
+  editorMaterialDeleteConfirm: '이 머티리얼을 사용하는 오브젝트는 기본 머티리얼로 대체됩니다.',
   editorCompositeTitle: '복합 에셋',
   editorCompositeCopy: '복합 에셋 JSON으로 복사',
   editorCompositeHint:

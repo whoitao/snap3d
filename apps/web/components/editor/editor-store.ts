@@ -66,6 +66,8 @@ export interface EditorState {
 
   upsertMaterial: (id: string, material: SceneMaterial, options?: PatchOptions) => void
   patchMaterial: (id: string, patch: Partial<SceneMaterial>, options?: PatchOptions) => void
+  /** 删除场景材质，引用它的网格回落到默认材质。 */
+  removeMaterial: (id: string) => void
   /** 按节点改材质：材质被多个网格共用时先克隆，保证各网格参数互不影响。 */
   patchNodeMaterial: (nodeId: string, patch: Partial<SceneMaterial>, options?: PatchOptions) => void
   setEnvironment: (environment: SceneEnvironment, options?: PatchOptions) => void
@@ -355,6 +357,20 @@ export const useEditorStore = create<EditorState>((set, get) => {
         }),
         options,
       )
+    },
+
+    removeMaterial: (id) => {
+      const state = get()
+      if (!state.scene?.materials[id]) return
+      const materials = { ...state.scene.materials }
+      delete materials[id]
+      const fallbackId =
+        Object.entries(materials).find(([, material]) => material.sourceMaterialId === null)?.[0] ??
+        null
+      const nodes = state.scene.nodes.map((item) =>
+        item.type === 'mesh' && item.materialId === id ? { ...item, materialId: fallbackId } : item,
+      )
+      commit(touch({ ...state.scene, materials, nodes }))
     },
 
     patchNodeMaterial: (nodeId, patch, options) => {

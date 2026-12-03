@@ -190,6 +190,7 @@ const zhCN = {
   editorNoAssets: '当前项目类型暂无可用素材',
   editorNoMaterials: '暂无可用材质',
   editorNoEnvironments: '暂无可用环境',
+  editorNoLights: '暂无可用灯光',
   editorSelectMeshFirst: '请先在 3D 画布上选中一个模型',
   editorHierarchy: '层级',
   editorNewGroup: '新建组',
@@ -324,7 +325,8 @@ const zhCN = {
   editorTextureNone: '无',
   editorTextureEmpty: '素材库暂无贴图',
   editorMaterialDuplicate: '复制为新材质',
-  editorMaterialDuplicated: '已复制为新材质',
+  editorMaterialDelete: '删除材质',
+  editorMaterialDeleteConfirm: '删除后，引用该材质的对象会回落到默认材质。',
   editorCompositeTitle: '组合素材',
   editorCompositeCopy: '复制为组合素材 JSON',
   editorCompositeHint:
@@ -537,6 +539,7 @@ const enUS: WebMessages = {
   editorNoAssets: 'No assets available for this project type',
   editorNoMaterials: 'No materials available',
   editorNoEnvironments: 'No environments available',
+  editorNoLights: 'No lights available',
   editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: 'Hierarchy',
   editorNewGroup: 'New group',
@@ -672,7 +675,9 @@ const enUS: WebMessages = {
   editorTextureNone: 'None',
   editorTextureEmpty: 'No textures in the library',
   editorMaterialDuplicate: 'Duplicate as new material',
-  editorMaterialDuplicated: 'Duplicated as a new material',
+  editorMaterialDelete: 'Delete material',
+  editorMaterialDeleteConfirm:
+    'Objects using this material will fall back to the default material.',
   editorCompositeTitle: 'Composite asset',
   editorCompositeCopy: 'Copy as composite asset JSON',
   editorCompositeHint:

@@ -43,6 +43,13 @@ export const esES: ContentTranslations = {
     'studio.highKey': { name: 'Estudio high-key blanco' },
     'studio.soft': { name: 'Estudio con luz suave' },
   },
+  lights: {
+    'light.ambient': { name: 'Luz ambiental' },
+    'light.hemisphere': { name: 'Luz hemisférica' },
+    'light.directional': { name: 'Luz direccional' },
+    'light.point': { name: 'Luz puntual' },
+    'light.spot': { name: 'Foco' },
+  },
   assets: {
     'appliance.body.cabinet': { name: 'Armarios de cocina' },
     'appliance.body.fridge': { name: 'Frigorífico de dos puertas' },

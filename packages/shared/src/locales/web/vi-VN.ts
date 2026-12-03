@@ -174,6 +174,7 @@ const viVN: WebMessages = {
   editorNoAssets: 'Không có tài nguyên nào cho loại dự án này',
   editorNoMaterials: 'Không có vật liệu nào khả dụng',
   editorNoEnvironments: 'Không có môi trường nào khả dụng',
+  editorNoLights: 'Không có đèn khả dụng',
 
   editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: 'Phân cấp',
@@ -310,7 +311,8 @@ const viVN: WebMessages = {
   editorTextureNone: 'Không có',
   editorTextureEmpty: 'Thư viện chưa có hoạ tiết',
   editorMaterialDuplicate: 'Nhân bản thành vật liệu mới',
-  editorMaterialDuplicated: 'Đã nhân bản thành vật liệu mới',
+  editorMaterialDelete: 'Xóa vật liệu',
+  editorMaterialDeleteConfirm: 'Các đối tượng dùng vật liệu này sẽ quay về vật liệu mặc định.',
   editorCompositeTitle: 'Tài nguyên ghép',
   editorCompositeCopy: 'Sao chép thành JSON tài nguyên ghép',
   editorCompositeHint:

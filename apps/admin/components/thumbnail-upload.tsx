@@ -21,10 +21,16 @@ interface ThumbnailUploadProps {
   value?: string | null
   onChange?: (value: string | null) => void
   disabled?: boolean
+  showHint?: boolean
 }
 
 /** 上传缩略图并回填相对存储路径；用 antd picture-card 展示预览。 */
-export function ThumbnailUpload({ value, onChange, disabled }: ThumbnailUploadProps) {
+export function ThumbnailUpload({
+  value,
+  onChange,
+  disabled,
+  showHint = true,
+}: ThumbnailUploadProps) {
   const { message } = App.useApp()
   const { messages: t } = useAdminPreferences()
   const [uploading, setUploading] = useState(false)
@@ -104,9 +110,11 @@ export function ThumbnailUpload({ value, onChange, disabled }: ThumbnailUploadPr
           )
         ) : null}
       </Upload>
-      <Tooltip title={t.uploadHint}>
-        <QuestionCircleOutlined style={{ color: 'var(--oc-text-secondary)' }} />
-      </Tooltip>
+      {showHint && (
+        <Tooltip title={t.uploadHint}>
+          <QuestionCircleOutlined style={{ color: 'var(--oc-text-secondary)' }} />
+        </Tooltip>
+      )}
     </div>
   )
 }

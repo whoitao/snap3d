@@ -6,11 +6,14 @@ import type {
   CreateAssetPresetBody,
   CreateEnvironmentBody,
   CreateLanguageBody,
+  CreateLightBody,
   CreateMaterialBody,
   CreateProjectTypeBody,
   EnvironmentListQuery,
   EnvironmentView,
   LanguageView,
+  LightListQuery,
+  LightView,
   MaterialListQuery,
   MaterialView,
   ProjectTypeListQuery,
@@ -18,6 +21,7 @@ import type {
   PublicAssetPreset,
   PublicEnvironment,
   PublicFeaturedProject,
+  PublicLight,
   PublicMaterial,
   PublicProjectType,
   PublicSharedShowcase,
@@ -27,6 +31,7 @@ import type {
   UpdateEnvironmentBody,
   UpdateFeaturedProjectBody,
   UpdateLanguageBody,
+  UpdateLightBody,
   TranslationEntityType,
   TranslationMatrixView,
   TranslationStats,
@@ -37,6 +42,7 @@ import type {
 import {
   parseAssetGeometry,
   parseEnvironmentConfig,
+  parseLightConfig,
   parseMaterialParams,
   parseProjectTypeConfig,
   projectTypeDefaultSceneSchema,
@@ -49,6 +55,8 @@ import {
   environments,
   environmentTranslations,
   languages,
+  lightTranslations,
+  lights,
   materials,
   materialTranslations,
   projectTypes,
@@ -130,6 +138,12 @@ export interface ContentStore {
     locale?: string,
   ): Promise<EnvironmentView | null>
 
+  listLights(params: LightListQuery, locale?: string): Promise<PageResult<LightView>>
+  findLightById(id: string, locale?: string): Promise<LightView | null>
+  findLightByKey(key: string): Promise<LightView | null>
+  createLight(input: CreateLightBody, locale?: string): Promise<LightView>
+  updateLight(id: string, patch: UpdateLightBody, locale?: string): Promise<LightView | null>
+
   listProjects(
     params: AdminProjectListQuery,
     locale?: string,
@@ -150,6 +164,7 @@ export interface ContentStore {
     projectTypeId: string | undefined,
     locale: string,
   ): Promise<PublicEnvironment[]>
+  listPublicLights(projectTypeId: string | undefined, locale: string): Promise<PublicLight[]>
   findPublicProjectBySlug(slug: string, locale: string): Promise<PublicShowcase | null>
   findPublicProjectByShareToken(token: string, locale: string): Promise<PublicShareLookup>
 
@@ -186,6 +201,7 @@ type ProjectTypeRow = typeof projectTypes.$inferSelect
 type AssetPresetRow = typeof assetPresets.$inferSelect
 type MaterialRow = typeof materials.$inferSelect
 type EnvironmentRow = typeof environments.$inferSelect
+type LightRow = typeof lights.$inferSelect
 type LanguageRow = typeof languages.$inferSelect
 
 function toLanguageView(row: LanguageRow): LanguageView {
@@ -382,6 +398,46 @@ function toPublicEnvironment(row: EnvironmentRow, text: TranslationText): Public
   }
 }
 
+function toLightView(
+  row: LightRow,
+  translations: TranslationStats = EMPTY_TRANSLATION_STATS,
+  translation?: TranslationRecord,
+): LightView {
+  const kind = row.kind as LightView['kind']
+  return {
+    id: row.id,
+    key: row.key,
+    name: translation?.name ?? '',
+    projectTypeId: row.projectTypeId,
+    kind,
+    config: parseLightConfig(row.config, kind),
+    thumbnailUrl: row.thumbnailUrl,
+    isSystem: row.isSystem,
+    isActive: row.isActive,
+    sortOrder: row.sortOrder,
+    translations,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }
+}
+
+function toPublicLight(row: LightRow, text: TranslationText): PublicLight {
+  const kind = row.kind as PublicLight['kind']
+  return {
+    id: row.id,
+    key: row.key,
+    name: text.name,
+    description: text.description,
+    projectTypeId: row.projectTypeId,
+    kind,
+    config: parseLightConfig(row.config, kind),
+    thumbnailUrl: row.thumbnailUrl,
+    sortOrder: row.sortOrder,
+    locale: text.locale,
+    translated: text.translated,
+  }
+}
+
 /** 回退规则：请求语言 → 默认语言；都缺失时名称留空，不回退主表 name。 */
 function resolveTranslationText(
   map: Map<string, TranslationRecord>,
@@ -537,6 +593,14 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           .limit(1)
         return Boolean(row)
       }
+      case 'light': {
+        const [row] = await db
+          .select({ id: lights.id })
+          .from(lights)
+          .where(eq(lights.id, id))
+          .limit(1)
+        return Boolean(row)
+      }
     }
 
     throw new Error(`unsupported translation entity: ${entity}`)
@@ -606,6 +670,20 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
             updatedAt: environmentTranslations.updatedAt,
           })
           .from(environmentTranslations)
+          .where(and(...conditions))
+      }
+      case 'light': {
+        const conditions = [inArray(lightTranslations.lightId, ids)]
+        if (locales) conditions.push(inArray(lightTranslations.locale, locales))
+        return db
+          .select({
+            entityId: lightTranslations.lightId,
+            locale: lightTranslations.locale,
+            name: lightTranslations.name,
+            description: lightTranslations.description,
+            updatedAt: lightTranslations.updatedAt,
+          })
+          .from(lightTranslations)
           .where(and(...conditions))
       }
     }
@@ -749,6 +827,21 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
             target: [environmentTranslations.environmentId, environmentTranslations.locale],
             set: { name: input.name, description: input.description, updatedAt },
           })
+        return
+      case 'light':
+        await db
+          .insert(lightTranslations)
+          .values({
+            lightId: entityId,
+            locale,
+            name: input.name,
+            description: input.description,
+          })
+          .onConflictDoUpdate({
+            target: [lightTranslations.lightId, lightTranslations.locale],
+            set: { name: input.name, description: input.description, updatedAt },
+          })
+        return
     }
   }
 
@@ -820,6 +913,17 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       loadDisplayTranslations('environment', [id], locale),
     ])
     return toEnvironmentView(row, stats.get(id), display.get(id))
+  }
+
+  async function findLightById(id: string, locale?: string): Promise<LightView | null> {
+    const [row] = await getDb().select().from(lights).where(eq(lights.id, id)).limit(1)
+    if (!row) return null
+
+    const [stats, display] = await Promise.all([
+      loadTranslationStats('light', [id]),
+      loadDisplayTranslations('light', [id], locale),
+    ])
+    return toLightView(row, stats.get(id), display.get(id))
   }
 
   async function findProjectById(id: string): Promise<AdminProjectView | null> {
@@ -1266,6 +1370,106 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       return findEnvironmentById(id, locale)
     },
 
+    async listLights({ page, limit, q, projectTypeId, status }, locale) {
+      const conditions = []
+      if (q) {
+        const pattern = `%${q}%`
+        conditions.push(
+          or(
+            ilike(lights.key, pattern),
+            exists(
+              getDb()
+                .select({ value: sql`1` })
+                .from(lightTranslations)
+                .where(
+                  and(
+                    eq(lightTranslations.lightId, lights.id),
+                    ilike(lightTranslations.name, pattern),
+                  ),
+                ),
+            ),
+          ),
+        )
+      }
+      if (projectTypeId) conditions.push(eq(lights.projectTypeId, projectTypeId))
+      if (status === 'active') conditions.push(eq(lights.isActive, true))
+      if (status === 'inactive') conditions.push(eq(lights.isActive, false))
+
+      const where = conditions.length > 0 ? and(...conditions) : undefined
+      const db = getDb()
+
+      const [rows, totalRows] = await Promise.all([
+        db
+          .select()
+          .from(lights)
+          .where(where)
+          .orderBy(asc(lights.sortOrder), asc(lights.key))
+          .limit(limit)
+          .offset((page - 1) * limit),
+        db
+          .select({ value: sql<number>`count(*)::int` })
+          .from(lights)
+          .where(where),
+      ])
+
+      const ids = rows.map((row) => row.id)
+      const [stats, display] = await Promise.all([
+        loadTranslationStats('light', ids),
+        loadDisplayTranslations('light', ids, locale),
+      ])
+
+      return {
+        items: rows.map((row) => toLightView(row, stats.get(row.id), display.get(row.id))),
+        total: totalRows[0]?.value ?? 0,
+      }
+    },
+
+    findLightById,
+
+    async findLightByKey(key) {
+      const [row] = await getDb().select().from(lights).where(eq(lights.key, key)).limit(1)
+      return row ? toLightView(row) : null
+    },
+
+    async createLight(input, locale) {
+      const [inserted] = await getDb()
+        .insert(lights)
+        .values({
+          key: input.key,
+          projectTypeId: input.projectTypeId,
+          kind: input.kind,
+          config: input.config,
+          thumbnailUrl: input.thumbnailUrl,
+          isSystem: true,
+          isActive: input.isActive,
+          sortOrder: input.sortOrder,
+        })
+        .returning({ id: lights.id })
+
+      if (!inserted) throw new Error('failed to create light')
+      await syncDefaultTranslation('light', inserted.id, input.name)
+      const created = await findLightById(inserted.id, locale)
+      if (!created) throw new Error('created light not found')
+      return created
+    },
+
+    async updateLight(id, patch, locale) {
+      const set: Partial<typeof lights.$inferInsert> = { updatedAt: new Date() }
+      if (patch.key !== undefined) set.key = patch.key
+      if (patch.projectTypeId !== undefined) set.projectTypeId = patch.projectTypeId
+      if (patch.kind !== undefined) set.kind = patch.kind
+      if (patch.config !== undefined) set.config = patch.config
+      if (patch.thumbnailUrl !== undefined) set.thumbnailUrl = patch.thumbnailUrl
+      if (patch.isActive !== undefined) set.isActive = patch.isActive
+      if (patch.sortOrder !== undefined) set.sortOrder = patch.sortOrder
+
+      await getDb().update(lights).set(set).where(eq(lights.id, id))
+      if (patch.name !== undefined) {
+        await syncDefaultTranslation('light', id, patch.name)
+      }
+      return findLightById(id, locale)
+    },
+
     async listProjects(
       { page, limit, q, owner, status, visibility, projectTypeId, featured },
       locale,
@@ -1541,6 +1745,31 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
 
       return rows.map((row) =>
         toPublicEnvironment(row, resolveTranslationText(texts, row.id, locale, defaultLocale)),
+      )
+    },
+
+    async listPublicLights(projectTypeId, locale) {
+      const conditions = [eq(lights.isSystem, true), eq(lights.isActive, true)]
+      if (projectTypeId) {
+        const scope = or(isNull(lights.projectTypeId), eq(lights.projectTypeId, projectTypeId))
+        if (scope) conditions.push(scope)
+      }
+
+      const rows = await getDb()
+        .select()
+        .from(lights)
+        .where(and(...conditions))
+        .orderBy(asc(lights.sortOrder), asc(lights.key))
+
+      const defaultLocale = (await readDefaultLocale()) ?? locale
+      const texts = await loadTranslationTexts(
+        'light',
+        rows.map((row) => row.id),
+        [locale, defaultLocale],
+      )
+
+      return rows.map((row) =>
+        toPublicLight(row, resolveTranslationText(texts, row.id, locale, defaultLocale)),
       )
     },
 
@@ -1873,6 +2102,15 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
               ),
             )
             .returning({ locale: environmentTranslations.locale })
+          return deleted.length > 0 ? 'ok' : 'translation_not_found'
+        }
+        case 'light': {
+          const deleted = await db
+            .delete(lightTranslations)
+            .where(
+              and(eq(lightTranslations.lightId, entityId), eq(lightTranslations.locale, locale)),
+            )
+            .returning({ locale: lightTranslations.locale })
           return deleted.length > 0 ? 'ok' : 'translation_not_found'
         }
       }

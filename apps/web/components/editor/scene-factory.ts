@@ -5,6 +5,7 @@ import {
   type PrimitiveGeometry,
   type PrimitiveShape,
   type PublicAssetPreset,
+  type PublicLight,
   type PublicMaterial,
 } from '@snap3d/shared'
 import {
@@ -22,7 +23,7 @@ export type LightKind = LightNodeConfig['kind']
 export type DragPayload =
   | { kind: 'primitive'; shape: PrimitiveShape }
   | { kind: 'asset'; assetId: string }
-  | { kind: 'light'; lightKind: LightKind }
+  | { kind: 'light'; lightId: string }
 
 export const DRAG_MIME = 'application/x-snap3d'
 
@@ -175,18 +176,33 @@ const LIGHT_DEFAULTS: Record<LightKind, Omit<LightNodeConfig, 'kind'>> = {
   },
 }
 
+/** 目录灯光 → 场景灯光节点；目录未提供的参数回退该类型默认值。 */
 export function createLightNode(
-  kind: LightKind,
-  name: string,
+  light: Pick<PublicLight, 'name' | 'kind' | 'config'>,
   position: [number, number, number],
 ): SceneNode {
+  const defaults = LIGHT_DEFAULTS[light.kind]
+  const { config } = light
   return {
     id: createSceneId('n'),
     type: 'light',
-    name,
+    name: light.name,
     parentId: null,
     transform: { position, rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
-    light: { kind, ...LIGHT_DEFAULTS[kind] },
+    light: {
+      kind: light.kind,
+      color: config.color ?? defaults.color,
+      intensity: config.intensity ?? defaults.intensity,
+      target: [0, 0, 0],
+      castShadow: config.castShadow ?? defaults.castShadow,
+      ...(config.distance !== null && config.distance !== undefined
+        ? { distance: config.distance }
+        : {}),
+      ...(config.angle !== null && config.angle !== undefined ? { angle: config.angle } : {}),
+      ...(config.penumbra !== null && config.penumbra !== undefined
+        ? { penumbra: config.penumbra }
+        : {}),
+    },
     visible: true,
     locked: false,
   }

@@ -1,8 +1,7 @@
 'use client'
 
 import type { UploadResult } from '@snap3d/shared'
-import { QuestionCircleOutlined } from '@ant-design/icons'
-import { App, Spin, Tooltip, Upload, type UploadFile, type UploadProps } from 'antd'
+import { App, Spin, Upload, type UploadFile, type UploadProps } from 'antd'
 import { useState } from 'react'
 
 import { useAdminPreferences } from '@/components/preferences-provider'
@@ -97,9 +96,6 @@ export function TextureUpload({ value, onChange, disabled }: TextureUploadProps)
           )
         ) : null}
       </Upload>
-      <Tooltip title={t.textureUploadHint}>
-        <QuestionCircleOutlined style={{ color: 'var(--oc-text-secondary)' }} />
-      </Tooltip>
     </div>
   )
 }

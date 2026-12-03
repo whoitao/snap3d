@@ -408,6 +408,73 @@ export const projectTypeDefaultSceneSchema = z
 
 export type ProjectTypeDefaultScene = z.infer<typeof projectTypeDefaultSceneSchema>
 
+// —— 灯光目录 ——
+export const LIGHT_KINDS = ['ambient', 'hemisphere', 'directional', 'point', 'spot'] as const
+
+export const lightKindSchema = z.enum(LIGHT_KINDS)
+
+export type LightKind = z.infer<typeof lightKindSchema>
+
+/** 灯光预设参数；distance / angle / penumbra 仅对点光与聚光生效。 */
+export const lightConfigSchema = z.strictObject({
+  color: hexColorSchema.default('#ffffff'),
+  intensity: z.number().min(0).max(50).default(1),
+  castShadow: z.boolean().default(false),
+  distance: z.number().min(0.1).max(1000).nullable().default(null),
+  angle: z
+    .number()
+    .min(0.01)
+    .max(Math.PI / 2)
+    .nullable()
+    .default(null),
+  penumbra: z.number().min(0).max(1).nullable().default(null),
+})
+
+export type LightConfig = z.infer<typeof lightConfigSchema>
+
+export const DEFAULT_LIGHT_CONFIGS: Record<LightKind, LightConfig> = {
+  ambient: {
+    color: '#ffffff',
+    intensity: 0.6,
+    castShadow: false,
+    distance: null,
+    angle: null,
+    penumbra: null,
+  },
+  hemisphere: {
+    color: '#ffffff',
+    intensity: 0.8,
+    castShadow: false,
+    distance: null,
+    angle: null,
+    penumbra: null,
+  },
+  directional: {
+    color: '#ffffff',
+    intensity: 2.4,
+    castShadow: true,
+    distance: null,
+    angle: null,
+    penumbra: null,
+  },
+  point: {
+    color: '#ffd7a8',
+    intensity: 4,
+    castShadow: true,
+    distance: 20,
+    angle: null,
+    penumbra: null,
+  },
+  spot: {
+    color: '#ffffff',
+    intensity: 5,
+    castShadow: true,
+    distance: 20,
+    angle: Math.PI / 7,
+    penumbra: 0.35,
+  },
+}
+
 // —— 环境预设 ——
 export const TONE_MAPPINGS = [
   'ACESFilmic',
@@ -419,7 +486,7 @@ export const TONE_MAPPINGS = [
 ] as const
 
 export const environmentLightSchema = z.strictObject({
-  kind: z.enum(['ambient', 'hemisphere', 'directional', 'point', 'spot']),
+  kind: lightKindSchema,
   color: hexColorSchema.default('#ffffff'),
   intensity: z.number().min(0).max(50).default(1),
   position: vec3Schema.default([3, 5, 4]),
@@ -496,6 +563,7 @@ export const translationEntityTypeSchema = z.enum([
   'asset_preset',
   'material',
   'environment',
+  'light',
 ])
 
 export type TranslationEntityType = z.infer<typeof translationEntityTypeSchema>
@@ -691,6 +759,40 @@ export const publicEnvironmentSchema = environmentViewSchema
   })
 
 export type PublicEnvironment = z.infer<typeof publicEnvironmentSchema>
+
+export const lightViewSchema = z.strictObject({
+  id: z.string().uuid(),
+  key: z.string(),
+  name: z.string(),
+  projectTypeId: z.string().uuid().nullable(),
+  kind: lightKindSchema,
+  config: lightConfigSchema,
+  thumbnailUrl: z.string().nullable(),
+  isSystem: z.boolean(),
+  isActive: z.boolean(),
+  sortOrder: z.number().int(),
+  translations: translationStatsSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export type LightView = z.infer<typeof lightViewSchema>
+
+export const publicLightSchema = lightViewSchema
+  .omit({
+    isSystem: true,
+    isActive: true,
+    translations: true,
+    createdAt: true,
+    updatedAt: true,
+  })
+  .extend({
+    description: z.string().nullable(),
+    locale: z.string(),
+    translated: z.boolean(),
+  })
+
+export type PublicLight = z.infer<typeof publicLightSchema>
 
 export const projectStatusSchema = z.enum(['draft', 'published', 'archived'])
 export const projectVisibilitySchema = z.enum(['private', 'unlisted', 'public'])
@@ -970,6 +1072,43 @@ export const updateEnvironmentBodySchema = z
 
 export type UpdateEnvironmentBody = z.infer<typeof updateEnvironmentBodySchema>
 
+export const lightListQuerySchema = paginationQuerySchema.extend({
+  q: z.string().trim().max(120).optional(),
+  projectTypeId: optionalUuid.optional(),
+  locale: z.string().trim().max(15).optional(),
+  status: listStatusSchema,
+})
+
+export type LightListQuery = z.infer<typeof lightListQuerySchema>
+
+export const createLightBodySchema = z.strictObject({
+  key: catalogKeySchema,
+  name: z.string().trim().min(1, '名称不能为空').max(80),
+  projectTypeId: optionalUuid.nullable().default(null),
+  kind: lightKindSchema,
+  config: lightConfigSchema,
+  thumbnailUrl: z.string().trim().max(2048).nullable().default(null),
+  isActive: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(9999).default(0),
+})
+
+export type CreateLightBody = z.infer<typeof createLightBodySchema>
+
+export const updateLightBodySchema = z
+  .strictObject({
+    key: catalogKeySchema.optional(),
+    name: z.string().trim().min(1, '名称不能为空').max(80).optional(),
+    projectTypeId: optionalUuid.nullable().optional(),
+    kind: lightKindSchema.optional(),
+    config: lightConfigSchema.optional(),
+    thumbnailUrl: z.string().trim().max(2048).nullable().optional(),
+    isActive: z.boolean().optional(),
+    sortOrder: z.number().int().min(0).max(9999).optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个可更新字段' })
+
+export type UpdateLightBody = z.infer<typeof updateLightBodySchema>
+
 export const adminProjectListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(120).optional(),
   /** 按所有者邮箱或显示名搜索。 */
@@ -1036,6 +1175,13 @@ export function parseEnvironmentConfig(value: unknown): EnvironmentConfig {
   if (parsed.success) return parsed.data
   console.error('[snap3d] invalid environment config', parsed.error.issues)
   return DEFAULT_ENVIRONMENT_CONFIG
+}
+
+export function parseLightConfig(value: unknown, kind: LightKind): LightConfig {
+  const parsed = lightConfigSchema.safeParse(value)
+  if (parsed.success) return parsed.data
+  console.error('[snap3d] invalid light config', parsed.error.issues)
+  return DEFAULT_LIGHT_CONFIGS[kind]
 }
 
 export function parseAssetGeometry(value: unknown): AssetGeometry {

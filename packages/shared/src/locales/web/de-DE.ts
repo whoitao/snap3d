@@ -175,6 +175,7 @@ const deDE: WebMessages = {
   editorNoAssets: 'Für diesen Projekttyp sind keine Assets verfügbar',
   editorNoMaterials: 'Keine Materialien verfügbar',
   editorNoEnvironments: 'Keine Umgebungen verfügbar',
+  editorNoLights: 'Keine Lichter verfügbar',
 
   editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: 'Hierarchie',
@@ -313,7 +314,9 @@ const deDE: WebMessages = {
   editorTextureNone: 'Keine',
   editorTextureEmpty: 'Keine Texturen in der Bibliothek',
   editorMaterialDuplicate: 'Als neues Material duplizieren',
-  editorMaterialDuplicated: 'Als neues Material dupliziert',
+  editorMaterialDelete: 'Material löschen',
+  editorMaterialDeleteConfirm:
+    'Objekte mit diesem Material fallen auf das Standardmaterial zurück.',
   editorCompositeTitle: 'Zusammengesetztes Asset',
   editorCompositeCopy: 'Als Composite-Asset-JSON kopieren',
   editorCompositeHint:

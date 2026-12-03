@@ -8,5 +8,6 @@ export interface ContentTranslations {
   projectTypes: Record<string, ContentTranslationEntry>
   materials: Record<string, ContentTranslationEntry>
   environments: Record<string, ContentTranslationEntry>
+  lights: Record<string, ContentTranslationEntry>
   assets: Record<string, ContentTranslationEntry>
 }

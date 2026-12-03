@@ -42,6 +42,13 @@ export const enUS: ContentTranslations = {
     'studio.highKey': { name: 'High-Key Studio' },
     'studio.soft': { name: 'Soft Studio' },
   },
+  lights: {
+    'light.ambient': { name: 'Ambient light' },
+    'light.hemisphere': { name: 'Hemisphere light' },
+    'light.directional': { name: 'Directional light' },
+    'light.point': { name: 'Point light' },
+    'light.spot': { name: 'Spot light' },
+  },
   assets: {
     'appliance.body.cabinet': { name: 'Kitchen Cabinet' },
     'appliance.body.fridge': { name: 'French-Door Refrigerator' },

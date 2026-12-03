@@ -178,6 +178,7 @@ const esES: WebMessages = {
   editorNoAssets: 'No hay recursos disponibles para este tipo de proyecto',
   editorNoMaterials: 'No hay materiales disponibles',
   editorNoEnvironments: 'No hay entornos disponibles',
+  editorNoLights: 'No hay luces disponibles',
 
   editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: 'Jerarquía',
@@ -315,7 +316,9 @@ const esES: WebMessages = {
   editorTextureNone: 'Ninguna',
   editorTextureEmpty: 'No hay texturas en la biblioteca',
   editorMaterialDuplicate: 'Duplicar como material nuevo',
-  editorMaterialDuplicated: 'Duplicado como material nuevo',
+  editorMaterialDelete: 'Eliminar material',
+  editorMaterialDeleteConfirm:
+    'Los objetos que usan este material volverán al material predeterminado.',
   editorCompositeTitle: 'Activo compuesto',
   editorCompositeCopy: 'Copiar como JSON de activo compuesto',
   editorCompositeHint:

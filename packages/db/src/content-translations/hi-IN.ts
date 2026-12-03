@@ -41,6 +41,13 @@ export const hiIN: ContentTranslations = {
     'studio.highKey': { name: 'हाई-की स्टूडियो' },
     'studio.soft': { name: 'सॉफ्ट स्टूडियो' },
   },
+  lights: {
+    'light.ambient': { name: 'परिवेश प्रकाश' },
+    'light.hemisphere': { name: 'हेमीस्फीयर प्रकाश' },
+    'light.directional': { name: 'दिशात्मक प्रकाश' },
+    'light.point': { name: 'बिंदु प्रकाश' },
+    'light.spot': { name: 'स्पॉट प्रकाश' },
+  },
   assets: {
     'appliance.body.cabinet': { name: 'रसोई कैबिनेट' },
     'appliance.body.fridge': { name: 'डबल-डोर रेफ्रिजरेटर' },

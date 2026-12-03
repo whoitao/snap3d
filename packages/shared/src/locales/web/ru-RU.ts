@@ -175,6 +175,7 @@ const ruRU: WebMessages = {
   editorNoAssets: 'Для этого типа проекта нет доступных ресурсов',
   editorNoMaterials: 'Нет доступных материалов',
   editorNoEnvironments: 'Нет доступных окружений',
+  editorNoLights: 'Нет доступного света',
 
   editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: 'Иерархия',
@@ -312,7 +313,8 @@ const ruRU: WebMessages = {
   editorTextureNone: 'Нет',
   editorTextureEmpty: 'В библиотеке нет текстур',
   editorMaterialDuplicate: 'Дублировать как новый материал',
-  editorMaterialDuplicated: 'Продублировано как новый материал',
+  editorMaterialDelete: 'Удалить материал',
+  editorMaterialDeleteConfirm: 'Объекты с этим материалом вернутся к материалу по умолчанию.',
   editorCompositeTitle: 'Составной ассет',
   editorCompositeCopy: 'Копировать как JSON составного ассета',
   editorCompositeHint:

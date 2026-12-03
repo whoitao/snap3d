@@ -40,6 +40,13 @@ export const jaJP: ContentTranslations = {
     'studio.highKey': { name: 'ハイキー白ホリ' },
     'studio.soft': { name: 'ソフトスタジオ' },
   },
+  lights: {
+    'light.ambient': { name: '環境光' },
+    'light.hemisphere': { name: '半球光' },
+    'light.directional': { name: '平行光源' },
+    'light.point': { name: 'ポイントライト' },
+    'light.spot': { name: 'スポットライト' },
+  },
   assets: {
     'appliance.body.cabinet': { name: 'キッチンキャビネット' },
     'appliance.body.fridge': { name: 'フレンチドア冷蔵庫' },

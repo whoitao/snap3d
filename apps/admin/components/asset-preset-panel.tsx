@@ -511,20 +511,15 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
               label: t.basicContentTab,
               children: (
                 <Form<AssetFormValues> form={form} layout="vertical" requiredMark={false}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 32 }}>
+                  <div className="oc-user-editor__grid" style={{ marginBottom: 12 }}>
                     <Form.Item
                       name="thumbnailUrl"
                       label={t.assetThumbnailLabel}
-                      style={{ marginBottom: 16 }}
+                      tooltip={t.uploadHint}
                     >
-                      <ThumbnailUpload />
+                      <ThumbnailUpload showHint={false} />
                     </Form.Item>
-                    <Form.Item
-                      name="isActive"
-                      label={t.status}
-                      valuePropName="checked"
-                      style={{ marginBottom: 16 }}
-                    >
+                    <Form.Item name="isActive" label={t.status} valuePropName="checked">
                       <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
                     </Form.Item>
                   </div>

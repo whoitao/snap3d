@@ -2034,6 +2034,10 @@ html[data-theme='dark'] .button-primary {
   gap: 6px;
 }
 
+.environment-list {
+  margin-top: 8px;
+}
+
 .asset-card img,
 .asset-thumb {
   width: 32px;
@@ -2300,71 +2304,9 @@ html[data-theme='dark'] .button-primary {
 .inspector-toggles {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   margin-inline-start: auto;
   margin-inline-end: 4px;
-}
-
-.switch-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--s3d-text-muted);
-  cursor: pointer;
-}
-
-.switch-button:hover {
-  color: var(--s3d-text);
-}
-
-.switch-button:focus-visible {
-  outline: none;
-  border-radius: var(--s3d-radius-xs);
-  box-shadow: var(--s3d-ring);
-}
-
-.switch-track {
-  position: relative;
-  display: inline-block;
-  width: 18px;
-  height: 10px;
-  border-radius: 999px;
-  background: var(--s3d-border);
-  transition: background 0.15s ease;
-}
-
-.switch-thumb {
-  position: absolute;
-  inset-block-start: 1px;
-  inset-inline-start: 1px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--s3d-text-muted);
-  transition:
-    transform 0.15s ease,
-    background 0.15s ease;
-}
-
-.switch-button.is-on {
-  color: var(--s3d-brand);
-}
-
-.switch-button.is-on .switch-track {
-  background: color-mix(in srgb, var(--s3d-brand) 45%, transparent);
-}
-
-.switch-button.is-on .switch-thumb {
-  background: var(--s3d-brand);
-  transform: translateX(8px);
-}
-
-[dir='rtl'] .switch-button.is-on .switch-thumb {
-  transform: translateX(-8px);
 }
 
 .inspector-body {
@@ -2643,7 +2585,8 @@ html[data-theme='dark'] .button-primary {
 }
 
 .field-pair > .field > span,
-.field-pair > .number-field > span {
+.field-pair > .number-field > span,
+.param-grid > .field > span {
   color: var(--s3d-text-muted);
   font-size: var(--s3d-font-xs);
   font-weight: 400;
@@ -2666,11 +2609,21 @@ html[data-theme='dark'] .button-primary {
   font-weight: 400;
 }
 
-.field-pair input[type='color'] {
+.field-pair input[type='color'],
+.param-grid input[type='color'] {
   width: 100%;
   height: 24px;
   padding: 1px;
   border-radius: var(--s3d-radius-control);
+}
+
+.param-grid > .field {
+  gap: 2px;
+}
+
+.param-grid input[type='color'] {
+  min-height: 22px;
+  height: 22px;
 }
 
 .texture-preview {
@@ -2797,6 +2750,17 @@ html[data-theme='dark'] .button-primary {
   height: 24px;
   padding: 1px;
   border-radius: var(--s3d-radius-control);
+}
+
+.material-select-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.material-select-row .select-field {
+  flex: 1;
+  min-width: 0;
 }
 
 .editor-footer {

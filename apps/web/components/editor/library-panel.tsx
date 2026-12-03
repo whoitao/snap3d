@@ -5,6 +5,7 @@ import {
   type PrimitiveShape,
   type PublicAssetPreset,
   type PublicEnvironment,
+  type PublicLight,
   type PublicMaterial,
 } from '@snap3d/shared'
 import type { Scene, SceneNode } from '@snap3d/scene'
@@ -13,7 +14,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { storageUrl } from '@/lib/storage'
 
-import type { LightKind } from './scene-factory'
 import { setDragPayload } from './scene-factory'
 
 type LibraryTab = 'primitives' | 'assets' | 'materials' | 'scene'
@@ -24,12 +24,13 @@ export interface LibraryPanelProps {
   assets: PublicAssetPreset[]
   materials: PublicMaterial[]
   environments: PublicEnvironment[]
+  lights: PublicLight[]
   onAddPrimitive: (shape: PrimitiveShape) => void
   onAddAsset: (asset: PublicAssetPreset) => void
   onApplyMaterial: (material: PublicMaterial) => void
   onApplyEnvironment: (environment: PublicEnvironment) => void
   onUpdateEnvironment: (patch: { background?: string; exposure?: number }) => void
-  onAddLight: (kind: LightKind) => void
+  onAddLight: (light: PublicLight) => void
 }
 
 /** 环境是场景级设置，始终显示在当前页签，不依赖是否选中节点。 */
@@ -107,13 +108,14 @@ export function LibraryPanel(props: LibraryPanelProps) {
     roundedBox: messages.editorPrimitiveRoundedBox,
   }
 
-  const lightEntries: { kind: LightKind; label: string }[] = [
-    { kind: 'ambient', label: messages.editorLightAmbient },
-    { kind: 'hemisphere', label: messages.editorLightHemisphere },
-    { kind: 'directional', label: messages.editorLightDirectional },
-    { kind: 'point', label: messages.editorLightPoint },
-    { kind: 'spot', label: messages.editorLightSpot },
-  ]
+  const filteredLights = useMemo(() => {
+    const keyword = query.trim().toLowerCase()
+    if (!keyword) return props.lights
+    return props.lights.filter(
+      (light) =>
+        light.name.toLowerCase().includes(keyword) || light.key.toLowerCase().includes(keyword),
+    )
+  }, [props.lights, query])
 
   const filteredAssets = useMemo(() => {
     const keyword = query.trim().toLowerCase()
@@ -289,7 +291,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
             {props.environments.length === 0 ? (
               <p className="editor-empty">{messages.editorNoEnvironments}</p>
             ) : (
-              <div className="asset-list">
+              <div className="asset-list environment-list">
                 {props.environments.map((environment) => (
                   <button
                     type="button"
@@ -318,27 +320,31 @@ export function LibraryPanel(props: LibraryPanelProps) {
 
             <div className="inspector-section">
               <h3>{messages.editorTabLights}</h3>
-              <div className="asset-list">
-                {lightEntries.map((entry) => (
-                  <button
-                    type="button"
-                    key={entry.kind}
-                    draggable
-                    className="asset-card light-row"
-                    onDragStart={(event) =>
-                      setDragPayload(event, { kind: 'light', lightKind: entry.kind })
-                    }
-                    onClick={() => props.onAddLight(entry.kind)}
-                    title={messages.editorDragHint}
-                  >
-                    <span className={`light-icon light-${entry.kind}`} />
-                    <span className="asset-meta">
-                      <strong>{entry.label}</strong>
-                      <small>{entry.kind}</small>
-                    </span>
-                  </button>
-                ))}
-              </div>
+              {filteredLights.length === 0 ? (
+                <p className="editor-empty">{messages.editorNoLights}</p>
+              ) : (
+                <div className="asset-list">
+                  {filteredLights.map((light) => (
+                    <button
+                      type="button"
+                      key={light.id}
+                      draggable
+                      className="asset-card light-row"
+                      onDragStart={(event) =>
+                        setDragPayload(event, { kind: 'light', lightId: light.id })
+                      }
+                      onClick={() => props.onAddLight(light)}
+                      title={messages.editorDragHint}
+                    >
+                      <span className={`light-icon light-${light.kind}`} />
+                      <span className="asset-meta">
+                        <strong>{light.name}</strong>
+                        <small>{light.key}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </>
         )}

@@ -178,6 +178,7 @@ const arSA: WebMessages = {
   editorNoAssets: 'لا توجد أصول متاحة لنوع المشروع هذا',
   editorNoMaterials: 'لا توجد مواد متاحة',
   editorNoEnvironments: 'لا توجد بيئات متاحة',
+  editorNoLights: 'لا توجد أضواء متاحة',
 
   editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: 'التسلسل الهرمي',
@@ -314,7 +315,8 @@ const arSA: WebMessages = {
   editorTextureNone: 'لا شيء',
   editorTextureEmpty: 'لا توجد نسيج في المكتبة',
   editorMaterialDuplicate: 'تكرار كمادة جديدة',
-  editorMaterialDuplicated: 'تم التكرار كمادة جديدة',
+  editorMaterialDelete: 'حذف المادة',
+  editorMaterialDeleteConfirm: 'ستعود الكائنات التي تستخدم هذه المادة إلى المادة الافتراضية.',
   editorCompositeTitle: 'أصل مركّب',
   editorCompositeCopy: 'نسخ كـ JSON لأصل مركّب',
   editorCompositeHint:

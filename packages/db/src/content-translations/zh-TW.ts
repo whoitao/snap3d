@@ -40,6 +40,13 @@ export const zhTW: ContentTranslations = {
     'studio.highKey': { name: '高調白棚' },
     'studio.soft': { name: '柔光棚拍' },
   },
+  lights: {
+    'light.ambient': { name: '環境光' },
+    'light.hemisphere': { name: '半球光' },
+    'light.directional': { name: '平行光' },
+    'light.point': { name: '點光' },
+    'light.spot': { name: '聚光' },
+  },
   assets: {
     'appliance.body.cabinet': { name: '廚房櫥櫃' },
     'appliance.body.fridge': { name: '雙開門冰箱' },

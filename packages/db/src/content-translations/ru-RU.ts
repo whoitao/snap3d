@@ -42,6 +42,13 @@ export const ruRU: ContentTranslations = {
     'studio.highKey': { name: 'Светлая фотостудия' },
     'studio.soft': { name: 'Мягкий студийный свет' },
   },
+  lights: {
+    'light.ambient': { name: 'Окружающий свет' },
+    'light.hemisphere': { name: 'Полусферический свет' },
+    'light.directional': { name: 'Направленный свет' },
+    'light.point': { name: 'Точечный свет' },
+    'light.spot': { name: 'Прожектор' },
+  },
   assets: {
     'appliance.body.cabinet': { name: 'Кухонный шкаф' },
     'appliance.body.fridge': { name: 'Двухдверный холодильник' },

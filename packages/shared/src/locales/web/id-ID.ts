@@ -176,6 +176,7 @@ const idID: WebMessages = {
   editorNoAssets: 'Tidak ada aset yang tersedia untuk jenis proyek ini',
   editorNoMaterials: 'Tidak ada material yang tersedia',
   editorNoEnvironments: 'Tidak ada lingkungan yang tersedia',
+  editorNoLights: 'Tidak ada lampu tersedia',
 
   editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: 'Hierarki',
@@ -312,7 +313,8 @@ const idID: WebMessages = {
   editorTextureNone: 'Tidak ada',
   editorTextureEmpty: 'Tidak ada tekstur di pustaka',
   editorMaterialDuplicate: 'Duplikat sebagai material baru',
-  editorMaterialDuplicated: 'Diduplikasi sebagai material baru',
+  editorMaterialDelete: 'Hapus material',
+  editorMaterialDeleteConfirm: 'Objek yang memakai material ini akan kembali ke material default.',
   editorCompositeTitle: 'Aset gabungan',
   editorCompositeCopy: 'Salin sebagai JSON aset gabungan',
   editorCompositeHint:

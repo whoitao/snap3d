@@ -41,6 +41,13 @@ export const viVN: ContentTranslations = {
     'studio.highKey': { name: 'Studio phông sáng' },
     'studio.soft': { name: 'Studio ánh sáng mềm' },
   },
+  lights: {
+    'light.ambient': { name: 'Ánh sáng môi trường' },
+    'light.hemisphere': { name: 'Ánh sáng bán cầu' },
+    'light.directional': { name: 'Ánh sáng định hướng' },
+    'light.point': { name: 'Ánh sáng điểm' },
+    'light.spot': { name: 'Đèn chiếu' },
+  },
   assets: {
     'appliance.body.cabinet': { name: 'Tủ bếp' },
     'appliance.body.fridge': { name: 'Tủ lạnh hai cửa' },

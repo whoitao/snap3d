@@ -169,6 +169,7 @@ const zhTW: WebMessages = {
   editorNoAssets: '此專案類型沒有可用的素材',
   editorNoMaterials: '沒有可用的材質',
   editorNoEnvironments: '沒有可用的環境',
+  editorNoLights: '暫無可用燈光',
 
   editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: '階層',
@@ -303,7 +304,8 @@ const zhTW: WebMessages = {
   editorTextureNone: '無',
   editorTextureEmpty: '素材庫暫無貼圖',
   editorMaterialDuplicate: '複製為新材質',
-  editorMaterialDuplicated: '已複製為新材質',
+  editorMaterialDelete: '刪除材質',
+  editorMaterialDeleteConfirm: '刪除後，引用該材質的物件會回退到預設材質。',
   editorCompositeTitle: '組合素材',
   editorCompositeCopy: '複製為組合素材 JSON',
   editorCompositeHint:

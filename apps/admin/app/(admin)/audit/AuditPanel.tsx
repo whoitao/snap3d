@@ -25,6 +25,8 @@ const ACTION_LABELS: Record<string, AdminMessageKey> = {
   [AUDIT_ACTIONS.MATERIAL_UPDATE]: 'actionMaterialUpdate',
   [AUDIT_ACTIONS.ENVIRONMENT_CREATE]: 'actionEnvironmentCreate',
   [AUDIT_ACTIONS.ENVIRONMENT_UPDATE]: 'actionEnvironmentUpdate',
+  [AUDIT_ACTIONS.LIGHT_CREATE]: 'actionLightCreate',
+  [AUDIT_ACTIONS.LIGHT_UPDATE]: 'actionLightUpdate',
   [AUDIT_ACTIONS.PROJECT_UNPUBLISH]: 'actionProjectUnpublish',
 }
 
@@ -44,6 +46,8 @@ const ACTION_COLORS: Record<string, string> = {
   [AUDIT_ACTIONS.MATERIAL_UPDATE]: 'geekblue',
   [AUDIT_ACTIONS.ENVIRONMENT_CREATE]: 'green',
   [AUDIT_ACTIONS.ENVIRONMENT_UPDATE]: 'green',
+  [AUDIT_ACTIONS.LIGHT_CREATE]: 'gold',
+  [AUDIT_ACTIONS.LIGHT_UPDATE]: 'gold',
   [AUDIT_ACTIONS.PROJECT_UNPUBLISH]: 'red',
 }
 

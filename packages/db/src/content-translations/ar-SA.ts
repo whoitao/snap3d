@@ -41,6 +41,13 @@ export const arSA: ContentTranslations = {
     'studio.highKey': { name: 'استوديو عالي الإضاءة' },
     'studio.soft': { name: 'استوديو بإضاءة ناعمة' },
   },
+  lights: {
+    'light.ambient': { name: 'ضوء محيط' },
+    'light.hemisphere': { name: 'ضوء نصف كروي' },
+    'light.directional': { name: 'ضوء اتجاهي' },
+    'light.point': { name: 'ضوء نقطي' },
+    'light.spot': { name: 'ضوء موجه' },
+  },
   assets: {
     'appliance.body.cabinet': { name: 'خزانة مطبخ' },
     'appliance.body.fridge': { name: 'ثلاجة ببابين' },

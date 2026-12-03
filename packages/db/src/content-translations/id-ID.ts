@@ -42,6 +42,13 @@ export const idID: ContentTranslations = {
     'studio.highKey': { name: 'Studio High-Key' },
     'studio.soft': { name: 'Studio Cahaya Lembut' },
   },
+  lights: {
+    'light.ambient': { name: 'Cahaya sekitar' },
+    'light.hemisphere': { name: 'Cahaya hemisfer' },
+    'light.directional': { name: 'Cahaya terarah' },
+    'light.point': { name: 'Cahaya titik' },
+    'light.spot': { name: 'Sorotan' },
+  },
   assets: {
     'appliance.body.cabinet': { name: 'Kabinet Dapur' },
     'appliance.body.fridge': { name: 'Kulkas Dua Pintu' },

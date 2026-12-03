@@ -43,6 +43,13 @@ export const deDE: ContentTranslations = {
     'studio.highKey': { name: 'Weißes High-Key-Studio' },
     'studio.soft': { name: 'Studio mit weichem Licht' },
   },
+  lights: {
+    'light.ambient': { name: 'Umgebungslicht' },
+    'light.hemisphere': { name: 'Hemisphärenlicht' },
+    'light.directional': { name: 'Direktionallicht' },
+    'light.point': { name: 'Punktlicht' },
+    'light.spot': { name: 'Spotlicht' },
+  },
   assets: {
     'appliance.body.cabinet': { name: 'Küchenschränke' },
     'appliance.body.fridge': { name: 'Kühlschrank mit zwei Türen' },

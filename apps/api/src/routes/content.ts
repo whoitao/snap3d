@@ -8,15 +8,18 @@ import {
   buildPagination,
   createAssetPresetBodySchema,
   createEnvironmentBodySchema,
+  createLightBodySchema,
   createMaterialBodySchema,
   createProjectTypeBodySchema,
   environmentListQuerySchema,
+  lightListQuerySchema,
   materialListQuerySchema,
   projectTypeListQuerySchema,
   successResponse,
   unpublishProjectBodySchema,
   updateAssetPresetBodySchema,
   updateEnvironmentBodySchema,
+  updateLightBodySchema,
   updateMaterialBodySchema,
   updateProjectTypeBodySchema,
   upsertTranslationBodySchema,
@@ -515,6 +518,100 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
     },
   )
 
+  // —— 灯光目录 ——
+  router.get('/library/lights', requirePermission(ADMIN_PERMISSIONS.LIBRARY_READ), async (c) => {
+    const query = readQuery(c, lightListQuerySchema)
+    if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
+
+    const { page, limit } = query.data
+    const { items, total } = await store.listLights(query.data, await readDisplayLocale(c))
+
+    return c.json(successResponse({ items, pagination: buildPagination(page, limit, total) }))
+  })
+
+  router.post('/library/lights', requirePermission(ADMIN_PERMISSIONS.LIBRARY_WRITE), async (c) => {
+    const body = await readJson(c, createLightBodySchema)
+    if (body.ok === false)
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+
+    if (await store.findLightByKey(body.data.key)) {
+      return fail(c, ERROR_CODES.INVALID_STATE, 409, '灯光键已存在', { key: '灯光键已存在' })
+    }
+    if (!(await ensureProjectType(body.data.projectTypeId))) {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '项目类型不存在', {
+        projectTypeId: '项目类型不存在',
+      })
+    }
+
+    try {
+      const created = await store.createLight(body.data, await readDisplayLocale(c))
+      await recordAudit(store, {
+        ...auditContext(c),
+        action: AUDIT_ACTIONS.LIGHT_CREATE,
+        targetType: 'light',
+        targetId: created.id,
+        metadata: { key: created.key, name: created.name },
+      })
+      return c.json(successResponse(created), 201)
+    } catch (error) {
+      if (pgErrorCode(error) === '23505') {
+        return fail(c, ERROR_CODES.INVALID_STATE, 409, '灯光键已存在', { key: '灯光键已存在' })
+      }
+      console.error('[snap3d-api] create light failed', error)
+      return fail(c, ERROR_CODES.INTERNAL_ERROR, 500)
+    }
+  })
+
+  router.patch(
+    '/library/lights/:id',
+    requirePermission(ADMIN_PERMISSIONS.LIBRARY_WRITE),
+    async (c) => {
+      const id = readId(c)
+      if (!id) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, 'id 必须是 UUID')
+
+      const existing = await store.findLightById(id)
+      if (!existing) return fail(c, ERROR_CODES.NOT_FOUND, 404)
+
+      const body = await readJson(c, updateLightBodySchema)
+      if (body.ok === false)
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+      const patch = body.data
+
+      if (patch.key !== undefined) {
+        const duplicate = await store.findLightByKey(patch.key)
+        if (duplicate && duplicate.id !== id) {
+          return fail(c, ERROR_CODES.INVALID_STATE, 409, '灯光键已存在', { key: '灯光键已存在' })
+        }
+      }
+      if (patch.projectTypeId !== undefined && !(await ensureProjectType(patch.projectTypeId))) {
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '项目类型不存在', {
+          projectTypeId: '项目类型不存在',
+        })
+      }
+
+      try {
+        const updated = await store.updateLight(id, patch, await readDisplayLocale(c))
+        if (!updated) return fail(c, ERROR_CODES.NOT_FOUND, 404)
+
+        await recordAudit(store, {
+          ...auditContext(c),
+          action: AUDIT_ACTIONS.LIGHT_UPDATE,
+          targetType: 'light',
+          targetId: id,
+          metadata: { key: updated.key, fields: Object.keys(patch) },
+        })
+
+        return c.json(successResponse(updated))
+      } catch (error) {
+        if (pgErrorCode(error) === '23505') {
+          return fail(c, ERROR_CODES.INVALID_STATE, 409, '灯光键已存在', { key: '灯光键已存在' })
+        }
+        console.error('[snap3d-api] update light failed', error)
+        return fail(c, ERROR_CODES.INTERNAL_ERROR, 500)
+      }
+    },
+  )
+
   // —— 项目治理：只读检索与下架 ——
   router.get('/projects', requirePermission(ADMIN_PERMISSIONS.PROJECTS_READ_ALL), async (c) => {
     const query = readQuery(c, adminProjectListQuerySchema)
@@ -793,6 +890,12 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
   registerTranslationRoutes(
     '/library/environments',
     'environment',
+    ADMIN_PERMISSIONS.LIBRARY_READ,
+    ADMIN_PERMISSIONS.LIBRARY_WRITE,
+  )
+  registerTranslationRoutes(
+    '/library/lights',
+    'light',
     ADMIN_PERMISSIONS.LIBRARY_READ,
     ADMIN_PERMISSIONS.LIBRARY_WRITE,
   )

@@ -176,6 +176,7 @@ const ptBR: WebMessages = {
   editorNoAssets: 'Nenhum recurso disponível para este tipo de projeto',
   editorNoMaterials: 'Nenhum material disponível',
   editorNoEnvironments: 'Nenhum ambiente disponível',
+  editorNoLights: 'Nenhuma luz disponível',
 
   editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: 'Hierarquia',
@@ -312,7 +313,8 @@ const ptBR: WebMessages = {
   editorTextureNone: 'Nenhuma',
   editorTextureEmpty: 'Nenhuma textura na biblioteca',
   editorMaterialDuplicate: 'Duplicar como novo material',
-  editorMaterialDuplicated: 'Duplicado como novo material',
+  editorMaterialDelete: 'Excluir material',
+  editorMaterialDeleteConfirm: 'Os objetos que usam este material voltarão ao material padrão.',
   editorCompositeTitle: 'Ativo composto',
   editorCompositeCopy: 'Copiar como JSON de ativo composto',
   editorCompositeHint:

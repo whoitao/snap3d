@@ -335,12 +335,12 @@ export function InspectorPanel({
   const duplicateNode = useEditorStore((state) => state.duplicateNode)
   const patchNodeMaterial = useEditorStore((state) => state.patchNodeMaterial)
   const upsertMaterial = useEditorStore((state) => state.upsertMaterial)
+  const removeMaterial = useEditorStore((state) => state.removeMaterial)
 
   const [name, setNameValue] = useState(node?.name ?? '')
-  const [materialNotice, setMaterialNotice] = useState('')
+  const [pendingMaterialDelete, setPendingMaterialDelete] = useState('')
   const [pendingDeleteId, setPendingDeleteId] = useState('')
   useEffect(() => setNameValue(node?.name ?? ''), [node?.id, node?.name])
-  useEffect(() => setMaterialNotice(''), [node?.id])
 
   const collapseButton = onCollapse ? (
     <button
@@ -371,6 +371,10 @@ export function InspectorPanel({
   )
 
   const materialId = node.type === 'mesh' ? node.materialId : null
+  const defaultMaterialId =
+    Object.entries(scene.materials).find(
+      ([, material]) => material.sourceMaterialId === null,
+    )?.[0] ?? null
   const currentMaterial = materialId ? (scene.materials[materialId] ?? null) : null
   const wedgeParams =
     node.type === 'mesh' && node.geometry.shape === 'wedge' ? node.geometry.params : null
@@ -396,7 +400,6 @@ export function InspectorPanel({
       name: `${currentMaterial.name} ${messages.editorCopySuffix}`.slice(0, 80),
     })
     setMaterialRef(node.id, id)
-    setMaterialNotice(messages.editorMaterialDuplicated)
   }
 
   const commitName = () => {
@@ -412,39 +415,31 @@ export function InspectorPanel({
         <div className="inspector-toggles">
           <button
             type="button"
-            role="switch"
-            aria-checked={node.visible}
+            className="icon-button tiny"
+            aria-pressed={node.visible}
             aria-label={messages.editorNodeVisible}
             title={messages.editorNodeVisible}
-            className={node.visible ? 'switch-button is-on' : 'switch-button'}
             onClick={() => patchNode(node.id, { visible: !node.visible })}
           >
             {node.visible ? (
-              <Eye size={12} aria-hidden="true" />
+              <Eye size={14} aria-hidden="true" />
             ) : (
-              <EyeOff size={12} aria-hidden="true" />
+              <EyeOff size={14} aria-hidden="true" />
             )}
-            <span className="switch-track" aria-hidden="true">
-              <span className="switch-thumb" />
-            </span>
           </button>
           <button
             type="button"
-            role="switch"
-            aria-checked={node.locked}
+            className="icon-button tiny"
+            aria-pressed={node.locked}
             aria-label={messages.editorNodeLocked}
             title={messages.editorNodeLocked}
-            className={node.locked ? 'switch-button is-on' : 'switch-button'}
             onClick={() => setLocked(node.id, !node.locked)}
           >
             {node.locked ? (
-              <Lock size={12} aria-hidden="true" />
+              <Lock size={14} aria-hidden="true" />
             ) : (
-              <Unlock size={12} aria-hidden="true" />
+              <Unlock size={14} aria-hidden="true" />
             )}
-            <span className="switch-track" aria-hidden="true">
-              <span className="switch-thumb" />
-            </span>
           </button>
         </div>
         <div className="inspector-actions">
@@ -619,38 +614,51 @@ export function InspectorPanel({
             </InspectorBlock>
 
             <InspectorBlock title={messages.editorMaterial}>
-              <div className="field">
-                <span>{messages.editorMaterial}</span>
-                <SelectField
-                  ariaLabel={messages.editorMaterial}
-                  value={node.materialId ?? ''}
-                  onChange={(next) => setMaterialRef(node.id, next || null)}
-                  options={[
-                    { value: '', label: messages.editorDefaultMaterial },
-                    ...Object.entries(scene.materials).map(([id, material]) => ({
-                      value: id,
-                      label: material.name,
-                    })),
-                  ]}
-                />
+              <div>
+                <div className="field">
+                  <div className="material-select-row">
+                    <SelectField
+                      ariaLabel={messages.editorMaterial}
+                      value={node.materialId ?? ''}
+                      onChange={(next) =>
+                        setMaterialRef(node.id, next || defaultMaterialId || null)
+                      }
+                      options={[
+                        { value: '', label: messages.editorDefaultMaterial },
+                        ...Object.entries(scene.materials).map(([id, material]) => ({
+                          value: id,
+                          label: material.name,
+                        })),
+                      ]}
+                    />
+                    {currentMaterial && (
+                      <>
+                        <button
+                          type="button"
+                          className="icon-button tiny"
+                          title={messages.editorMaterialDuplicate}
+                          aria-label={messages.editorMaterialDuplicate}
+                          onClick={duplicateMaterial}
+                        >
+                          <Copy size={12} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-button tiny danger"
+                          title={messages.editorMaterialDelete}
+                          aria-label={messages.editorMaterialDelete}
+                          onClick={() => setPendingMaterialDelete(materialId ?? '')}
+                        >
+                          <Trash2 size={12} aria-hidden="true" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
               </div>
 
               {currentMaterial && (
                 <div className="inspector-section material-params">
-                  <label className="field inline">
-                    <span>{messages.editorMaterialBaseColor}</span>
-                    <input
-                      type="color"
-                      value={currentMaterial.baseColor}
-                      onChange={(event) =>
-                        patchNodeMaterial(
-                          node.id,
-                          { baseColor: event.target.value },
-                          { record: true },
-                        )
-                      }
-                    />
-                  </label>
                   <div className="param-grid equal-3">
                     <NumberField
                       label={messages.editorMaterialMetalness}
@@ -683,7 +691,21 @@ export function InspectorPanel({
                       }
                     />
                   </div>
-                  <div className="field-pair">
+                  <div className="param-grid equal-3">
+                    <label className="field">
+                      <span>{messages.editorMaterialBaseColor}</span>
+                      <input
+                        type="color"
+                        value={currentMaterial.baseColor}
+                        onChange={(event) =>
+                          patchNodeMaterial(
+                            node.id,
+                            { baseColor: event.target.value },
+                            { record: true },
+                          )
+                        }
+                      />
+                    </label>
                     <label className="field">
                       <span>{messages.editorMaterialEmissive}</span>
                       <input
@@ -735,7 +757,7 @@ export function InspectorPanel({
                       }
                     />
                   </div>
-                  <div className="field-pair">
+                  <div className="param-grid equal-3">
                     <NumberField
                       label={`${messages.editorMaterialMapRepeat} ${messages.editorMaterialMapRepeatX}`}
                       value={currentMaterial.mapRepeat[0]}
@@ -763,14 +785,6 @@ export function InspectorPanel({
                       }
                     />
                   </div>
-                  <button
-                    type="button"
-                    className="button button-ghost button-sm"
-                    onClick={duplicateMaterial}
-                  >
-                    {messages.editorMaterialDuplicate}
-                  </button>
-                  {materialNotice && <p className="muted">{materialNotice}</p>}
                 </div>
               )}
               <div className="inspector-row">
@@ -799,9 +813,10 @@ export function InspectorPanel({
 
         {node.type === 'light' && (
           <div className="inspector-section">
-            <h3>{messages.editorLight}</h3>
-            <p className="enum-chip">{node.light.kind}</p>
-            <div className="field-pair">
+            <h3>
+              {messages.editorLight} (<span className="block-title-code">{node.light.kind}</span>)
+            </h3>
+            <div className="param-grid equal-3">
               <label className="field">
                 <span>{messages.editorLightColor}</span>
                 <input
@@ -885,6 +900,20 @@ export function InspectorPanel({
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={pendingMaterialDelete !== ''}
+        title={messages.editorMaterialDelete}
+        message={messages.editorMaterialDeleteConfirm}
+        confirmLabel={messages.editorMaterialDelete}
+        cancelLabel={messages.cancel}
+        tone="danger"
+        onConfirm={() => {
+          removeMaterial(pendingMaterialDelete)
+          setPendingMaterialDelete('')
+        }}
+        onClose={() => setPendingMaterialDelete('')}
+      />
 
       <ConfirmDialog
         open={pendingDeleteId !== ''}

@@ -48,7 +48,6 @@ const onColorChange = (color: Color) => color.toHexString()
 
 interface EnvironmentFormValues {
   key: string
-  name: string
   projectTypeId: string
   thumbnailUrl?: string | null
   isActive: boolean
@@ -167,7 +166,6 @@ export function EnvironmentPanel({ registerTabAction }: EnvironmentPanelProps) {
     const { record } = editor
     form.setFieldsValue({
       key: record.key,
-      name: record.name,
       projectTypeId: record.projectTypeId ?? '',
       thumbnailUrl: record.thumbnailUrl,
       isActive: record.isActive,
@@ -232,7 +230,6 @@ export function EnvironmentPanel({ registerTabAction }: EnvironmentPanelProps) {
 
     const base = {
       projectTypeId: values.projectTypeId || null,
-      name: values.name.trim(),
       config: parsedConfig.data,
       thumbnailUrl: values.thumbnailUrl ?? null,
       isActive: values.isActive,
@@ -249,7 +246,12 @@ export function EnvironmentPanel({ registerTabAction }: EnvironmentPanelProps) {
         })
         message.success(t.environmentUpdated)
       } else {
-        const body: CreateEnvironmentBody = { ...base, key: values.key.trim() }
+        // 名称是翻译字段，新建时以 key 作为占位默认名，之后在「翻译内容」维护。
+        const body: CreateEnvironmentBody = {
+          ...base,
+          key: values.key.trim(),
+          name: values.key.trim(),
+        }
         await apiFetch('/v1/admin/library/environments', {
           method: 'POST',
           body: JSON.stringify(body),
@@ -460,6 +462,26 @@ export function EnvironmentPanel({ registerTabAction }: EnvironmentPanelProps) {
               label: t.basicContentTab,
               children: (
                 <Form<EnvironmentFormValues> form={form} layout="vertical" requiredMark={false}>
+                  <div className="oc-user-editor__grid" style={{ marginBottom: 12 }}>
+                    <Form.Item
+                      name="thumbnailUrl"
+                      label={t.assetThumbnailLabel}
+                      tooltip={t.uploadHint}
+                    >
+                      <ThumbnailUpload showHint={false} />
+                    </Form.Item>
+                    <Form.Item name="isActive" label={t.status} valuePropName="checked">
+                      <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
+                    </Form.Item>
+                    <Form.Item
+                      name="ground"
+                      label={t.environmentGroundLabel}
+                      valuePropName="checked"
+                    >
+                      <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
+                    </Form.Item>
+                  </div>
+
                   <div className="oc-user-editor__grid">
                     <Form.Item
                       name="key"
@@ -474,13 +496,6 @@ export function EnvironmentPanel({ registerTabAction }: EnvironmentPanelProps) {
                     >
                       <Input maxLength={80} />
                     </Form.Item>
-                    <Form.Item
-                      name="name"
-                      label={t.environmentNameLabel}
-                      rules={[{ required: true, message: t.requiredField }]}
-                    >
-                      <Input maxLength={80} />
-                    </Form.Item>
                     <Form.Item name="projectTypeId" label={t.selectProjectType}>
                       <Select
                         options={[
@@ -492,16 +507,11 @@ export function EnvironmentPanel({ registerTabAction }: EnvironmentPanelProps) {
                     <Form.Item name="sortOrder" label={t.assetSortLabel}>
                       <InputNumber min={0} max={9999} style={{ width: '100%' }} />
                     </Form.Item>
-                    <Form.Item name="isActive" label={t.status} valuePropName="checked">
-                      <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
-                    </Form.Item>
                   </div>
 
-                  <Form.Item name="thumbnailUrl" label={t.assetThumbnailLabel}>
-                    <ThumbnailUpload />
-                  </Form.Item>
-
-                  <Typography.Title level={5}>{t.environmentConfigLabel}</Typography.Title>
+                  <Typography.Title level={5} style={{ marginTop: 12 }}>
+                    {t.environmentConfigLabel}
+                  </Typography.Title>
                   <div className="oc-user-editor__grid">
                     <Form.Item name="backgroundType" label={t.environmentBackgroundTypeLabel}>
                       <Select
@@ -511,6 +521,14 @@ export function EnvironmentPanel({ registerTabAction }: EnvironmentPanelProps) {
                         ]}
                       />
                     </Form.Item>
+                    <Form.Item name="exposure" label={t.environmentExposureLabel}>
+                      <InputNumber min={0.1} max={5} step={0.05} style={{ width: '100%' }} />
+                    </Form.Item>
+                    <Form.Item name="toneMapping" label={t.environmentToneMappingLabel}>
+                      <Select options={TONE_MAPPINGS.map((value) => ({ value, label: value }))} />
+                    </Form.Item>
+                  </div>
+                  <div className="oc-user-editor__grid" style={{ marginTop: 12 }}>
                     <Form.Item
                       name="backgroundColor"
                       label={t.environmentBackgroundColorLabel}
@@ -531,19 +549,6 @@ export function EnvironmentPanel({ registerTabAction }: EnvironmentPanelProps) {
                       getValueFromEvent={onColorChange}
                     >
                       <ColorPicker format="hex" showText />
-                    </Form.Item>
-                    <Form.Item name="exposure" label={t.environmentExposureLabel}>
-                      <InputNumber min={0.1} max={5} step={0.05} style={{ width: '100%' }} />
-                    </Form.Item>
-                    <Form.Item name="toneMapping" label={t.environmentToneMappingLabel}>
-                      <Select options={TONE_MAPPINGS.map((value) => ({ value, label: value }))} />
-                    </Form.Item>
-                    <Form.Item
-                      name="ground"
-                      label={t.environmentGroundLabel}
-                      valuePropName="checked"
-                    >
-                      <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
                     </Form.Item>
                   </div>
 

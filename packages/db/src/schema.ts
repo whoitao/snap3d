@@ -244,6 +244,36 @@ export const environments = pgTable(
   ],
 )
 
+/** 灯光目录：入库的灯光预设，编辑器灯光列表由该表驱动。 */
+export const lights = pgTable(
+  'lights',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    key: varchar('key', { length: 80 }).notNull(),
+    projectTypeId: uuid('project_type_id').references(() => projectTypes.id, {
+      onDelete: 'set null',
+    }),
+    kind: varchar('kind', { length: 20 }).notNull(),
+    config: jsonb('config')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    thumbnailUrl: text('thumbnail_url'),
+    isSystem: boolean('is_system').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+    ...auditColumns,
+  },
+  (table) => [
+    uniqueIndex('lights_key_unique').on(table.key),
+    index('lights_project_type_idx').on(table.projectTypeId),
+    index('lights_active_sort_idx').on(table.isActive, table.sortOrder),
+    check(
+      'lights_kind_check',
+      sql`${table.kind} in ('ambient', 'hemisphere', 'directional', 'point', 'spot')`,
+    ),
+  ],
+)
+
 /** 素材预设：基础几何体或组合节点模板。 */
 export const assetPresets = pgTable(
   'asset_presets',
@@ -338,6 +368,24 @@ export const environmentTranslations = pgTable(
   (table) => [
     primaryKey({ columns: [table.environmentId, table.locale] }),
     index('environment_translations_locale_idx').on(table.locale),
+  ],
+)
+
+/** 灯光目录翻译。 */
+export const lightTranslations = pgTable(
+  'light_translations',
+  {
+    lightId: uuid('light_id')
+      .notNull()
+      .references(() => lights.id, { onDelete: 'cascade' }),
+    locale: varchar('locale', { length: 15 })
+      .notNull()
+      .references(() => languages.code, { onDelete: 'restrict' }),
+    ...translationColumns,
+  },
+  (table) => [
+    primaryKey({ columns: [table.lightId, table.locale] }),
+    index('light_translations_locale_idx').on(table.locale),
   ],
 )
 
@@ -471,6 +519,7 @@ export type ProjectVersion = typeof projectVersions.$inferSelect
 export type Material = typeof materials.$inferSelect
 export type Environment = typeof environments.$inferSelect
 export type AssetPreset = typeof assetPresets.$inferSelect
+export type Light = typeof lights.$inferSelect
 export type ProjectShare = typeof projectShares.$inferSelect
 export type ApiKey = typeof apiKeys.$inferSelect
 export type ExportJob = typeof exportJobs.$inferSelect

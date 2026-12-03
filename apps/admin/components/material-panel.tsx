@@ -15,6 +15,7 @@ import {
   hasPermission,
   materialParamsSchema,
 } from '@snap3d/shared'
+import { QuestionCircleOutlined } from '@ant-design/icons'
 import {
   App,
   Button,
@@ -28,6 +29,7 @@ import {
   Switch,
   Tabs,
   Tag,
+  Tooltip,
   Typography,
 } from 'antd'
 import type { Color } from 'antd/es/color-picker'
@@ -46,10 +48,20 @@ import { ApiError, apiFetch } from '@/lib/api'
 
 const onColorChange = (color: Color) => color.toHexString()
 
+function FieldLabel({ text, hint }: { text: string; hint: string }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+      {text}
+      <Tooltip title={hint}>
+        <QuestionCircleOutlined style={{ color: 'var(--oc-text-secondary)', fontSize: 12 }} />
+      </Tooltip>
+    </span>
+  )
+}
+
 interface MaterialFormValues {
   key: string
   projectTypeId: string
-  name: string
   params: MaterialParams
   thumbnailUrl?: string | null
   isActive: boolean
@@ -151,7 +163,6 @@ export function MaterialPanel({ registerTabAction }: MaterialPanelProps) {
     form.setFieldsValue({
       key: record.key,
       projectTypeId: record.projectTypeId ?? '',
-      name: record.name,
       params: record.params,
       thumbnailUrl: record.thumbnailUrl,
       isActive: record.isActive,
@@ -182,7 +193,6 @@ export function MaterialPanel({ registerTabAction }: MaterialPanelProps) {
 
     const base = {
       projectTypeId: values.projectTypeId || null,
-      name: values.name.trim(),
       params: params.data,
       thumbnailUrl: values.thumbnailUrl ?? null,
       isActive: values.isActive,
@@ -198,7 +208,12 @@ export function MaterialPanel({ registerTabAction }: MaterialPanelProps) {
         })
         message.success(t.materialUpdated)
       } else {
-        const body: CreateMaterialBody = { ...base, key: values.key.trim() }
+        // 名称是翻译字段，新建时以 key 作为占位默认名，之后在「翻译内容」维护。
+        const body: CreateMaterialBody = {
+          ...base,
+          key: values.key.trim(),
+          name: values.key.trim(),
+        }
         await apiFetch('/v1/admin/library/materials', {
           method: 'POST',
           body: JSON.stringify(body),
@@ -408,6 +423,18 @@ export function MaterialPanel({ registerTabAction }: MaterialPanelProps) {
               label: t.basicContentTab,
               children: (
                 <Form<MaterialFormValues> form={form} layout="vertical" requiredMark={false}>
+                  <div className="oc-user-editor__grid" style={{ marginBottom: 12 }}>
+                    <Form.Item
+                      name="thumbnailUrl"
+                      label={<FieldLabel text={t.materialThumbnailLabel} hint={t.uploadHint} />}
+                    >
+                      <ThumbnailUpload showHint={false} />
+                    </Form.Item>
+                    <Form.Item name="isActive" label={t.status} valuePropName="checked">
+                      <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
+                    </Form.Item>
+                  </div>
+
                   <div className="oc-user-editor__grid">
                     <Form.Item
                       name="key"
@@ -422,13 +449,6 @@ export function MaterialPanel({ registerTabAction }: MaterialPanelProps) {
                     >
                       <Input maxLength={80} />
                     </Form.Item>
-                    <Form.Item
-                      name="name"
-                      label={t.materialNameLabel}
-                      rules={[{ required: true, message: t.requiredField }]}
-                    >
-                      <Input maxLength={80} />
-                    </Form.Item>
                     <Form.Item name="projectTypeId" label={t.selectProjectType}>
                       <Select
                         options={[
@@ -437,16 +457,11 @@ export function MaterialPanel({ registerTabAction }: MaterialPanelProps) {
                         ]}
                       />
                     </Form.Item>
-                    <Form.Item name="isActive" label={t.status} valuePropName="checked">
-                      <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
-                    </Form.Item>
                   </div>
 
-                  <Form.Item name="thumbnailUrl" label={t.materialThumbnailLabel}>
-                    <ThumbnailUpload />
-                  </Form.Item>
-
-                  <Typography.Title level={5}>{t.materialParamsLabel}</Typography.Title>
+                  <Typography.Title level={5} style={{ marginTop: 12 }}>
+                    {t.materialParamsLabel}
+                  </Typography.Title>
                   <div className="oc-user-editor__grid">
                     <Form.Item
                       name={['params', 'baseColor']}
@@ -462,8 +477,11 @@ export function MaterialPanel({ registerTabAction }: MaterialPanelProps) {
                     >
                       <ColorPicker format="hex" showText />
                     </Form.Item>
-                    <Form.Item name={['params', 'metalness']} label={t.materialMetalnessLabel}>
-                      <InputNumber min={0} max={1} step={0.05} style={{ width: '100%' }} />
+                    <Form.Item
+                      name={['params', 'emissiveIntensity']}
+                      label={t.materialEmissiveIntensityLabel}
+                    >
+                      <InputNumber min={0} max={20} step={0.1} style={{ width: '100%' }} />
                     </Form.Item>
                     <Form.Item name={['params', 'roughness']} label={t.materialRoughnessLabel}>
                       <InputNumber min={0} max={1} step={0.05} style={{ width: '100%' }} />
@@ -471,11 +489,8 @@ export function MaterialPanel({ registerTabAction }: MaterialPanelProps) {
                     <Form.Item name={['params', 'opacity']} label={t.materialOpacityLabel}>
                       <InputNumber min={0} max={1} step={0.05} style={{ width: '100%' }} />
                     </Form.Item>
-                    <Form.Item
-                      name={['params', 'emissiveIntensity']}
-                      label={t.materialEmissiveIntensityLabel}
-                    >
-                      <InputNumber min={0} max={20} step={0.1} style={{ width: '100%' }} />
+                    <Form.Item name={['params', 'metalness']} label={t.materialMetalnessLabel}>
+                      <InputNumber min={0} max={1} step={0.05} style={{ width: '100%' }} />
                     </Form.Item>
                   </div>
 
@@ -483,35 +498,39 @@ export function MaterialPanel({ registerTabAction }: MaterialPanelProps) {
                     纹理贴图
                   </Typography.Title>
                   <div className="oc-user-editor__grid">
-                    <Form.Item name={['params', 'map']} label={t.materialMapLabel}>
+                    <Form.Item
+                      name={['params', 'map']}
+                      label={<FieldLabel text={t.materialMapLabel} hint={t.textureUploadHint} />}
+                    >
                       <TextureUpload />
                     </Form.Item>
-                    <Form.Item name={['params', 'normalMap']} label={t.materialNormalMapLabel}>
+                    <Form.Item
+                      name={['params', 'normalMap']}
+                      label={
+                        <FieldLabel text={t.materialNormalMapLabel} hint={t.textureUploadHint} />
+                      }
+                    >
                       <TextureUpload />
                     </Form.Item>
                     <Form.Item
                       name={['params', 'roughnessMap']}
-                      label={t.materialRoughnessMapLabel}
+                      label={
+                        <FieldLabel text={t.materialRoughnessMapLabel} hint={t.textureUploadHint} />
+                      }
                     >
                       <TextureUpload />
                     </Form.Item>
                   </div>
-                  <div className="oc-user-editor__grid">
-                    <Form.Item label={t.materialMapRepeatLabel}>
-                      <Space.Compact block>
-                        <Form.Item name={['params', 'mapRepeat', 0]} noStyle>
-                          <InputNumber min={0} step={0.5} style={{ width: '100%' }} />
-                        </Form.Item>
-                        <Input value={t.materialMapRepeatX} disabled style={{ width: 36 }} />
-                      </Space.Compact>
+                  <div className="oc-user-editor__grid" style={{ marginTop: 12 }}>
+                    <Form.Item label={`${t.materialMapRepeatX} - ${t.materialMapRepeatLabel}`}>
+                      <Form.Item name={['params', 'mapRepeat', 0]} noStyle>
+                        <InputNumber min={0} step={0.5} style={{ width: '100%' }} />
+                      </Form.Item>
                     </Form.Item>
-                    <Form.Item label={t.materialMapRepeatLabel}>
-                      <Space.Compact block>
-                        <Form.Item name={['params', 'mapRepeat', 1]} noStyle>
-                          <InputNumber min={0} step={0.5} style={{ width: '100%' }} />
-                        </Form.Item>
-                        <Input value={t.materialMapRepeatY} disabled style={{ width: 36 }} />
-                      </Space.Compact>
+                    <Form.Item label={`${t.materialMapRepeatY} - ${t.materialMapRepeatLabel}`}>
+                      <Form.Item name={['params', 'mapRepeat', 1]} noStyle>
+                        <InputNumber min={0} step={0.5} style={{ width: '100%' }} />
+                      </Form.Item>
                     </Form.Item>
                   </div>
                 </Form>

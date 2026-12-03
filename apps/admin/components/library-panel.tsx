@@ -5,11 +5,12 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react'
 
 import { AssetPresetPanel } from '@/components/asset-preset-panel'
 import { EnvironmentPanel } from '@/components/environment-panel'
+import { LightPanel } from '@/components/light-panel'
 import { MaterialPanel } from '@/components/material-panel'
 import { useHeaderNav, usePageActions } from '@/components/page-header'
 import { useAdminPreferences } from '@/components/preferences-provider'
 
-type LibraryTabKey = 'assets' | 'materials' | 'environments'
+type LibraryTabKey = 'assets' | 'materials' | 'environments' | 'lights'
 
 export function LibraryPanel() {
   const { messages: t } = useAdminPreferences()
@@ -27,8 +28,9 @@ export function LibraryPanel() {
       { key: 'assets' as const, label: t.assetTab },
       { key: 'materials' as const, label: t.materialTab },
       { key: 'environments' as const, label: t.environmentTab },
+      { key: 'lights' as const, label: t.lightTab },
     ],
-    [t.assetTab, t.materialTab, t.environmentTab],
+    [t.assetTab, t.materialTab, t.environmentTab, t.lightTab],
   )
 
   // 页签栏上提到顶部页头，列表上方不再占一行；「新增」按钮走页头右侧。
@@ -75,6 +77,11 @@ export function LibraryPanel() {
           key: 'environments',
           label: t.environmentTab,
           children: <EnvironmentPanel registerTabAction={registerTabAction} />,
+        },
+        {
+          key: 'lights',
+          label: t.lightTab,
+          children: <LightPanel registerTabAction={registerTabAction} />,
         },
       ]}
     />

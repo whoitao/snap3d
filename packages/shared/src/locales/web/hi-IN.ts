@@ -177,6 +177,7 @@ const hiIN: WebMessages = {
   editorNoAssets: 'इस प्रोजेक्ट प्रकार के लिए कोई एसेट उपलब्ध नहीं',
   editorNoMaterials: 'कोई मटेरियल उपलब्ध नहीं',
   editorNoEnvironments: 'कोई वातावरण उपलब्ध नहीं',
+  editorNoLights: 'कोई रोशनी उपलब्ध नहीं',
 
   editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: 'पदानुक्रम',
@@ -313,7 +314,8 @@ const hiIN: WebMessages = {
   editorTextureNone: 'कोई नहीं',
   editorTextureEmpty: 'लाइब्रेरी में कोई बनावट नहीं',
   editorMaterialDuplicate: 'नए मटेरियल के रूप में प्रतिलिपि बनाएँ',
-  editorMaterialDuplicated: 'नए मटेरियल के रूप में प्रतिलिपि बनाई गई',
+  editorMaterialDelete: 'मटेरियल हटाएँ',
+  editorMaterialDeleteConfirm: 'इस मटेरियल का उपयोग करने वाली वस्तुएँ डिफ़ॉल्ट मटेरियल पर लौटेंगी।',
   editorCompositeTitle: 'संयुक्त एसेट',
   editorCompositeCopy: 'संयुक्त एसेट JSON के रूप में कॉपी करें',
   editorCompositeHint:

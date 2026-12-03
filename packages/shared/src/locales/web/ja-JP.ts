@@ -176,6 +176,7 @@ const jaJP: WebMessages = {
   editorNoAssets: 'このプロジェクト種別で利用できるアセットがありません',
   editorNoMaterials: '利用できるマテリアルがありません',
   editorNoEnvironments: '利用できる環境がありません',
+  editorNoLights: '利用できるライトがありません',
 
   editorSelectMeshFirst: 'Select a 3D mesh in the canvas first',
   editorHierarchy: '階層',
@@ -313,7 +314,9 @@ const jaJP: WebMessages = {
   editorTextureNone: 'なし',
   editorTextureEmpty: 'ライブラリにテクスチャがありません',
   editorMaterialDuplicate: '新しいマテリアルとして複製',
-  editorMaterialDuplicated: '新しいマテリアルとして複製しました',
+  editorMaterialDelete: 'マテリアルを削除',
+  editorMaterialDeleteConfirm:
+    'このマテリアルを使用しているオブジェクトは既定のマテリアルに戻ります。',
   editorCompositeTitle: '複合アセット',
   editorCompositeCopy: '複合アセット JSON としてコピー',
   editorCompositeHint:
