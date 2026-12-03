@@ -51,25 +51,38 @@ export function buildStarterScene(code: string, options: BuildStarterSceneOption
   removed.add(TEMPLATE_TABLE_ID)
 
   const materials = { ...scene.materials }
-  const additions: SceneNode[] = []
-  for (const [asset, drop] of [
-    [sofa, [0, 0, -1]],
-    [table, [0, 0, 0.65]],
-  ] as const) {
-    const instantiated = instantiateAsset({
-      asset,
-      material: undefined,
-      drop: [...drop] as [number, number, number],
-      unitScale: options.unitScale ?? 1,
-      ground: true,
-    })
-    additions.push(...instantiated.nodes)
-    Object.assign(materials, instantiated.materials)
+  const unitScale = options.unitScale ?? 1
+
+  const sofaInstance = instantiateAsset({
+    asset: sofa,
+    material: undefined,
+    drop: [0, 0, -1],
+    unitScale,
+    ground: true,
+  })
+  // 素材默认靠背朝 +z，而茶几在沙发 +z 侧，需转身面对茶几、背靠后墙。
+  const sofaRoot = sofaInstance.nodes.find((node) => node.id === sofaInstance.rootId)
+  if (sofaRoot) {
+    sofaRoot.transform = { ...sofaRoot.transform, rotation: [0, 1, 0, 0] }
   }
+
+  const tableInstance = instantiateAsset({
+    asset: table,
+    material: undefined,
+    drop: [0, 0, 0.65],
+    unitScale,
+    ground: true,
+  })
+
+  Object.assign(materials, sofaInstance.materials, tableInstance.materials)
 
   return {
     ...scene,
     materials,
-    nodes: [...scene.nodes.filter((node) => !removed.has(node.id)), ...additions],
+    nodes: [
+      ...scene.nodes.filter((node) => !removed.has(node.id)),
+      ...sofaInstance.nodes,
+      ...tableInstance.nodes,
+    ],
   }
 }
