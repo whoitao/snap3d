@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { AppearanceControls } from '@/components/appearance-controls'
 import { useWebPreferences } from '@/components/preferences-provider'
+import { TruncatedText } from '@/components/truncated-text'
 import { apiFetch } from '@/lib/api'
 
 interface SiteHeaderProps {
@@ -141,7 +142,7 @@ export function SiteHeader({ user }: SiteHeaderProps) {
                 <span className="account-avatar" aria-hidden="true">
                   {user.displayName.slice(0, 1).toUpperCase()}
                 </span>
-                <span className="account-display">{user.displayName}</span>
+                <TruncatedText className="account-display" text={user.displayName} />
                 <ChevronDown size={14} className="account-caret" aria-hidden="true" />
               </button>
 
@@ -155,7 +156,7 @@ export function SiteHeader({ user }: SiteHeaderProps) {
                 >
                   <div className="account-popover-header">
                     <strong>{user.displayName}</strong>
-                    <span>{user.email}</span>
+                    <TruncatedText text={user.email} />
                   </div>
                   <ul className="account-popover-list">
                     {sections.map((section) => (

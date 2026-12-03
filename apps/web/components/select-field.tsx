@@ -11,6 +11,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 
+import { TruncatedText } from '@/components/truncated-text'
+
 export interface SelectOption {
   value: string
   label: string
@@ -166,7 +168,7 @@ export function SelectField({
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={handleKeyDown}
       >
-        <span className="select-trigger-label">{selected?.label ?? ''}</span>
+        <TruncatedText className="select-trigger-label" text={selected?.label ?? ''} />
         <ChevronDown size={14} className="select-chevron" aria-hidden="true" />
       </button>
 

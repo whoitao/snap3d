@@ -12,6 +12,7 @@ import type { Scene, SceneNode } from '@snap3d/scene'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { TruncatedText, useTruncatedTitle } from '@/components/truncated-text'
 import { storageUrl } from '@/lib/storage'
 
 import { setDragPayload } from './scene-factory'
@@ -91,6 +92,33 @@ function EnvironmentSettings({
   )
 }
 
+/** 页签本身溢出时截断，悬停仅在文字未完整显示时给出完整标签。 */
+function LibraryTabButton({
+  label,
+  active,
+  onSelect,
+}: {
+  label: string
+  active: boolean
+  onSelect: () => void
+}) {
+  const { ref, title } = useTruncatedTitle<HTMLButtonElement>(label)
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      role="tab"
+      aria-selected={active}
+      title={title}
+      className={active ? 'editor-tab is-active' : 'editor-tab'}
+      onClick={onSelect}
+    >
+      {label}
+    </button>
+  )
+}
+
 export function LibraryPanel(props: LibraryPanelProps) {
   const { messages } = useWebPreferences()
   const [tab, setTab] = useState<LibraryTab>('materials')
@@ -163,16 +191,12 @@ export function LibraryPanel(props: LibraryPanelProps) {
 
       <div className="editor-tabs" role="tablist">
         {tabs.map((item) => (
-          <button
-            type="button"
+          <LibraryTabButton
             key={item.id}
-            role="tab"
-            aria-selected={tab === item.id}
-            className={tab === item.id ? 'editor-tab is-active' : 'editor-tab'}
-            onClick={() => setTab(item.id)}
-          >
-            {item.label}
-          </button>
+            label={item.label}
+            active={tab === item.id}
+            onSelect={() => setTab(item.id)}
+          />
         ))}
       </div>
 
@@ -204,8 +228,8 @@ export function LibraryPanel(props: LibraryPanelProps) {
                 >
                   <span className={`primitive-icon shape-${shape}`} />
                   <span className="asset-meta">
-                    <strong>{primitiveLabels[shape]}</strong>
-                    <small>{shape}</small>
+                    <TruncatedText as="strong" text={primitiveLabels[shape]} />
+                    <TruncatedText as="small" text={shape} />
                   </span>
                 </button>
               ))}
@@ -235,8 +259,8 @@ export function LibraryPanel(props: LibraryPanelProps) {
                     <span className="asset-thumb" />
                   )}
                   <span className="asset-meta">
-                    <strong>{asset.name}</strong>
-                    <small>{asset.category}</small>
+                    <TruncatedText as="strong" text={asset.name} />
+                    <TruncatedText as="small" text={asset.category} />
                   </span>
                 </button>
               ))}
@@ -269,7 +293,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
                   >
                     <span className="material-swatch" style={{ background: swatchBg }} />
                     <span className="asset-meta">
-                      <strong>{material.name}</strong>
+                      <TruncatedText as="strong" text={material.name} />
                       <small
                         className="material-meta-line"
                         title={`${messages.editorMaterialMetalness} / ${messages.editorMaterialRoughness}`}
@@ -308,7 +332,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
                       style={{ background: environment.config.background.color }}
                     />
                     <span className="asset-meta">
-                      <strong>{environment.name}</strong>
+                      <TruncatedText as="strong" text={environment.name} />
                       <small>
                         {environment.config.lights.length} lights · {environment.config.toneMapping}
                       </small>
@@ -338,8 +362,8 @@ export function LibraryPanel(props: LibraryPanelProps) {
                     >
                       <span className={`light-icon light-${light.kind}`} />
                       <span className="asset-meta">
-                        <strong>{light.name}</strong>
-                        <small>{light.key}</small>
+                        <TruncatedText as="strong" text={light.name} />
+                        <TruncatedText as="small" text={light.key} />
                       </span>
                     </button>
                   ))}

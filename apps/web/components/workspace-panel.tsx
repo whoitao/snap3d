@@ -15,6 +15,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
 import { Toast } from '@/components/toast'
+import { TruncatedText } from '@/components/truncated-text'
 import { ApiError, apiFetch } from '@/lib/api'
 import { clearPendingGuestProject, loadPendingGuestProject } from '@/lib/editor-storage'
 import { DEFAULT_PROJECT_TYPE_COOKIE, readClientCookie } from '@/lib/preferences'
@@ -403,21 +404,23 @@ export function WorkspacePanel() {
                     </button>
                   </form>
                 ) : (
-                  <h2>{project.name}</h2>
+                  <TruncatedText as="h2" text={project.name} />
                 )}
                 {project.description && <p className="project-desc">{project.description}</p>}
               </div>
 
               <div className="project-row-meta">
-                <span className="tag project-type-tag">
-                  {typeNameById.get(project.projectTypeId) ?? project.projectTypeName}
-                </span>
+                <TruncatedText
+                  className="tag project-type-tag"
+                  text={typeNameById.get(project.projectTypeId) ?? project.projectTypeName}
+                />
                 <span className={`tag tag-${project.status}`}>{statusLabels[project.status]}</span>
-                <span className="project-meta">
-                  {formatWebMessage(messages.updatedAtLabel, {
+                <TruncatedText
+                  className="project-meta"
+                  text={formatWebMessage(messages.updatedAtLabel, {
                     time: formatDate(project.updatedAt),
                   })}
-                </span>
+                />
               </div>
 
               <div className="project-actions">

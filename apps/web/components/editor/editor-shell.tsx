@@ -50,6 +50,7 @@ import {
 
 import { useWebPreferences } from '@/components/preferences-provider'
 import { Toast } from '@/components/toast'
+import { TruncatedText } from '@/components/truncated-text'
 import { ApiError, apiFetch } from '@/lib/api'
 import {
   clearLocalDraft,
@@ -88,10 +89,10 @@ interface LibraryData {
   lights: PublicLight[]
 }
 
-const HIERARCHY_DEFAULT_WIDTH = 200
+const HIERARCHY_DEFAULT_WIDTH = 180
 const HIERARCHY_MIN_WIDTH = 176
 const HIERARCHY_MAX_WIDTH = 320
-const INSPECTOR_WIDTH = 276
+const INSPECTOR_WIDTH = 270
 const DOCK_STRIP_WIDTH = 40
 
 export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps) {
@@ -883,13 +884,6 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   return (
     <div className="editor-shell">
       <header className="editor-topbar">
-        <Link className="editor-back" href={isGuest ? '/' : '/workspace'} title={backLabel}>
-          <ArrowLeft size={16} aria-hidden="true" />
-          <span>{backLabel}</span>
-        </Link>
-
-        {isGuest && <span className="editor-guest-badge">{messages.editorGuestBadge}</span>}
-
         <div className="editor-doc">
           <input
             className="editor-project-name"
@@ -900,13 +894,21 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
               if (!projectName.trim()) setProjectName(project.name)
             }}
           />
-          <span className={`editor-status status-${saveStatus}`} role="status">
-            <span className="editor-status-dot" aria-hidden="true" />
-            {statusText}
-          </span>
         </div>
 
-        {isGuest && <span className="editor-guest-hint">{messages.editorGuestHint}</span>}
+        <Link className="editor-back" href={isGuest ? '/' : '/workspace'} title={backLabel}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>{backLabel}</span>
+        </Link>
+
+        {isGuest && <span className="editor-guest-badge">{messages.editorGuestBadge}</span>}
+
+        {isGuest && <TruncatedText className="editor-guest-hint" text={messages.editorGuestHint} />}
+
+        <span className={`editor-status status-${saveStatus}`} role="status">
+          <span className="editor-status-dot" aria-hidden="true" />
+          {statusText}
+        </span>
 
         <div className="editor-topbar-actions">
           <div className="editor-icon-group">
@@ -1264,7 +1266,16 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       </div>
 
       <footer className="editor-footer">
-        <span className="editor-footer-user">{user?.displayName ?? messages.editorGuestBadge}</span>
+        <TruncatedText
+          className="editor-footer-user"
+          text={user?.displayName ?? messages.editorGuestBadge}
+        />
+        <span className="editor-footer-copy">
+          © 2026-现在 @
+          <a href="https://github.com/whoitao/snap3d" target="_blank" rel="noreferrer">
+            whoitao
+          </a>
+        </span>
         <div className="editor-footer-right">
           <span className="editor-stats">
             {formatWebMessage(messages.editorStats, {

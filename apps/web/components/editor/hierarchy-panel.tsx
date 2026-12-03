@@ -10,11 +10,9 @@ import {
 import {
   Box,
   Boxes,
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronUp,
-  ClipboardCopy,
   FolderPlus,
   Sun,
   Video,
@@ -22,8 +20,8 @@ import {
 import { useMemo, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { TruncatedText } from '@/components/truncated-text'
 
-import { buildCompositeAsset, copyToClipboard } from './composite-export'
 import { useEditorStore } from './editor-store'
 
 interface HierarchyRow {
@@ -66,19 +64,7 @@ export function HierarchyPanel({ scene, onCollapse }: { scene: Scene; onCollapse
 
   const [renamingId, setRenamingId] = useState('')
   const [renameValue, setRenameValue] = useState('')
-  const [copiedId, setCopiedId] = useState('')
   const rows = useMemo(() => flatten(scene), [scene])
-
-  const copyComposite = async (nodeId: string) => {
-    const result = buildCompositeAsset(scene, nodeId)
-    if (!result.ok) return
-    const copied = await copyToClipboard(result.json)
-    if (!copied) return
-    setCopiedId(nodeId)
-    window.setTimeout(() => {
-      setCopiedId((current) => (current === nodeId ? '' : current))
-    }, 1500)
-  }
 
   const commitRename = (node: SceneNode) => {
     const value = renameValue.trim()
@@ -187,16 +173,15 @@ export function HierarchyPanel({ scene, onCollapse }: { scene: Scene; onCollapse
                   }}
                 />
               ) : (
-                <span
+                <TruncatedText
                   className="hierarchy-name"
+                  text={node.name}
                   onDoubleClick={(event) => {
                     event.stopPropagation()
                     setRenamingId(node.id)
                     setRenameValue(node.name)
                   }}
-                >
-                  {node.name}
-                </span>
+                />
               )}
 
               {!node.visible && <span className="hierarchy-flag">{messages.editorFlagHidden}</span>}
@@ -207,28 +192,6 @@ export function HierarchyPanel({ scene, onCollapse }: { scene: Scene; onCollapse
 
               {node.type !== 'camera' && (
                 <span className="hierarchy-move">
-                  {node.type === 'group' && (
-                    <button
-                      type="button"
-                      className="icon-button tiny"
-                      title={
-                        copiedId === node.id
-                          ? messages.editorCompositeCopied
-                          : messages.editorCompositeCopy
-                      }
-                      aria-label={messages.editorCompositeCopy}
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        void copyComposite(node.id)
-                      }}
-                    >
-                      {copiedId === node.id ? (
-                        <Check size={12} aria-hidden="true" />
-                      ) : (
-                        <ClipboardCopy size={12} aria-hidden="true" />
-                      )}
-                    </button>
-                  )}
                   <button
                     type="button"
                     className="icon-button tiny"

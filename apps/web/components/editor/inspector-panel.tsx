@@ -2,15 +2,28 @@
 
 import type { PrimitiveGeometry, PublicMaterial } from '@snap3d/shared'
 import { canReparent, createSceneId, type Scene, type SceneNode } from '@snap3d/scene'
-import { ChevronRight, Copy, Eye, EyeOff, HelpCircle, Lock, Trash2, Unlock } from 'lucide-react'
+import {
+  Check,
+  ChevronRight,
+  ClipboardCopy,
+  Copy,
+  Eye,
+  EyeOff,
+  HelpCircle,
+  Lock,
+  Trash2,
+  Unlock,
+} from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
+import { TruncatedText } from '@/components/truncated-text'
 import { storageUrl } from '@/lib/storage'
 
+import { buildCompositeAsset, copyToClipboard } from './composite-export'
 import { useEditorStore } from './editor-store'
 
 function formatNumber(value: number): string {
@@ -60,7 +73,7 @@ function NumberField({
 
   return (
     <label className={axis ? `number-field is-axis is-${axis}` : 'number-field'}>
-      <span>{label}</span>
+      <TruncatedText text={label} />
       <input
         type="number"
         value={text}
@@ -101,7 +114,7 @@ function VectorField({
 }) {
   return (
     <div className="vector-field">
-      <span className="vector-label">{label}</span>
+      <TruncatedText className="vector-label" text={label} />
       <div className="vector-inputs">
         {(['x', 'y', 'z'] as const).map((axis, index) => (
           <NumberField
@@ -190,7 +203,7 @@ function TextureSlot({
 
   return (
     <div className="field texture-slot" ref={rootRef}>
-      <span>{label}</span>
+      <TruncatedText text={label} />
       <button
         type="button"
         className={value ? 'texture-slot-button' : 'texture-slot-button is-empty'}
@@ -231,7 +244,6 @@ function TextureSlot({
                 type="button"
                 role="option"
                 aria-selected={value === option.path}
-                title={option.label}
                 className={
                   value === option.path ? 'texture-picker-item is-active' : 'texture-picker-item'
                 }
@@ -246,7 +258,7 @@ function TextureSlot({
                   className="texture-picker-thumb"
                   draggable={false}
                 />
-                <span className="texture-picker-label">{option.label}</span>
+                <TruncatedText className="texture-picker-label" text={option.label} />
               </button>
             ))
           )}
@@ -340,6 +352,7 @@ export function InspectorPanel({
   const [name, setNameValue] = useState(node?.name ?? '')
   const [pendingMaterialDelete, setPendingMaterialDelete] = useState('')
   const [pendingDeleteId, setPendingDeleteId] = useState('')
+  const [copiedCompositeId, setCopiedCompositeId] = useState('')
   useEffect(() => setNameValue(node?.name ?? ''), [node?.id, node?.name])
 
   const collapseButton = onCollapse ? (
@@ -408,11 +421,43 @@ export function InspectorPanel({
     else setNameValue(node.name)
   }
 
+  const copyComposite = async () => {
+    if (node.type !== 'group') return
+    const result = buildCompositeAsset(scene, node.id)
+    if (!result.ok) return
+    if (!(await copyToClipboard(result.json))) return
+    setCopiedCompositeId(node.id)
+    window.setTimeout(() => {
+      setCopiedCompositeId((current) => (current === node.id ? '' : current))
+    }, 1500)
+  }
+
   return (
     <section className="editor-inspector">
       <header className="editor-panel-head">
         <h2>{messages.editorInspector}</h2>
         <div className="inspector-toggles">
+          {node.type === 'group' && (
+            <button
+              type="button"
+              className="icon-button tiny"
+              title={
+                copiedCompositeId === node.id
+                  ? messages.editorCompositeCopied
+                  : messages.editorCompositeCopy
+              }
+              aria-label={messages.editorCompositeCopy}
+              onClick={() => {
+                void copyComposite()
+              }}
+            >
+              {copiedCompositeId === node.id ? (
+                <Check size={14} aria-hidden="true" />
+              ) : (
+                <ClipboardCopy size={14} aria-hidden="true" />
+              )}
+            </button>
+          )}
           <button
             type="button"
             className="icon-button tiny"
@@ -470,7 +515,7 @@ export function InspectorPanel({
       <div className="inspector-body">
         <div className="inspector-name-row">
           <label className="field inline">
-            <span>{messages.editorNodeName}</span>
+            <TruncatedText text={messages.editorNodeName} />
             <input
               value={name}
               maxLength={120}
@@ -483,7 +528,7 @@ export function InspectorPanel({
           </label>
 
           <div className="field inline">
-            <span>{messages.editorParent}</span>
+            <TruncatedText text={messages.editorParent} />
             <SelectField
               ariaLabel={messages.editorParent}
               value={node.parentId ?? ''}
@@ -693,7 +738,7 @@ export function InspectorPanel({
                   </div>
                   <div className="param-grid equal-3">
                     <label className="field">
-                      <span>{messages.editorMaterialBaseColor}</span>
+                      <TruncatedText text={messages.editorMaterialBaseColor} />
                       <input
                         type="color"
                         value={currentMaterial.baseColor}
@@ -707,7 +752,7 @@ export function InspectorPanel({
                       />
                     </label>
                     <label className="field">
-                      <span>{messages.editorMaterialEmissive}</span>
+                      <TruncatedText text={messages.editorMaterialEmissive} />
                       <input
                         type="color"
                         value={currentMaterial.emissive}
@@ -794,7 +839,7 @@ export function InspectorPanel({
                     checked={node.castShadow}
                     onChange={(event) => patchNode(node.id, { castShadow: event.target.checked })}
                   />
-                  <span>{messages.editorCastShadow}</span>
+                  <TruncatedText text={messages.editorCastShadow} />
                 </label>
                 <label className="check-field">
                   <input
@@ -804,7 +849,7 @@ export function InspectorPanel({
                       patchNode(node.id, { receiveShadow: event.target.checked })
                     }
                   />
-                  <span>{messages.editorReceiveShadow}</span>
+                  <TruncatedText text={messages.editorReceiveShadow} />
                 </label>
               </div>
             </InspectorBlock>
@@ -818,7 +863,7 @@ export function InspectorPanel({
             </h3>
             <div className="param-grid equal-3">
               <label className="field">
-                <span>{messages.editorLightColor}</span>
+                <TruncatedText text={messages.editorLightColor} />
                 <input
                   type="color"
                   value={node.light.color}
@@ -849,7 +894,7 @@ export function InspectorPanel({
                   setLight(node.id, { castShadow: event.target.checked }, { record: true })
                 }
               />
-              <span>{messages.editorCastShadow}</span>
+              <TruncatedText text={messages.editorCastShadow} />
             </label>
           </div>
         )}
