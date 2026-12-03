@@ -78,7 +78,6 @@ interface AssetFormValues {
   key: string
   projectTypeId: string
   category: string
-  name: string
   kind: 'primitive' | 'composite'
   shape: PrimitiveShape
   params: Record<string, number>
@@ -222,7 +221,6 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
       key: record.key,
       projectTypeId: record.projectTypeId ?? '',
       category: record.category,
-      name: record.name,
       kind: record.kind,
       shape: record.geometry.kind === 'primitive' ? record.geometry.shape : 'box',
       params:
@@ -297,7 +295,6 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
     const base = {
       projectTypeId: values.projectTypeId || null,
       category: values.category.trim(),
-      name: values.name.trim(),
       kind: values.kind,
       geometry: parsedGeometry.data,
       materialId: values.materialId || null,
@@ -318,7 +315,9 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
         })
         message.success(t.assetUpdated)
       } else {
-        const body: CreateAssetPresetBody = { ...base, key: values.key.trim() }
+        // 名称统一在「翻译内容」维护，创建时先用素材键兜底默认语言名称。
+        const key = values.key.trim()
+        const body: CreateAssetPresetBody = { ...base, key, name: key }
         await apiFetch('/v1/admin/library/assets', {
           method: 'POST',
           body: JSON.stringify(body),
@@ -512,6 +511,24 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
               label: t.basicContentTab,
               children: (
                 <Form<AssetFormValues> form={form} layout="vertical" requiredMark={false}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 32 }}>
+                    <Form.Item
+                      name="thumbnailUrl"
+                      label={t.assetThumbnailLabel}
+                      style={{ marginBottom: 16 }}
+                    >
+                      <ThumbnailUpload />
+                    </Form.Item>
+                    <Form.Item
+                      name="isActive"
+                      label={t.status}
+                      valuePropName="checked"
+                      style={{ marginBottom: 16 }}
+                    >
+                      <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
+                    </Form.Item>
+                  </div>
+
                   <div className="oc-user-editor__grid">
                     <Form.Item
                       name="key"
@@ -522,13 +539,6 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                       ]}
                     >
                       <Input maxLength={80} />
-                    </Form.Item>
-                    <Form.Item
-                      name="name"
-                      label={t.assetNameLabel}
-                      rules={[{ required: true, message: t.requiredField }]}
-                    >
-                      <Input maxLength={120} />
                     </Form.Item>
                     <Form.Item name="projectTypeId" label={t.selectProjectType}>
                       <Select
@@ -544,14 +554,6 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                       rules={[{ required: true, message: t.requiredField }]}
                     >
                       <AutoComplete options={categoryOptions} placeholder={t.assetCategoryLabel} />
-                    </Form.Item>
-                    <Form.Item name="kind" label={t.assetKindLabel}>
-                      <Select
-                        options={[
-                          { value: 'primitive', label: t.assetKindPrimitive },
-                          { value: 'composite', label: t.assetKindComposite },
-                        ]}
-                      />
                     </Form.Item>
                     <Form.Item name="materialId" label={t.assetMaterialLabel}>
                       <Select
@@ -571,14 +573,19 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                     <Form.Item name="sortOrder" label={t.assetSortLabel}>
                       <InputNumber min={0} max={9999} style={{ width: '100%' }} />
                     </Form.Item>
-                    <Form.Item name="isActive" label={t.status} valuePropName="checked">
-                      <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
+                    <Form.Item
+                      name="kind"
+                      label={t.assetKindLabel}
+                      style={{ gridColumn: '1 / -1' }}
+                    >
+                      <Select
+                        options={[
+                          { value: 'primitive', label: t.assetKindPrimitive },
+                          { value: 'composite', label: t.assetKindComposite },
+                        ]}
+                      />
                     </Form.Item>
                   </div>
-
-                  <Form.Item name="thumbnailUrl" label={t.assetThumbnailLabel}>
-                    <ThumbnailUpload />
-                  </Form.Item>
 
                   {kind === 'primitive' ? (
                     <>

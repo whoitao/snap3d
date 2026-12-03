@@ -179,6 +179,46 @@ export const DEFAULT_PRIMITIVE_PARAMS: Record<PrimitiveShape, Record<string, num
   roundedBox: { width: 1, height: 1, depth: 1, radius: 0.08, segments: 4 },
 }
 
+// —— 材质模板 ——
+// 贴图存相对路径（如 textures/uploads/...），渲染时由 resolveStorageUrl 解析，不做 URL 校验。
+const texturePathSchema = z.string().trim().max(2048).nullable().default(null)
+
+export const materialParamsSchema = z.strictObject({
+  baseColor: hexColorSchema.default('#c9ced6'),
+  metalness: z.number().min(0).max(1).default(0.1),
+  roughness: z.number().min(0).max(1).default(0.6),
+  opacity: z.number().min(0).max(1).default(1),
+  emissive: hexColorSchema.default('#000000'),
+  emissiveIntensity: z.number().min(0).max(20).default(0),
+  map: texturePathSchema,
+  normalMap: texturePathSchema,
+  roughnessMap: texturePathSchema,
+  mapRepeat: z.tuple([z.number().min(0).default(1), z.number().min(0).default(1)]).default([1, 1]),
+})
+
+export type MaterialParams = z.infer<typeof materialParamsSchema>
+
+export const DEFAULT_MATERIAL_PARAMS: MaterialParams = {
+  baseColor: '#c9ced6',
+  metalness: 0.1,
+  roughness: 0.6,
+  opacity: 1,
+  emissive: '#000000',
+  emissiveIntensity: 0,
+  map: null,
+  normalMap: null,
+  roughnessMap: null,
+  mapRepeat: [1, 1],
+}
+
+/** 组合素材内嵌材质快照：随素材一起复制，不依赖来源项目的材质表。 */
+export const compositeNodeMaterialSchema = z.strictObject({
+  name: z.string().trim().min(1).max(80).optional(),
+  ...materialParamsSchema.shape,
+})
+
+export type CompositeNodeMaterial = z.infer<typeof compositeNodeMaterialSchema>
+
 /** 组合素材使用 Scene Schema 的节点子集，避免后台保存编辑器读不懂的结构。 */
 export const compositeNodeSchema = z.strictObject({
   id: z
@@ -202,6 +242,7 @@ export const compositeNodeSchema = z.strictObject({
       scale: [1, 1, 1],
     }),
   geometry: primitiveGeometrySchema.optional(),
+  material: compositeNodeMaterialSchema.optional(),
   visible: z.boolean().default(true),
   castShadow: z.boolean().default(true),
   receiveShadow: z.boolean().default(true),
@@ -255,6 +296,13 @@ export const compositeGeometrySchema = z
           code: 'custom',
           message: 'group 节点不能提供 geometry',
           path: ['nodes', index, 'geometry'],
+        })
+      }
+      if (node.type === 'group' && node.material) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'group 节点不能提供 material',
+          path: ['nodes', index, 'material'],
         })
       }
     })
@@ -359,38 +407,6 @@ export const projectTypeDefaultSceneSchema = z
   })
 
 export type ProjectTypeDefaultScene = z.infer<typeof projectTypeDefaultSceneSchema>
-
-// —— 材质模板 ——
-// 贴图存相对路径（如 textures/uploads/...），渲染时由 resolveStorageUrl 解析，不做 URL 校验。
-const texturePathSchema = z.string().trim().max(2048).nullable().default(null)
-
-export const materialParamsSchema = z.strictObject({
-  baseColor: hexColorSchema.default('#c9ced6'),
-  metalness: z.number().min(0).max(1).default(0.1),
-  roughness: z.number().min(0).max(1).default(0.6),
-  opacity: z.number().min(0).max(1).default(1),
-  emissive: hexColorSchema.default('#000000'),
-  emissiveIntensity: z.number().min(0).max(20).default(0),
-  map: texturePathSchema,
-  normalMap: texturePathSchema,
-  roughnessMap: texturePathSchema,
-  mapRepeat: z.tuple([z.number().min(0).default(1), z.number().min(0).default(1)]).default([1, 1]),
-})
-
-export type MaterialParams = z.infer<typeof materialParamsSchema>
-
-export const DEFAULT_MATERIAL_PARAMS: MaterialParams = {
-  baseColor: '#c9ced6',
-  metalness: 0.1,
-  roughness: 0.6,
-  opacity: 1,
-  emissive: '#000000',
-  emissiveIntensity: 0,
-  map: null,
-  normalMap: null,
-  roughnessMap: null,
-  mapRepeat: [1, 1],
-}
 
 // —— 环境预设 ——
 export const TONE_MAPPINGS = [

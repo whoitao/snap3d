@@ -1,6 +1,7 @@
 import {
   DEFAULT_MATERIAL_PARAMS,
   DEFAULT_PRIMITIVE_PARAMS,
+  type CompositeNodeMaterial,
   type PrimitiveGeometry,
   type PrimitiveShape,
   type PublicAssetPreset,
@@ -221,14 +222,18 @@ export interface InstantiateAssetOptions {
 export function instantiateAsset(options: InstantiateAssetOptions): AssetInstantiation {
   const { asset, material, drop, unitScale } = options
   const generated: Record<string, SceneMaterial> = {}
-  const materialId = resolveSceneMaterial(material, generated)
+  let presetMaterialId: string | null | undefined
+  const getPresetMaterialId = () => {
+    if (presetMaterialId === undefined) presetMaterialId = resolveSceneMaterial(material, generated)
+    return presetMaterialId
+  }
 
   if (asset.geometry.kind === 'primitive') {
     const root = createPrimitiveNode({
       shape: asset.geometry.shape,
       name: asset.name,
       position: drop,
-      materialId,
+      materialId: getPresetMaterialId(),
       unitScale,
       rotation: asset.geometry.shape === 'plane' ? [-0.7071068, 0, 0, 0.7071068] : undefined,
     })
@@ -240,6 +245,24 @@ export function instantiateAsset(options: InstantiateAssetOptions): AssetInstant
 
   const rootId = createSceneId('n')
   const idMap = new Map<string, string>()
+  /** 同一素材内参数完全相同的节点材质只生成一份。 */
+  const inlineMaterialIds = new Map<string, string>()
+
+  const resolveInlineMaterial = (snapshot: CompositeNodeMaterial, nodeName: string): string => {
+    const { name: inlineName, ...params } = snapshot
+    const cacheKey = JSON.stringify(params)
+    const cached = inlineMaterialIds.get(cacheKey)
+    if (cached) return cached
+
+    const id = createSceneId('mat')
+    generated[id] = {
+      name: (inlineName ?? nodeName).slice(0, 80),
+      sourceMaterialId: null,
+      ...params,
+    }
+    inlineMaterialIds.set(cacheKey, id)
+    return id
+  }
 
   for (const node of asset.geometry.nodes) {
     idMap.set(node.id, createSceneId('n'))
@@ -283,7 +306,9 @@ export function instantiateAsset(options: InstantiateAssetOptions): AssetInstant
       parentId,
       transform: { ...transform, position },
       geometry: scaleGeometry(node.geometry!, unitScale),
-      materialId,
+      materialId: node.material
+        ? resolveInlineMaterial(node.material, node.name)
+        : getPresetMaterialId(),
       visible: node.visible ?? true,
       locked: false,
       castShadow: node.castShadow ?? true,

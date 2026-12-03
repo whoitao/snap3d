@@ -1,5 +1,10 @@
-import { compositeGeometrySchema, type CompositeGeometry, type CompositeNode } from '@snap3d/shared'
-import { createSceneId, type Scene, type SceneNode } from '@snap3d/scene'
+import {
+  compositeGeometrySchema,
+  type CompositeGeometry,
+  type CompositeNode,
+  type CompositeNodeMaterial,
+} from '@snap3d/shared'
+import { createSceneId, type Scene, type SceneMaterial, type SceneNode } from '@snap3d/scene'
 
 import { scaleGeometry } from './scene-factory'
 
@@ -9,6 +14,16 @@ export type CompositeExportResult =
 const MAX_NODES = 200
 
 const round = (value: number, digits = 4) => Number(value.toFixed(digits))
+
+/** 材质快照内嵌进素材，去掉了只在本项目有意义的 sourceMaterialId。 */
+function toMaterialSnapshot(
+  material: SceneMaterial | undefined,
+): CompositeNodeMaterial | undefined {
+  if (!material) return undefined
+  const snapshot = { ...material }
+  delete (snapshot as { sourceMaterialId?: unknown }).sourceMaterialId
+  return snapshot
+}
 
 /** 先序收集 rootId 及其全部后代，保持场景节点原顺序。 */
 function collectSubtree(scene: Scene, rootId: string): SceneNode[] | null {
@@ -80,6 +95,9 @@ export function buildCompositeAsset(
         ...base,
         type: 'mesh',
         geometry: { ...scaled, params } as typeof scaled,
+        material: toMaterialSnapshot(
+          node.materialId ? scene.materials[node.materialId] : undefined,
+        ),
         castShadow: node.castShadow,
         receiveShadow: node.receiveShadow,
       }

@@ -565,6 +565,11 @@ body {
   margin-bottom: 0;
 }
 
+/* 网格字段默认零外边距，紧跟其后的独立字段（素材形状、组合节点 JSON）需要留出间距。 */
+.oc-user-editor__grid + .ant-form-item {
+  margin-top: 16px;
+}
+
 .oc-user-editor__status {
   grid-column: 1 / -1;
 }
