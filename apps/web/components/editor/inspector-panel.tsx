@@ -704,7 +704,7 @@ export function InspectorPanel({
                   </div>
                   <div className="field-pair">
                     <NumberField
-                      label={messages.editorMaterialMapRepeatX}
+                      label={`${messages.editorMaterialMapRepeat} ${messages.editorMaterialMapRepeatX}`}
                       value={currentMaterial.mapRepeat[0]}
                       step={0.5}
                       min={0}
@@ -717,7 +717,7 @@ export function InspectorPanel({
                       }
                     />
                     <NumberField
-                      label={messages.editorMaterialMapRepeatY}
+                      label={`${messages.editorMaterialMapRepeat} ${messages.editorMaterialMapRepeatY}`}
                       value={currentMaterial.mapRepeat[1]}
                       step={0.5}
                       min={0}

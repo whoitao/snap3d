@@ -1632,16 +1632,37 @@ html[data-theme='dark'] .button-primary {
   outline: none;
 }
 
+/* 提示条改为浮层吐司，不再占用编辑器顶部布局空间。 */
 .editor-banner {
+  position: fixed;
+  top: 60px;
+  left: 50%;
+  z-index: 60;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 6px 14px;
-  border-bottom: 1px solid var(--s3d-border);
-  background: color-mix(in srgb, var(--s3d-success) 10%, var(--s3d-surface));
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 10px 12px 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--s3d-success) 35%, var(--s3d-border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--s3d-success) 14%, var(--s3d-elevated));
   color: var(--s3d-success);
   font-size: var(--s3d-font-sm);
+  transform: translateX(-50%);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+  animation: editor-toast-in 160ms ease-out;
+}
+
+@keyframes editor-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 }
 
 .editor-banner .icon-button {
@@ -1653,7 +1674,8 @@ html[data-theme='dark'] .button-primary {
 }
 
 .editor-banner.is-error {
-  background: color-mix(in srgb, var(--s3d-danger) 10%, var(--s3d-surface));
+  border-color: color-mix(in srgb, var(--s3d-danger) 40%, var(--s3d-border));
+  background: color-mix(in srgb, var(--s3d-danger) 14%, var(--s3d-elevated));
   color: var(--s3d-danger);
 }
 

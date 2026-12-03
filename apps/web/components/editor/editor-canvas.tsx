@@ -267,8 +267,8 @@ function SceneNodeView({ node, scene }: { node: SceneNode; scene: Scene }) {
 
 /**
  * 平面与盒体（墙、地面、屋顶等大尺寸板件）统一绘制真实棱边。
- * Outlines 的反向外壳按世界单位外扩，在大平面上会退化成一整片色块，
- * 只保留给球、柱、圆环等曲面小件。
+ * 曲面小件沿用 Outlines 轮廓（不得开启 screenspace，否则 thickness 会被当作
+ * 世界单位外扩，整片糊屏）。
  */
 function usesEdgeHighlight(geometry: PrimitiveGeometry): boolean {
   return (
@@ -331,7 +331,7 @@ function MeshNode({
         (edgeHighlight ? (
           <Edges color="#38bdf8" threshold={15} />
         ) : (
-          <Outlines thickness={2.4} color="#38bdf8" screenspace />
+          <Outlines thickness={1} color="#38bdf8" />
         ))}
     </mesh>
   )
