@@ -79,13 +79,13 @@ export function buildCompositeAsset(
       return {
         ...base,
         type: 'mesh',
-        geometry: { ...scaled, params },
+        geometry: { ...scaled, params } as typeof scaled,
         castShadow: node.castShadow,
         receiveShadow: node.receiveShadow,
       }
     }
 
-    return { ...base, type: 'group' }
+    return { ...base, type: 'group', castShadow: true, receiveShadow: true }
   })
 
   const geometry: CompositeGeometry = { kind: 'composite', nodes }
