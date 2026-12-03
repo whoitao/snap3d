@@ -184,6 +184,8 @@ const arSA: WebMessages = {
   editorNewGroup: 'مجموعة جديدة',
   editorNoNodes: 'المشهد فارغ',
   editorInspector: 'المُفتّش',
+  editorCollapse: 'طي',
+  editorExpand: 'توسيع',
   editorNoSelection: 'حدّد كائنًا على اللوحة أو في التسلسل الهرمي',
   editorNodeName: 'الاسم',
   editorNodeVisible: 'مرئي',

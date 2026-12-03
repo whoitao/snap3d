@@ -181,6 +181,8 @@ const ruRU: WebMessages = {
   editorNewGroup: 'Новая группа',
   editorNoNodes: 'Сцена пуста',
   editorInspector: 'Инспектор',
+  editorCollapse: 'Свернуть',
+  editorExpand: 'Развернуть',
   editorNoSelection: 'Выберите объект на холсте или в иерархии',
   editorNodeName: 'Название',
   editorNodeVisible: 'Видимый',

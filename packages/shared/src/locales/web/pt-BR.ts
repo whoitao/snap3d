@@ -182,6 +182,8 @@ const ptBR: WebMessages = {
   editorNewGroup: 'Novo grupo',
   editorNoNodes: 'A cena está vazia',
   editorInspector: 'Inspetor',
+  editorCollapse: 'Recolher',
+  editorExpand: 'Expandir',
   editorNoSelection: 'Selecione um objeto na tela ou na hierarquia',
   editorNodeName: 'Nome',
   editorNodeVisible: 'Visível',

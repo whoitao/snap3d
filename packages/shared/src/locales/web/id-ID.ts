@@ -182,6 +182,8 @@ const idID: WebMessages = {
   editorNewGroup: 'Grup baru',
   editorNoNodes: 'Adegan kosong',
   editorInspector: 'Inspektur',
+  editorCollapse: 'Ciutkan',
+  editorExpand: 'Bentangkan',
   editorNoSelection: 'Pilih objek di kanvas atau di hierarki',
   editorNodeName: 'Nama',
   editorNodeVisible: 'Terlihat',

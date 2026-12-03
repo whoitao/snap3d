@@ -183,6 +183,8 @@ const hiIN: WebMessages = {
   editorNewGroup: 'नया समूह',
   editorNoNodes: 'दृश्य खाली है',
   editorInspector: 'इंस्पेक्टर',
+  editorCollapse: 'संक्षिप्त करें',
+  editorExpand: 'विस्तृत करें',
   editorNoSelection: 'कैनवास या पदानुक्रम में कोई ऑब्जेक्ट चुनें',
   editorNodeName: 'नाम',
   editorNodeVisible: 'दृश्यमान',

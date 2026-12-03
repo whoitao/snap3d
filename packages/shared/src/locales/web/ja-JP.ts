@@ -182,6 +182,8 @@ const jaJP: WebMessages = {
   editorNewGroup: '新しいグループ',
   editorNoNodes: 'シーンは空です',
   editorInspector: 'インスペクター',
+  editorCollapse: '折りたたむ',
+  editorExpand: '展開',
   editorNoSelection: 'キャンバスまたは階層でオブジェクトを選択してください',
   editorNodeName: '名前',
   editorNodeVisible: '表示',

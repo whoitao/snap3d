@@ -181,6 +181,8 @@ const deDE: WebMessages = {
   editorNewGroup: 'Neue Gruppe',
   editorNoNodes: 'Die Szene ist leer',
   editorInspector: 'Inspektor',
+  editorCollapse: 'Einklappen',
+  editorExpand: 'Ausklappen',
   editorNoSelection: 'Wählen Sie ein Objekt auf der Leinwand oder in der Hierarchie',
   editorNodeName: 'Name',
   editorNodeVisible: 'Sichtbar',

@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light" />
+<title>Snap3D 编辑器 · 信息架构与面板布局方案 v0.3</title>
+<style>
+@font-face{font-family:'Instrument Sans';src:url('./_shared/fonts/InstrumentSans-Regular.ttf') format('truetype');font-weight:400;font-display:swap}
+@font-face{font-family:'Instrument Sans';src:url('./_shared/fonts/InstrumentSans-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
+@font-face{font-family:'Bricolage Grotesque';src:url('./_shared/fonts/BricolageGrotesque-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
+@font-face{font-family:'JetBrains Mono';src:url('./_shared/fonts/JetBrainsMono-Regular.ttf') format('truetype');font-weight:400;font-display:swap}
+
+:root{
+  --bg:#f4f7fb;--bg2:#ffffff;--ink:#0b1526;--muted:#5b6b80;--rule:#dfe7f1;
+  --accent:#4f46e5;--accent2:#06b6d4;--soft:#eef1ff;--pale:#f7f9fd;
+  --canvas:#0a1020;--canvas2:#111a2e;--ok:#0f766e;--warn:#b45309;--danger:#b42318;
+  --radius:16px;--maxw:1200px;
+  --shadow:0 10px 30px rgba(15,23,42,.06);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{
+  margin:0;color:var(--ink);background:var(--bg);overflow-x:hidden;
+  font:15px/1.78 'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(900px 520px at 6% -4%,rgba(79,70,229,.08),transparent 62%),
+    radial-gradient(820px 520px at 96% 10%,rgba(6,182,212,.08),transparent 62%);
+}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,h3,h4{color:var(--ink);line-height:1.28;margin:0}
+h2{font-family:'Bricolage Grotesque','PingFang SC',sans-serif;font-size:32px;letter-spacing:-.8px}
+h3{font-size:19px;letter-spacing:-.2px;margin:36px 0 10px}
+h4{font-size:14px;margin:22px 0 6px;color:var(--accent)}
+p{margin:10px 0}
+ul,ol{padding-left:22px}
+li{margin:5px 0}
+strong{color:var(--ink);font-weight:700}
+mark.key{background:none;color:var(--accent);font-weight:600}
+code{padding:2px 6px;border-radius:6px;background:#eef3fa;color:#1e4f8a;font:12px/1.5 'JetBrains Mono',ui-monospace,Consolas,monospace}
+pre{overflow:auto;padding:18px 20px;border-radius:14px;background:var(--canvas);color:#cfe3f5;border:1px solid #1e2b44;font:12.5px/1.72 'JetBrains Mono',ui-monospace,Consolas,monospace}
+pre code{padding:0;background:none;color:inherit;font:inherit}
+
+/* Hero */
+.hero{position:relative;overflow:hidden;color:#dbeaf8;background:linear-gradient(135deg,#060b18 0%,#0d1830 52%,#0a2940 100%)}
+.hero::before{
+  content:'';position:absolute;inset:0;opacity:.5;
+  background-image:linear-gradient(rgba(125,211,252,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(125,211,252,.07) 1px,transparent 1px);
+  background-size:52px 52px;
+  mask-image:radial-gradient(ellipse at 65% 40%,#000 20%,transparent 75%);
+}
+.hero-inner{position:relative;z-index:1;max-width:var(--maxw);margin:0 auto;padding:58px 32px 46px}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:9px;padding:5px 12px;border-radius:99px;
+  border:1px solid rgba(125,211,252,.28);background:rgba(8,30,52,.6);
+  font:11px/1.4 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#9fd8ef;
+}
+.eyebrow i{width:6px;height:6px;border-radius:50%;background:#5eead4;box-shadow:0 0 12px #5eead4}
+h1{font-family:'Bricolage Grotesque','PingFang SC',sans-serif;font-size:58px;line-height:1.02;letter-spacing:-2px;color:#fff;margin:18px 0 12px}
+h1 span{background:linear-gradient(120deg,#7dd3fc 10%,#a5b4fc 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{max-width:760px;color:#b9d2e5;font-size:16px;line-height:1.8;margin:0}
+.hero-meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.chip{padding:4px 12px;border-radius:99px;border:1px solid rgba(157,216,239,.22);font:11.5px/1.6 'JetBrains Mono',monospace;color:#9fd8ef;background:rgba(10,26,44,.5)}
+
+/* Layout */
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 32px 90px}
+section.card{background:var(--bg2);border:1px solid var(--rule);border-radius:var(--radius);padding:30px 34px;margin-top:26px;box-shadow:var(--shadow)}
+section.card > h2{margin-bottom:6px}
+.kicker{font:11px/1.6 'JetBrains Mono',monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin:0 0 6px}
+.lead{color:var(--muted);margin:4px 0 14px}
+
+/* Callouts */
+.note{border-left:3px solid var(--accent);background:var(--pale);border-radius:0 10px 10px 0;padding:12px 16px;margin:14px 0;font-size:14px}
+.note.warn{border-left-color:var(--warn);background:#fff8ed}
+.note.ok{border-left-color:var(--ok);background:#f0fbf9}
+.note.danger{border-left-color:var(--danger);background:#fef3f2}
+
+/* Tables */
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{background:var(--pale);font-weight:700;font-size:12.5px;color:var(--muted);letter-spacing:.02em;white-space:nowrap}
+tbody tr:hover{background:#fbfcfe}
+td code{white-space:nowrap}
+
+/* Numbered issues */
+.issues{counter-reset:issue;list-style:none;padding:0;margin:12px 0}
+.issues li{counter-increment:issue;position:relative;padding:10px 0 10px 44px;border-bottom:1px dashed var(--rule)}
+.issues li:last-child{border-bottom:none}
+.issues li::before{
+  content:counter(issue);position:absolute;left:0;top:11px;display:grid;place-items:center;
+  width:26px;height:26px;border-radius:8px;background:var(--soft);color:var(--accent);
+  font:700 12px/1 'JetBrains Mono',monospace;
+}
+.issues b{display:block;font-size:14.5px}
+.issues span{color:var(--muted);font-size:13.5px}
+
+/* Wireframe */
+.wire{
+  display:grid;grid-template-columns:190px minmax(0,1fr) 470px;grid-template-rows:34px minmax(0,1fr) 26px;
+  height:420px;border-radius:14px;overflow:hidden;border:1px solid #1e2b44;
+  background:var(--canvas);color:#cfe3f5;font:11px/1.5 'JetBrains Mono',monospace;margin:16px 0;
+  box-shadow:0 18px 44px rgba(2,8,23,.28);
+}
+.wire .w-top{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 14px;background:#0d1626;border-bottom:1px solid #1b2740;color:#7d95b3}
+.wire .w-top b{color:#dbeaf8;font-weight:400}
+.wire .w-footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#0d1626;border-top:1px solid #1b2740;color:#61758f;font-size:10px}
+.w-panel{background:#0e1727;border-right:1px solid #1b2740;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.w-head{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-bottom:1px solid #1b2740;color:#93a9c4;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;background:#0b1322;white-space:nowrap;overflow:hidden}
+.w-head em{font-style:normal;color:#4c6482;font-size:10px;letter-spacing:0;text-transform:none}
+.w-body{padding:6px;overflow:hidden}
+.w-row{display:flex;align-items:center;gap:5px;height:24px;border-radius:5px;padding:0 6px;color:#a9bfd8;white-space:nowrap;overflow:hidden}
+.w-row.sel{background:rgba(79,70,229,.24);color:#dfe6ff;box-shadow:inset 2px 0 0 #818cf8}
+.w-row.dim{color:#546a85}
+.w-row .ic{width:10px;height:10px;border-radius:3px;background:#33465f;display:inline-block;flex:none}
+.w-row.sel .ic{background:#818cf8}
+.w-row .car{width:8px;color:#4c6482;flex:none}
+.w-row .nm{overflow:hidden;text-overflow:ellipsis}
+.w-tabs{display:flex;gap:4px;padding:5px 8px;border-bottom:1px solid #1b2740;color:#5c7390;font-size:10px;overflow:hidden;white-space:nowrap}
+.w-tabs b{color:#9db6d4;font-weight:400;background:#16223a;border-radius:4px;padding:1px 7px}
+.w-canvas{position:relative;background:radial-gradient(420px 260px at 50% 42%,#16233c 0%,#0a1120 70%)}
+.w-canvas::before{
+  content:'';position:absolute;inset:0;opacity:.35;
+  background-image:linear-gradient(rgba(94,124,170,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(94,124,170,.12) 1px,transparent 1px);
+  background-size:26px 26px;
+}
+.w-toolbar{position:absolute;top:10px;left:10px;display:flex;gap:4px;padding:4px;border-radius:8px;background:rgba(14,23,39,.9);border:1px solid #22314d}
+.w-toolbar span{padding:2px 7px;border-radius:5px;color:#8ba3c0;font-size:10px}
+.w-toolbar span.on{background:rgba(79,70,229,.3);color:#c7d2fe}
+.w-gizmo{position:absolute;right:10px;bottom:12px;width:56px;height:56px;border-radius:10px;border:1px solid #22314d;background:rgba(14,23,39,.8);display:grid;place-items:center;color:#5c7390;font-size:8.5px;text-align:center;line-height:1.4}
+.w-dock{display:grid;grid-template-columns:168px 4px minmax(0,1fr);background:#0e1727;border-left:1px solid #1b2740;min-width:0}
+.w-col{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.w-split{background:#16233a;position:relative}
+.w-split::after{content:'';position:absolute;left:1px;top:0;bottom:0;width:1px;background:#22314d}
+.w-sec{padding:5px 8px;color:#7d95b3;font-size:10px;display:flex;justify-content:space-between;background:#0b1322;border-top:1px solid #1b2740;border-bottom:1px solid #1b2740;margin-top:2px}
+.w-field{display:flex;align-items:center;gap:5px;height:22px;padding:0 8px;color:#7d95b3;font-size:10px;white-space:nowrap}
+.w-field s{text-decoration:none;flex:1;height:14px;border-radius:3px;background:#18243a;display:block;min-width:0}
+.w-field s.x{border-left:2px solid #e5484d}
+.w-field s.y{border-left:2px solid #46a758}
+.w-field s.z{border-left:2px solid #3e63dd}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin:8px 0 0;font-size:12.5px;color:var(--muted)}
+.legend b{color:var(--ink)}
+
+/* Distance diagram */
+.dist{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
+.dist-card{border:1px solid var(--rule);border-radius:14px;padding:14px 16px;background:var(--pale)}
+.dist-card h4{margin:0 0 8px;color:var(--ink);font-size:14px}
+.dist-track{display:flex;align-items:center;gap:8px;height:56px;margin:4px 0 8px}
+.dist-box{border:1px solid #c9d4e3;background:#fff;border-radius:8px;padding:6px 8px;font-size:11px;color:var(--muted);white-space:nowrap}
+.dist-arrow{flex:1;height:2px;background:linear-gradient(90deg,#c7cdf7,#818cf8);position:relative;min-width:30px}
+.dist-arrow::after{content:'';position:absolute;right:-1px;top:-4px;border-left:7px solid #818cf8;border-top:5px solid transparent;border-bottom:5px solid transparent}
+.dist-caption{font:11.5px/1.6 'JetBrains Mono',monospace;color:var(--muted)}
+.dist-bad{color:var(--danger);font-weight:700}
+.dist-good{color:var(--ok);font-weight:700}
+
+/* Option grid */
+.options{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
+.option{border:1px solid var(--rule);border-radius:14px;padding:16px 18px;background:var(--pale);position:relative}
+.option.pick{border-color:#b9c1f5;background:linear-gradient(180deg,#f6f7ff,#fff);box-shadow:0 8px 22px rgba(79,70,229,.08)}
+.option h4{margin:0 0 6px;color:var(--ink);font-size:15px;padding-right:64px}
+.option .tag{position:absolute;top:14px;right:14px;font:10.5px/1 'JetBrains Mono',monospace;padding:4px 9px;border-radius:99px;background:var(--accent);color:#fff;letter-spacing:.06em}
+.option .tag.alt{background:#94a3b8}
+.option p{font-size:13.5px;color:var(--muted);margin:6px 0}
+.option ul{font-size:13px;margin:6px 0 0;padding-left:18px;color:var(--muted)}
+
+/* Token grid */
+.tokens{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+.token{border:1px solid var(--rule);border-radius:12px;padding:12px 14px;background:var(--bg2)}
+.token b{display:block;font-size:13px}
+.token span{font-size:12.5px;color:var(--muted)}
+
+/* Phase */
+.phase{display:grid;grid-template-columns:64px 1fr;gap:16px;padding:16px 0;border-bottom:1px dashed var(--rule)}
+.phase:last-child{border-bottom:none}
+.phase-no{font:700 26px/1 'Bricolage Grotesque',sans-serif;color:#c7cdf7}
+.phase h4{margin:0 0 4px;color:var(--ink);font-size:15px}
+.phase p{margin:2px 0;font-size:13.5px;color:var(--muted)}
+.phase .meta{font:11px/1.6 'JetBrains Mono',monospace;color:var(--accent);margin-top:4px}
+
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.check{list-style:none;padding-left:0}
+.check li{position:relative;padding-left:24px;font-size:13.5px}
+.check li::before{content:'✓';position:absolute;left:2px;color:var(--ok);font-weight:700}
+.foot{max-width:var(--maxw);margin:0 auto;padding:0 32px 60px;color:var(--muted);font-size:12px;text-align:center}
+@media (max-width:960px){
+  .hero-inner, .wrap, .foot{padding-left:20px;padding-right:20px}
+  h1{font-size:40px}
+  .options,.two-col,.tokens,.dist{grid-template-columns:1fr}
+  .wire{grid-template-columns:150px minmax(0,1fr) 380px}
+  section.card{padding:22px 20px}
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <span class="eyebrow"><i></i>Design Proposal · v0.3 · 2026-12-03</span>
+    <h1>编辑器信息架构<br /><span>右侧双列停靠区方案</span></h1>
+    <p class="lede">
+      层级与属性同处右侧停靠区、左右两列并排：选对象在左列，改参数在右列，视线和鼠标都只横移一小段。
+      停靠区压缩到 480px（层级 200 + 属性 276），视口占比回到 50% 左右；窄屏时素材库和停靠区可继续折叠。
+      本文只定方案，不改代码。
+    </p>
+    <div class="hero-meta">
+      <span class="chip">范围：编辑器外壳 / 层级 / 属性 / 视口工具条</span>
+      <span class="chip">不动：Scene 数据模型 / 保存发布流程</span>
+      <span class="chip">基线：rev 705 截图 + 现有代码</span>
+      <span class="chip">v0.3 变更：停靠区 580 → 480，右侧整体压缩</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section class="card">
+  <p class="kicker">Conclusion</p>
+  <h2>一句话结论</h2>
+  <p class="lead">层级与属性都放在右侧，做成并排两列的主从面板；左列选对象，右列改参数，两列各自全高、独立滚动、可单独折叠。</p>
+  <div class="note ok">
+    <strong>推荐方案：右侧双列停靠区。</strong>停靠区默认 480px：层级列 200px + 4px 分隔条 + 属性列 276px。
+    两列纵向撑满窗口，互不挤压；层级列可折叠成 40px 竖条、属性列可折叠，折叠后另一列自动占满。
+    视口右上角提供整栏收起按钮，回到纯视口模式。
+  </div>
+  <div class="dist">
+    <div class="dist-card">
+      <h4>v0.1 左树右属性</h4>
+      <div class="dist-track">
+        <span class="dist-box">层级<br />x≈140</span>
+        <span class="dist-arrow"></span>
+        <span class="dist-box">属性<br />x≈1240</span>
+      </div>
+      <p class="dist-caption">单程约 <span class="dist-bad">1100px</span> · 一次“选择→编辑”往返约 2200px（1440 宽）</p>
+    </div>
+    <div class="dist-card">
+      <h4>v0.3 右侧双列（压缩后）</h4>
+      <div class="dist-track">
+        <span class="dist-box">层级<br />x≈1060</span>
+        <span class="dist-arrow"></span>
+        <span class="dist-box">属性<br />x≈1230</span>
+      </div>
+      <p class="dist-caption">单程约 <span class="dist-good">170px</span> · 往返约 340px，不到原来的 <span class="dist-good">1/6</span></p>
+    </div>
+  </div>
+  <p>这是经典的主从（master-detail）布局：左列是对象列表，右列是当前选中对象的详情。选择与编辑构成一个紧密循环，不需要每次横跨整个屏幕。</p>
+  <p>三条布局原则不变，只是落点调整：</p>
+  <ol>
+    <li><strong>树与属性同屏可见</strong>，不做互斥标签页。</li>
+    <li><strong>层级树全高</strong>，不再被属性分走 66% 高度。</li>
+    <li><strong>对象级操作住树里、参数住属性里</strong>：显隐/锁定/重命名/删除在树行与右键菜单，几何/材质/变换在属性。</li>
+  </ol>
+</section>
+
+<section class="card">
+  <p class="kicker">Current State</p>
+  <h2>现状诊断</h2>
+  <p class="lead">当前结构：左 244px 素材库 · 中视口 · 右 300px（层级占 34% 高度，属性占其余）。问题不在于“同侧”，而在于宽度和分栏方式。</p>
+
+  <div class="wire" aria-hidden="true">
+    <div class="w-top"><b>← 项目名</b> · 已保存 <span style="margin-left:auto">撤销 重做 · 保存 · 发布 · 导出</span></div>
+    <div class="w-panel">
+      <div class="w-tabs"><b>素材</b><span>材质</span><span>环境</span><span>灯光</span></div>
+      <div class="w-body">
+        <div class="w-row"><span class="ic"></span>基础几何</div>
+        <div class="w-row"><span class="ic"></span>布艺沙发</div>
+        <div class="w-row"><span class="ic"></span>组合茶几</div>
+        <div class="w-row dim"><span class="ic"></span>…</div>
+      </div>
+    </div>
+    <div class="w-canvas">
+      <div class="w-toolbar"><span class="on">移动</span><span>旋转</span><span>缩放</span><span>世界</span><span>吸附</span></div>
+      <div class="w-gizmo">无视图标<br />缺轴标</div>
+    </div>
+    <div class="w-dock">
+      <div class="w-col">
+        <div class="w-head">层级 <em>21</em></div>
+        <div class="w-body">
+          <div class="w-row"><span class="car">▸</span><span class="ic"></span><span class="nm">洗衣机</span></div>
+          <div class="w-row sel"><span class="car">▸</span><span class="ic"></span><span class="nm">洗衣机外壳</span></div>
+          <div class="w-row dim" style="padding-left:16px"><span class="nm">控制面板</span></div>
+          <div class="w-row dim" style="padding-left:16px"><span class="nm">玻璃舱门</span></div>
+        </div>
+        <div class="w-head">属性 <em>复制 · 删除</em></div>
+        <div class="w-body">
+          <div class="w-field">名称 <s></s></div>
+          <div class="w-field">父级 <s></s></div>
+          <div class="w-sec">变换 <span>▾</span></div>
+          <div class="w-field">X <s class="x"></s> Y <s class="y"></s> Z <s class="z"></s></div>
+        </div>
+      </div>
+      <div class="w-split"></div>
+      <div class="w-col" style="grid-column:3"></div>
+    </div>
+    <div class="w-footer"><span>用户 · 21 个对象 · 约 3508 个三角面 · rev 705</span><span>?</span></div>
+  </div>
+
+  <ol class="issues">
+    <li><b>层级只有 34% 高度，深树直接不可用</b><span>组合素材展开就是 5–200 个节点，21 个对象已经需要滚动。组合素材越多越严重。</span></li>
+    <li><b>层级不能折叠</b><span><code>flatten()</code> 一次性展开整棵树，没有展开/收起状态，深层结构淹没列表。</span></li>
+    <li><b>行内操作随选中才出现</b><span>上下移箭头和 ⋯ 只在选中行显示（代码里受 <code>selectedId === node.id</code> 控制），悬停时列表布局跳动；重排本应靠拖拽。</span></li>
+    <li><b>显隐/锁定只有文字标记</b><span>行尾是「隐藏」「锁定」小字而非可点图标，想切换必须去属性面板。</span></li>
+    <li><b>属性头部塞了两个按钮</b><span>「复制对象 / 删除对象」和标题并排，对象身份被挤压；应进 ⋯ 菜单。</span></li>
+    <li><b>属性面板无粘性头</b><span>滚到「材质」时看不到正在编辑哪个对象；专业工具的标题栏始终固定。</span></li>
+    <li><b>树行缺少类型图标与展开箭头</b><span>父级与子级只靠 14px 缩进区分，无折叠入口。</span></li>
+    <li><b>空状态缺失</b><span>未选中时属性区完全空白，应回落到场景设置。</span></li>
+    <li><b>视口工具条与状态信息分散</b><span>缺选择工具、视图方阵、坐标轴标；对象数/三角面/rev 落在全局 footer 最右侧。</span></li>
+  </ol>
+
+  <div class="note">
+    <strong>关键判断：</strong>现状其实是“同侧上下”，但它失败是因为 300px 宽、34% 高的**挤压**，不是同侧本身的问题。
+    只要宽度和分栏方式改对，同侧双列反而比左右分置更贴合编辑循环。
+  </div>
+</section>
+
+<section class="card">
+  <p class="kicker">Reference</p>
+  <h2>专业工具怎么摆</h2>
+  <p class="lead">只看「树 / 属性 / 命令」三者的位置关系，主流工具可归为三类。</p>
+
+  <table>
+    <thead>
+      <tr><th>工具</th><th>层级树</th><th>属性</th><th>命令 / 工具条</th><th>可借鉴</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>SolidWorks</td><td>左侧 FeatureManager 设计树（全高）</td><td>同左区，PropertyManager 标签页切换</td><td>顶部 CommandManager，图形区最大化</td><td>选中对象即进入属性；树永远可见</td></tr>
+      <tr><td>3ds Max</td><td>Scene Explorer（独立面板，默认左/浮动）</td><td>右侧命令面板 Modify 页</td><td>顶部主工具条</td><td>树与属性分离；修改器堆栈即参数顺序</td></tr>
+      <tr><td>AutoCAD</td><td>图层管理器独立窗口</td><td>Properties 调色板（Ctrl+1，可停靠左右）</td><td>底部命令行 + 顶部功能区</td><td>属性面板可停靠、可浮动、记住宽度</td></tr>
+      <tr><td>Blender</td><td>Outliner（右上）</td><td>Properties（右下）</td><td>左侧 T 工具条</td><td>同侧上下堆叠，面板均可拖拽分栏</td></tr>
+      <tr><td>Unity</td><td>Hierarchy（左，全高）</td><td>Inspector（右，全高）</td><td>顶部工具条</td><td>主从分置的典型；Inspector 粘性头 + 折叠分组</td></tr>
+      <tr><td>Unreal</td><td>World Outliner（右上）</td><td>Details（右下）</td><td>视口内工具条</td><td>同侧两个面板各占约一半，可独立折叠</td></tr>
+      <tr><td>Fusion 360</td><td>Browser 浏览器（左，全高）</td><td>右侧参数对话框（选中即弹）</td><td>顶部工具栏 + 底部时间轴</td><td>左树是主入口；属性按上下文出现</td></tr>
+      <tr><td>Revit</td><td>Project Browser（左）</td><td>Properties（左栏，可折叠）</td><td>顶部 Ribbon</td><td>属性可折叠到标题条，把高度还给树</td></tr>
+      <tr><td>SketchUp</td><td>Outliner（右侧托盘）</td><td>Entity Info（同托盘）</td><td>顶部工具条</td><td>同侧堆叠，按需展开</td></tr>
+      <tr><td>Cinema 4D / Maya</td><td>Object Manager / Outliner + Channel Box（右上）</td><td>Attribute Manager / Attribute Editor（右下）</td><td>左侧工具盒</td><td>树上、属性下，各自独立高度</td></tr>
+      <tr><td>Houdini</td><td>Network View（上半区）</td><td>Parameters 参数面板（右侧全高）</td><td>左侧工具架</td><td>选中节点与参数面板并排，形成紧密循环</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <h4 style="margin-top:0">为什么“同侧双列”成立</h4>
+    <ul>
+      <li>3ds Max / Blender / C4D / Maya / Unreal / SketchUp 都采用同侧组织，区别只在上下还是左右。</li>
+      <li>它们的属性面板都<strong>全高或接近全高</strong>，树也被允许独立分栏，并不共享一块固定 300px 的窄栏。</li>
+      <li>主从双列在工程与设计工具里是成熟模式（如 VS Code 资源管理器 + 编辑器、Photoshop 图层 + 属性），本质是“列表在左、详情在右”的短动线。</li>
+      <li>我们视口居中，右侧停靠区越靠右越不遮挡主体；层级列贴近视口边，拖拽/查看都顺。</li>
+    </ul>
+  </div>
+</section>
+
+<section class="card">
+  <p class="kicker">Proposal</p>
+  <h2>推荐布局：右侧双列停靠区</h2>
+  <p class="lead">左栏素材库保留，中栏视口，右侧停靠区拆成两列。所有宽度可拖拽、可双击复位；每列和整栏都可折叠。</p>
+
+  <div class="wire" aria-hidden="true">
+    <div class="w-top"><b>← 工作台</b> · 洗衣机样板 · 已保存 <span style="margin-left:auto">撤销 重做 · 保存 · 发布 · 导出</span></div>
+    <div class="w-panel">
+      <div class="w-head">素材库 <em>折叠</em></div>
+      <div class="w-tabs"><b>素材</b><span>材质</span><span>环境</span><span>灯光</span></div>
+      <div class="w-body">
+        <div class="w-row"><span class="ic"></span>基础几何</div>
+        <div class="w-row"><span class="ic"></span>布艺沙发</div>
+        <div class="w-row"><span class="ic"></span>组合茶几</div>
+        <div class="w-row dim"><span class="ic"></span>…</div>
+      </div>
+    </div>
+    <div class="w-canvas">
+      <div class="w-toolbar"><span class="on">选择</span><span>移动</span><span>旋转</span><span>缩放</span><span>世界</span><span>吸附</span></div>
+      <div class="w-gizmo">视图方阵<br />+ 轴标</div>
+    </div>
+    <div class="w-dock">
+      <div class="w-col">
+        <div class="w-head">层级 <em>21 个对象</em></div>
+        <div class="w-body" style="flex:1">
+          <div class="w-row"><span class="car">▾</span><span class="ic"></span><span class="nm">洗衣机</span></div>
+          <div class="w-row sel"><span class="car">▾</span><span class="ic"></span><span class="nm">洗衣机外壳</span></div>
+          <div class="w-row dim" style="padding-left:16px"><span class="nm">控制面板</span></div>
+          <div class="w-row dim" style="padding-left:16px"><span class="nm">面板镀铬饰条</span></div>
+          <div class="w-row dim" style="padding-left:16px"><span class="nm">玻璃舱门</span></div>
+          <div class="w-row"><span class="car">▸</span><span class="ic"></span><span class="nm">舱门圈</span></div>
+        </div>
+      </div>
+      <div class="w-split"></div>
+      <div class="w-col" style="grid-column:3">
+        <div class="w-head">属性 <em>洗衣机外壳</em></div>
+        <div class="w-body" style="flex:1">
+          <div class="w-field">名称 <s></s> 可见 锁</div>
+          <div class="w-field">父级 <s></s></div>
+          <div class="w-sec">变换 <span>▾</span></div>
+          <div class="w-field">X <s class="x"></s> Y <s class="y"></s> Z <s class="z"></s></div>
+          <div class="w-sec">几何 <span>▾</span></div>
+          <div class="w-sec">材质 <span>▾</span></div>
+          <div class="w-sec">组合素材 <span>▾</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="w-footer"><span>21 个对象 · 约 3508 个三角面 · rev 705</span><span>吸附 0.1 m · 网格 1 m</span></div>
+  </div>
+
+  <div class="options">
+    <div class="option pick">
+      <span class="tag">推荐</span>
+      <h4>方案 A · 右侧双列（主从）</h4>
+      <p>停靠区 480：层级 200 + 属性 276，两列全高；素材库在左，可折叠成图标条。</p>
+      <ul>
+        <li>选择→编辑水平移动约 170px，不到原方案的 1/6</li>
+        <li>层级列终于全高，深树不再被腰斩</li>
+        <li>停靠区占宽约 1/3（1440 宽），视口约 716px；折叠素材库后约 912px</li>
+        <li>层级列 200 内缩进收紧到 12px/层，超长名称省略 + 悬停全名</li>
+      </ul>
+    </div>
+    <div class="option">
+      <span class="tag alt">窄屏降级</span>
+      <h4>方案 B · 同侧上下堆叠</h4>
+      <p>窗口宽度不足时，停靠区回到单列上下：层级 45% / 属性 55%，中间可拖拽。</p>
+      <ul>
+        <li>3ds Max / C4D 式，节省横向空间</li>
+        <li>仍保留折叠：任一栏可收成标题条</li>
+        <li>仅在 &lt; 1100 宽时启用，不作为默认</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>停靠区行为</h3>
+  <table>
+    <thead><tr><th>行为</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>列宽拖拽</td><td>两列之间的 4px 分隔条可拖；层级 176–320，属性最小 264；双击复位 200/276</td></tr>
+      <tr><td>单列折叠</td><td>列头箭头收起为 40px 竖条（竖排标题），另一列自动占满停靠区；再点展开恢复原宽度</td></tr>
+      <tr><td>整栏折叠</td><td>视口右上角按钮，停靠区滑出为 0，视口全宽；状态（宽度/折叠项/滚动位置）保留</td></tr>
+      <tr><td>独立滚动</td><td>两列各自滚动，互不影响；属性头 sticky</td></tr>
+      <tr><td>选中联动</td><td>层级选中即刷新右列内容，不改变滚动位置之外的任何状态</td></tr>
+      <tr><td>拖放素材</td><td>从左侧素材库拖到视口不受影响；拖到层级列可加入当前组（可选增强）</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note warn">
+    <strong>压缩的边界：</strong>属性列低于 264px 时，变换区三轴输入会挤成一行碎片，不能再窄；层级列低于 176px 时四级缩进后名称只剩两三个字。
+    1440 宽下停靠区 480 是折中值：素材库展开时视口约 716px，折叠成 48px 图标条后约 912px。
+    建议窗口 &lt; 1360 时素材库默认折叠成图标条，鼠标悬停或点击弹出浮层，选中素材后自动收起。
+  </div>
+</section>
+
+<section class="card">
+  <p class="kicker">Outliner Spec</p>
+  <h2>层级列规格（200px 宽）</h2>
+
+  <pre style="margin:8px 0 4px"><code>┌ 层级 ── 21 ───────────────┐
+│ [搜索] [筛选] [+组] [收起]│
+├───────────────────────────┤
+│ ▾ 🧊 洗衣机          👁 🔒│  ← 选中：品牌左边条
+│   ▾ 🧊 洗衣机外壳    👁 🔒│  ← 悬停显示 👁🔒
+│     • 控制面板            │
+│     • 面板镀铬饰条        │
+│   ▸ 🧊 舱门圈             │
+└───────────────────────────┘</code></pre>
+
+  <table>
+    <thead><tr><th>元素</th><th>规格</th></tr></thead>
+    <tbody>
+      <tr><td>行高 / 缩进</td><td>28px；缩进 12px/层（窄列收紧），带竖向参考线；超过 4 层自动降低到 10px/层，名称始终保留 ≥ 72px，省略号 + 悬停全名</td></tr>
+      <tr><td>行内容</td><td>折叠箭头 → 类型图标（组/网格/灯光/相机）→ 名称（省略 + title 全名）→ 可见、锁定</td></tr>
+      <tr><td>选中态</td><td>品牌底色 + 左 2px 实心条，联动视口描边</td></tr>
+      <tr><td>隐藏 / 锁定</td><td>隐藏：50% 透明度 + 斜体；锁定：锁图标常驻，禁止拖拽与变换</td></tr>
+      <tr><td>默认展开</td><td>根级展开到第 2 层；组合素材内部默认收起</td></tr>
+      <tr><td>搜索</td><td>平铺匹配项并带父级路径；Esc 清除</td></tr>
+      <tr><td>拖拽</td><td>插入线排序；放到组行换父级；非法目标不显示插入线；替代上下移按钮</td></tr>
+      <tr><td>右键菜单</td><td>重命名 / 复制对象 / 复制为组合素材 JSON / 新建子组 / 移到相机 / 隔离 / 显示全部 / 删除（走 ConfirmDialog）</td></tr>
+      <tr><td>键盘</td><td>F2 重命名，Delete 删除，Ctrl/Cmd+D 复制，↑↓ 移动，←→ 收起/展开</td></tr>
+      <tr><td>多选</td><td>二期：Ctrl/Cmd 点选 + Shift 范围选；属性列显示「已选 N 个」与批量显隐/锁定</td></tr>
+    </tbody>
+  </table>
+  <p class="muted" style="font-size:13px">移除项：只在选中时出现的上移/下移箭头与 ⋯。行内常驻只有眼睛和锁；重排交给拖拽，菜单交给右键。</p>
+</section>
+
+<section class="card">
+  <p class="kicker">Inspector Spec</p>
+  <h2>属性列规格（276px 宽）</h2>
+
+  <h3>粘性头部（对象身份区）</h3>
+  <ul>
+    <li>类型图标 + <strong>对象名</strong>（行内编辑，Enter 提交），下方小字类型（网格/组/灯光/相机）。</li>
+    <li>右侧：可见、锁定两个开关图标；<strong>⋯ 菜单</strong>收纳「复制对象 / 复制为组合素材 JSON / 删除对象」，删除用危险色，确认走 ConfirmDialog。</li>
+    <li>头部 sticky，向下滚到材质时仍知道在编辑谁。</li>
+    <li>锁定对象：头部下方一条浅色提示条 + 「解锁」按钮（替代整块 alert）。</li>
+  </ul>
+
+  <h3>分组顺序</h3>
+  <table>
+    <thead><tr><th>顺序</th><th>分组</th><th>内容与理由</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>变换</td><td>位置/旋转/缩放，最高频，默认展开；X/Y/Z 三列紧凑网格 + 轴色。</td></tr>
+      <tr><td>2</td><td>几何</td><td>仅网格：形状、尺寸、分段。</td></tr>
+      <tr><td>3</td><td>材质</td><td>预设、颜色、粗糙度/金属度、贴图槽；最长，可收起。</td></tr>
+      <tr><td>4</td><td>组合素材</td><td>「复制为组合素材 JSON」+ 说明，低频动作收进最后分组。</td></tr>
+      <tr><td>5</td><td>灯光 / 相机</td><td>按类型替换 2–4，顺序不变。</td></tr>
+    </tbody>
+  </table>
+
+  <h3>变换区细节</h3>
+  <ul>
+    <li>三轴一行，标签用轴色（X 红 / Y 绿 / Z 蓝），单位写在分组标题（位置 m、旋转 °）。</li>
+    <li>数值框支持键入、步进器、标签横向拖拽调值；每行悬停显示「重置」图标。</li>
+    <li>缩放行提供「等比」链接，默认锁定，点击解锁分轴。</li>
+    <li>分组展开状态按分组记忆（本地），不按节点记。</li>
+  </ul>
+
+  <h3>空状态（未选中对象）</h3>
+  <p>显示「场景设置」：背景、曝光、环境光、地面开关、网格步长。这些目前在素材库环境页，两处读写同一份场景配置；素材库保留入口。</p>
+
+  <div class="note"><strong>数据不动：</strong>Scene schema、保存/冲突处理、发布快照均不改变，本次只调整呈现与交互。</div>
+</section>
+
+<section class="card">
+  <p class="kicker">Viewport</p>
+  <h2>视口工具条与状态条</h2>
+  <ul>
+    <li><strong>工具组</strong>：补「选择」工具（Q），与移动 W / 旋转 E / 缩放 R 并列。</li>
+    <li><strong>视图组</strong>：世界/局部、吸附、网格保留；新增<strong>视图方阵</strong>与右下角<strong>坐标轴标</strong>（three.js ViewHelper）。</li>
+    <li><strong>停靠区开关</strong>：视口右上角提供收起/展开停靠区按钮，状态保留。</li>
+    <li><strong>底部状态条</strong>：对象数、三角面、revision 从全局 footer 移入视口底边；右侧显示吸附步长与网格单位。</li>
+    <li><strong>导航</strong>：左键旋转、右键/中键平移、滚轮缩放；Shift+左键与触控板横向滑动平移（已实现），帮助面板写清即可。</li>
+  </ul>
+</section>
+
+<section class="card">
+  <p class="kicker">Tokens</p>
+  <h2>尺寸与视觉规范</h2>
+  <div class="tokens">
+    <div class="token"><b>右侧停靠区</b><span>默认 480px，范围 440–680；可整栏折叠为 0</span></div>
+    <div class="token"><b>层级列</b><span>默认 200px，范围 176–320；折叠为 40px 竖条</span></div>
+    <div class="token"><b>属性列</b><span>默认 276px，最小 264px；折叠为 40px 竖条</span></div>
+    <div class="token"><b>左栏素材库</b><span>默认 244px，&lt;1360 宽时默认折叠为 48px 图标条</span></div>
+    <div class="token"><b>面板头</b><span>36px 高，13px 粗体，右侧图标 26px</span></div>
+    <div class="token"><b>树行</b><span>28px 高，缩进 12px/层，图标 13px</span></div>
+    <div class="token"><b>属性分组头</b><span>34px 高，整行可点，右侧箭头 14px</span></div>
+    <div class="token"><b>轴色</b><span>X #e5484d · Y #46a758 · Z #3e63dd</span></div>
+    <div class="token"><b>字号</b><span>面板正文 13px、标签 12px、元信息 11px</span></div>
+  </div>
+
+  <h3>响应式</h3>
+  <table>
+    <thead><tr><th>视口宽度</th><th>行为</th></tr></thead>
+    <tbody>
+      <tr><td>≥ 1360</td><td>双列全展开，素材库展开，视口约 716px（1920 时约 1196px）</td></tr>
+      <tr><td>1100–1360</td><td>素材库默认收成图标条，视口约 912px；双列保持</td></tr>
+      <tr><td>1000–1100</td><td>停靠区改为上下堆叠（方案 B）：层级 45% / 属性 55%，可拖拽</td></tr>
+      <tr><td>&lt; 1000</td><td>层级与属性各为右侧抽屉，一次一个；视口全宽；底部状态条保留</td></tr>
+      <tr><td>移动端触屏</td><td>层级抽屉从右滑出，选中对象后自动切到属性抽屉（主从两步）</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <p class="kicker">Roadmap</p>
+  <h2>分阶段实施</h2>
+
+  <div class="phase">
+    <div class="phase-no">01</div>
+    <div>
+      <h4>右侧双列骨架</h4>
+      <p>右栏改为停靠区容器，内嵌层级列 + 分隔条 + 属性列；两列全高独立滚动；列宽拖拽、双击复位、单列折叠、整栏折叠；素材库图标条模式；窄屏降级规则。</p>
+      <p class="meta">产出：结构成立，层级恢复全高 · 约 1 天 · 风险低</p>
+    </div>
+  </div>
+  <div class="phase">
+    <div class="phase-no">02</div>
+    <div>
+      <h4>层级交互</h4>
+      <p>展开/收起 + 默认收起组合内部；搜索与筛选；行内眼睛/锁；拖拽插入线与同级重排；右键菜单；移除选中才出现的上下移按钮；键盘快捷键。</p>
+      <p class="meta">产出：深树可管理 · 约 1.5–2 天 · 风险中（拖拽重排复用 canReparent）</p>
+    </div>
+  </div>
+  <div class="phase">
+    <div class="phase-no">03</div>
+    <div>
+      <h4>属性打磨</h4>
+      <p>粘性身份头 + ⋯ 菜单；分组顺序与轴色；等比缩放与行内重置；空状态场景设置；锁定提示条内联「解锁」。</p>
+      <p class="meta">产出：编辑路径更短 · 约 1 天 · 风险低</p>
+    </div>
+  </div>
+  <div class="phase">
+    <div class="phase-no">04</div>
+    <div>
+      <h4>视口与多选</h4>
+      <p>选择工具（Q）、视图方阵、坐标轴标；停靠区开关；状态条并入视口；层级多选与批量显隐/锁定。</p>
+      <p class="meta">产出：专业手感 · 约 1.5–2 天 · 风险中（多选需把 selectedId 扩展为集合）</p>
+    </div>
+  </div>
+
+  <div class="note ok" style="margin-top:18px">
+    <strong>每阶段可独立上线。</strong>01 完成后即可获得“层级全高 + 短动线”；02 收益最大；03/04 可并行或按反馈排序。
+  </div>
+</section>
+
+<section class="card">
+  <p class="kicker">Acceptance</p>
+  <h2>验收清单</h2>
+  <div class="two-col">
+    <ul class="check">
+      <li>1440 宽下，从层级行点击到属性首个输入框的水平距离 ≤ 250px</li>
+      <li>层级与属性同时可见、各自全高、独立滚动</li>
+      <li>任一列折叠后，另一列自动占满停靠区且不跳布局</li>
+      <li>整栏折叠后视口全宽，再展开恢复宽度与滚动位置</li>
+      <li>191 节点组合素材默认收起内部，顶层浏览不超过 2 屏</li>
+      <li>未选中对象时属性列展示场景设置而非空白</li>
+    </ul>
+    <ul class="check">
+      <li>树行显隐/锁定可一键切换，不需进属性</li>
+      <li>悬停树行不引起行内容跳动</li>
+      <li>拖拽节点到组可换父级，拖到行间可排序，非法目标无插入线</li>
+      <li>属性滚动时对象身份头保持可见</li>
+      <li>删除只从 ⋯ 菜单进入且有确认弹窗</li>
+      <li>折叠状态刷新后保留；Scene 数据与保存/发布无回归</li>
+    </ul>
+  </div>
+
+  <h3>明确不做</h3>
+  <ul>
+    <li>不做自由停靠（float/dock）面板系统。</li>
+    <li>不改 Scene schema，不为折叠状态写数据库。</li>
+    <li>本期不做修改器堆栈 / 时间轴。</li>
+  </ul>
+</section>
+
+</main>
+
+<footer class="foot">Snap3D 编辑器布局方案 · v0.3 · 2026-12-03 · 对应基线 rev 705</footer>
+
+</body>
+</html>

@@ -7,12 +7,23 @@ import {
   type Scene,
   type SceneNode,
 } from '@snap3d/scene'
-import { Box, Boxes, ChevronDown, ChevronUp, Ellipsis, FolderPlus, Sun, Video } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import {
+  Box,
+  Boxes,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronUp,
+  ClipboardCopy,
+  FolderPlus,
+  Sun,
+  Video,
+} from 'lucide-react'
+import { useMemo, useState } from 'react'
 
-import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useWebPreferences } from '@/components/preferences-provider'
 
+import { buildCompositeAsset, copyToClipboard } from './composite-export'
 import { useEditorStore } from './editor-store'
 
 interface HierarchyRow {
@@ -44,37 +55,30 @@ function NodeIcon({ type }: { type: SceneNode['type'] }) {
   return <Box size={13} aria-hidden="true" />
 }
 
-export function HierarchyPanel({ scene }: { scene: Scene }) {
+export function HierarchyPanel({ scene, onCollapse }: { scene: Scene; onCollapse?: () => void }) {
   const { messages } = useWebPreferences()
   const selectedId = useEditorStore((state) => state.selectedId)
   const select = useEditorStore((state) => state.select)
   const setName = useEditorStore((state) => state.setName)
-  const removeNode = useEditorStore((state) => state.removeNode)
-  const duplicateNode = useEditorStore((state) => state.duplicateNode)
   const setParent = useEditorStore((state) => state.setParent)
   const addNodes = useEditorStore((state) => state.addNodes)
   const moveNode = useEditorStore((state) => state.moveNode)
 
   const [renamingId, setRenamingId] = useState('')
   const [renameValue, setRenameValue] = useState('')
-  const [menuId, setMenuId] = useState('')
-  const [pendingDeleteId, setPendingDeleteId] = useState('')
+  const [copiedId, setCopiedId] = useState('')
   const rows = useMemo(() => flatten(scene), [scene])
 
-  useEffect(() => setMenuId(''), [selectedId])
-
-  useEffect(() => {
-    if (!menuId) return
-    const onPointerDown = (event: MouseEvent) => {
-      const target = event.target
-      const element = target instanceof Element ? target : null
-      if (!element?.closest('.hierarchy-actions') && !element?.closest('.hierarchy-menu-bar')) {
-        setMenuId('')
-      }
-    }
-    window.addEventListener('mousedown', onPointerDown)
-    return () => window.removeEventListener('mousedown', onPointerDown)
-  }, [menuId])
+  const copyComposite = async (nodeId: string) => {
+    const result = buildCompositeAsset(scene, nodeId)
+    if (!result.ok) return
+    const copied = await copyToClipboard(result.json)
+    if (!copied) return
+    setCopiedId(nodeId)
+    window.setTimeout(() => {
+      setCopiedId((current) => (current === nodeId ? '' : current))
+    }, 1500)
+  }
 
   const commitRename = (node: SceneNode) => {
     const value = renameValue.trim()
@@ -106,15 +110,28 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
     <section className="editor-hierarchy">
       <header className="editor-panel-head">
         <h2>{messages.editorHierarchy}</h2>
-        <button
-          type="button"
-          className="icon-button tiny"
-          title={messages.editorNewGroup}
-          aria-label={messages.editorNewGroup}
-          onClick={addGroup}
-        >
-          <FolderPlus size={14} aria-hidden="true" />
-        </button>
+        <div className="panel-head-actions">
+          <button
+            type="button"
+            className="icon-button tiny"
+            title={messages.editorNewGroup}
+            aria-label={messages.editorNewGroup}
+            onClick={addGroup}
+          >
+            <FolderPlus size={14} aria-hidden="true" />
+          </button>
+          {onCollapse && (
+            <button
+              type="button"
+              className="icon-button tiny panel-collapse"
+              title={messages.editorCollapse}
+              aria-label={messages.editorCollapse}
+              onClick={onCollapse}
+            >
+              <ChevronLeft size={14} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </header>
 
       {rows.length === 0 ? (
@@ -125,7 +142,7 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
             <li
               key={node.id}
               className={selectedId === node.id ? 'hierarchy-row is-selected' : 'hierarchy-row'}
-              style={{ paddingInlineStart: `${12 + depth * 14}px` }}
+              style={{ paddingInlineStart: `${12 + depth * 12}px` }}
               tabIndex={0}
               draggable={node.type !== 'camera'}
               onDragStart={(event) => {
@@ -189,27 +206,29 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
               )}
 
               {node.type !== 'camera' && (
-                <span className="hierarchy-actions">
-                  {selectedId === node.id && (
+                <span className="hierarchy-move">
+                  {node.type === 'group' && (
                     <button
                       type="button"
                       className="icon-button tiny"
-                      title={messages.editorMoreActions}
-                      aria-label={messages.editorMoreActions}
-                      aria-expanded={menuId === node.id}
+                      title={
+                        copiedId === node.id
+                          ? messages.editorCompositeCopied
+                          : messages.editorCompositeCopy
+                      }
+                      aria-label={messages.editorCompositeCopy}
                       onClick={(event) => {
                         event.stopPropagation()
-                        setMenuId((current) => (current === node.id ? '' : node.id))
+                        void copyComposite(node.id)
                       }}
                     >
-                      <Ellipsis size={12} aria-hidden="true" />
+                      {copiedId === node.id ? (
+                        <Check size={12} aria-hidden="true" />
+                      ) : (
+                        <ClipboardCopy size={12} aria-hidden="true" />
+                      )}
                     </button>
                   )}
-                </span>
-              )}
-
-              {node.type !== 'camera' && (
-                <span className="hierarchy-move">
                   <button
                     type="button"
                     className="icon-button tiny"
@@ -238,52 +257,10 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
                   </button>
                 </span>
               )}
-
-              {menuId === node.id && (
-                <div className="hierarchy-menu-bar" role="menu">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      setMenuId('')
-                      duplicateNode(node.id)
-                    }}
-                  >
-                    {messages.editorDuplicateNode}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="is-danger"
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      setMenuId('')
-                      setPendingDeleteId(node.id)
-                    }}
-                  >
-                    {messages.editorDeleteNode}
-                  </button>
-                </div>
-              )}
             </li>
           ))}
         </ul>
       )}
-
-      <ConfirmDialog
-        open={pendingDeleteId !== ''}
-        title={messages.editorDeleteNode}
-        message={messages.editorDeleteConfirm}
-        confirmLabel={messages.editorDeleteNode}
-        cancelLabel={messages.cancel}
-        tone="danger"
-        onConfirm={() => {
-          removeNode(pendingDeleteId)
-          setPendingDeleteId('')
-        }}
-        onClose={() => setPendingDeleteId('')}
-      />
     </section>
   )
 }

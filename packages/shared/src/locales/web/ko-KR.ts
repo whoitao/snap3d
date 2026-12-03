@@ -179,6 +179,8 @@ const koKR: WebMessages = {
   editorNewGroup: '새 그룹',
   editorNoNodes: '장면이 비어 있습니다',
   editorInspector: '속성',
+  editorCollapse: '접기',
+  editorExpand: '펼치기',
   editorNoSelection: '캔버스 또는 계층에서 객체를 선택하세요',
   editorNodeName: '이름',
   editorNodeVisible: '표시',

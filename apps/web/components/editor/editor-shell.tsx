@@ -22,6 +22,8 @@ import { formatWebMessage } from '@snap3d/shared'
 import {
   ArrowLeft,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Focus,
   Globe,
@@ -35,7 +37,15 @@ import {
   X,
 } from 'lucide-react'
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
 import { Toast } from '@/components/toast'
@@ -77,6 +87,12 @@ interface LibraryData {
   environments: PublicEnvironment[]
 }
 
+const HIERARCHY_DEFAULT_WIDTH = 200
+const HIERARCHY_MIN_WIDTH = 176
+const HIERARCHY_MAX_WIDTH = 320
+const INSPECTOR_WIDTH = 276
+const DOCK_STRIP_WIDTH = 40
+
 export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps) {
   const { messages } = useWebPreferences()
   const isGuest = mode === 'guest'
@@ -106,6 +122,11 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [guestSaving, setGuestSaving] = useState(false)
   const [publishOpen, setPublishOpen] = useState(false)
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
+
+  const [dockOpen, setDockOpen] = useState(true)
+  const [hierarchyOpen, setHierarchyOpen] = useState(true)
+  const [inspectorOpen, setInspectorOpen] = useState(true)
+  const [hierarchyWidth, setHierarchyWidth] = useState(HIERARCHY_DEFAULT_WIDTH)
 
   const exportMenuRef = useRef<HTMLDetailsElement>(null)
   const revisionRef = useRef(project.revision)
@@ -829,6 +850,37 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     action()
   }
 
+  const showSplitter = hierarchyOpen && inspectorOpen
+  const dockWidth =
+    (hierarchyOpen ? hierarchyWidth : DOCK_STRIP_WIDTH) +
+    (inspectorOpen ? INSPECTOR_WIDTH : DOCK_STRIP_WIDTH) +
+    (showSplitter ? 4 : 0)
+  const dockStyle = { '--dock-width': `${dockWidth}px` } as CSSProperties
+  const hierarchyStyle = { '--hierarchy-width': `${hierarchyWidth}px` } as CSSProperties
+
+  const startDockResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!showSplitter) return
+    event.preventDefault()
+
+    const startX = event.clientX
+    const startWidth = hierarchyWidth
+    const handleMove = (moveEvent: PointerEvent) => {
+      setHierarchyWidth(
+        Math.min(
+          HIERARCHY_MAX_WIDTH,
+          Math.max(HIERARCHY_MIN_WIDTH, startWidth + moveEvent.clientX - startX),
+        ),
+      )
+    }
+    const handleUp = () => {
+      window.removeEventListener('pointermove', handleMove)
+      window.removeEventListener('pointerup', handleUp)
+    }
+
+    window.addEventListener('pointermove', handleMove)
+    window.addEventListener('pointerup', handleUp)
+  }
+
   return (
     <div className="editor-shell">
       <header className="editor-topbar">
@@ -1131,11 +1183,83 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
             gridStep={gridStep}
             onDrop={handleDrop}
           />
+
+          <button
+            type="button"
+            className="editor-dock-toggle"
+            title={dockOpen ? messages.editorCollapse : messages.editorExpand}
+            aria-label={dockOpen ? messages.editorCollapse : messages.editorExpand}
+            aria-expanded={dockOpen}
+            onClick={() => setDockOpen((value) => !value)}
+          >
+            {dockOpen ? (
+              <ChevronRight size={14} aria-hidden="true" />
+            ) : (
+              <ChevronLeft size={14} aria-hidden="true" />
+            )}
+          </button>
         </section>
 
-        <aside className="editor-side">
-          <HierarchyPanel scene={scene} />
-          <InspectorPanel scene={scene} node={selectedNode} materials={library.materials} />
+        <aside
+          className={dockOpen ? 'editor-dock' : 'editor-dock is-collapsed'}
+          style={dockStyle}
+          aria-hidden={!dockOpen}
+        >
+          {dockOpen && (
+            <>
+              {hierarchyOpen ? (
+                <div className="editor-dock-col is-hierarchy" style={hierarchyStyle}>
+                  <HierarchyPanel scene={scene} onCollapse={() => setHierarchyOpen(false)} />
+                </div>
+              ) : (
+                <div className="editor-dock-strip">
+                  <button
+                    type="button"
+                    title={messages.editorExpand}
+                    aria-label={`${messages.editorExpand} ${messages.editorHierarchy}`}
+                    onClick={() => setHierarchyOpen(true)}
+                  >
+                    <ChevronRight size={13} aria-hidden="true" />
+                    <span>{messages.editorHierarchy}</span>
+                  </button>
+                </div>
+              )}
+
+              {showSplitter && (
+                <div
+                  className="editor-dock-splitter"
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label={`${messages.editorHierarchy} / ${messages.editorInspector}`}
+                  onPointerDown={startDockResize}
+                  onDoubleClick={() => setHierarchyWidth(HIERARCHY_DEFAULT_WIDTH)}
+                />
+              )}
+
+              {inspectorOpen ? (
+                <div className="editor-dock-col is-inspector">
+                  <InspectorPanel
+                    scene={scene}
+                    node={selectedNode}
+                    materials={library.materials}
+                    onCollapse={() => setInspectorOpen(false)}
+                  />
+                </div>
+              ) : (
+                <div className="editor-dock-strip is-end">
+                  <button
+                    type="button"
+                    title={messages.editorExpand}
+                    aria-label={`${messages.editorExpand} ${messages.editorInspector}`}
+                    onClick={() => setInspectorOpen(true)}
+                  >
+                    <ChevronLeft size={13} aria-hidden="true" />
+                    <span>{messages.editorInspector}</span>
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </aside>
       </div>
 

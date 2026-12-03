@@ -2,7 +2,7 @@
 
 import type { PrimitiveGeometry, PublicMaterial } from '@snap3d/shared'
 import { canReparent, createSceneId, type Scene, type SceneNode } from '@snap3d/scene'
-import { ChevronRight, HelpCircle } from 'lucide-react'
+import { ChevronRight, Copy, Eye, EyeOff, HelpCircle, Lock, Trash2, Unlock } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 
@@ -11,7 +11,6 @@ import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
 import { storageUrl } from '@/lib/storage'
 
-import { buildCompositeAsset, copyToClipboard } from './composite-export'
 import { useEditorStore } from './editor-store'
 
 function formatNumber(value: number): string {
@@ -19,6 +18,8 @@ function formatNumber(value: number): string {
     ? String(value)
     : value.toFixed(3).replace(/0+$/, '').replace(/\.$/, '')
 }
+
+type Axis = 'x' | 'y' | 'z'
 
 interface NumberFieldProps {
   label: string
@@ -28,9 +29,19 @@ interface NumberFieldProps {
   min?: number
   max?: number
   integer?: boolean
+  axis?: Axis
 }
 
-function NumberField({ label, value, onChange, step = 0.01, min, max, integer }: NumberFieldProps) {
+function NumberField({
+  label,
+  value,
+  onChange,
+  step = 0.01,
+  min,
+  max,
+  integer,
+  axis,
+}: NumberFieldProps) {
   const beginInteraction = useEditorStore((state) => state.beginInteraction)
   const endInteraction = useEditorStore((state) => state.endInteraction)
   const [text, setText] = useState(() => formatNumber(value))
@@ -48,7 +59,7 @@ function NumberField({ label, value, onChange, step = 0.01, min, max, integer }:
   }
 
   return (
-    <label className="number-field">
+    <label className={axis ? `number-field is-axis is-${axis}` : 'number-field'}>
       <span>{label}</span>
       <input
         type="number"
@@ -92,10 +103,11 @@ function VectorField({
     <div className="vector-field">
       <span className="vector-label">{label}</span>
       <div className="vector-inputs">
-        {(['X', 'Y', 'Z'] as const).map((axis, index) => (
+        {(['x', 'y', 'z'] as const).map((axis, index) => (
           <NumberField
             key={axis}
-            label={axis}
+            label={axis.toUpperCase()}
+            axis={axis}
             value={value[index]}
             step={step}
             min={min}
@@ -249,7 +261,7 @@ function InspectorBlock({
   hint,
   children,
 }: {
-  title: string
+  title: ReactNode
   hint?: string
   children: ReactNode
 }) {
@@ -302,10 +314,12 @@ export function InspectorPanel({
   scene,
   node,
   materials,
+  onCollapse,
 }: {
   scene: Scene
   node: SceneNode | null
   materials: PublicMaterial[]
+  onCollapse?: () => void
 }) {
   const { messages } = useWebPreferences()
   const setName = useEditorStore((state) => state.setName)
@@ -324,17 +338,28 @@ export function InspectorPanel({
 
   const [name, setNameValue] = useState(node?.name ?? '')
   const [materialNotice, setMaterialNotice] = useState('')
-  const [compositeNotice, setCompositeNotice] = useState('')
   const [pendingDeleteId, setPendingDeleteId] = useState('')
   useEffect(() => setNameValue(node?.name ?? ''), [node?.id, node?.name])
   useEffect(() => setMaterialNotice(''), [node?.id])
-  useEffect(() => setCompositeNotice(''), [node?.id])
+
+  const collapseButton = onCollapse ? (
+    <button
+      type="button"
+      className="icon-button tiny panel-collapse"
+      title={messages.editorCollapse}
+      aria-label={messages.editorCollapse}
+      onClick={onCollapse}
+    >
+      <ChevronRight size={14} aria-hidden="true" />
+    </button>
+  ) : null
 
   if (!node) {
     return (
       <section className="editor-inspector">
         <header className="editor-panel-head">
           <h2>{messages.editorInspector}</h2>
+          {collapseButton}
         </header>
         <p className="editor-empty">{messages.editorNoSelection}</p>
       </section>
@@ -380,35 +405,68 @@ export function InspectorPanel({
     else setNameValue(node.name)
   }
 
-  const exportComposite = async () => {
-    const result = buildCompositeAsset(scene, node.id)
-    if (!result.ok) {
-      setCompositeNotice(messages.editorCompositeError)
-      return
-    }
-    const copied = await copyToClipboard(result.json)
-    setCompositeNotice(copied ? messages.editorCompositeCopied : messages.editorCompositeError)
-  }
-
   return (
     <section className="editor-inspector">
       <header className="editor-panel-head">
         <h2>{messages.editorInspector}</h2>
+        <div className="inspector-toggles">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={node.visible}
+            aria-label={messages.editorNodeVisible}
+            title={messages.editorNodeVisible}
+            className={node.visible ? 'switch-button is-on' : 'switch-button'}
+            onClick={() => patchNode(node.id, { visible: !node.visible })}
+          >
+            {node.visible ? (
+              <Eye size={12} aria-hidden="true" />
+            ) : (
+              <EyeOff size={12} aria-hidden="true" />
+            )}
+            <span className="switch-track" aria-hidden="true">
+              <span className="switch-thumb" />
+            </span>
+          </button>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={node.locked}
+            aria-label={messages.editorNodeLocked}
+            title={messages.editorNodeLocked}
+            className={node.locked ? 'switch-button is-on' : 'switch-button'}
+            onClick={() => setLocked(node.id, !node.locked)}
+          >
+            {node.locked ? (
+              <Lock size={12} aria-hidden="true" />
+            ) : (
+              <Unlock size={12} aria-hidden="true" />
+            )}
+            <span className="switch-track" aria-hidden="true">
+              <span className="switch-thumb" />
+            </span>
+          </button>
+        </div>
         <div className="inspector-actions">
           <button
             type="button"
-            className="button button-ghost button-sm"
+            className="icon-button tiny"
+            title={messages.editorDuplicateNode}
+            aria-label={messages.editorDuplicateNode}
             onClick={() => duplicateNode(node.id)}
           >
-            {messages.editorDuplicateNode}
+            <Copy size={14} aria-hidden="true" />
           </button>
           <button
             type="button"
-            className="button button-ghost button-sm danger"
+            className="icon-button tiny danger"
+            title={messages.editorDeleteNode}
+            aria-label={messages.editorDeleteNode}
             onClick={() => setPendingDeleteId(node.id)}
           >
-            {messages.editorDeleteNode}
+            <Trash2 size={14} aria-hidden="true" />
           </button>
+          {collapseButton}
         </div>
       </header>
 
@@ -429,35 +487,18 @@ export function InspectorPanel({
             />
           </label>
 
-          <label className="check-field">
-            <input
-              type="checkbox"
-              checked={node.visible}
-              onChange={(event) => patchNode(node.id, { visible: event.target.checked })}
+          <div className="field inline">
+            <span>{messages.editorParent}</span>
+            <SelectField
+              ariaLabel={messages.editorParent}
+              value={node.parentId ?? ''}
+              onChange={(next) => setParent(node.id, next || null)}
+              options={[
+                { value: '', label: '—' },
+                ...parentOptions.map((item) => ({ value: item.id, label: item.name })),
+              ]}
             />
-            <span>{messages.editorNodeVisible}</span>
-          </label>
-          <label className="check-field">
-            <input
-              type="checkbox"
-              checked={node.locked}
-              onChange={(event) => setLocked(node.id, event.target.checked)}
-            />
-            <span>{messages.editorNodeLocked}</span>
-          </label>
-        </div>
-
-        <div className="field inline">
-          <span>{messages.editorParent}</span>
-          <SelectField
-            ariaLabel={messages.editorParent}
-            value={node.parentId ?? ''}
-            onChange={(next) => setParent(node.id, next || null)}
-            options={[
-              { value: '', label: '—' },
-              ...parentOptions.map((item) => ({ value: item.id, label: item.name })),
-            ]}
-          />
+          </div>
         </div>
 
         <InspectorBlock title={messages.editorTransform}>
@@ -493,23 +534,16 @@ export function InspectorPanel({
           />
         </InspectorBlock>
 
-        {(node.type === 'group' || node.type === 'mesh') && (
-          <InspectorBlock title={messages.editorCompositeTitle} hint={messages.editorCompositeHint}>
-            <button
-              type="button"
-              className="button button-ghost button-sm"
-              onClick={exportComposite}
-            >
-              {messages.editorCompositeCopy}
-            </button>
-            {compositeNotice && <p className="muted">{compositeNotice}</p>}
-          </InspectorBlock>
-        )}
-
         {node.type === 'mesh' && (
           <>
-            <InspectorBlock title={messages.editorGeometry}>
-              <p className="enum-chip">{node.geometry.shape}</p>
+            <InspectorBlock
+              title={
+                <>
+                  {messages.editorGeometry} (
+                  <span className="block-title-code">{node.geometry.shape}</span>)
+                </>
+              }
+            >
               <div className="param-grid">
                 {Object.entries(node.geometry.params).map(([key, value]) => {
                   if (key === 'uvRotation') return null

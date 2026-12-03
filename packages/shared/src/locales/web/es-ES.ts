@@ -184,6 +184,8 @@ const esES: WebMessages = {
   editorNewGroup: 'Nuevo grupo',
   editorNoNodes: 'La escena está vacía',
   editorInspector: 'Inspector',
+  editorCollapse: 'Contraer',
+  editorExpand: 'Expandir',
   editorNoSelection: 'Selecciona un objeto en el lienzo o en la jerarquía',
   editorNodeName: 'Nombre',
   editorNodeVisible: 'Visible',

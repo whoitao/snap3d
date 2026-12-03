@@ -184,6 +184,8 @@ const frFR: WebMessages = {
   editorNewGroup: 'Nouveau groupe',
   editorNoNodes: 'La scène est vide',
   editorInspector: 'Inspecteur',
+  editorCollapse: 'Réduire',
+  editorExpand: 'Développer',
   editorNoSelection: 'Sélectionnez un objet sur le canevas ou dans la hiérarchie',
   editorNodeName: 'Nom',
   editorNodeVisible: 'Visible',

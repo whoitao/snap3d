@@ -180,6 +180,8 @@ const viVN: WebMessages = {
   editorNewGroup: 'Nhóm mới',
   editorNoNodes: 'Cảnh trống',
   editorInspector: 'Bảng thuộc tính',
+  editorCollapse: 'Thu gọn',
+  editorExpand: 'Mở rộng',
   editorNoSelection: 'Chọn một đối tượng trên khung vẽ hoặc trong phân cấp',
   editorNodeName: 'Tên',
   editorNodeVisible: 'Hiển thị',

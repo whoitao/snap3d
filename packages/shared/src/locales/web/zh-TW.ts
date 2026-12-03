@@ -175,6 +175,8 @@ const zhTW: WebMessages = {
   editorNewGroup: '新增群組',
   editorNoNodes: '場景是空的',
   editorInspector: '屬性面板',
+  editorCollapse: '收起',
+  editorExpand: '展開',
   editorNoSelection: '在畫布或階層中選取物件',
   editorNodeName: '名稱',
   editorNodeVisible: '可見',
