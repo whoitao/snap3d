@@ -36,6 +36,7 @@ export function toSessionUser(user: AdminUser): SessionUser {
     roleCode: user.roleCode,
     roleName: user.roleName,
     permissions: user.permissions,
+    maxProjects: user.maxProjects,
     preferredLocale: user.preferredLocale,
     isActive: user.isActive,
   }

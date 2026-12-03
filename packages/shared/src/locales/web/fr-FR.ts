@@ -311,6 +311,13 @@ const frFR: WebMessages = {
   editorTextureEmpty: 'Aucune texture dans la bibliothèque',
   editorMaterialDuplicate: 'Dupliquer en nouveau matériau',
   editorMaterialDuplicated: 'Dupliqué en nouveau matériau',
+  editorCompositeTitle: 'Asset composite',
+  editorCompositeCopy: 'Copier en JSON d’asset composite',
+  editorCompositeHint:
+    'Collez-le dans « JSON des nœuds composites » du formulaire d’asset ; les coordonnées et tailles sont converties dans l’unité du type de projet.',
+  editorCompositeCopied: 'Copié dans le presse-papiers ; collez-le dans l’admin',
+  editorCompositeError:
+    'Export impossible : plus de 200 nœuds ou contient lumières/appareils photo',
   homeTryFree: 'Essayer sans compte',
   homeTryFreeHint: 'Ouvrez immédiatement une scène modèle ; le travail reste dans ce navigateur',
   shareLoading: 'Chargement de la vitrine…',

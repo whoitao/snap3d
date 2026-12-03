@@ -92,6 +92,8 @@ export const sessionUserSchema = z.strictObject({
   roleCode: z.string(),
   roleName: z.string(),
   permissions: z.array(z.string()),
+  /** 角色配额；null 表示使用平台默认上限。 */
+  maxProjects: z.number().int().nonnegative().nullable(),
   preferredLocale: z.string(),
   isActive: z.boolean(),
 })
@@ -114,6 +116,8 @@ export const adminUserSchema = z.strictObject({
   roleCode: z.string(),
   roleName: z.string(),
   permissions: z.array(z.string()),
+  /** 角色配额；null 表示使用平台默认上限。 */
+  maxProjects: z.number().int().nonnegative().nullable(),
   preferredLocale: z.string(),
   isActive: z.boolean(),
   lastLoginAt: z.string().nullable(),
@@ -128,6 +132,8 @@ export const roleSchema = z.strictObject({
   name: z.string(),
   description: z.string().nullable(),
   permissions: z.array(z.string()),
+  /** 角色配额；null 表示使用平台默认上限。 */
+  maxProjects: z.number().int().nonnegative().nullable(),
   isSystem: z.boolean(),
   sortOrder: z.number().int(),
 })
@@ -215,6 +221,8 @@ export const updateRoleBodySchema = z
     name: z.string().trim().min(1).max(80).optional(),
     description: z.string().trim().max(500).nullable().optional(),
     permissions: z.array(z.string().trim().min(1).max(80)).optional(),
+    /** null 表示改回平台默认上限。 */
+    maxProjects: z.number().int().positive().max(100000).nullable().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个可更新字段' })
 

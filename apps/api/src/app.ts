@@ -48,7 +48,7 @@ export interface AppOptions {
   contentStore?: ContentStore
   /** M5 用户项目数据访问；测试可注入内存实现。 */
   projectStore?: ProjectStore
-  /** 每用户项目上限，默认 50（PRD S3D_MAX_PROJECTS）。 */
+  /** 角色未配置项目配额时的平台默认上限，默认 50（PRD S3D_MAX_PROJECTS）。 */
   maxProjects?: number
   /** 本地 http 调试可关闭 Secure；默认开启。 */
   secureCookies?: boolean

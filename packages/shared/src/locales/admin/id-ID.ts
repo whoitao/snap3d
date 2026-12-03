@@ -128,6 +128,8 @@ const idID: AdminMessages = {
   roleEdit: 'Edit peran',
   roleUpdated: 'Peran diperbarui',
   rolePermissionsHint: 'Perubahan izin langsung berlaku untuk akun yang sedang masuk.',
+  roleMaxProjectsLabel: 'Kuota proyek',
+  roleMaxProjectsHint: 'Biarkan kosong untuk memakai batas bawaan platform.',
   rolePermissionRequired: 'Pilih setidaknya satu izin',
   roleSuperAdminLocked: 'Super admin harus mempertahankan semua izin',
   loadRolesFailed: 'Gagal memuat peran',

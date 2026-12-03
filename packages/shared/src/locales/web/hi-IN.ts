@@ -309,6 +309,12 @@ const hiIN: WebMessages = {
   editorTextureEmpty: 'लाइब्रेरी में कोई बनावट नहीं',
   editorMaterialDuplicate: 'नए मटेरियल के रूप में प्रतिलिपि बनाएँ',
   editorMaterialDuplicated: 'नए मटेरियल के रूप में प्रतिलिपि बनाई गई',
+  editorCompositeTitle: 'संयुक्त एसेट',
+  editorCompositeCopy: 'संयुक्त एसेट JSON के रूप में कॉपी करें',
+  editorCompositeHint:
+    'एडमिन एसेट फ़ॉर्म में «संयुक्त नोड JSON» में पेस्ट करें; निर्देशांक और आकार परियोजना प्रकार की इकाई में बदल दिए जाते हैं।',
+  editorCompositeCopied: 'क्लिपबोर्ड पर कॉपी हो गया — एडमिन में पेस्ट करें',
+  editorCompositeError: 'निर्यात नहीं हो सका: उपट्री में 200 से अधिक नोड हैं या लाइट/कैमरा शामिल है',
   homeTryFree: 'खाते के बिना आज़माएँ',
   homeTryFreeHint: 'तुरंत टेम्पलेट दृश्य खोलें; कार्य इस ब्राउज़र में ही रहता है',
 

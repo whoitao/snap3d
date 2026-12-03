@@ -320,6 +320,12 @@ const zhCN = {
   editorTextureEmpty: '素材库暂无贴图',
   editorMaterialDuplicate: '复制为新材质',
   editorMaterialDuplicated: '已复制为新材质',
+  editorCompositeTitle: '组合素材',
+  editorCompositeCopy: '复制为组合素材 JSON',
+  editorCompositeHint:
+    '复制后粘贴到后台素材的「组合节点 JSON」；坐标与尺寸会换算成当前项目类型的单位。',
+  editorCompositeCopied: '已复制到剪贴板，去后台粘贴即可',
+  editorCompositeError: '无法导出：子树超过 200 个节点，或包含灯光/相机',
   homeTryFree: '免登录试用',
   homeTryFreeHint: '直接进入模板场景，作品仅保存在本地',
 
@@ -657,6 +663,12 @@ const enUS: WebMessages = {
   editorTextureEmpty: 'No textures in the library',
   editorMaterialDuplicate: 'Duplicate as new material',
   editorMaterialDuplicated: 'Duplicated as a new material',
+  editorCompositeTitle: 'Composite asset',
+  editorCompositeCopy: 'Copy as composite asset JSON',
+  editorCompositeHint:
+    'Paste it into “Composite nodes JSON” in the admin asset form; coordinates and sizes are converted to the project type unit.',
+  editorCompositeCopied: 'Copied to clipboard — paste it in the admin',
+  editorCompositeError: 'Cannot export: subtree exceeds 200 nodes or contains lights/cameras',
   homeTryFree: 'Try without an account',
   homeTryFreeHint: 'Open a template scene right away; work stays in this browser',
 

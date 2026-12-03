@@ -138,6 +138,8 @@ const arSA: AdminMessages = {
   roleEdit: 'تعديل الدور',
   roleUpdated: 'تم تحديث الدور',
   rolePermissionsHint: 'تُطبَّق تغييرات الأذونات فورًا على الحسابات المسجّلة.',
+  roleMaxProjectsLabel: 'حصة المشاريع',
+  roleMaxProjectsHint: 'اتركه فارغًا لاستخدام الحد الافتراضي للمنصة.',
   rolePermissionRequired: 'اختر إذنًا واحدًا على الأقل',
   roleSuperAdminLocked: 'يجب أن يحتفظ المسؤول الأعلى بجميع الأذونات',
   loadRolesFailed: 'تعذّر تحميل الأدوار',

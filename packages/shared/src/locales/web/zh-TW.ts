@@ -299,6 +299,12 @@ const zhTW: WebMessages = {
   editorTextureEmpty: '素材庫暫無貼圖',
   editorMaterialDuplicate: '複製為新材質',
   editorMaterialDuplicated: '已複製為新材質',
+  editorCompositeTitle: '組合素材',
+  editorCompositeCopy: '複製為組合素材 JSON',
+  editorCompositeHint:
+    '複製後貼到後台素材表單的「組合節點 JSON」；座標與尺寸會換算成專案類型單位。',
+  editorCompositeCopied: '已複製到剪貼簿，請到後台貼上',
+  editorCompositeError: '無法匯出：子樹超過 200 個節點，或包含燈光/相機',
   homeTryFree: '免帳號試用',
   homeTryFreeHint: '立即開啟範本場景，作品僅保留在此瀏覽器',
   shareLoading: '載入展示頁…',

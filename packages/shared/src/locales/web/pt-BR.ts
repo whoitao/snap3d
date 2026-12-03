@@ -308,6 +308,12 @@ const ptBR: WebMessages = {
   editorTextureEmpty: 'Nenhuma textura na biblioteca',
   editorMaterialDuplicate: 'Duplicar como novo material',
   editorMaterialDuplicated: 'Duplicado como novo material',
+  editorCompositeTitle: 'Ativo composto',
+  editorCompositeCopy: 'Copiar como JSON de ativo composto',
+  editorCompositeHint:
+    'Cole em «JSON de nós compostos» no formulário de ativo do painel; coordenadas e dimensões são convertidas para a unidade do tipo de projeto.',
+  editorCompositeCopied: 'Copiado para a área de transferência — cole no painel',
+  editorCompositeError: 'Não foi possível exportar: mais de 200 nós ou contém luzes/câmeras',
   homeTryFree: 'Experimente sem conta',
   homeTryFreeHint: 'Abra uma cena modelo imediatamente; o trabalho permanece neste navegador',
   shareLoading: 'Carregando vitrine…',

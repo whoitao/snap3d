@@ -2253,12 +2253,25 @@ html[data-theme='dark'] .button-primary {
   border-radius: var(--s3d-radius-xs);
 }
 
-.inspector-block-head svg {
+.inspector-block-head > svg {
   transition: transform 0.15s ease;
 }
 
-.inspector-block.is-open .inspector-block-head svg {
+.inspector-block.is-open .inspector-block-head > svg {
   transform: rotate(90deg);
+}
+
+.inspector-block-hint {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 2px;
+  color: var(--s3d-text-muted);
+  cursor: help;
+  line-height: 1;
+}
+
+.inspector-block-hint:hover {
+  color: var(--s3d-text);
 }
 
 .inspector-block-body {

@@ -306,6 +306,12 @@ const viVN: WebMessages = {
   editorTextureEmpty: 'Thư viện chưa có hoạ tiết',
   editorMaterialDuplicate: 'Nhân bản thành vật liệu mới',
   editorMaterialDuplicated: 'Đã nhân bản thành vật liệu mới',
+  editorCompositeTitle: 'Tài nguyên ghép',
+  editorCompositeCopy: 'Sao chép thành JSON tài nguyên ghép',
+  editorCompositeHint:
+    'Dán vào «JSON nút ghép» trong biểu mẫu tài nguyên của trang quản trị; tọa độ và kích thước được quy đổi theo đơn vị của loại dự án.',
+  editorCompositeCopied: 'Đã sao chép vào bộ nhớ tạm — hãy dán trong trang quản trị',
+  editorCompositeError: 'Không thể xuất: cây con vượt quá 200 nút hoặc chứa đèn/máy ảnh',
   homeTryFree: 'Dùng thử không cần tài khoản',
   homeTryFreeHint: 'Mở ngay một cảnh mẫu; tác phẩm được giữ trong trình duyệt này',
   shareLoading: 'Đang tải trưng bày…',

@@ -310,6 +310,12 @@ const arSA: WebMessages = {
   editorTextureEmpty: 'لا توجد نسيج في المكتبة',
   editorMaterialDuplicate: 'تكرار كمادة جديدة',
   editorMaterialDuplicated: 'تم التكرار كمادة جديدة',
+  editorCompositeTitle: 'أصل مركّب',
+  editorCompositeCopy: 'نسخ كـ JSON لأصل مركّب',
+  editorCompositeHint:
+    'الصق في «عقد مركّبة JSON» في نموذج الأصل بلوحة التحكم؛ تُحوَّل الإحداثيات والأحجام إلى وحدة نوع المشروع.',
+  editorCompositeCopied: 'تم النسخ إلى الحافظة، الصقه في لوحة التحكم',
+  editorCompositeError: 'تعذّر التصدير: يتجاوز 200 عقدة أو يحتوي على إضاءة/كاميرا',
   homeTryFree: 'جرّب دون حساب',
   homeTryFreeHint: 'افتح مشهد قالب فورًا؛ يبقى العمل في هذا المتصفح',
 

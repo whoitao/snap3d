@@ -129,6 +129,8 @@ const viVN: AdminMessages = {
   roleEdit: 'Sửa vai trò',
   roleUpdated: 'Đã cập nhật vai trò',
   rolePermissionsHint: 'Thay đổi quyền áp dụng ngay cho các tài khoản đang đăng nhập.',
+  roleMaxProjectsLabel: 'Hạn mức dự án',
+  roleMaxProjectsHint: 'Để trống để dùng giới hạn mặc định của nền tảng.',
   rolePermissionRequired: 'Chọn ít nhất một quyền',
   roleSuperAdminLocked: 'Quản trị viên cấp cao phải giữ mọi quyền',
   loadRolesFailed: 'Không thể tải vai trò',

@@ -46,6 +46,7 @@ export interface RolePatch {
   name?: string
   description?: string | null
   permissions?: string[]
+  maxProjects?: number | null
 }
 
 export interface AuditEntry {
@@ -118,6 +119,7 @@ type UserRow = {
   roleCode: string
   roleName: string
   permissions: string[]
+  maxProjects: number | null
   preferredLocale: string
   isActive: boolean
   lastLoginAt: Date | null
@@ -134,6 +136,7 @@ const userColumns = {
   roleCode: users.roleCode,
   roleName: roles.name,
   permissions: roles.permissions,
+  maxProjects: roles.maxProjects,
   preferredLocale: users.preferredLocale,
   isActive: users.isActive,
   lastLoginAt: users.lastLoginAt,
@@ -151,6 +154,7 @@ function toAdminUser(row: UserRow): AdminUser {
     roleCode: row.roleCode,
     roleName: row.roleName,
     permissions: toAdminPermissions(row.permissions),
+    maxProjects: row.maxProjects,
     preferredLocale: row.preferredLocale,
     isActive: row.isActive,
     lastLoginAt: row.lastLoginAt ? row.lastLoginAt.toISOString() : null,
@@ -165,6 +169,7 @@ function toRoleView(row: typeof roles.$inferSelect): RoleView {
     name: row.name,
     description: row.description,
     permissions: toAdminPermissions(row.permissions),
+    maxProjects: row.maxProjects,
     isSystem: row.isSystem,
     sortOrder: row.sortOrder,
   }
@@ -351,6 +356,7 @@ export function createDrizzleAuthStore(getDb: () => Database): AuthStore {
       if (patch.name !== undefined) set.name = patch.name
       if (patch.description !== undefined) set.description = patch.description
       if (patch.permissions !== undefined) set.permissions = patch.permissions
+      if (patch.maxProjects !== undefined) set.maxProjects = patch.maxProjects
 
       await getDb().update(roles).set(set).where(eq(roles.code, code))
 

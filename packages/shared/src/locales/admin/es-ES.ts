@@ -132,6 +132,8 @@ const esES: AdminMessages = {
   roleUpdated: 'Rol actualizado',
   rolePermissionsHint:
     'Los cambios de permisos se aplican de inmediato a las cuentas con sesión iniciada.',
+  roleMaxProjectsLabel: 'Cuota de proyectos',
+  roleMaxProjectsHint: 'Déjalo vacío para usar el límite predeterminado de la plataforma.',
   rolePermissionRequired: 'Selecciona al menos un permiso',
   roleSuperAdminLocked: 'El superadministrador debe conservar todos los permisos',
   loadRolesFailed: 'No se pudieron cargar los roles',

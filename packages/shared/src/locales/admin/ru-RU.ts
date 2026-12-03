@@ -131,6 +131,8 @@ const ruRU: AdminMessages = {
   roleEdit: 'Изменить роль',
   roleUpdated: 'Роль обновлена',
   rolePermissionsHint: 'Изменения разрешений сразу применяются к активным учётным записям.',
+  roleMaxProjectsLabel: 'Квота проектов',
+  roleMaxProjectsHint: 'Оставьте пустым, чтобы использовать лимит платформы по умолчанию.',
   rolePermissionRequired: 'Выберите хотя бы одно разрешение',
   roleSuperAdminLocked: 'Супер-администратор должен сохранять все разрешения',
   loadRolesFailed: 'Не удалось загрузить роли',

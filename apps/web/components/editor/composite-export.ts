@@ -1,0 +1,126 @@
+import { compositeGeometrySchema, type CompositeGeometry, type CompositeNode } from '@snap3d/shared'
+import { createSceneId, type Scene, type SceneNode } from '@snap3d/scene'
+
+import { scaleGeometry } from './scene-factory'
+
+export type CompositeExportResult =
+  { ok: true; json: string } | { ok: false; reason: 'unsupported' | 'too-large' | 'invalid' }
+
+const MAX_NODES = 200
+
+const round = (value: number, digits = 4) => Number(value.toFixed(digits))
+
+/** 先序收集 rootId 及其全部后代，保持场景节点原顺序。 */
+function collectSubtree(scene: Scene, rootId: string): SceneNode[] | null {
+  const root = scene.nodes.find((node) => node.id === rootId)
+  if (!root) return null
+
+  const ordered: SceneNode[] = [root]
+  const queue: string[] = [root.id]
+  while (queue.length > 0) {
+    const parentId = queue.shift()!
+    for (const node of scene.nodes) {
+      if (node.parentId === parentId) {
+        ordered.push(node)
+        queue.push(node.id)
+      }
+    }
+  }
+  return ordered
+}
+
+/**
+ * 把场景中的一棵子树转换为后台「组合节点 JSON」。
+ * 坐标与长度参数按项目类型单位换算（场景内为米），根节点位置归零，其余保留局部变换。
+ */
+export function buildCompositeAsset(
+  scene: Scene,
+  rootId: string,
+  unitScale: number,
+): CompositeExportResult {
+  const subtree = collectSubtree(scene, rootId)
+  if (!subtree) return { ok: false, reason: 'invalid' }
+  if (subtree.length > MAX_NODES) return { ok: false, reason: 'too-large' }
+  if (subtree.some((node) => node.type === 'light' || node.type === 'camera')) {
+    return { ok: false, reason: 'unsupported' }
+  }
+
+  const ratio = unitScale > 0 ? 1 / unitScale : 1
+  const idMap = new Map(subtree.map((node) => [node.id, createSceneId('n')]))
+
+  const nodes: CompositeNode[] = subtree.map((node) => {
+    const isRoot = node.id === rootId
+    const position = (
+      isRoot ? [0, 0, 0] : node.transform.position.map((value) => round(value * ratio))
+    ) as [number, number, number]
+
+    const base = {
+      id: idMap.get(node.id)!,
+      name: node.name.trim().slice(0, 120) || 'node',
+      parentId: isRoot ? null : (idMap.get(node.parentId ?? '') ?? null),
+      transform: {
+        position,
+        rotation: node.transform.rotation.map((value) => round(value, 6)) as [
+          number,
+          number,
+          number,
+          number,
+        ],
+        scale: node.transform.scale.map((value) => round(value)) as [number, number, number],
+      },
+      visible: node.visible,
+    }
+
+    if (node.type === 'mesh') {
+      const scaled = scaleGeometry(node.geometry, ratio)
+      const params = Object.fromEntries(
+        Object.entries(scaled.params).map(([key, value]) => [key, round(value)]),
+      ) as typeof scaled.params
+      return {
+        ...base,
+        type: 'mesh',
+        geometry: { ...scaled, params },
+        castShadow: node.castShadow,
+        receiveShadow: node.receiveShadow,
+      }
+    }
+
+    return { ...base, type: 'group' }
+  })
+
+  const geometry: CompositeGeometry = { kind: 'composite', nodes }
+  const parsed = compositeGeometrySchema.safeParse(geometry)
+  if (!parsed.success) return { ok: false, reason: 'invalid' }
+
+  return { ok: true, json: JSON.stringify(parsed.data, null, 2) }
+}
+
+/** 写剪贴板；非安全上下文回退到 execCommand。 */
+export async function copyToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      // 继续尝试回退方案
+    }
+  }
+
+  if (typeof document === 'undefined') return false
+
+  try {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.position = 'fixed'
+    area.style.top = '0'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    const copied = document.execCommand('copy')
+    document.body.removeChild(area)
+    return copied
+  } catch {
+    return false
+  }
+}

@@ -128,6 +128,8 @@ const deDE: AdminMessages = {
   roleEdit: 'Rolle bearbeiten',
   roleUpdated: 'Rolle aktualisiert',
   rolePermissionsHint: 'Berechtigungsänderungen gelten sofort für angemeldete Konten.',
+  roleMaxProjectsLabel: 'Projektkontingent',
+  roleMaxProjectsHint: 'Leer lassen, um das Plattform-Standardlimit zu verwenden.',
   rolePermissionRequired: 'Mindestens eine Berechtigung auswählen',
   roleSuperAdminLocked: 'Der Superadministrator muss alle Berechtigungen behalten',
   loadRolesFailed: 'Rollen konnten nicht geladen werden',

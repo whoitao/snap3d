@@ -304,6 +304,12 @@ const koKR: WebMessages = {
   editorTextureEmpty: '라이브러리에 텍스처가 없습니다',
   editorMaterialDuplicate: '새 머티리얼로 복제',
   editorMaterialDuplicated: '새 머티리얼로 복제되었습니다',
+  editorCompositeTitle: '복합 에셋',
+  editorCompositeCopy: '복합 에셋 JSON으로 복사',
+  editorCompositeHint:
+    '관리자 에셋 폼의「복합 노드 JSON」에 붙여넣으세요. 좌표와 치수는 프로젝트 유형 단위로 환산됩니다.',
+  editorCompositeCopied: '클립보드에 복사되었습니다 — 관리자에서 붙여넣으세요',
+  editorCompositeError: '내보낼 수 없음: 하위 트리가 200개 노드를 초과하거나 조명/카메라 포함',
   homeTryFree: '계정 없이 사용해 보기',
   homeTryFreeHint: '템플릿 장면을 바로 열고 작업 내용은 이 브라우저에 유지됩니다',
   shareLoading: '쇼케이스 불러오는 중…',

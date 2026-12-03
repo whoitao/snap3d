@@ -300,6 +300,12 @@ export function UsersPanel() {
             width: 130,
           },
           {
+            title: t.roleMaxProjectsLabel,
+            dataIndex: 'maxProjects',
+            width: 110,
+            render: (value: number | null) => value ?? '—',
+          },
+          {
             title: t.userStatusLabel,
             dataIndex: 'isActive',
             width: 90,

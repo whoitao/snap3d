@@ -127,6 +127,8 @@ const jaJP: AdminMessages = {
   roleEdit: 'ロールを編集',
   roleUpdated: 'ロールを更新しました',
   rolePermissionsHint: '権限の変更はサインイン中のアカウントにすぐ反映されます。',
+  roleMaxProjectsLabel: 'プロジェクト上限',
+  roleMaxProjectsHint: '空欄の場合はプラットフォームの既定上限を使用します。',
   rolePermissionRequired: '少なくとも 1 つの権限を選択してください',
   roleSuperAdminLocked: 'スーパー管理者はすべての権限を保持する必要があります',
   loadRolesFailed: 'ロールを読み込めませんでした',

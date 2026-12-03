@@ -88,6 +88,9 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
   const router = new Hono<AppEnv>()
   const guard = [options.requireSession, options.requireCsrf] as const
 
+  /** 配额优先取会员等级（角色）配置，未配置时回退到平台默认上限。 */
+  const resolveQuota = (c: AppContext): number => c.get('user').maxProjects ?? options.maxProjects
+
   router.get('/projects', ...guard, async (c) => {
     const parsed = projectListQuerySchema.safeParse(c.req.query())
     if (parsed.success === false) {
@@ -103,7 +106,7 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
       successResponse({
         items,
         pagination: buildPagination(parsed.data.page, parsed.data.limit, total),
-        quota: { maxProjects: options.maxProjects, usedProjects },
+        quota: { maxProjects: resolveQuota(c), usedProjects },
       }),
     )
   })
@@ -115,7 +118,7 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
 
     const ownerId = c.get('user').id
     const used = await store.countProjects(ownerId)
-    if (used >= options.maxProjects) {
+    if (used >= resolveQuota(c)) {
       return fail(c, ERROR_CODES.QUOTA_EXCEEDED, 422, '项目数量已达上限')
     }
 

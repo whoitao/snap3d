@@ -22,18 +22,29 @@ const auditColumns = {
 }
 
 /** 角色与权限：M2 接入 RBAC 中间件，M1 只负责种子数据。 */
-export const roles = pgTable('roles', {
-  code: varchar('code', { length: 40 }).primaryKey(),
-  name: varchar('name', { length: 80 }).notNull(),
-  description: text('description'),
-  permissions: text('permissions')
-    .array()
-    .notNull()
-    .default(sql`'{}'::text[]`),
-  isSystem: boolean('is_system').notNull().default(false),
-  sortOrder: integer('sort_order').notNull().default(0),
-  ...auditColumns,
-})
+export const roles = pgTable(
+  'roles',
+  {
+    code: varchar('code', { length: 40 }).primaryKey(),
+    name: varchar('name', { length: 80 }).notNull(),
+    description: text('description'),
+    permissions: text('permissions')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** 会员等级的项目配额；为空表示使用平台默认上限（S3D_MAX_PROJECTS）。 */
+    maxProjects: integer('max_projects'),
+    isSystem: boolean('is_system').notNull().default(false),
+    sortOrder: integer('sort_order').notNull().default(0),
+    ...auditColumns,
+  },
+  (table) => [
+    check(
+      'roles_max_projects_check',
+      sql`${table.maxProjects} is null or ${table.maxProjects} > 0`,
+    ),
+  ],
+)
 
 /** 平台用户：邮箱与用户名大小写不敏感唯一；密码只存哈希。 */
 export const users = pgTable(

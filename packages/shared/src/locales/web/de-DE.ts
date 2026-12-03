@@ -309,6 +309,12 @@ const deDE: WebMessages = {
   editorTextureEmpty: 'Keine Texturen in der Bibliothek',
   editorMaterialDuplicate: 'Als neues Material duplizieren',
   editorMaterialDuplicated: 'Als neues Material dupliziert',
+  editorCompositeTitle: 'Zusammengesetztes Asset',
+  editorCompositeCopy: 'Als Composite-Asset-JSON kopieren',
+  editorCompositeHint:
+    'Im Admin-Formular unter „Composite nodes JSON“ einfügen; Koordinaten und Größen werden in die Einheit des Projekttyps umgerechnet.',
+  editorCompositeCopied: 'In die Zwischenablage kopiert – jetzt im Admin einfügen',
+  editorCompositeError: 'Export nicht möglich: über 200 Knoten oder enthält Licht/Kamera',
   homeTryFree: 'Ohne Konto ausprobieren',
   homeTryFreeHint: 'Sofort eine Vorlagenszene öffnen; die Arbeit bleibt in diesem Browser',
   shareLoading: 'Vitrine wird geladen…',

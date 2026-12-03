@@ -138,6 +138,8 @@ const hiIN: AdminMessages = {
   roleEdit: 'भूमिका संपादित करें',
   roleUpdated: 'भूमिका अपडेट की गई',
   rolePermissionsHint: 'अनुमति परिवर्तन साइन-इन खातों पर तुरंत लागू होते हैं।',
+  roleMaxProjectsLabel: 'प्रोजेक्ट कोटा',
+  roleMaxProjectsHint: 'खाली छोड़ने पर प्लेटफ़ॉर्म की डिफ़ॉल्ट सीमा लागू होगी।',
   rolePermissionRequired: 'कम से कम एक अनुमति चुनें',
   roleSuperAdminLocked: 'सुपर एडमिन को सभी अनुमतियाँ रखनी होंगी',
   loadRolesFailed: 'भूमिकाएँ लोड करने में विफल',

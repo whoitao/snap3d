@@ -130,6 +130,8 @@ const ptBR: AdminMessages = {
   roleEdit: 'Editar função',
   roleUpdated: 'Função atualizada',
   rolePermissionsHint: 'Alterações de permissão se aplicam imediatamente às contas conectadas.',
+  roleMaxProjectsLabel: 'Cota de projetos',
+  roleMaxProjectsHint: 'Deixe vazio para usar o limite padrão da plataforma.',
   rolePermissionRequired: 'Selecione pelo menos uma permissão',
   roleSuperAdminLocked: 'O superadministrador deve manter todas as permissões',
   loadRolesFailed: 'Falha ao carregar funções',

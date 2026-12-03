@@ -7,7 +7,18 @@ import {
   hasPermission,
   type AdminPermissionAction,
 } from '@snap3d/shared'
-import { App, Button, Checkbox, Drawer, Form, Input, Space, Tag, Typography } from 'antd'
+import {
+  App,
+  Button,
+  Checkbox,
+  Drawer,
+  Form,
+  Input,
+  InputNumber,
+  Space,
+  Tag,
+  Typography,
+} from 'antd'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -38,6 +49,7 @@ interface RoleFormValues {
   name: string
   description?: string
   permissions: string[]
+  maxProjects?: number | null
 }
 
 export function RolesPanel() {
@@ -77,6 +89,7 @@ export function RolesPanel() {
       name: editing.name,
       description: editing.description ?? undefined,
       permissions: editing.permissions,
+      maxProjects: editing.maxProjects,
     })
   }, [editing, form])
 
@@ -101,6 +114,7 @@ export function RolesPanel() {
         body: JSON.stringify({
           name: values.name.trim(),
           description: values.description?.trim() || null,
+          maxProjects: values.maxProjects ?? null,
           // 超级管理员的权限集合由服务端保证完整，不提交避免误删。
           ...(isSuperAdmin ? {} : { permissions: values.permissions }),
         }),
@@ -147,6 +161,12 @@ export function RolesPanel() {
             dataIndex: 'description',
             width: 260,
             render: (value: string | null) => value || '—',
+          },
+          {
+            title: t.roleMaxProjectsLabel,
+            dataIndex: 'maxProjects',
+            width: 120,
+            render: (value: number | null) => value ?? '—',
           },
           {
             title: t.rolePermissionsLabel,
@@ -205,6 +225,13 @@ export function RolesPanel() {
               <Form.Item label={t.roleCodeLabel}>
                 <Input value={editing?.code ?? ''} disabled />
               </Form.Item>
+              <Form.Item
+                name="maxProjects"
+                label={t.roleMaxProjectsLabel}
+                tooltip={t.roleMaxProjectsHint}
+              >
+                <InputNumber min={1} max={100000} precision={0} style={{ width: '100%' }} />
+              </Form.Item>
             </div>
 
             <Form.Item
@@ -214,10 +241,15 @@ export function RolesPanel() {
               style={{ marginTop: 16 }}
               rules={[
                 {
-                  validator: (_, value?: string[]) =>
-                    isSuperAdmin || (Array.isArray(value) && value.length > 0)
+                  validator: (_, value?: string[]) => {
+                    const allowed =
+                      isSuperAdmin ||
+                      editing?.isSystem ||
+                      (Array.isArray(value) && value.length > 0)
+                    return allowed
                       ? Promise.resolve()
-                      : Promise.reject(new Error(t.rolePermissionRequired)),
+                      : Promise.reject(new Error(t.rolePermissionRequired))
+                  },
                 },
               ]}
             >

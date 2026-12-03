@@ -54,12 +54,14 @@ function buildRole(
   name: string,
   permissions: readonly string[],
   sortOrder: number,
+  maxProjects: number | null = null,
 ): RoleView {
   return {
     code,
     name,
     description: null,
     permissions: [...permissions],
+    maxProjects,
     isSystem: true,
     sortOrder,
   }
@@ -96,6 +98,7 @@ class MemoryAuthStore implements AuthStore {
       roleCode: role.code,
       roleName: role.name,
       permissions: [...role.permissions],
+      maxProjects: role.maxProjects,
       preferredLocale: 'zh-CN',
       isActive: input.isActive ?? true,
       lastLoginAt: null,
@@ -168,6 +171,7 @@ class MemoryAuthStore implements AuthStore {
       roleCode: role.code,
       roleName: role.name,
       permissions: [...role.permissions],
+      maxProjects: role.maxProjects,
       preferredLocale: input.preferredLocale,
       isActive: input.isActive,
       lastLoginAt: null,
@@ -226,6 +230,7 @@ class MemoryAuthStore implements AuthStore {
     if (patch.name !== undefined) role.name = patch.name
     if (patch.description !== undefined) role.description = patch.description
     if (patch.permissions !== undefined) role.permissions = patch.permissions
+    if (patch.maxProjects !== undefined) role.maxProjects = patch.maxProjects
     return role
   }
 

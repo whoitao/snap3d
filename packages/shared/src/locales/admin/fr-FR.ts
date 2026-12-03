@@ -135,6 +135,8 @@ const frFR: AdminMessages = {
   roleUpdated: 'Rôle mis à jour',
   rolePermissionsHint:
     'Les modifications d’autorisations s’appliquent immédiatement aux comptes connectés.',
+  roleMaxProjectsLabel: 'Quota de projets',
+  roleMaxProjectsHint: 'Laissez vide pour utiliser la limite par défaut de la plateforme.',
   rolePermissionRequired: 'Sélectionnez au moins une autorisation',
   roleSuperAdminLocked: 'Le super administrateur doit conserver toutes les autorisations',
   loadRolesFailed: 'Échec du chargement des rôles',

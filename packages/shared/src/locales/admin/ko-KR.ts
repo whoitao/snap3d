@@ -127,6 +127,8 @@ const koKR: AdminMessages = {
   roleEdit: '역할 편집',
   roleUpdated: '역할이 업데이트되었습니다',
   rolePermissionsHint: '권한 변경은 로그인한 계정에 즉시 적용됩니다.',
+  roleMaxProjectsLabel: '프로젝트 할당량',
+  roleMaxProjectsHint: '비워 두면 플랫폼 기본 한도를 사용합니다.',
   rolePermissionRequired: '최소 하나의 권한을 선택하세요',
   roleSuperAdminLocked: '최고 관리자는 모든 권한을 유지해야 합니다',
   loadRolesFailed: '역할을 불러오지 못했습니다',

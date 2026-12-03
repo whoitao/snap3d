@@ -3,6 +3,7 @@ import {
   getWebMessages,
   type ProjectDetail,
   type PublicProjectType,
+  type PublicShowcase,
 } from '@snap3d/shared'
 import { createTemplateScene } from '@snap3d/scene'
 
@@ -16,6 +17,11 @@ interface NewEditorPageProps {
 }
 
 const EMPTY_UUID = '00000000-0000-0000-0000-000000000000'
+
+/** 免登录试用场景取自对应类型的公开发布快照；缺失时回退到代码内置模板。 */
+const GUEST_TEMPLATE_SLUGS: Record<string, string> = {
+  appliance: 'appliance-showcase',
+}
 
 /** 免登录模板编辑器：打开即进入模板场景，作品只保存在当前浏览器。 */
 export default async function NewEditorPage({ searchParams }: NewEditorPageProps) {
@@ -39,11 +45,18 @@ export default async function NewEditorPage({ searchParams }: NewEditorPageProps
     )
   }
 
+  const templateSlug = GUEST_TEMPLATE_SLUGS[projectType.code]
+  const showcase = templateSlug
+    ? (await serverApiFetch<PublicShowcase>(`/v1/showcase/${encodeURIComponent(templateSlug)}`))
+        .data
+    : null
+
   const now = new Date().toISOString()
   const project: ProjectDetail = {
     id: `guest:${projectType.code}`,
     ownerId: session?.user.id ?? EMPTY_UUID,
-    name: formatWebMessage(messages.editorTemplateName, { type: projectType.name }),
+    name:
+      showcase?.name ?? formatWebMessage(messages.editorTemplateName, { type: projectType.name }),
     description: null,
     projectTypeId: projectType.id,
     projectTypeCode: projectType.code,
@@ -53,9 +66,11 @@ export default async function NewEditorPage({ searchParams }: NewEditorPageProps
     thumbnailUrl: null,
     revision: 0,
     schemaVersion: 1,
-    scene: createTemplateScene(projectType.code, {
-      camera: projectType.config.defaultCamera,
-    }),
+    scene:
+      showcase?.scene ??
+      createTemplateScene(projectType.code, {
+        camera: projectType.config.defaultCamera,
+      }),
     lastSavedAt: null,
     createdAt: now,
     updatedAt: now,

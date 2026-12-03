@@ -309,6 +309,12 @@ const jaJP: WebMessages = {
   editorTextureEmpty: 'ライブラリにテクスチャがありません',
   editorMaterialDuplicate: '新しいマテリアルとして複製',
   editorMaterialDuplicated: '新しいマテリアルとして複製しました',
+  editorCompositeTitle: '複合アセット',
+  editorCompositeCopy: '複合アセット JSON としてコピー',
+  editorCompositeHint:
+    '管理画面の素材フォームの「複合ノード JSON」に貼り付けてください。座標と寸法はプロジェクトタイプの単位に換算されます。',
+  editorCompositeCopied: 'クリップボードにコピーしました。管理画面に貼り付けてください',
+  editorCompositeError: 'エクスポートできません：ノードが 200 を超えるか、ライト/カメラを含みます',
   homeTryFree: 'アカウントなしで試す',
   homeTryFreeHint: 'テンプレートシーンをすぐに開けます。作業内容はこのブラウザにのみ保持されます',
   shareLoading: 'ショーケースを読み込み中…',

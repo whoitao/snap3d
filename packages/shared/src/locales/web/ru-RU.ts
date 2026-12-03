@@ -308,6 +308,12 @@ const ruRU: WebMessages = {
   editorTextureEmpty: 'В библиотеке нет текстур',
   editorMaterialDuplicate: 'Дублировать как новый материал',
   editorMaterialDuplicated: 'Продублировано как новый материал',
+  editorCompositeTitle: 'Составной ассет',
+  editorCompositeCopy: 'Копировать как JSON составного ассета',
+  editorCompositeHint:
+    'Вставьте в «JSON составных узлов» в форме ассета админки; координаты и размеры пересчитываются в единицы типа проекта.',
+  editorCompositeCopied: 'Скопировано в буфер обмена — вставьте в админке',
+  editorCompositeError: 'Не удалось экспортировать: больше 200 узлов или есть свет/камера',
   homeTryFree: 'Попробовать без учётной записи',
   homeTryFreeHint: 'Сразу откройте шаблонную сцену; работа остаётся в этом браузере',
   shareLoading: 'Загрузка витрины…',

@@ -308,6 +308,13 @@ const idID: WebMessages = {
   editorTextureEmpty: 'Tidak ada tekstur di pustaka',
   editorMaterialDuplicate: 'Duplikat sebagai material baru',
   editorMaterialDuplicated: 'Diduplikasi sebagai material baru',
+  editorCompositeTitle: 'Aset gabungan',
+  editorCompositeCopy: 'Salin sebagai JSON aset gabungan',
+  editorCompositeHint:
+    'Tempel di „JSON node gabungan“ pada formulir aset admin; koordinat dan ukuran dikonversi ke satuan tipe proyek.',
+  editorCompositeCopied: 'Disalin ke papan klip — tempel di admin',
+  editorCompositeError:
+    'Tidak dapat mengekspor: subpohon melebihi 200 node atau berisi lampu/kamera',
   homeTryFree: 'Coba tanpa akun',
   homeTryFreeHint: 'Langsung buka adegan templat; karya tetap di browser ini',
   shareLoading: 'Memuat pameran…',

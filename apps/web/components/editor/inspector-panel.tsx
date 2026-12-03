@@ -2,7 +2,7 @@
 
 import type { PrimitiveGeometry, PublicMaterial } from '@snap3d/shared'
 import { canReparent, createSceneId, type Scene, type SceneNode } from '@snap3d/scene'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, HelpCircle } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 
@@ -10,6 +10,7 @@ import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
 import { storageUrl } from '@/lib/storage'
 
+import { buildCompositeAsset, copyToClipboard } from './composite-export'
 import { useEditorStore } from './editor-store'
 
 function formatNumber(value: number): string {
@@ -242,7 +243,15 @@ function TextureSlot({
   )
 }
 
-function InspectorBlock({ title, children }: { title: string; children: ReactNode }) {
+function InspectorBlock({
+  title,
+  hint,
+  children,
+}: {
+  title: string
+  hint?: string
+  children: ReactNode
+}) {
   const [open, setOpen] = useState(true)
 
   return (
@@ -255,6 +264,16 @@ function InspectorBlock({ title, children }: { title: string; children: ReactNod
       >
         <ChevronRight size={12} aria-hidden="true" />
         <span>{title}</span>
+        {hint && (
+          <span
+            className="inspector-block-hint"
+            title={hint}
+            aria-label={hint}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <HelpCircle size={12} aria-hidden="true" />
+          </span>
+        )}
       </button>
       {open && <div className="inspector-block-body">{children}</div>}
     </section>
@@ -282,10 +301,12 @@ export function InspectorPanel({
   scene,
   node,
   materials,
+  unitScale,
 }: {
   scene: Scene
   node: SceneNode | null
   materials: PublicMaterial[]
+  unitScale: number
 }) {
   const { messages } = useWebPreferences()
   const setName = useEditorStore((state) => state.setName)
@@ -303,8 +324,10 @@ export function InspectorPanel({
 
   const [name, setNameValue] = useState(node?.name ?? '')
   const [materialNotice, setMaterialNotice] = useState('')
+  const [compositeNotice, setCompositeNotice] = useState('')
   useEffect(() => setNameValue(node?.name ?? ''), [node?.id, node?.name])
   useEffect(() => setMaterialNotice(''), [node?.id])
+  useEffect(() => setCompositeNotice(''), [node?.id])
 
   if (!node) {
     return (
@@ -354,6 +377,16 @@ export function InspectorPanel({
     const value = name.trim()
     if (value && value !== node.name) setName(node.id, value)
     else setNameValue(node.name)
+  }
+
+  const exportComposite = async () => {
+    const result = buildCompositeAsset(scene, node.id, unitScale)
+    if (!result.ok) {
+      setCompositeNotice(messages.editorCompositeError)
+      return
+    }
+    const copied = await copyToClipboard(result.json)
+    setCompositeNotice(copied ? messages.editorCompositeCopied : messages.editorCompositeError)
   }
 
   return (
@@ -460,6 +493,19 @@ export function InspectorPanel({
             }
           />
         </InspectorBlock>
+
+        {(node.type === 'group' || node.type === 'mesh') && (
+          <InspectorBlock title={messages.editorCompositeTitle} hint={messages.editorCompositeHint}>
+            <button
+              type="button"
+              className="button button-ghost button-sm"
+              onClick={exportComposite}
+            >
+              {messages.editorCompositeCopy}
+            </button>
+            {compositeNotice && <p className="muted">{compositeNotice}</p>}
+          </InspectorBlock>
+        )}
 
         {node.type === 'mesh' && (
           <>

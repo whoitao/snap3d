@@ -311,6 +311,12 @@ const esES: WebMessages = {
   editorTextureEmpty: 'No hay texturas en la biblioteca',
   editorMaterialDuplicate: 'Duplicar como material nuevo',
   editorMaterialDuplicated: 'Duplicado como material nuevo',
+  editorCompositeTitle: 'Activo compuesto',
+  editorCompositeCopy: 'Copiar como JSON de activo compuesto',
+  editorCompositeHint:
+    'Pégalo en «JSON de nodos compuestos» del formulario de activo; las coordenadas y tamaños se convierten a la unidad del tipo de proyecto.',
+  editorCompositeCopied: 'Copiado al portapapeles; pégalo en el panel de administración',
+  editorCompositeError: 'No se puede exportar: más de 200 nodos o contiene luces/cámaras',
   homeTryFree: 'Probar sin cuenta',
   homeTryFreeHint:
     'Abre una escena de plantilla al instante; el trabajo se queda en este navegador',

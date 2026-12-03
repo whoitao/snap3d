@@ -124,6 +124,8 @@ const zhTW: AdminMessages = {
   roleEdit: '編輯角色',
   roleUpdated: '角色已更新',
   rolePermissionsHint: '權限變更會立即套用至已登入的帳號。',
+  roleMaxProjectsLabel: '專案配額',
+  roleMaxProjectsHint: '留空則使用平台預設上限。',
   rolePermissionRequired: '請至少選擇一個權限',
   roleSuperAdminLocked: '超級管理員必須保留所有權限',
   loadRolesFailed: '載入角色失敗',

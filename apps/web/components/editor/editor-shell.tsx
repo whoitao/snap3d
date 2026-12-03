@@ -1139,7 +1139,12 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
         <aside className="editor-side">
           <HierarchyPanel scene={scene} />
-          <InspectorPanel scene={scene} node={selectedNode} materials={library.materials} />
+          <InspectorPanel
+            scene={scene}
+            node={selectedNode}
+            materials={library.materials}
+            unitScale={unitScale}
+          />
         </aside>
       </div>
 
