@@ -38,6 +38,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { Toast } from '@/components/toast'
 import { ApiError, apiFetch } from '@/lib/api'
 import {
   clearLocalDraft,
@@ -957,20 +958,15 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       </header>
 
       {(notice || actionError) && (
-        <div className={actionError ? 'editor-banner is-error' : 'editor-banner'}>
-          {actionError || notice}
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={messages.cancel}
-            onClick={() => {
-              setNotice('')
-              setActionError('')
-            }}
-          >
-            <X size={14} aria-hidden="true" />
-          </button>
-        </div>
+        <Toast
+          message={actionError || notice}
+          tone={actionError ? 'error' : 'success'}
+          closeLabel={messages.cancel}
+          onClose={() => {
+            setNotice('')
+            setActionError('')
+          }}
+        />
       )}
 
       {conflict && (

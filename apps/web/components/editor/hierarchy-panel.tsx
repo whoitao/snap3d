@@ -10,6 +10,7 @@ import {
 import { Box, Boxes, ChevronDown, ChevronUp, Ellipsis, FolderPlus, Sun, Video } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useWebPreferences } from '@/components/preferences-provider'
 
 import { useEditorStore } from './editor-store'
@@ -57,6 +58,7 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
   const [renamingId, setRenamingId] = useState('')
   const [renameValue, setRenameValue] = useState('')
   const [menuId, setMenuId] = useState('')
+  const [pendingDeleteId, setPendingDeleteId] = useState('')
   const rows = useMemo(() => flatten(scene), [scene])
 
   useEffect(() => setMenuId(''), [selectedId])
@@ -257,7 +259,7 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
                     onClick={(event) => {
                       event.stopPropagation()
                       setMenuId('')
-                      if (window.confirm(messages.editorDeleteConfirm)) removeNode(node.id)
+                      setPendingDeleteId(node.id)
                     }}
                   >
                     {messages.editorDeleteNode}
@@ -268,6 +270,20 @@ export function HierarchyPanel({ scene }: { scene: Scene }) {
           ))}
         </ul>
       )}
+
+      <ConfirmDialog
+        open={pendingDeleteId !== ''}
+        title={messages.editorDeleteNode}
+        message={messages.editorDeleteConfirm}
+        confirmLabel={messages.editorDeleteNode}
+        cancelLabel={messages.cancel}
+        tone="danger"
+        onConfirm={() => {
+          removeNode(pendingDeleteId)
+          setPendingDeleteId('')
+        }}
+        onClose={() => setPendingDeleteId('')}
+      />
     </section>
   )
 }

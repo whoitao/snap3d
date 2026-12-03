@@ -88,10 +88,15 @@ export interface CreatePrimitiveNodeOptions {
   materialId: string | null
   unitScale?: number
   rotation?: [number, number, number, number]
+  /** 素材自带几何参数；缺省时使用形状默认值。 */
+  geometry?: PrimitiveGeometry
 }
 
 export function createPrimitiveNode(options: CreatePrimitiveNodeOptions): SceneNode {
-  const geometry = scaleGeometry(createPrimitiveGeometry(options.shape), options.unitScale ?? 1)
+  const geometry = scaleGeometry(
+    options.geometry ?? createPrimitiveGeometry(options.shape),
+    options.unitScale ?? 1,
+  )
   const position = [...options.position] as [number, number, number]
 
   if (options.shape === 'plane') {
@@ -237,6 +242,7 @@ export function instantiateAsset(options: InstantiateAssetOptions): AssetInstant
       materialId: getPresetMaterialId(),
       unitScale,
       rotation: asset.geometry.shape === 'plane' ? [-0.7071068, 0, 0, 0.7071068] : undefined,
+      geometry: asset.geometry,
     })
 
     if (!options.ground) root.transform.position[1] = drop[1]

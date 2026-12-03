@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
+import { Toast } from '@/components/toast'
 import { ApiError, apiFetch } from '@/lib/api'
 
 interface PublishDialogProps {
@@ -184,14 +185,20 @@ export function PublishDialog({ project, onClose, onPublished }: PublishDialogPr
         <p className="muted">{messages.editorPublishDesc}</p>
 
         {error && (
-          <div className="alert alert-error" role="alert">
-            {error}
-          </div>
+          <Toast
+            message={error}
+            tone="error"
+            closeLabel={messages.cancel}
+            onClose={() => setError('')}
+          />
         )}
         {notice && (
-          <div className="alert alert-success" role="status">
-            {notice}
-          </div>
+          <Toast
+            message={notice}
+            tone="success"
+            closeLabel={messages.cancel}
+            onClose={() => setNotice('')}
+          />
         )}
 
         <div className="field">

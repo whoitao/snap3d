@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react'
 import { AppearanceControls } from '@/components/appearance-controls'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
+import { Toast } from '@/components/toast'
 import { ApiError, apiFetch } from '@/lib/api'
 import {
   DEFAULT_PROJECT_TYPE_COOKIE,
@@ -204,8 +205,36 @@ export function UserPanel({ user }: UserPanelProps) {
     appearance: messages.appearanceTitle,
   }
 
+  const toast = profileError
+    ? { tone: 'error' as const, message: profileError, close: () => setProfileError('') }
+    : passwordError
+      ? { tone: 'error' as const, message: passwordError, close: () => setPasswordError('') }
+      : profileNotice
+        ? { tone: 'success' as const, message: profileNotice, close: () => setProfileNotice('') }
+        : passwordNotice
+          ? {
+              tone: 'success' as const,
+              message: passwordNotice,
+              close: () => setPasswordNotice(''),
+            }
+          : preferenceNotice
+            ? {
+                tone: 'success' as const,
+                message: preferenceNotice,
+                close: () => setPreferenceNotice(''),
+              }
+            : null
+
   return (
     <div className="settings">
+      {toast && (
+        <Toast
+          message={toast.message}
+          tone={toast.tone}
+          closeLabel={messages.cancel}
+          onClose={toast.close}
+        />
+      )}
       <div className="settings-layout">
         <nav className="settings-nav" aria-label="Settings">
           {SECTIONS.map((s) => (
@@ -228,17 +257,6 @@ export function UserPanel({ user }: UserPanelProps) {
             <section className="panel">
               <h2>{messages.profileTitle}</h2>
               <p className="muted">{messages.profileHint}</p>
-
-              {profileError && (
-                <div className="alert alert-error" role="alert">
-                  {profileError}
-                </div>
-              )}
-              {profileNotice && (
-                <div className="alert alert-success" role="status">
-                  {profileNotice}
-                </div>
-              )}
 
               <form className="form" onSubmit={saveProfile}>
                 <label className="field">
@@ -282,17 +300,6 @@ export function UserPanel({ user }: UserPanelProps) {
             <section className="panel">
               <h2>{messages.passwordTitle}</h2>
               <p className="muted">{messages.passwordHint}</p>
-
-              {passwordError && (
-                <div className="alert alert-error" role="alert">
-                  {passwordError}
-                </div>
-              )}
-              {passwordNotice && (
-                <div className="alert alert-success" role="status">
-                  {passwordNotice}
-                </div>
-              )}
 
               <form className="form" onSubmit={changePassword}>
                 <label className="field">
@@ -357,12 +364,6 @@ export function UserPanel({ user }: UserPanelProps) {
                 />
                 <small className="field-hint">{messages.defaultProjectTypeHint}</small>
               </div>
-
-              {preferenceNotice && (
-                <div className="alert alert-success" role="status">
-                  {preferenceNotice}
-                </div>
-              )}
             </section>
           )}
         </div>

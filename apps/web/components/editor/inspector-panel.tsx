@@ -6,6 +6,7 @@ import { ChevronRight, HelpCircle } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
 import { storageUrl } from '@/lib/storage'
@@ -324,6 +325,7 @@ export function InspectorPanel({
   const [name, setNameValue] = useState(node?.name ?? '')
   const [materialNotice, setMaterialNotice] = useState('')
   const [compositeNotice, setCompositeNotice] = useState('')
+  const [pendingDeleteId, setPendingDeleteId] = useState('')
   useEffect(() => setNameValue(node?.name ?? ''), [node?.id, node?.name])
   useEffect(() => setMaterialNotice(''), [node?.id])
   useEffect(() => setCompositeNotice(''), [node?.id])
@@ -403,9 +405,7 @@ export function InspectorPanel({
           <button
             type="button"
             className="button button-ghost button-sm danger"
-            onClick={() => {
-              if (window.confirm(messages.editorDeleteConfirm)) removeNode(node.id)
-            }}
+            onClick={() => setPendingDeleteId(node.id)}
           >
             {messages.editorDeleteNode}
           </button>
@@ -851,6 +851,20 @@ export function InspectorPanel({
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={pendingDeleteId !== ''}
+        title={messages.editorDeleteNode}
+        message={messages.editorDeleteConfirm}
+        confirmLabel={messages.editorDeleteNode}
+        cancelLabel={messages.cancel}
+        tone="danger"
+        onConfirm={() => {
+          removeNode(pendingDeleteId)
+          setPendingDeleteId('')
+        }}
+        onClose={() => setPendingDeleteId('')}
+      />
     </section>
   )
 }

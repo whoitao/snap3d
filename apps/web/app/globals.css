@@ -1239,6 +1239,22 @@ html[data-theme='dark'] .button-primary {
   margin-top: 16px;
 }
 
+.confirm-modal {
+  max-width: 360px;
+}
+
+.confirm-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.confirm-message {
+  margin: 0;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-base);
+  line-height: 1.6;
+}
+
 .settings-layout {
   display: grid;
   grid-template-columns: 208px minmax(0, 1fr);
@@ -1632,26 +1648,44 @@ html[data-theme='dark'] .button-primary {
   outline: none;
 }
 
-/* 提示条改为浮层吐司，不再占用编辑器顶部布局空间。 */
-.editor-banner {
+/* 全局浮层吐司：提示不占用页面布局空间。 */
+.web-toast {
   position: fixed;
-  top: 60px;
+  top: 64px;
   left: 50%;
-  z-index: 60;
+  z-index: 70;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   max-width: min(520px, calc(100vw - 32px));
   padding: 10px 12px 10px 16px;
-  border: 1px solid color-mix(in srgb, var(--s3d-success) 35%, var(--s3d-border));
+  border: 1px solid var(--s3d-border);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--s3d-success) 14%, var(--s3d-elevated));
-  color: var(--s3d-success);
+  background: var(--s3d-elevated);
+  color: var(--s3d-text);
   font-size: var(--s3d-font-sm);
   transform: translateX(-50%);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
   animation: editor-toast-in 160ms ease-out;
+}
+
+.web-toast.is-success {
+  border-color: color-mix(in srgb, var(--s3d-success) 35%, var(--s3d-border));
+  background: color-mix(in srgb, var(--s3d-success) 14%, var(--s3d-elevated));
+  color: var(--s3d-success);
+}
+
+.web-toast.is-error {
+  border-color: color-mix(in srgb, var(--s3d-danger) 40%, var(--s3d-border));
+  background: color-mix(in srgb, var(--s3d-danger) 14%, var(--s3d-elevated));
+  color: var(--s3d-danger);
+}
+
+.web-toast.is-info {
+  border-color: color-mix(in srgb, var(--s3d-accent) 35%, var(--s3d-border));
+  background: color-mix(in srgb, var(--s3d-accent) 12%, var(--s3d-elevated));
+  color: var(--s3d-text);
 }
 
 @keyframes editor-toast-in {
@@ -1665,18 +1699,12 @@ html[data-theme='dark'] .button-primary {
   }
 }
 
-.editor-banner .icon-button {
+.web-toast .icon-button {
   width: 24px;
   height: 24px;
   border-color: transparent;
   background: transparent;
   color: inherit;
-}
-
-.editor-banner.is-error {
-  border-color: color-mix(in srgb, var(--s3d-danger) 40%, var(--s3d-border));
-  background: color-mix(in srgb, var(--s3d-danger) 14%, var(--s3d-elevated));
-  color: var(--s3d-danger);
 }
 
 .editor-conflict {

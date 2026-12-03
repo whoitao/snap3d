@@ -464,6 +464,7 @@ function GizmoController({ scene, objectsVersion }: { scene: Scene; objectsVersi
 
 function CameraRig({ scene }: { scene: Scene }) {
   const camera = useThree((state) => state.camera)
+  const gl = useThree((state) => state.gl)
   const controls = useThree((state) => state.controls) as
     (THREE.EventDispatcher & { target: THREE.Vector3; update: () => void }) | null
   const registry = useObjectRegistry()
@@ -523,6 +524,49 @@ function CameraRig({ scene }: { scene: Scene }) {
     window.addEventListener('s3d:focus-selected', handler)
     return () => window.removeEventListener('s3d:focus-selected', handler)
   }, [camera, controls, registry])
+
+  /** Shift + 左键拖拽临时切换为平移，松手恢复旋转。 */
+  useEffect(() => {
+    if (!controls) return
+    const orbit = controls as unknown as { mouseButtons: { LEFT: number } }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Shift') return
+      orbit.mouseButtons.LEFT = event.type === 'keydown' ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE
+    }
+
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('keyup', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keyup', onKey)
+      orbit.mouseButtons.LEFT = THREE.MOUSE.ROTATE
+    }
+  }, [controls])
+
+  /** 触控板横向双指滑动平移视图；纵向滚动仍交给 OrbitControls 缩放。 */
+  useEffect(() => {
+    if (!controls) return
+    const orbit = controls as unknown as { target: THREE.Vector3; update: () => void }
+    const element = gl.domElement
+
+    const onWheel = (event: WheelEvent) => {
+      if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return
+
+      const height = element.clientHeight || 1
+      const distance = camera.position.distanceTo(orbit.target)
+      const fov = 'fov' in camera ? (camera as THREE.PerspectiveCamera).fov : 50
+      const worldPerPixel = (2 * distance * Math.tan((fov * Math.PI) / 360)) / height
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0)
+      const move = right.multiplyScalar(-event.deltaX * worldPerPixel)
+
+      camera.position.add(move)
+      orbit.target.add(move)
+      orbit.update()
+    }
+
+    element.addEventListener('wheel', onWheel, { passive: true })
+    return () => element.removeEventListener('wheel', onWheel)
+  }, [camera, controls, gl])
 
   return (
     <>

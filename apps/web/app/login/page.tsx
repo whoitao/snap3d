@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { Toast } from '@/components/toast'
 import { ApiError, apiFetch } from '@/lib/api'
 import { LOCALE_COOKIE, writeClientPreference } from '@/lib/preferences'
 
@@ -66,9 +67,12 @@ export default function LoginPage() {
         <p className="muted">{messages.loginSubtitle}</p>
 
         {error && (
-          <div className="alert alert-error" role="alert">
-            {error}
-          </div>
+          <Toast
+            message={error}
+            tone="error"
+            closeLabel={messages.cancel}
+            onClose={() => setError('')}
+          />
         )}
 
         <form onSubmit={handleSubmit} className="form">

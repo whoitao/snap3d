@@ -11,8 +11,10 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
+import { Toast } from '@/components/toast'
 import { ApiError, apiFetch } from '@/lib/api'
 import { clearPendingGuestProject, loadPendingGuestProject } from '@/lib/editor-storage'
 import { DEFAULT_PROJECT_TYPE_COOKIE, readClientCookie } from '@/lib/preferences'
@@ -52,6 +54,7 @@ export function WorkspacePanel() {
 
   const [renamingId, setRenamingId] = useState('')
   const [renameValue, setRenameValue] = useState('')
+  const [deletingProject, setDeletingProject] = useState<ProjectSummary | null>(null)
   const [actionError, setActionError] = useState('')
   const [claiming, setClaiming] = useState(false)
   const claimStartedRef = useRef(false)
@@ -265,8 +268,7 @@ export function WorkspacePanel() {
   }
 
   const handleDelete = async (project: ProjectSummary) => {
-    if (!window.confirm(messages.deleteProjectConfirm)) return
-
+    setDeletingProject(null)
     setActionError('')
     setNotice('')
 
@@ -284,16 +286,18 @@ export function WorkspacePanel() {
       {types.length === 0 && !loading && (
         <div className="alert alert-info">{messages.noProjectTypes}</div>
       )}
-      {notice && (
-        <div className="alert alert-success" role="status">
-          {notice}
-        </div>
-      )}
       {claiming && <div className="alert alert-info">{messages.loading}</div>}
-      {(loadError || actionError) && (
-        <div className="alert alert-error" role="alert">
-          {loadError || actionError}
-        </div>
+      {(loadError || actionError || notice) && (
+        <Toast
+          message={loadError || actionError || notice}
+          tone={loadError || actionError ? 'error' : 'success'}
+          closeLabel={messages.cancel}
+          onClose={() => {
+            setLoadError('')
+            setActionError('')
+            setNotice('')
+          }}
+        />
       )}
 
       <div className="toolbar">
@@ -426,7 +430,7 @@ export function WorkspacePanel() {
                 <button
                   type="button"
                   className="link-button danger"
-                  onClick={() => void handleDelete(project)}
+                  onClick={() => setDeletingProject(project)}
                 >
                   {messages.deleteProject}
                 </button>
@@ -542,6 +546,19 @@ export function WorkspacePanel() {
           </section>
         </div>
       )}
+
+      <ConfirmDialog
+        open={deletingProject !== null}
+        title={messages.deleteProject}
+        message={messages.deleteProjectConfirm}
+        confirmLabel={messages.deleteProject}
+        cancelLabel={messages.cancel}
+        tone="danger"
+        onConfirm={() => {
+          if (deletingProject) void handleDelete(deletingProject)
+        }}
+        onClose={() => setDeletingProject(null)}
+      />
     </div>
   )
 }
