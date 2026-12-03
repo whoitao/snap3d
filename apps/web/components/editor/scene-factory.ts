@@ -213,6 +213,7 @@ export interface InstantiateAssetOptions {
   asset: PublicAssetPreset
   material: PublicMaterial | undefined
   drop: [number, number, number]
+  /** 原始几何按项目类型单位保存，入场景时换算为米；组合素材固定按米存储，不参与换算。 */
   unitScale: number
   /** 组合素材根节点落点默认贴地，可按需求关掉。 */
   ground?: boolean
@@ -281,11 +282,6 @@ export function instantiateAsset(options: InstantiateAssetOptions): AssetInstant
   const children: SceneNode[] = asset.geometry.nodes.map((node) => {
     const parentId = node.parentId ? (idMap.get(node.parentId) ?? rootId) : rootId
     const transform = node.transform ?? createIdentityTransform()
-    const position: [number, number, number] = [
-      transform.position[0] * unitScale,
-      transform.position[1] * unitScale,
-      transform.position[2] * unitScale,
-    ]
 
     if (node.type === 'group') {
       return {
@@ -293,7 +289,7 @@ export function instantiateAsset(options: InstantiateAssetOptions): AssetInstant
         type: 'group',
         name: node.name,
         parentId,
-        transform: { ...transform, position },
+        transform: { ...transform },
         visible: node.visible ?? true,
         locked: false,
       }
@@ -304,8 +300,8 @@ export function instantiateAsset(options: InstantiateAssetOptions): AssetInstant
       type: 'mesh',
       name: node.name,
       parentId,
-      transform: { ...transform, position },
-      geometry: scaleGeometry(node.geometry!, unitScale),
+      transform: { ...transform },
+      geometry: node.geometry!,
       materialId: node.material
         ? resolveInlineMaterial(node.material, node.name)
         : getPresetMaterialId(),

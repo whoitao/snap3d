@@ -6,8 +6,6 @@ import {
 } from '@snap3d/shared'
 import { createSceneId, type Scene, type SceneMaterial, type SceneNode } from '@snap3d/scene'
 
-import { scaleGeometry } from './scene-factory'
-
 export type CompositeExportResult =
   { ok: true; json: string } | { ok: false; reason: 'unsupported' | 'too-large' | 'invalid' }
 
@@ -46,13 +44,9 @@ function collectSubtree(scene: Scene, rootId: string): SceneNode[] | null {
 
 /**
  * 把场景中的一棵子树转换为后台「组合节点 JSON」。
- * 坐标与长度参数按项目类型单位换算（场景内为米），根节点位置归零，其余保留局部变换。
+ * 组合素材统一按米存储，跨项目类型复用无需换算；根节点位置归零，其余保留局部变换。
  */
-export function buildCompositeAsset(
-  scene: Scene,
-  rootId: string,
-  unitScale: number,
-): CompositeExportResult {
+export function buildCompositeAsset(scene: Scene, rootId: string): CompositeExportResult {
   const subtree = collectSubtree(scene, rootId)
   if (!subtree) return { ok: false, reason: 'invalid' }
   if (subtree.length > MAX_NODES) return { ok: false, reason: 'too-large' }
@@ -60,13 +54,12 @@ export function buildCompositeAsset(
     return { ok: false, reason: 'unsupported' }
   }
 
-  const ratio = unitScale > 0 ? 1 / unitScale : 1
   const idMap = new Map(subtree.map((node) => [node.id, createSceneId('n')]))
 
   const nodes: CompositeNode[] = subtree.map((node) => {
     const isRoot = node.id === rootId
     const position = (
-      isRoot ? [0, 0, 0] : node.transform.position.map((value) => round(value * ratio))
+      isRoot ? [0, 0, 0] : node.transform.position.map((value) => round(value))
     ) as [number, number, number]
 
     const base = {
@@ -87,14 +80,13 @@ export function buildCompositeAsset(
     }
 
     if (node.type === 'mesh') {
-      const scaled = scaleGeometry(node.geometry, ratio)
       const params = Object.fromEntries(
-        Object.entries(scaled.params).map(([key, value]) => [key, round(value)]),
-      ) as typeof scaled.params
+        Object.entries(node.geometry.params).map(([key, value]) => [key, round(value)]),
+      ) as typeof node.geometry.params
       return {
         ...base,
         type: 'mesh',
-        geometry: { ...scaled, params } as typeof scaled,
+        geometry: { ...node.geometry, params } as typeof node.geometry,
         material: toMaterialSnapshot(
           node.materialId ? scene.materials[node.materialId] : undefined,
         ),

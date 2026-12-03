@@ -301,12 +301,10 @@ export function InspectorPanel({
   scene,
   node,
   materials,
-  unitScale,
 }: {
   scene: Scene
   node: SceneNode | null
   materials: PublicMaterial[]
-  unitScale: number
 }) {
   const { messages } = useWebPreferences()
   const setName = useEditorStore((state) => state.setName)
@@ -380,7 +378,7 @@ export function InspectorPanel({
   }
 
   const exportComposite = async () => {
-    const result = buildCompositeAsset(scene, node.id, unitScale)
+    const result = buildCompositeAsset(scene, node.id)
     if (!result.ok) {
       setCompositeNotice(messages.editorCompositeError)
       return
