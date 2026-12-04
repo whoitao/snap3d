@@ -53,8 +53,11 @@ export function WorkspacePanel() {
   const [projectTypeId, setProjectTypeId] = useState('')
   const [description, setDescription] = useState('')
 
-  const [renamingId, setRenamingId] = useState('')
-  const [renameValue, setRenameValue] = useState('')
+  const [editTarget, setEditTarget] = useState<ProjectSummary | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editDescription, setEditDescription] = useState('')
+  const [savingEdit, setSavingEdit] = useState(false)
+  const [editError, setEditError] = useState('')
   const [deletingProject, setDeletingProject] = useState<ProjectSummary | null>(null)
   const [actionError, setActionError] = useState('')
   const [claiming, setClaiming] = useState(false)
@@ -242,29 +245,44 @@ export function WorkspacePanel() {
   const startRename = (project: ProjectSummary) => {
     setActionError('')
     setNotice('')
-    setRenamingId(project.id)
-    setRenameValue(project.name)
+    setEditError('')
+    setEditTarget(project)
+    setEditName(project.name)
+    setEditDescription(project.description ?? '')
   }
 
-  const submitRename = async (project: ProjectSummary) => {
-    const nextName = renameValue.trim()
-    if (!nextName || nextName === project.name) {
-      setRenamingId('')
+  const submitEdit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!editTarget || savingEdit) return
+
+    const nextName = editName.trim()
+    const nextDescription = editDescription.trim()
+    if (!nextName) return
+
+    const unchanged =
+      nextName === editTarget.name && (nextDescription || null) === editTarget.description
+    if (unchanged) {
+      setEditTarget(null)
       return
     }
 
+    setSavingEdit(true)
+    setEditError('')
+
     try {
-      await apiFetch<ProjectSummary>(`/v1/projects/${project.id}`, {
+      await apiFetch<ProjectSummary>(`/v1/projects/${editTarget.id}`, {
         method: 'PATCH',
-        headers: { 'If-Match': String(project.revision) },
-        body: JSON.stringify({ name: nextName }),
+        headers: { 'If-Match': String(editTarget.revision) },
+        body: JSON.stringify({ name: nextName, description: nextDescription || null }),
       })
 
-      setRenamingId('')
+      setEditTarget(null)
       setNotice(messages.projectUpdated)
       await loadProjects()
     } catch (caught) {
-      setActionError(caught instanceof ApiError ? caught.message : messages.requestFailed)
+      setEditError(caught instanceof ApiError ? caught.message : messages.requestFailed)
+    } finally {
+      setSavingEdit(false)
     }
   }
 
@@ -337,9 +355,6 @@ export function WorkspacePanel() {
             { value: 'archived', label: messages.projectStatusArchived },
           ]}
         />
-        <span className="toolbar-count">
-          {formatWebMessage(messages.projectCount, { count: pagination.total })}
-        </span>
         <div className="toolbar-actions">
           <span className="quota-badge">
             {formatWebMessage(messages.workspaceQuota, {
@@ -349,7 +364,7 @@ export function WorkspacePanel() {
           </span>
           <button
             type="button"
-            className="button button-primary"
+            className="button button-primary button-sm"
             onClick={openCreate}
             disabled={types.length === 0}
           >
@@ -378,34 +393,7 @@ export function WorkspacePanel() {
           {projects.map((project) => (
             <article className="project-row" key={project.id}>
               <div className="project-row-main">
-                {renamingId === project.id ? (
-                  <form
-                    className="rename-form"
-                    onSubmit={(event) => {
-                      event.preventDefault()
-                      void submitRename(project)
-                    }}
-                  >
-                    <input
-                      value={renameValue}
-                      maxLength={120}
-                      autoFocus
-                      onChange={(event) => setRenameValue(event.target.value)}
-                    />
-                    <button type="submit" className="button button-primary button-sm">
-                      {messages.save}
-                    </button>
-                    <button
-                      type="button"
-                      className="button button-ghost button-sm"
-                      onClick={() => setRenamingId('')}
-                    >
-                      {messages.cancel}
-                    </button>
-                  </form>
-                ) : (
-                  <TruncatedText as="h2" text={project.name} />
-                )}
+                <TruncatedText as="h2" text={project.name} />
                 {project.description && <p className="project-desc">{project.description}</p>}
               </div>
 
@@ -543,6 +531,73 @@ export function WorkspacePanel() {
                 </button>
                 <button type="submit" className="button button-primary" disabled={creating}>
                   {creating ? messages.creating : messages.createAction}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {editTarget && (
+        <div className="modal-backdrop" role="presentation">
+          <section
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={messages.renameProjectTitle}
+          >
+            <header className="modal-header">
+              <h2>{messages.renameProjectTitle}</h2>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={messages.cancel}
+                onClick={() => setEditTarget(null)}
+              >
+                ×
+              </button>
+            </header>
+
+            {editError && (
+              <div className="alert alert-error" role="alert">
+                {editError}
+              </div>
+            )}
+
+            <form className="form" onSubmit={submitEdit}>
+              <label className="field">
+                <span>{messages.projectNameLabel}</span>
+                <input
+                  value={editName}
+                  required
+                  maxLength={120}
+                  autoFocus
+                  placeholder={messages.projectNamePlaceholder}
+                  onChange={(event) => setEditName(event.target.value)}
+                />
+              </label>
+
+              <label className="field">
+                <span>{messages.projectDescriptionLabel}</span>
+                <textarea
+                  value={editDescription}
+                  rows={3}
+                  maxLength={2000}
+                  placeholder={messages.projectDescriptionPlaceholder}
+                  onChange={(event) => setEditDescription(event.target.value)}
+                />
+              </label>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="button button-ghost"
+                  onClick={() => setEditTarget(null)}
+                >
+                  {messages.cancel}
+                </button>
+                <button type="submit" className="button button-primary" disabled={savingEdit}>
+                  {savingEdit ? messages.saving : messages.save}
                 </button>
               </div>
             </form>

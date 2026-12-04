@@ -1,8 +1,8 @@
 :root {
   color-scheme: light;
-  --s3d-bg: #f5f7fa;
-  --s3d-surface: #ffffff;
-  --s3d-elevated: #f8fafc;
+  --s3d-bg: #e8ecf1;
+  --s3d-surface: #f4f6f8;
+  --s3d-elevated: #edf0f4;
   --s3d-text: #0f172a;
   --s3d-text-muted: #526071;
   --s3d-border: #dbe3ec;
@@ -751,6 +751,501 @@ html[data-theme='dark'] .button-primary {
   color: var(--s3d-text-muted);
 }
 
+/* —— 登录 / 注册 —— */
+.auth-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.auth-stage {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 430px;
+  align-items: center;
+  gap: clamp(24px, 4vw, 56px);
+  width: 100%;
+  max-width: var(--oc-layout-max-width, 1160px);
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 48px) var(--oc-space-6, 24px);
+}
+
+.auth-visual {
+  min-width: 0;
+}
+
+.auth-mark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(28px, 4vw, 44px);
+  padding: 8px 0;
+}
+
+/* —— 立体 Logo 方块（与站点 favicon 同款渐变底 + 白色线框立方体） —— */
+.auth-logo {
+  display: grid;
+  place-items: center;
+  width: 116px;
+  height: 116px;
+  border-radius: 26px;
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  box-shadow: 0 28px 60px -24px color-mix(in srgb, var(--s3d-brand) 65%, transparent);
+  perspective: 360px;
+}
+
+.auth-logo-cube {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  transform-style: preserve-3d;
+  animation: auth-cube-spin 16s linear infinite;
+}
+
+.auth-cube-face {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.auth-cube-face.is-front {
+  transform: translateZ(26px);
+}
+
+.auth-cube-face.is-back {
+  transform: rotateY(180deg) translateZ(26px);
+}
+
+.auth-cube-face.is-right {
+  transform: rotateY(90deg) translateZ(26px);
+}
+
+.auth-cube-face.is-left {
+  transform: rotateY(-90deg) translateZ(26px);
+}
+
+.auth-cube-face.is-top {
+  transform: rotateX(90deg) translateZ(26px);
+}
+
+.auth-cube-face.is-bottom {
+  transform: rotateX(-90deg) translateZ(26px);
+}
+
+@keyframes auth-cube-spin {
+  from {
+    transform: rotateX(-24deg) rotateY(0deg);
+  }
+  to {
+    transform: rotateX(-24deg) rotateY(360deg);
+  }
+}
+
+/* —— 字标：逐字母描边，随后填充 —— */
+@font-face {
+  font-family: 'Snap3D Wordmark';
+  src: url('/fonts/BricolageGrotesque-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+.auth-word {
+  display: block;
+  width: min(100%, 460px);
+  height: auto;
+  color: var(--s3d-brand);
+}
+
+.auth-letter {
+  font-family: 'Snap3D Wordmark', var(--oc-font-sans);
+  font-size: 92px;
+  font-weight: 700;
+  fill: currentColor;
+  fill-opacity: 0;
+  stroke: currentColor;
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+  stroke-dasharray: 900;
+  stroke-dashoffset: 900;
+  animation: auth-letter-draw 1.5s ease forwards;
+}
+
+@keyframes auth-letter-draw {
+  0% {
+    fill-opacity: 0;
+    stroke-dashoffset: 900;
+  }
+  60% {
+    fill-opacity: 0;
+    stroke-dashoffset: 0;
+  }
+  100% {
+    fill-opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+.auth-panel {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 28px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-overlay);
+  background: var(--s3d-surface);
+  box-shadow: var(--s3d-shadow);
+}
+
+.auth-panel::before {
+  content: '';
+  position: absolute;
+  inset: -56px -32px auto;
+  z-index: -1;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--s3d-brand) 22%, transparent),
+    transparent
+  );
+  filter: blur(30px);
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.auth-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.auth-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: var(--s3d-surface);
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-md);
+  font-weight: 600;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.auth-tab:hover {
+  border-color: var(--s3d-border-strong);
+  color: var(--s3d-text);
+}
+
+.auth-tab.is-active {
+  border-color: var(--s3d-brand);
+  background: var(--s3d-brand-soft);
+  color: var(--s3d-brand-strong);
+}
+
+.auth-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  /* 登录与注册共用同一高度（注册含密码强度行），切换页签时不跳动。 */
+  min-height: 376px;
+}
+
+.auth-form .field {
+  gap: 4px;
+}
+
+.auth-form
+  .field
+  input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']) {
+  min-height: 32px;
+  padding: 2px 10px;
+  background: var(--s3d-surface);
+  font-size: var(--s3d-font-md);
+}
+
+.auth-password {
+  position: relative;
+  display: flex;
+}
+
+.auth-password
+  input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']) {
+  padding-inline-end: 34px;
+}
+
+.auth-password-toggle {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--s3d-radius-control);
+  background: transparent;
+  color: var(--s3d-text-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.auth-password-toggle:hover {
+  background: var(--s3d-elevated);
+  color: var(--s3d-text);
+}
+
+.auth-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--s3d-font-sm);
+}
+
+.auth-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.auth-checkbox input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--s3d-brand);
+  cursor: pointer;
+}
+
+.auth-text-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--s3d-brand-strong);
+  font: inherit;
+  font-size: var(--s3d-font-sm);
+  cursor: pointer;
+}
+
+.auth-text-link:hover {
+  text-decoration: underline;
+}
+
+.auth-inline-hint {
+  margin: -4px 0 0;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.auth-strength {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
+.auth-strength-bars {
+  display: inline-flex;
+  flex: 0 1 100px;
+  gap: 4px;
+}
+
+.auth-strength-bar {
+  flex: 1 1 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--s3d-border);
+}
+
+.auth-strength[data-score='1'] .auth-strength-bar.is-on {
+  background: var(--s3d-danger);
+}
+
+.auth-strength[data-score='2'] .auth-strength-bar.is-on {
+  background: var(--s3d-warning);
+}
+
+.auth-strength[data-score='3'] .auth-strength-bar.is-on {
+  background: var(--s3d-brand);
+}
+
+.auth-strength[data-score='4'] .auth-strength-bar.is-on {
+  background: var(--s3d-success);
+}
+
+.auth-strength-label {
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+}
+
+.auth-submit {
+  min-height: 36px;
+  margin-top: 2px;
+  font-size: var(--s3d-font-md);
+}
+
+.auth-guest {
+  margin: auto 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--s3d-border);
+  text-align: center;
+  font-size: var(--s3d-font-md);
+}
+
+.auth-guest a {
+  color: var(--s3d-brand-strong);
+}
+
+.auth-guest a:hover {
+  text-decoration: underline;
+}
+
+.site-footer {
+  flex-shrink: 0;
+  border-top: 1px solid var(--s3d-border);
+  background: color-mix(in srgb, var(--s3d-surface) 88%, transparent);
+}
+
+.site-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-sm);
+}
+
+.site-footer-links {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.site-footer-links a {
+  color: inherit;
+}
+
+.site-footer-links a:hover {
+  color: var(--s3d-text);
+}
+
+/* —— 帮助 / 联系我们 —— */
+.help-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: clamp(32px, 6vw, 72px) 0;
+}
+
+.help-page h1 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: -0.01em;
+}
+
+.help-page > p {
+  margin: 0 0 4px;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-md);
+  line-height: 1.6;
+}
+
+.help-contacts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-contact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-overlay);
+  background: var(--s3d-surface);
+  font-size: var(--s3d-font-md);
+}
+
+.help-contact-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--s3d-radius-control);
+  background: var(--s3d-brand-soft);
+  color: var(--s3d-brand-strong);
+}
+
+.help-contact-label {
+  flex: none;
+  width: 56px;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-sm);
+}
+
+.help-contact a,
+.help-contact span.help-contact-value {
+  min-width: 0;
+  color: var(--s3d-text);
+  overflow-wrap: anywhere;
+}
+
+.help-contact a:hover {
+  color: var(--s3d-brand-strong);
+}
+
+@media (max-width: 900px) {
+  .auth-stage {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 520px;
+  }
+
+  .auth-visual {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-logo-cube,
+  .auth-letter {
+    animation: none;
+  }
+
+  .auth-letter {
+    fill-opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* 404 与分享失效等简单卡片页 */
 .auth-main {
   display: flex;
   flex: 1;
@@ -942,19 +1437,6 @@ html[data-theme='dark'] .button-primary {
   min-width: 120px;
 }
 
-.auth-links {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 18px;
-  color: var(--s3d-brand-strong);
-  font-size: var(--s3d-font-sm);
-}
-
-.auth-links a:hover {
-  text-decoration: underline;
-}
-
 .alert {
   padding: 8px 12px;
   border: 1px solid transparent;
@@ -1007,16 +1489,11 @@ html[data-theme='dark'] .button-primary {
   min-width: 200px;
 }
 
-.toolbar-count {
-  margin-inline-start: auto;
-  color: var(--s3d-text-muted);
-  font-size: var(--s3d-font-sm);
-}
-
 .toolbar-actions {
   display: flex;
   align-items: center;
   gap: 12px;
+  margin-inline-start: auto;
 }
 
 .project-list {
@@ -1168,17 +1645,6 @@ html[data-theme='dark'] .button-primary {
 .pending-note {
   color: var(--s3d-text-muted);
   font-size: var(--s3d-font-xs);
-}
-
-.rename-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.rename-form input {
-  flex: 1;
-  min-width: 120px;
 }
 
 .empty-state {
@@ -1409,10 +1875,6 @@ html[data-theme='dark'] .button-primary {
     padding-block: 40px;
   }
 
-  .toolbar-count {
-    margin-inline-start: 0;
-  }
-
   .project-row {
     flex-wrap: wrap;
     gap: 8px 16px;
@@ -1440,8 +1902,21 @@ html[data-theme='dark'] .button-primary {
 }
 
 @media (max-width: 560px) {
+  .auth-panel,
   .auth-card {
     padding: 24px 20px;
+  }
+
+  .site-footer-inner {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 16px;
+    padding-block: 12px;
+    text-align: center;
+  }
+
+  .site-footer-links {
+    gap: 16px;
   }
 
   .appearance-panel select,

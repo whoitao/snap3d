@@ -22,6 +22,9 @@ export const CSRF_COOKIE_NAMES: Record<SessionAudience, string> = {
 /** 会话有效期 8 小时。 */
 export const SESSION_TTL_SECONDS = 8 * 60 * 60
 
+/** 勾选「记住我」时的会话有效期：30 天。 */
+export const REMEMBER_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
+
 /** 注册、改密与后台创建用户共用同一套密码策略。 */
 export const passwordSchema = z
   .string()
@@ -44,6 +47,7 @@ export function toAdminPermissions(values: readonly string[]): AdminPermission[]
 export const loginBodySchema = z.strictObject({
   identifier: z.string().trim().min(3, '请输入邮箱或用户名').max(320),
   password: z.string().min(1, '密码不能为空').max(200),
+  remember: z.boolean().optional(),
 })
 
 export type LoginBody = z.infer<typeof loginBodySchema>

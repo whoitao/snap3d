@@ -1,9 +1,11 @@
 'use client'
 
 import type { SessionView } from '@snap3d/shared'
+import { Eye, EyeOff } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
+import { AuthShell } from '@/components/auth-shell'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { Toast } from '@/components/toast'
 import { ApiError, apiFetch } from '@/lib/api'
@@ -23,12 +25,24 @@ function resolveNextPath(fallback = '/workspace'): string {
   }
 }
 
+/** 1–4 级强度：长度、字母+数字组合、长度 12+、特殊字符。 */
+function scorePassword(value: string): number {
+  if (!value) return 0
+  let score = 0
+  if (value.length >= 8) score += 1
+  if (/[A-Za-z]/.test(value) && /[0-9]/.test(value)) score += 1
+  if (value.length >= 12) score += 1
+  if (/[^A-Za-z0-9]/.test(value)) score += 1
+  return Math.min(4, Math.max(1, score))
+}
+
 export default function RegisterPage() {
   const { messages } = useWebPreferences()
   const [email, setEmail] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [nextPath, setNextPath] = useState('/workspace')
@@ -36,6 +50,17 @@ export default function RegisterPage() {
   useEffect(() => {
     setNextPath(resolveNextPath())
   }, [])
+
+  const strength = scorePassword(password)
+  const strengthLabel =
+    strength === 0
+      ? ''
+      : [
+          messages.passwordStrengthWeak,
+          messages.passwordStrengthMedium,
+          messages.passwordStrengthStrong,
+          messages.passwordStrengthGreat,
+        ][strength - 1]
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -69,55 +94,49 @@ export default function RegisterPage() {
     }
   }
 
-  const loginHref =
-    nextPath === '/workspace' ? '/login' : `/login?next=${encodeURIComponent(nextPath)}`
-
   return (
-    <main className="container auth-main">
-      <section className="auth-card">
-        <h1>{messages.registerTitle}</h1>
-        <p className="muted">{messages.registerSubtitle}</p>
+    <AuthShell mode="register" nextPath={nextPath}>
+      {error && (
+        <Toast
+          message={error}
+          tone="error"
+          closeLabel={messages.cancel}
+          onClose={() => setError('')}
+        />
+      )}
 
-        {error && (
-          <Toast
-            message={error}
-            tone="error"
-            closeLabel={messages.cancel}
-            onClose={() => setError('')}
+      <form onSubmit={handleSubmit} className="auth-form">
+        <label className="field">
+          <span>{messages.emailLabel}</span>
+          <input
+            type="email"
+            name="email"
+            autoComplete="email"
+            required
+            value={email}
+            placeholder={messages.emailPlaceholder}
+            onChange={(event) => setEmail(event.target.value)}
           />
-        )}
+        </label>
 
-        <form onSubmit={handleSubmit} className="form">
-          <label className="field">
-            <span>{messages.emailLabel}</span>
-            <input
-              type="email"
-              name="email"
-              autoComplete="email"
-              required
-              value={email}
-              placeholder={messages.emailPlaceholder}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </label>
+        <label className="field">
+          <span>{messages.displayNameLabel}</span>
+          <input
+            type="text"
+            name="displayName"
+            autoComplete="nickname"
+            maxLength={80}
+            value={displayName}
+            placeholder={messages.displayNamePlaceholder}
+            onChange={(event) => setDisplayName(event.target.value)}
+          />
+        </label>
 
-          <label className="field">
-            <span>{messages.displayNameLabel}</span>
+        <label className="field">
+          <span>{messages.passwordLabel}</span>
+          <div className="auth-password">
             <input
-              type="text"
-              name="displayName"
-              autoComplete="nickname"
-              maxLength={80}
-              value={displayName}
-              placeholder={messages.displayNamePlaceholder}
-              onChange={(event) => setDisplayName(event.target.value)}
-            />
-          </label>
-
-          <label className="field">
-            <span>{messages.passwordLabel}</span>
-            <input
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               name="password"
               autoComplete="new-password"
               required
@@ -126,32 +145,56 @@ export default function RegisterPage() {
               placeholder={messages.passwordPlaceholder}
               onChange={(event) => setPassword(event.target.value)}
             />
-            <small className="field-hint">{messages.passwordPolicy}</small>
-          </label>
+            <button
+              type="button"
+              className="auth-password-toggle"
+              aria-label={showPassword ? messages.hidePassword : messages.showPassword}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((visible) => !visible)}
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+          {strength > 0 && (
+            <span className="auth-strength" data-score={strength}>
+              <span className="auth-strength-bars" aria-hidden="true">
+                {[1, 2, 3, 4].map((level) => (
+                  <span
+                    key={level}
+                    className={level <= strength ? 'auth-strength-bar is-on' : 'auth-strength-bar'}
+                  />
+                ))}
+              </span>
+              <span className="auth-strength-label">{strengthLabel}</span>
+            </span>
+          )}
+        </label>
 
-          <label className="field">
-            <span>{messages.confirmPasswordLabel}</span>
-            <input
-              type="password"
-              name="confirmPassword"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-            />
-          </label>
+        <label className="field">
+          <span>{messages.confirmPasswordLabel}</span>
+          <input
+            type="password"
+            name="confirmPassword"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            value={confirmPassword}
+            onChange={(event) => setConfirmPassword(event.target.value)}
+          />
+        </label>
 
-          <button type="submit" className="button button-primary button-block" disabled={loading}>
-            {loading ? messages.registering : messages.registerAction}
-          </button>
-        </form>
+        <button
+          type="submit"
+          className="button button-primary button-block auth-submit"
+          disabled={loading}
+        >
+          {loading ? messages.registering : messages.registerAction}
+        </button>
 
-        <div className="auth-links">
-          <Link href={loginHref}>{messages.haveAccount}</Link>
-          <Link href="/">{messages.backHome}</Link>
-        </div>
-      </section>
-    </main>
+        <p className="auth-guest">
+          <Link href="/editor/new?type=appliance">{messages.guestTrial}</Link>
+        </p>
+      </form>
+    </AuthShell>
   )
 }

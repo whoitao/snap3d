@@ -3,6 +3,7 @@ import {
   AUDIT_ACTIONS,
   CSRF_COOKIE_NAMES,
   ERROR_CODES,
+  REMEMBER_SESSION_TTL_SECONDS,
   changePasswordBodySchema,
   loginBodySchema,
   registerBodySchema,
@@ -181,7 +182,7 @@ export function createAuthRouter(options: AuthRouteOptions): Hono<AppEnv> {
     }
 
     const audience = resolveAudience(c, options)
-    const { identifier, password } = body.data
+    const { identifier, password, remember } = body.data
 
     let account: Awaited<ReturnType<AuthStore['findUserForLogin']>> = null
     try {
@@ -211,17 +212,21 @@ export function createAuthRouter(options: AuthRouteOptions): Hono<AppEnv> {
 
     await options.store.touchLastLogin(account.id)
 
+    const sessionTtl = remember ? REMEMBER_SESSION_TTL_SECONDS : SESSION_TTL_SECONDS
     const token = createSessionToken(
       {
         sub: account.id,
         email: account.email,
         aud: audience,
-        exp: Date.now() + SESSION_TTL_SECONDS * 1000,
+        exp: Date.now() + sessionTtl * 1000,
       },
       secret,
     )
 
-    setSessionCookies(c, audience, token, createCsrfToken(), cookieOptions)
+    setSessionCookies(c, audience, token, createCsrfToken(), {
+      ...cookieOptions,
+      maxAge: sessionTtl,
+    })
 
     await recordAudit(options.store, {
       actorId: account.id,
