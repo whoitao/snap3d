@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { SceneBackground } from '@/components/scene-background'
 import { useMaterialTextures } from '../use-material-textures'
 
 type ShareMode = 'orbit' | 'walk' | 'tour'
@@ -65,7 +66,7 @@ export function ShareViewer({ showcase }: { showcase: PublicSharedShowcase }) {
           camera={{ position: startPosition, fov, near: 0.1, far: 200 }}
           gl={{ antialias: true, preserveDrawingBuffer: false }}
         >
-          <color attach="background" args={[scene.environment.background]} />
+          <SceneBackground background={scene.environment.background} />
           <ambientLight intensity={0.55} />
           <hemisphereLight intensity={0.6} color="#ffffff" groundColor="#2b333d" />
           <directionalLight

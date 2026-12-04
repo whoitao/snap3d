@@ -64,7 +64,7 @@ import { captureEditorCanvas, EditorCanvas } from './editor-canvas'
 import { useEditorStore } from './editor-store'
 import { HierarchyPanel } from './hierarchy-panel'
 import { InspectorPanel } from './inspector-panel'
-import { LibraryPanel } from './library-panel'
+import { LibraryPanel, type LibraryTab } from './library-panel'
 import { PublishDialog } from './publish-dialog'
 import {
   createLightNode,
@@ -127,6 +127,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
   const [dockOpen, setDockOpen] = useState(true)
   const [libraryOpen, setLibraryOpen] = useState(true)
+  const [libraryTab, setLibraryTab] = useState<LibraryTab>('materials')
   const [hierarchyOpen, setHierarchyOpen] = useState(true)
   const [inspectorOpen, setInspectorOpen] = useState(true)
   const [hierarchyWidth, setHierarchyWidth] = useState(HIERARCHY_DEFAULT_WIDTH)
@@ -715,7 +716,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         ...current,
         environment: {
           environmentId: environment.key,
-          background: environment.config.background.color,
+          background: environment.config.background,
           exposure: environment.config.exposure,
           toneMapping: environment.config.toneMapping,
         },
@@ -724,17 +725,6 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     },
     [messages.editorEnvironmentApplied],
   )
-
-  const updateEnvironment = useCallback((patch: { background?: string; exposure?: number }) => {
-    const state = useEditorStore.getState()
-    const current = state.scene
-    if (!current) return
-
-    state.applyScene(
-      { ...current, environment: { ...current.environment, ...patch } },
-      { record: false },
-    )
-  }, [])
 
   const handleDrop = useCallback(
     (payload: DragPayload, position: [number, number, number]) => {
@@ -1081,8 +1071,9 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           onAddAsset={(asset) => addAsset(asset, [0, 0, 0])}
           onApplyMaterial={applyMaterial}
           onApplyEnvironment={applyEnvironment}
-          onUpdateEnvironment={updateEnvironment}
           onAddLight={(light) => addLight(light, [0, 2, 0])}
+          tab={libraryTab}
+          onTabChange={setLibraryTab}
           onCollapse={() => setLibraryOpen(false)}
         />
 
@@ -1176,12 +1167,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
               library.environments.find((item) => item.key === scene.environment.environmentId)
                 ?.config ??
               library.environments[0]?.config ?? {
-                background: {
-                  type: 'color',
-                  color: scene.environment.background,
-                  from: scene.environment.background,
-                  to: scene.environment.background,
-                },
+                background: scene.environment.background,
                 exposure: scene.environment.exposure,
                 toneMapping: scene.environment.toneMapping,
                 ground: true,
@@ -1232,7 +1218,11 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
             <>
               {hierarchyOpen ? (
                 <div className="editor-dock-col is-hierarchy" style={hierarchyStyle}>
-                  <HierarchyPanel scene={scene} onCollapse={() => setHierarchyOpen(false)} />
+                  <HierarchyPanel
+                    scene={scene}
+                    environments={library.environments}
+                    onCollapse={() => setHierarchyOpen(false)}
+                  />
                 </div>
               ) : (
                 <div className="editor-dock-strip">
@@ -1265,6 +1255,11 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
                     scene={scene}
                     node={selectedNode}
                     materials={library.materials}
+                    environmentPresetName={
+                      library.environments.find(
+                        (item) => item.key === scene.environment.environmentId,
+                      )?.name ?? null
+                    }
                     onCollapse={() => setInspectorOpen(false)}
                   />
                 </div>

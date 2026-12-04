@@ -1,5 +1,6 @@
 'use client'
 
+import type { PublicEnvironment } from '@snap3d/shared'
 import {
   canReparent,
   createIdentityTransform,
@@ -14,6 +15,7 @@ import {
   ChevronRight,
   ChevronUp,
   FolderPlus,
+  Globe,
   Lock,
   Sun,
   Video,
@@ -54,10 +56,20 @@ function NodeIcon({ type }: { type: SceneNode['type'] }) {
   return <Box size={13} aria-hidden="true" />
 }
 
-export function HierarchyPanel({ scene, onCollapse }: { scene: Scene; onCollapse?: () => void }) {
+export function HierarchyPanel({
+  scene,
+  environments,
+  onCollapse,
+}: {
+  scene: Scene
+  environments: PublicEnvironment[]
+  onCollapse?: () => void
+}) {
   const { messages } = useWebPreferences()
   const selectedId = useEditorStore((state) => state.selectedId)
+  const environmentSelected = useEditorStore((state) => state.environmentSelected)
   const select = useEditorStore((state) => state.select)
+  const selectEnvironment = useEditorStore((state) => state.selectEnvironment)
   const setParent = useEditorStore((state) => state.setParent)
   const addNodes = useEditorStore((state) => state.addNodes)
   const moveNode = useEditorStore((state) => state.moveNode)
@@ -122,104 +134,134 @@ export function HierarchyPanel({ scene, onCollapse }: { scene: Scene; onCollapse
         </div>
       </header>
 
-      {rows.length === 0 ? (
-        <p className="editor-empty">{messages.editorNoNodes}</p>
-      ) : (
-        <ul className="hierarchy-list">
-          {rows.map(({ node, depth, index, count }) => (
-            <li
-              key={node.id}
-              className={selectedId === node.id ? 'hierarchy-row is-selected' : 'hierarchy-row'}
-              style={{ paddingInlineStart: `${12 + depth * 12}px` }}
-              tabIndex={0}
-              draggable={node.type !== 'camera'}
-              onDragStart={(event) => {
-                event.dataTransfer.setData('text/x-snap3d-node', node.id)
-                event.dataTransfer.effectAllowed = 'move'
-              }}
-              onDragOver={(event) => {
-                if (node.type === 'group') event.preventDefault()
-              }}
-              onDrop={(event) => {
-                const dragged = event.dataTransfer.getData('text/x-snap3d-node')
-                if (!dragged || dragged === node.id) return
+      <ul className="hierarchy-list">
+        <li
+          className={
+            environmentSelected
+              ? 'hierarchy-row is-environment is-selected'
+              : 'hierarchy-row is-environment'
+          }
+          style={{ paddingInlineStart: '12px' }}
+          tabIndex={0}
+          onClick={selectEnvironment}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              selectEnvironment()
+            }
+          }}
+        >
+          <span className="hierarchy-icon">
+            <Globe size={13} aria-hidden="true" />
+          </span>
+          <TruncatedText
+            className="hierarchy-name is-env-label"
+            text={messages.editorEnvironment}
+          />
+          <TruncatedText
+            className="hierarchy-env-name"
+            text={
+              environments.find(
+                (environment) => environment.key === scene.environment.environmentId,
+              )?.name ?? scene.environment.environmentId
+            }
+          />
+        </li>
+
+        {rows.map(({ node, depth, index, count }) => (
+          <li
+            key={node.id}
+            className={selectedId === node.id ? 'hierarchy-row is-selected' : 'hierarchy-row'}
+            style={{ paddingInlineStart: `${12 + depth * 12}px` }}
+            tabIndex={0}
+            draggable={node.type !== 'camera'}
+            onDragStart={(event) => {
+              event.dataTransfer.setData('text/x-snap3d-node', node.id)
+              event.dataTransfer.effectAllowed = 'move'
+            }}
+            onDragOver={(event) => {
+              if (node.type === 'group') event.preventDefault()
+            }}
+            onDrop={(event) => {
+              const dragged = event.dataTransfer.getData('text/x-snap3d-node')
+              if (!dragged || dragged === node.id) return
+              event.preventDefault()
+              if (node.type === 'group' && canReparent(scene, dragged, node.id)) {
+                setParent(dragged, node.id)
+              }
+            }}
+            onClick={() => select(node.id)}
+            onDoubleClick={() => {
+              if (node.type === 'group') toggleCollapse(node.id)
+            }}
+            onKeyDown={(event) => {
+              if (event.target !== event.currentTarget) return
+              if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault()
-                if (node.type === 'group' && canReparent(scene, dragged, node.id)) {
-                  setParent(dragged, node.id)
-                }
-              }}
-              onClick={() => select(node.id)}
-              onDoubleClick={() => {
-                if (node.type === 'group') toggleCollapse(node.id)
-              }}
-              onKeyDown={(event) => {
-                if (event.target !== event.currentTarget) return
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  select(node.id)
-                }
-              }}
-            >
-              <span className="hierarchy-icon">
-                <NodeIcon type={node.type} />
+                select(node.id)
+              }
+            }}
+          >
+            <span className="hierarchy-icon">
+              <NodeIcon type={node.type} />
+            </span>
+
+            <TruncatedText className="hierarchy-name" text={node.name} />
+
+            {(!node.visible || node.locked || node.id === scene.editor.activeCameraId) && (
+              <span className="hierarchy-tags">
+                {!node.visible && (
+                  <span className="hierarchy-flag">{messages.editorFlagHidden}</span>
+                )}
+                {node.locked && (
+                  <span
+                    className="hierarchy-flag is-icon"
+                    title={messages.editorFlagLocked}
+                    aria-label={messages.editorFlagLocked}
+                  >
+                    <Lock size={10} aria-hidden="true" />
+                  </span>
+                )}
+                {node.id === scene.editor.activeCameraId && (
+                  <span className="hierarchy-badge">{messages.editorCamera}</span>
+                )}
               </span>
+            )}
 
-              <TruncatedText className="hierarchy-name" text={node.name} />
-
-              {(!node.visible || node.locked || node.id === scene.editor.activeCameraId) && (
-                <span className="hierarchy-tags">
-                  {!node.visible && (
-                    <span className="hierarchy-flag">{messages.editorFlagHidden}</span>
-                  )}
-                  {node.locked && (
-                    <span
-                      className="hierarchy-flag is-icon"
-                      title={messages.editorFlagLocked}
-                      aria-label={messages.editorFlagLocked}
-                    >
-                      <Lock size={10} aria-hidden="true" />
-                    </span>
-                  )}
-                  {node.id === scene.editor.activeCameraId && (
-                    <span className="hierarchy-badge">{messages.editorCamera}</span>
-                  )}
-                </span>
-              )}
-
-              {node.type !== 'camera' && (
-                <span className="hierarchy-move">
-                  <button
-                    type="button"
-                    className="icon-button tiny"
-                    title={messages.editorMoveUp}
-                    aria-label={messages.editorMoveUp}
-                    disabled={index === 0}
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      moveNode(node.id, -1)
-                    }}
-                  >
-                    <ChevronUp size={10} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-button tiny"
-                    title={messages.editorMoveDown}
-                    aria-label={messages.editorMoveDown}
-                    disabled={index === count - 1}
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      moveNode(node.id, 1)
-                    }}
-                  >
-                    <ChevronDown size={10} aria-hidden="true" />
-                  </button>
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+            {node.type !== 'camera' && (
+              <span className="hierarchy-move">
+                <button
+                  type="button"
+                  className="icon-button tiny"
+                  title={messages.editorMoveUp}
+                  aria-label={messages.editorMoveUp}
+                  disabled={index === 0}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    moveNode(node.id, -1)
+                  }}
+                >
+                  <ChevronUp size={10} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="icon-button tiny"
+                  title={messages.editorMoveDown}
+                  aria-label={messages.editorMoveDown}
+                  disabled={index === count - 1}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    moveNode(node.id, 1)
+                  }}
+                >
+                  <ChevronDown size={10} aria-hidden="true" />
+                </button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {rows.length === 0 && <p className="editor-empty">{messages.editorNoNodes}</p>}
     </section>
   )
 }

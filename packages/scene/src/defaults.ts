@@ -5,6 +5,7 @@ import {
   sceneSchema,
   type CameraSceneNode,
   type Scene,
+  type SceneBackground,
   type SceneMaterial,
   type SceneNode,
   type SceneTransform,
@@ -114,7 +115,12 @@ export function createDefaultScene(options: CreateSceneOptions): Scene {
     units: 'm',
     environment: {
       environmentId: options.environment?.environmentId ?? 'studio.soft',
-      background: options.environment?.background ?? '#0d1420',
+      background: options.environment?.background ?? {
+        type: 'color',
+        color: '#0d1420',
+        from: '#0d1420',
+        to: '#1c2a3a',
+      },
       exposure: options.environment?.exposure ?? 1,
       toneMapping: options.environment?.toneMapping ?? 'ACESFilmic',
     },
@@ -138,6 +144,27 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function finiteNumber(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
+function colorOr(value: unknown, fallback: string): string {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback
+}
+
+/** 兼容旧版单色 background 字符串，统一归一为 { type, color, from, to }。 */
+export function normalizeSceneBackground(
+  value: unknown,
+  fallback: SceneBackground,
+): SceneBackground {
+  if (typeof value === 'string') {
+    const color = colorOr(value, fallback.color)
+    return { type: 'color', color, from: color, to: color }
+  }
+  if (!isRecord(value)) return fallback
+
+  const color = colorOr(value.color, fallback.color)
+  const from = colorOr(value.from, color)
+  const to = colorOr(value.to, color)
+  return { type: value.type === 'gradient' ? 'gradient' : 'color', color, from, to }
 }
 
 function normalizeVec3(value: unknown): [number, number, number] {
@@ -317,10 +344,7 @@ export function normalizeScene(value: unknown, fallback?: Scene): Scene {
         typeof environment.environmentId === 'string' && environment.environmentId
           ? environment.environmentId
           : base.environment.environmentId,
-      background:
-        typeof environment.background === 'string'
-          ? environment.background
-          : base.environment.background,
+      background: normalizeSceneBackground(environment.background, base.environment.background),
       exposure: finiteNumber(environment.exposure, base.environment.exposure),
       toneMapping: toneMapping ?? base.environment.toneMapping,
     },

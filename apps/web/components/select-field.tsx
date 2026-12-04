@@ -16,6 +16,8 @@ import { TruncatedText } from '@/components/truncated-text'
 export interface SelectOption {
   value: string
   label: string
+  /** 缩略色块背景（CSS background），用于环境等带预览的选项。 */
+  preview?: string
 }
 
 interface SelectFieldProps {
@@ -193,7 +195,14 @@ export function SelectField({
               onMouseEnter={() => setActiveIndex(index)}
               onClick={() => choose(option.value)}
             >
-              <span>{option.label}</span>
+              {option.preview && (
+                <span
+                  className="select-option-preview"
+                  style={{ background: option.preview }}
+                  aria-hidden="true"
+                />
+              )}
+              <span className="select-option-label">{option.label}</span>
               {option.value === value && (
                 <Check size={14} className="select-option-check" aria-hidden="true" />
               )}

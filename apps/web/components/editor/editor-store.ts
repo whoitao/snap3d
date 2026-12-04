@@ -29,6 +29,8 @@ interface PatchOptions {
 export interface EditorState {
   scene: Scene | null
   selectedId: string | null
+  /** 层级顶部的「环境」为场景级伪条目，不使用节点 id。 */
+  environmentSelected: boolean
   tool: EditorTool
   space: EditorSpace
   snapEnabled: boolean
@@ -41,6 +43,7 @@ export interface EditorState {
 
   init: (scene: Scene, selectedId?: string | null) => void
   select: (id: string | null) => void
+  selectEnvironment: () => void
   setTool: (tool: EditorTool) => void
   setSpace: (space: EditorSpace) => void
   toggleSnap: () => void
@@ -115,6 +118,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
   return {
     scene: null,
     selectedId: null,
+    environmentSelected: false,
     tool: 'translate',
     space: 'world',
     snapEnabled: true,
@@ -129,6 +133,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       set({
         scene,
         selectedId: selectedId && getNode(scene, selectedId) ? selectedId : null,
+        environmentSelected: false,
         dirty: false,
         saveStatus: 'saved',
         past: [],
@@ -136,7 +141,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         interactionStart: null,
       }),
 
-    select: (id) => set({ selectedId: id }),
+    select: (id) => set({ selectedId: id, environmentSelected: false }),
+    selectEnvironment: () => set({ selectedId: null, environmentSelected: true }),
     setTool: (tool) => set({ tool }),
     setSpace: (space) => set({ space }),
     toggleSnap: () => set((state) => ({ snapEnabled: !state.snapEnabled })),
@@ -160,7 +166,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const next = touch({ ...state.scene, nodes: [...state.scene.nodes, ...nodes] })
       commit(next, { record: options.record ?? true })
 
-      if (options.select) set({ selectedId: options.select })
+      if (options.select) set({ selectedId: options.select, environmentSelected: false })
     },
 
     patchNode: (id, patch, options) => {
@@ -312,7 +318,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         }),
       )
       const rootId = map.get(id) ?? null
-      if (rootId) set({ selectedId: rootId })
+      if (rootId) set({ selectedId: rootId, environmentSelected: false })
       return rootId
     },
 

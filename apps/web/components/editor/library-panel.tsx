@@ -9,8 +9,8 @@ import {
   type PublicMaterial,
 } from '@snap3d/shared'
 import type { Scene, SceneNode } from '@snap3d/scene'
-import { ChevronLeft } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, ChevronLeft } from 'lucide-react'
+import { useMemo, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
 import { TruncatedText, useTruncatedTitle } from '@/components/truncated-text'
@@ -18,7 +18,7 @@ import { storageUrl } from '@/lib/storage'
 
 import { setDragPayload } from './scene-factory'
 
-type LibraryTab = 'primitives' | 'assets' | 'materials' | 'scene'
+export type LibraryTab = 'primitives' | 'assets' | 'materials' | 'scene'
 
 export interface LibraryPanelProps {
   scene: Scene
@@ -31,67 +31,10 @@ export interface LibraryPanelProps {
   onAddAsset: (asset: PublicAssetPreset) => void
   onApplyMaterial: (material: PublicMaterial) => void
   onApplyEnvironment: (environment: PublicEnvironment) => void
-  onUpdateEnvironment: (patch: { background?: string; exposure?: number }) => void
   onAddLight: (light: PublicLight) => void
+  tab: LibraryTab
+  onTabChange: (tab: LibraryTab) => void
   onCollapse?: () => void
-}
-
-/** 环境是场景级设置，始终显示在当前页签，不依赖是否选中节点。 */
-function EnvironmentSettings({
-  scene,
-  onUpdate,
-}: {
-  scene: Scene
-  onUpdate: LibraryPanelProps['onUpdateEnvironment']
-}) {
-  const { messages } = useWebPreferences()
-  const exposure = scene.environment.exposure
-  const [text, setText] = useState(() => String(exposure))
-  const focused = useRef(false)
-
-  useEffect(() => {
-    if (!focused.current) setText(String(exposure))
-  }, [exposure])
-
-  return (
-    <div className="inspector-section">
-      <h3>{messages.editorEnvironment}</h3>
-      <div className="field-pair">
-        <label className="field">
-          <span>{messages.editorEnvironmentBackground}</span>
-          <input
-            type="color"
-            value={scene.environment.background}
-            onChange={(event) => onUpdate({ background: event.target.value })}
-          />
-        </label>
-        <label className="number-field">
-          <span>{messages.editorEnvironmentExposure}</span>
-          <input
-            type="number"
-            step={0.05}
-            min={0.1}
-            max={5}
-            value={text}
-            onFocus={() => {
-              focused.current = true
-            }}
-            onChange={(event) => {
-              setText(event.target.value)
-              const parsed = Number(event.target.value)
-              if (event.target.value !== '' && Number.isFinite(parsed)) {
-                onUpdate({ exposure: Math.min(5, Math.max(0.1, parsed)) })
-              }
-            }}
-            onBlur={() => {
-              focused.current = false
-              setText(String(exposure))
-            }}
-          />
-        </label>
-      </div>
-    </div>
-  )
 }
 
 /** 页签本身溢出时截断，悬停仅在文字未完整显示时给出完整标签。 */
@@ -123,8 +66,13 @@ function LibraryTabButton({
 
 export function LibraryPanel(props: LibraryPanelProps) {
   const { messages } = useWebPreferences()
-  const [tab, setTab] = useState<LibraryTab>('materials')
   const [query, setQuery] = useState('')
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({})
+  const tab = props.tab
+
+  const toggleSection = (key: string) => {
+    setCollapsedSections((current) => ({ ...current, [key]: !current[key] }))
+  }
 
   const primitiveLabels: Record<PrimitiveShape, string> = {
     box: messages.editorPrimitiveBox,
@@ -216,22 +164,22 @@ export function LibraryPanel(props: LibraryPanelProps) {
             key={item.id}
             label={item.label}
             active={tab === item.id}
-            onSelect={() => setTab(item.id)}
+            onSelect={() => props.onTabChange(item.id)}
           />
         ))}
       </div>
 
-      {(tab === 'primitives' || tab === 'assets' || tab === 'materials') && (
-        <input
-          type="search"
-          className="editor-search"
-          value={query}
-          placeholder={searchPlaceholder}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      )}
-
       <div className="editor-library-body">
+        {(tab === 'primitives' || tab === 'assets' || tab === 'materials') && (
+          <input
+            type="search"
+            className="editor-search"
+            value={query}
+            placeholder={searchPlaceholder}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        )}
+
         {tab === 'primitives' &&
           (filteredPrimitives.length === 0 ? (
             <p className="editor-empty">{messages.editorNoAssets}</p>
@@ -332,64 +280,102 @@ export function LibraryPanel(props: LibraryPanelProps) {
 
         {tab === 'scene' && (
           <>
-            <EnvironmentSettings scene={props.scene} onUpdate={props.onUpdateEnvironment} />
-            {props.environments.length === 0 ? (
-              <p className="editor-empty">{messages.editorNoEnvironments}</p>
-            ) : (
-              <div className="asset-list environment-list">
-                {props.environments.map((environment) => (
-                  <button
-                    type="button"
-                    key={environment.id}
-                    className={
-                      props.scene.environment.environmentId === environment.key
-                        ? 'asset-card material-row is-active'
-                        : 'asset-card material-row'
-                    }
-                    onClick={() => props.onApplyEnvironment(environment)}
-                  >
-                    <span
-                      className="material-swatch"
-                      style={{ background: environment.config.background.color }}
-                    />
-                    <span className="asset-meta">
-                      <TruncatedText as="strong" text={environment.name} />
-                      <small>
-                        {environment.config.lights.length} lights · {environment.config.toneMapping}
-                      </small>
-                    </span>
-                  </button>
+            <div className="inspector-section is-flush">
+              <button
+                type="button"
+                className="library-section-head"
+                aria-expanded={!collapsedSections.environments}
+                onClick={() => toggleSection('environments')}
+              >
+                <ChevronDown size={12} aria-hidden="true" />
+                <h3>
+                  {messages.editorEnvironment}
+                  <span className="library-section-count"> ({props.environments.length})</span>
+                </h3>
+              </button>
+              {!collapsedSections.environments &&
+                (props.environments.length === 0 ? (
+                  <p className="editor-empty">{messages.editorNoEnvironments}</p>
+                ) : (
+                  <div className="asset-list environment-list">
+                    {props.environments.map((environment) => (
+                      <button
+                        type="button"
+                        key={environment.id}
+                        className={
+                          props.scene.environment.environmentId === environment.key
+                            ? 'asset-card material-row is-active'
+                            : 'asset-card material-row'
+                        }
+                        onClick={() => props.onApplyEnvironment(environment)}
+                      >
+                        <span
+                          className="material-swatch"
+                          style={{
+                            background:
+                              environment.config.background.type === 'gradient'
+                                ? `linear-gradient(${environment.config.background.from}, ${environment.config.background.to})`
+                                : environment.config.background.color,
+                          }}
+                        />
+                        <span className="asset-meta">
+                          <TruncatedText as="strong" text={environment.name} />
+                          <small>
+                            {environment.config.lights.length} lights ·{' '}
+                            {environment.config.toneMapping}
+                          </small>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 ))}
-              </div>
-            )}
+            </div>
 
-            <div className="inspector-section">
-              <h3>{messages.editorTabLights}</h3>
-              {filteredLights.length === 0 ? (
-                <p className="editor-empty">{messages.editorNoLights}</p>
-              ) : (
-                <div className="asset-list">
-                  {filteredLights.map((light) => (
-                    <button
-                      type="button"
-                      key={light.id}
-                      draggable
-                      className="asset-card light-row"
-                      onDragStart={(event) =>
-                        setDragPayload(event, { kind: 'light', lightId: light.id })
-                      }
-                      onClick={() => props.onAddLight(light)}
-                      title={messages.editorDragHint}
-                    >
-                      <span className={`light-icon light-${light.kind}`} />
-                      <span className="asset-meta">
-                        <TruncatedText as="strong" text={light.name} />
-                        <TruncatedText as="small" text={light.key} />
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
+            <div
+              className={
+                collapsedSections.environments
+                  ? 'inspector-section is-separated'
+                  : 'inspector-section is-separated is-line-hidden'
+              }
+            >
+              <button
+                type="button"
+                className="library-section-head"
+                aria-expanded={!collapsedSections.lights}
+                onClick={() => toggleSection('lights')}
+              >
+                <ChevronDown size={12} aria-hidden="true" />
+                <h3>
+                  {messages.editorTabLights}
+                  <span className="library-section-count"> ({props.lights.length})</span>
+                </h3>
+              </button>
+              {!collapsedSections.lights &&
+                (filteredLights.length === 0 ? (
+                  <p className="editor-empty">{messages.editorNoLights}</p>
+                ) : (
+                  <div className="asset-list">
+                    {filteredLights.map((light) => (
+                      <button
+                        type="button"
+                        key={light.id}
+                        draggable
+                        className="asset-card light-row"
+                        onDragStart={(event) =>
+                          setDragPayload(event, { kind: 'light', lightId: light.id })
+                        }
+                        onClick={() => props.onAddLight(light)}
+                        title={messages.editorDragHint}
+                      >
+                        <span className={`light-icon light-${light.kind}`} />
+                        <span className="asset-meta">
+                          <TruncatedText as="strong" text={light.name} />
+                          <TruncatedText as="small" text={light.key} />
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ))}
             </div>
           </>
         )}

@@ -13,6 +13,7 @@ import type { EnvironmentConfig, PrimitiveGeometry } from '@snap3d/shared'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 
+import { SceneBackground } from '../scene-background'
 import { useMaterialTextures } from '../use-material-textures'
 import { useEditorStore } from './editor-store'
 import { readDragPayload, type DragPayload } from './scene-factory'
@@ -70,7 +71,6 @@ export function EditorCanvas({ scene, environment, gridStep, onDrop }: EditorCan
   const activeCamera = getNode(scene, scene.editor.activeCameraId)
   const cameraConfig = activeCamera?.type === 'camera' ? activeCamera.camera : null
   const cameraPosition = activeCamera?.transform.position ?? [2.4, 1.6, 3.2]
-  const background = scene.environment.background
 
   return (
     <ObjectRegistryContext.Provider value={registry}>
@@ -86,7 +86,7 @@ export function EditorCanvas({ scene, environment, gridStep, onDrop }: EditorCan
         gl={{ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }}
         onPointerMissed={() => useEditorStore.getState().select(null)}
       >
-        <color attach="background" args={[background]} />
+        <SceneBackground background={scene.environment.background} />
         <SnapshotBridge />
         <RendererSettings environment={scene.environment} />
         <PresetLights config={environment} />

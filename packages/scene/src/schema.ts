@@ -85,9 +85,18 @@ export const cameraNodeConfigSchema = z.strictObject({
 
 export type CameraNodeConfig = z.infer<typeof cameraNodeConfigSchema>
 
+export const sceneBackgroundSchema = z.strictObject({
+  type: z.enum(['color', 'gradient']),
+  color: hexColorSchema,
+  from: hexColorSchema,
+  to: hexColorSchema,
+})
+
+export type SceneBackground = z.infer<typeof sceneBackgroundSchema>
+
 export const sceneEnvironmentSchema = z.strictObject({
   environmentId: z.string().trim().min(1).max(120),
-  background: hexColorSchema,
+  background: sceneBackgroundSchema,
   exposure: z.number().min(0.1).max(5),
   toneMapping: z.enum(TONE_MAPPINGS),
 })

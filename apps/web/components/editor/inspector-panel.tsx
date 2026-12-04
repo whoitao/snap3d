@@ -1,7 +1,13 @@
 'use client'
 
-import type { PrimitiveGeometry, PublicMaterial } from '@snap3d/shared'
-import { canReparent, createSceneId, type Scene, type SceneNode } from '@snap3d/scene'
+import { TONE_MAPPINGS, type PrimitiveGeometry, type PublicMaterial } from '@snap3d/shared'
+import {
+  canReparent,
+  createSceneId,
+  type Scene,
+  type SceneBackground,
+  type SceneNode,
+} from '@snap3d/scene'
 import {
   Check,
   ChevronRight,
@@ -322,18 +328,128 @@ const PARAM_LABEL_KEYS: Record<string, keyof ReturnType<typeof useWebPreferences
   capSegments: 'editorParamCapSegments',
 }
 
+function EnvironmentForm({ scene }: { scene: Scene }) {
+  const { messages } = useWebPreferences()
+  const setEnvironment = useEditorStore((state) => state.setEnvironment)
+  const environment = scene.environment
+  const background = environment.background
+
+  const patchBackground = (patch: Partial<SceneBackground>, record = false) => {
+    setEnvironment({ ...environment, background: { ...background, ...patch } }, { record })
+  }
+
+  return (
+    <>
+      <div className="field">
+        <TruncatedText text={messages.editorEnvironmentBackgroundType} />
+        <div className="environment-options">
+          <button
+            type="button"
+            aria-pressed={background.type === 'color'}
+            className={
+              background.type === 'color'
+                ? 'button button-sm environment-type-option is-active'
+                : 'button button-sm environment-type-option'
+            }
+            onClick={() => patchBackground({ type: 'color' }, true)}
+          >
+            {messages.editorEnvironmentSolid}
+          </button>
+          <button
+            type="button"
+            aria-pressed={background.type === 'gradient'}
+            className={
+              background.type === 'gradient'
+                ? 'button button-sm environment-type-option is-active'
+                : 'button button-sm environment-type-option'
+            }
+            onClick={() => patchBackground({ type: 'gradient' }, true)}
+          >
+            {messages.editorEnvironmentGradient}
+          </button>
+        </div>
+      </div>
+
+      {background.type === 'gradient' ? (
+        <div className="environment-grid">
+          <label className="field">
+            <TruncatedText text={messages.editorEnvironmentGradientFrom} />
+            <input
+              type="color"
+              value={background.from}
+              onChange={(event) => patchBackground({ from: event.target.value })}
+            />
+          </label>
+          <label className="field">
+            <TruncatedText text={messages.editorEnvironmentGradientTo} />
+            <input
+              type="color"
+              value={background.to}
+              onChange={(event) => patchBackground({ to: event.target.value })}
+            />
+          </label>
+          <span
+            className="environment-gradient-preview"
+            style={{ background: `linear-gradient(${background.from}, ${background.to})` }}
+            aria-hidden="true"
+          />
+        </div>
+      ) : (
+        <div className="environment-grid">
+          <label className="field environment-color-field">
+            <TruncatedText text={messages.editorEnvironmentBackground} />
+            <input
+              type="color"
+              value={background.color}
+              onChange={(event) => patchBackground({ color: event.target.value })}
+            />
+          </label>
+        </div>
+      )}
+
+      <div className="environment-grid">
+        <NumberField
+          label={messages.editorEnvironmentExposure}
+          value={environment.exposure}
+          step={0.05}
+          min={0.1}
+          max={5}
+          onChange={(exposure) => setEnvironment({ ...environment, exposure }, { record: false })}
+        />
+        <div className="field">
+          <TruncatedText text={messages.editorEnvironmentToneMapping} />
+          <SelectField
+            ariaLabel={messages.editorEnvironmentToneMapping}
+            value={environment.toneMapping}
+            options={TONE_MAPPINGS.map((value) => ({ value, label: value }))}
+            onChange={(value) =>
+              setEnvironment(
+                { ...environment, toneMapping: value as Scene['environment']['toneMapping'] },
+                { record: true },
+              )
+            }
+          />
+        </div>
+      </div>
+    </>
+  )
+}
+
 export function InspectorPanel({
   scene,
   node,
   materials,
+  environmentPresetName,
   onCollapse,
 }: {
   scene: Scene
   node: SceneNode | null
   materials: PublicMaterial[]
+  environmentPresetName?: string | null
   onCollapse?: () => void
 }) {
   const { messages } = useWebPreferences()
+  const environmentSelected = useEditorStore((state) => state.environmentSelected)
   const setName = useEditorStore((state) => state.setName)
   const patchNode = useEditorStore((state) => state.patchNode)
   const setTransform = useEditorStore((state) => state.setTransform)
@@ -366,6 +482,28 @@ export function InspectorPanel({
       <ChevronRight size={14} aria-hidden="true" />
     </button>
   ) : null
+
+  if (environmentSelected) {
+    return (
+      <section className="editor-inspector">
+        <header className="editor-panel-head">
+          <h2>{messages.editorInspector}</h2>
+          <div className="inspector-actions">{collapseButton}</div>
+        </header>
+        <div className="inspector-body">
+          <InspectorBlock
+            title={
+              environmentPresetName
+                ? `${messages.editorEnvironment}（${environmentPresetName}）`
+                : messages.editorEnvironment
+            }
+          >
+            <EnvironmentForm scene={scene} />
+          </InspectorBlock>
+        </div>
+      </section>
+    )
+  }
 
   if (!node) {
     return (
