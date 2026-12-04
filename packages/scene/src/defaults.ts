@@ -1,4 +1,4 @@
-import { DEFAULT_MATERIAL_PARAMS, TONE_MAPPINGS } from '@snap3d/shared'
+import { DEFAULT_MATERIAL_PARAMS, TONE_MAPPINGS, textureTransformsSchema } from '@snap3d/shared'
 
 import { migrateScene } from './migrate'
 import {
@@ -337,6 +337,10 @@ export function normalizeScene(input: unknown, fallback?: Scene): Scene {
   }
   for (const [materialId, material] of Object.entries(materials)) {
     if (isRecord(material)) {
+      // 逐通道变换是结构化字段：坏数据整块丢弃，避免未校验值产生 NaN 平铺。
+      const textureTransforms = isRecord(material.textureTransforms)
+        ? textureTransformsSchema.safeParse(material.textureTransforms)
+        : null
       mergedMaterials[materialId] = {
         name: typeof material.name === 'string' ? material.name : '材质',
         sourceMaterialId:
@@ -350,6 +354,10 @@ export function normalizeScene(input: unknown, fallback?: Scene): Scene {
         map: typeof material.map === 'string' ? material.map : null,
         normalMap: typeof material.normalMap === 'string' ? material.normalMap : null,
         roughnessMap: typeof material.roughnessMap === 'string' ? material.roughnessMap : null,
+        aoMap: typeof material.aoMap === 'string' ? material.aoMap : null,
+        metalnessMap: typeof material.metalnessMap === 'string' ? material.metalnessMap : null,
+        emissiveMap: typeof material.emissiveMap === 'string' ? material.emissiveMap : null,
+        alphaMap: typeof material.alphaMap === 'string' ? material.alphaMap : null,
         mapRepeat:
           Array.isArray(material.mapRepeat) && material.mapRepeat.length === 2
             ? ([finiteNumber(material.mapRepeat[0], 1), finiteNumber(material.mapRepeat[1], 1)] as [
@@ -357,6 +365,17 @@ export function normalizeScene(input: unknown, fallback?: Scene): Scene {
                 number,
               ])
             : ([1, 1] as [number, number]),
+        normalScale:
+          Array.isArray(material.normalScale) && material.normalScale.length === 2
+            ? ([
+                finiteNumber(material.normalScale[0], 1),
+                finiteNumber(material.normalScale[1], 1),
+              ] as [number, number])
+            : ([1, 1] as [number, number]),
+        flatShading: material.flatShading === true,
+        side: material.side === 'front' || material.side === 'back' ? material.side : 'double',
+        alphaTest: finiteNumber(material.alphaTest, 0),
+        textureTransforms: textureTransforms?.success ? textureTransforms.data : undefined,
       }
     }
   }

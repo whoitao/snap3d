@@ -2,15 +2,23 @@
 
 import {
   TONE_MAPPINGS,
+  TEXTURE_CHANNELS,
+  TEXTURE_UPLOAD_MIME_TYPES,
+  resolveTextureTransform,
+  formatWebMessage,
   getGeometryDefinition,
+  type MaterialSide,
   type PrimitiveGeometry,
   type PublicMaterial,
+  type TextureChannel,
+  type TextureTransform,
 } from '@snap3d/shared'
 import {
   canReparent,
   createSceneId,
   type Scene,
   type SceneBackground,
+  type SceneMaterial,
   type SceneNode,
 } from '@snap3d/scene'
 import {
@@ -23,19 +31,23 @@ import {
   HelpCircle,
   Lock,
   Trash2,
+  Ungroup,
   Unlock,
+  Upload,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 
+import { ApiError } from '@/lib/api'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
 import { TruncatedText } from '@/components/truncated-text'
 import { storageUrl } from '@/lib/storage'
+import { TextureUploadValidationError, uploadEditorTexture } from '@/lib/texture-upload'
 
 import { buildCompositeAsset, copyToClipboard } from './composite-export'
-import { useEditorStore } from './editor-store'
+import { getSelectedNodes, useEditorStore } from './editor-store'
 
 function formatNumber(value: number): string {
   return Number.isInteger(value)
@@ -54,6 +66,7 @@ interface NumberFieldProps {
   max?: number
   integer?: boolean
   axis?: Axis
+  mixed?: boolean
 }
 
 function NumberField({
@@ -65,15 +78,17 @@ function NumberField({
   max,
   integer,
   axis,
+  mixed = false,
 }: NumberFieldProps) {
+  const { messages } = useWebPreferences()
   const beginInteraction = useEditorStore((state) => state.beginInteraction)
   const endInteraction = useEditorStore((state) => state.endInteraction)
-  const [text, setText] = useState(() => formatNumber(value))
+  const [text, setText] = useState(() => (mixed ? '' : formatNumber(value)))
   const focused = useRef(false)
 
   useEffect(() => {
-    if (!focused.current) setText(formatNumber(value))
-  }, [value])
+    if (!focused.current) setText(mixed ? '' : formatNumber(value))
+  }, [value, mixed])
 
   const clamp = (next: number) => {
     let result = integer ? Math.round(next) : next
@@ -83,7 +98,13 @@ function NumberField({
   }
 
   return (
-    <label className={axis ? `number-field is-axis is-${axis}` : 'number-field'}>
+    <label
+      className={
+        axis
+          ? `number-field is-axis is-${axis}${mixed ? ' is-mixed' : ''}`
+          : `number-field${mixed ? ' is-mixed' : ''}`
+      }
+    >
       <TruncatedText text={label} />
       <input
         type="number"
@@ -91,6 +112,7 @@ function NumberField({
         step={step}
         min={min}
         max={max}
+        placeholder={mixed ? messages.editorMixedValue : undefined}
         onFocus={() => {
           focused.current = true
           beginInteraction()
@@ -103,7 +125,7 @@ function NumberField({
         onBlur={() => {
           focused.current = false
           endInteraction()
-          setText(formatNumber(value))
+          setText(mixed ? '' : formatNumber(value))
         }}
       />
     </label>
@@ -114,14 +136,18 @@ function VectorField({
   label,
   value,
   onChange,
+  onAxisChange,
   step = 0.01,
   min,
+  mixed,
 }: {
   label: string
   value: [number, number, number]
   onChange: (value: [number, number, number]) => void
+  onAxisChange?: (index: number, value: number) => void
   step?: number
   min?: number
+  mixed?: [boolean, boolean, boolean]
 }) {
   return (
     <div className="vector-field">
@@ -135,7 +161,12 @@ function VectorField({
             value={value[index]}
             step={step}
             min={min}
+            mixed={mixed?.[index]}
             onChange={(next) => {
+              if (onAxisChange) {
+                onAxisChange(index, next)
+                return
+              }
               const copy: [number, number, number] = [...value]
               copy[index] = next
               onChange(copy)
@@ -151,10 +182,12 @@ function EulerField({
   label,
   rotation,
   onChange,
+  mixed,
 }: {
   label: string
   rotation: [number, number, number, number]
   onChange: (value: [number, number, number, number]) => void
+  mixed?: [boolean, boolean, boolean]
 }) {
   const quaternion = new THREE.Quaternion(...rotation)
   const euler = new THREE.Euler().setFromQuaternion(quaternion, 'XYZ')
@@ -169,6 +202,7 @@ function EulerField({
       label={label}
       value={degrees}
       step={1}
+      mixed={mixed}
       onChange={(next) => {
         const nextEuler = new THREE.Euler(
           THREE.MathUtils.degToRad(next[0]),
@@ -193,14 +227,21 @@ function TextureSlot({
   value,
   options,
   onChange,
+  mixed = false,
+  onUpload,
 }: {
   label: string
   value: string | null | undefined
   options: TextureOption[]
   onChange: (value: string | null) => void
+  mixed?: boolean
+  onUpload?: (file: File) => Promise<string>
 }) {
   const { messages } = useWebPreferences()
   const [open, setOpen] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -212,18 +253,55 @@ function TextureSlot({
     return () => window.removeEventListener('mousedown', onPointerDown)
   }, [open])
 
+  const handleFile = async (file: File) => {
+    if (!onUpload) return
+    setUploadError('')
+    setUploading(true)
+    try {
+      const path = await onUpload(file)
+      onChange(path)
+      setOpen(false)
+    } catch (caught) {
+      if (caught instanceof TextureUploadValidationError) {
+        setUploadError(
+          caught.reason === 'size'
+            ? messages.editorMaterialUploadTooLarge
+            : messages.editorMaterialUploadType,
+        )
+      } else if (caught instanceof ApiError && caught.status === 429) {
+        const used = Number(caught.fields?.usedFiles)
+        const limit = Number(caught.fields?.limitFiles)
+        setUploadError(
+          Number.isFinite(used) && Number.isFinite(limit)
+            ? formatWebMessage(messages.editorMaterialUploadQuota, { used, limit })
+            : messages.editorMaterialUploadFailed,
+        )
+      } else {
+        setUploadError(messages.editorMaterialUploadFailed)
+      }
+    } finally {
+      setUploading(false)
+    }
+  }
+
   return (
     <div className="field texture-slot" ref={rootRef}>
       <TruncatedText text={label} />
       <button
         type="button"
-        className={value ? 'texture-slot-button' : 'texture-slot-button is-empty'}
+        className={value && !mixed ? 'texture-slot-button' : 'texture-slot-button is-empty'}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`${label} · ${messages.editorTexturePick}`}
+        aria-label={
+          mixed
+            ? `${label} · ${messages.editorMixedValue} · ${messages.editorTexturePick}`
+            : `${label} · ${messages.editorTexturePick}`
+        }
         onClick={() => setOpen((current) => !current)}
       >
-        {value ? (
+        {mixed ? (
+          <span>{messages.editorMixedValue}</span>
+        ) : value ? (
           <img src={storageUrl(value) ?? ''} alt="" className="texture-preview" draggable={false} />
         ) : (
           <span>{messages.editorTextureNone}</span>
@@ -232,6 +310,34 @@ function TextureSlot({
 
       {open && (
         <div className="texture-picker" role="listbox" aria-label={label}>
+          {onUpload && (
+            <div className="texture-picker-upload">
+              <input
+                ref={fileRef}
+                type="file"
+                accept={TEXTURE_UPLOAD_MIME_TYPES.join(',')}
+                hidden
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ''
+                  if (file) void handleFile(file)
+                }}
+              />
+              <button
+                type="button"
+                className="texture-picker-upload-button"
+                disabled={uploading}
+                onClick={() => fileRef.current?.click()}
+              >
+                <Upload size={12} aria-hidden="true" />
+                {uploading ? messages.editorMaterialUploading : messages.editorMaterialUpload}
+              </button>
+              <span className="texture-picker-upload-hint">
+                {messages.editorMaterialUploadHint}
+              </span>
+              {uploadError && <p className="texture-picker-upload-error">{uploadError}</p>}
+            </div>
+          )}
           <button
             type="button"
             role="option"
@@ -277,6 +383,512 @@ function TextureSlot({
       )}
     </div>
   )
+}
+
+type MaterialPatch = (material: SceneMaterial) => Partial<SceneMaterial>
+type MaterialPatchHandler = (patch: MaterialPatch, record?: boolean) => void
+
+/** 模板参数是嵌套对象（textureTransforms），复制值而不是共享引用。 */
+function cloneMaterialParams(params: PublicMaterial['params']): PublicMaterial['params'] {
+  return JSON.parse(JSON.stringify(params)) as PublicMaterial['params']
+}
+
+function materialChannelLabel(
+  messages: ReturnType<typeof useWebPreferences>['messages'],
+  channel: TextureChannel,
+): string {
+  switch (channel) {
+    case 'map':
+      return messages.editorMaterialMap
+    case 'normalMap':
+      return messages.editorMaterialNormalMap
+    case 'roughnessMap':
+      return messages.editorMaterialRoughnessMap
+    case 'aoMap':
+      return messages.editorMaterialAOMap
+    case 'metalnessMap':
+      return messages.editorMaterialMetalnessMap
+    case 'emissiveMap':
+      return messages.editorMaterialEmissiveMap
+    case 'alphaMap':
+      return messages.editorMaterialAlphaMap
+  }
+}
+
+/**
+ * 材质参数表单（B4/B5）：单选与多选共用。
+ * - 多选时所有值走 aggregate*，混合态显示占位；
+ * - 贴图槽的 7 个通道与逐通道 UV 变换都写回 schema 的 `textureTransforms`；
+ * - `onPatch` 接收“按现有材质计算补丁”的回调，保证多选时共享材质各自保留
+ *   其他通道的变换，而不是用第一份材质整体覆盖。
+ */
+function MaterialFields({
+  materials,
+  textureOptions,
+  onPatch,
+  onUpload,
+}: {
+  materials: SceneMaterial[]
+  textureOptions: TextureOption[]
+  onPatch: MaterialPatchHandler
+  onUpload?: (file: File) => Promise<string>
+}) {
+  const { messages } = useWebPreferences()
+  const [extraTextures, setExtraTextures] = useState<TextureOption[]>([])
+
+  const options = useMemo(() => {
+    const seen = new Set(textureOptions.map((item) => item.path))
+    return [
+      ...textureOptions,
+      ...extraTextures.filter((item) => {
+        if (seen.has(item.path)) return false
+        seen.add(item.path)
+        return true
+      }),
+    ]
+  }, [textureOptions, extraTextures])
+
+  const material = materials[0]
+  if (!material) return null
+
+  const handleUpload = onUpload
+    ? async (file: File) => {
+        const path = await onUpload(file)
+        setExtraTextures((current) =>
+          current.some((item) => item.path === path)
+            ? current
+            : [...current, { path, label: file.name.replace(/\.[^.]+$/, '') || file.name }],
+        )
+        return path
+      }
+    : undefined
+
+  const metalness = aggregateNumber(materials.map((item) => item.metalness))
+  const roughness = aggregateNumber(materials.map((item) => item.roughness))
+  const opacity = aggregateNumber(materials.map((item) => item.opacity))
+  const emissiveIntensity = aggregateNumber(materials.map((item) => item.emissiveIntensity))
+  const baseColor = aggregateString(materials.map((item) => item.baseColor))
+  const emissive = aggregateString(materials.map((item) => item.emissive))
+  const normalScaleX = aggregateNumber(materials.map((item) => item.normalScale[0]))
+  const normalScaleY = aggregateNumber(materials.map((item) => item.normalScale[1]))
+  const alphaTest = aggregateNumber(materials.map((item) => item.alphaTest))
+  const flatShading = aggregateBoolean(materials.map((item) => item.flatShading))
+  const side = aggregateString(materials.map((item) => item.side))
+  const activeChannels = TEXTURE_CHANNELS.filter((channel) =>
+    materials.some((item) => item[channel]),
+  )
+
+  return (
+    <>
+      <div className="inspector-section material-params">
+        <div className="param-grid equal-3">
+          <NumberField
+            label={messages.editorMaterialMetalness}
+            value={metalness.value}
+            mixed={metalness.mixed}
+            step={0.02}
+            min={0}
+            max={1}
+            onChange={(value) => onPatch(() => ({ metalness: value }), false)}
+          />
+          <NumberField
+            label={messages.editorMaterialRoughness}
+            value={roughness.value}
+            mixed={roughness.mixed}
+            step={0.02}
+            min={0}
+            max={1}
+            onChange={(value) => onPatch(() => ({ roughness: value }), false)}
+          />
+          <NumberField
+            label={messages.editorMaterialOpacity}
+            value={opacity.value}
+            mixed={opacity.mixed}
+            step={0.02}
+            min={0}
+            max={1}
+            onChange={(value) => onPatch(() => ({ opacity: value }), false)}
+          />
+        </div>
+        <div className="param-grid equal-3">
+          <label className="field">
+            <TruncatedText
+              text={
+                baseColor.mixed
+                  ? `${messages.editorMaterialBaseColor} · ${messages.editorMixedValue}`
+                  : messages.editorMaterialBaseColor
+              }
+            />
+            <input
+              type="color"
+              className={baseColor.mixed ? 'is-mixed' : undefined}
+              value={baseColor.value ?? '#000000'}
+              onChange={(event) => onPatch(() => ({ baseColor: event.target.value }), true)}
+            />
+          </label>
+          <label className="field">
+            <TruncatedText
+              text={
+                emissive.mixed
+                  ? `${messages.editorMaterialEmissive} · ${messages.editorMixedValue}`
+                  : messages.editorMaterialEmissive
+              }
+            />
+            <input
+              type="color"
+              className={emissive.mixed ? 'is-mixed' : undefined}
+              value={emissive.value ?? '#000000'}
+              onChange={(event) => onPatch(() => ({ emissive: event.target.value }), true)}
+            />
+          </label>
+          <NumberField
+            label={messages.editorMaterialEmissiveIntensity}
+            value={emissiveIntensity.value}
+            mixed={emissiveIntensity.mixed}
+            step={0.1}
+            min={0}
+            max={20}
+            onChange={(value) => onPatch(() => ({ emissiveIntensity: value }), false)}
+          />
+        </div>
+
+        <div className="material-subhead">{messages.editorMaterialTextures}</div>
+        <div className="param-grid equal-3">
+          {TEXTURE_CHANNELS.map((channel) => {
+            const values = aggregateString(materials.map((item) => item[channel]))
+            return (
+              <TextureSlot
+                key={channel}
+                label={materialChannelLabel(messages, channel)}
+                value={values.value}
+                mixed={values.mixed}
+                options={options}
+                onUpload={handleUpload}
+                onChange={(value) =>
+                  onPatch(() => ({ [channel]: value }) as Partial<SceneMaterial>, true)
+                }
+              />
+            )
+          })}
+        </div>
+
+        {activeChannels.length > 0 && (
+          <>
+            <div className="material-subhead">{messages.editorMaterialTextureTransform}</div>
+            {activeChannels.map((channel) => {
+              const transforms = materials.map((item) => resolveTextureTransform(item, channel))
+              const repeatX = aggregateNumber(transforms.map((item) => item.repeat[0]))
+              const repeatY = aggregateNumber(transforms.map((item) => item.repeat[1]))
+              const offsetX = aggregateNumber(transforms.map((item) => item.offset[0]))
+              const offsetY = aggregateNumber(transforms.map((item) => item.offset[1]))
+              const rotation = aggregateNumber(transforms.map((item) => item.rotation))
+
+              const patchTransform = (next: TextureTransform) =>
+                onPatch((target) => {
+                  const transformsMap = { ...(target.textureTransforms ?? {}) }
+                  transformsMap[channel] = next
+                  return { textureTransforms: transformsMap }
+                }, false)
+
+              return (
+                <details className="texture-transform" key={channel}>
+                  <summary>
+                    <span>{materialChannelLabel(messages, channel)}</span>
+                  </summary>
+                  <div className="param-grid equal-3">
+                    <NumberField
+                      label={`${messages.editorMaterialTextureRepeat} X`}
+                      value={repeatX.value}
+                      mixed={repeatX.mixed}
+                      step={0.5}
+                      min={0}
+                      onChange={(value) =>
+                        patchTransform({
+                          repeat: [value, repeatY.value],
+                          offset: [offsetX.value, offsetY.value],
+                          rotation: rotation.value,
+                        })
+                      }
+                    />
+                    <NumberField
+                      label={`${messages.editorMaterialTextureRepeat} Y`}
+                      value={repeatY.value}
+                      mixed={repeatY.mixed}
+                      step={0.5}
+                      min={0}
+                      onChange={(value) =>
+                        patchTransform({
+                          repeat: [repeatX.value, value],
+                          offset: [offsetX.value, offsetY.value],
+                          rotation: rotation.value,
+                        })
+                      }
+                    />
+                    <NumberField
+                      label={messages.editorMaterialTextureRotation}
+                      value={rotation.value}
+                      mixed={rotation.mixed}
+                      step={15}
+                      min={-360}
+                      max={360}
+                      onChange={(value) =>
+                        patchTransform({
+                          repeat: [repeatX.value, repeatY.value],
+                          offset: [offsetX.value, offsetY.value],
+                          rotation: value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="param-grid equal-3">
+                    <NumberField
+                      label={`${messages.editorMaterialTextureOffset} X`}
+                      value={offsetX.value}
+                      mixed={offsetX.mixed}
+                      step={0.1}
+                      min={-100}
+                      max={100}
+                      onChange={(value) =>
+                        patchTransform({
+                          repeat: [repeatX.value, repeatY.value],
+                          offset: [value, offsetY.value],
+                          rotation: rotation.value,
+                        })
+                      }
+                    />
+                    <NumberField
+                      label={`${messages.editorMaterialTextureOffset} Y`}
+                      value={offsetY.value}
+                      mixed={offsetY.mixed}
+                      step={0.1}
+                      min={-100}
+                      max={100}
+                      onChange={(value) =>
+                        patchTransform({
+                          repeat: [repeatX.value, repeatY.value],
+                          offset: [offsetX.value, value],
+                          rotation: rotation.value,
+                        })
+                      }
+                    />
+                  </div>
+                </details>
+              )
+            })}
+          </>
+        )}
+      </div>
+
+      <div className="inspector-section material-advanced">
+        <div className="material-subhead">{messages.editorMaterialAdvanced}</div>
+        <div className="param-grid equal-3">
+          <NumberField
+            label={`${messages.editorMaterialNormalScale} X`}
+            value={normalScaleX.value}
+            mixed={normalScaleX.mixed}
+            step={0.1}
+            min={-10}
+            max={10}
+            onChange={(value) =>
+              onPatch((target) => ({ normalScale: [value, target.normalScale[1]] }), false)
+            }
+          />
+          <NumberField
+            label={`${messages.editorMaterialNormalScale} Y`}
+            value={normalScaleY.value}
+            mixed={normalScaleY.mixed}
+            step={0.1}
+            min={-10}
+            max={10}
+            onChange={(value) =>
+              onPatch((target) => ({ normalScale: [target.normalScale[0], value] }), false)
+            }
+          />
+          <NumberField
+            label={messages.editorMaterialAlphaTest}
+            value={alphaTest.value}
+            mixed={alphaTest.mixed}
+            step={0.01}
+            min={0}
+            max={1}
+            onChange={(value) => onPatch(() => ({ alphaTest: value }), false)}
+          />
+        </div>
+        <div className="param-grid equal-3">
+          <label className="field">
+            <TruncatedText
+              text={
+                side.mixed
+                  ? `${messages.editorMaterialSide} · ${messages.editorMixedValue}`
+                  : messages.editorMaterialSide
+              }
+            />
+            <SelectField
+              ariaLabel={messages.editorMaterialSide}
+              value={side.mixed ? '' : (side.value ?? 'double')}
+              options={[
+                ...(side.mixed ? [{ value: '', label: messages.editorMixedValue }] : []),
+                { value: 'front', label: messages.editorMaterialSideFront },
+                { value: 'back', label: messages.editorMaterialSideBack },
+                { value: 'double', label: messages.editorMaterialSideDouble },
+              ]}
+              onChange={(value) => {
+                if (!value) return
+                onPatch(() => ({ side: value as MaterialSide }), true)
+              }}
+            />
+          </label>
+          <div className="field">
+            <TriStateCheck
+              label={messages.editorMaterialFlatShading}
+              checked={flatShading.value}
+              mixed={flatShading.mixed}
+              onChange={(value) => onPatch(() => ({ flatShading: value }), true)}
+            />
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function MaterialTemplatePicker({
+  templates,
+  onCreate,
+}: {
+  templates: PublicMaterial[]
+  onCreate: (template: PublicMaterial) => void
+}) {
+  const { messages } = useWebPreferences()
+  if (templates.length === 0) return null
+
+  return (
+    <label className="field material-template">
+      <TruncatedText text={messages.editorMaterialFromTemplate} />
+      <SelectField
+        ariaLabel={messages.editorMaterialFromTemplate}
+        value=""
+        options={[
+          { value: '', label: messages.editorMaterialFromTemplate },
+          ...templates.map((item) => ({ value: item.id, label: item.name })),
+        ]}
+        onChange={(value) => {
+          const template = templates.find((item) => item.id === value)
+          if (template) onCreate(template)
+        }}
+      />
+    </label>
+  )
+}
+
+function TriStateCheck({
+  label,
+  checked,
+  mixed,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  mixed: boolean
+  onChange: (checked: boolean) => void
+}) {
+  const ref = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = mixed
+  }, [mixed])
+
+  return (
+    <label className="check-field">
+      <input
+        ref={ref}
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <TruncatedText text={label} />
+    </label>
+  )
+}
+
+function SnapSettings() {
+  const { messages } = useWebPreferences()
+  const scene = useEditorStore((state) => state.scene)
+  const snapEnabled = useEditorStore((state) => state.snapEnabled)
+  const toggleSnap = useEditorStore((state) => state.toggleSnap)
+  const setSnapStep = useEditorStore((state) => state.setSnapStep)
+  if (!scene) return null
+
+  const snap = scene.editor.snap
+  return (
+    <InspectorBlock title={messages.editorSnap}>
+      <TriStateCheck
+        label={messages.editorSnapEnabled}
+        checked={snapEnabled}
+        mixed={false}
+        onChange={() => toggleSnap()}
+      />
+      <div className="param-grid equal-3">
+        <NumberField
+          label={messages.editorSnapTranslate}
+          value={snap.translate}
+          step={0.005}
+          min={0.001}
+          max={1000}
+          onChange={(value) => setSnapStep('translate', value)}
+        />
+        <NumberField
+          label={messages.editorSnapRotate}
+          value={snap.rotate}
+          step={1}
+          min={1}
+          max={360}
+          onChange={(value) => setSnapStep('rotate', value)}
+        />
+        <NumberField
+          label={messages.editorSnapScale}
+          value={snap.scale}
+          step={0.01}
+          min={0.001}
+          max={100}
+          onChange={(value) => setSnapStep('scale', value)}
+        />
+      </div>
+    </InspectorBlock>
+  )
+}
+
+function aggregateNumber(values: number[]): { value: number; mixed: boolean } {
+  const first = values[0] ?? 0
+  return { value: first, mixed: values.some((value) => !Object.is(value, first)) }
+}
+
+function aggregateString(values: Array<string | null | undefined>): {
+  value: string | null
+  mixed: boolean
+} {
+  const first = values[0] ?? null
+  return { value: first, mixed: values.some((value) => (value ?? null) !== first) }
+}
+
+function aggregateVector(values: Array<[number, number, number]>): {
+  value: [number, number, number]
+  mixed: [boolean, boolean, boolean]
+} {
+  const first = values[0] ?? [0, 0, 0]
+  const mixed = [0, 1, 2].map((index) =>
+    values.some((value) => !Object.is(value[index], first[index])),
+  ) as [boolean, boolean, boolean]
+  return { value: first, mixed }
+}
+
+function rotationDegrees(rotation: [number, number, number, number]): [number, number, number] {
+  const euler = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...rotation), 'XYZ')
+  return [
+    THREE.MathUtils.radToDeg(euler.x),
+    THREE.MathUtils.radToDeg(euler.y),
+    THREE.MathUtils.radToDeg(euler.z),
+  ]
 }
 
 function InspectorBlock({
@@ -440,21 +1052,521 @@ function EnvironmentForm({ scene }: { scene: Scene }) {
   )
 }
 
+function MultiNodeInspector({
+  scene,
+  nodes,
+  materials,
+  projectId,
+  isGuest,
+  onCollapse,
+}: {
+  scene: Scene
+  nodes: SceneNode[]
+  materials: PublicMaterial[]
+  projectId?: string | null
+  isGuest?: boolean
+  onCollapse?: () => void
+}) {
+  const { messages } = useWebPreferences()
+  const patchNodes = useEditorStore((state) => state.patchNodes)
+  const setLockedMany = useEditorStore((state) => state.setLockedMany)
+  const removeNodes = useEditorStore((state) => state.removeNodes)
+  const updateNodeMaterials = useEditorStore((state) => state.updateNodeMaterials)
+  const upsertMaterial = useEditorStore((state) => state.upsertMaterial)
+  const setMaterialRef = useEditorStore((state) => state.setMaterialRef)
+
+  const ids = useMemo(() => nodes.map((node) => node.id), [nodes])
+  const selectedKey = ids.join('|')
+  const commonName = aggregateString(nodes.map((node) => node.name))
+  const [name, setNameValue] = useState(commonName.value ?? '')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  useEffect(() => {
+    setNameValue(commonName.value ?? '')
+  }, [selectedKey, commonName.value, commonName.mixed])
+
+  const meshNodes = nodes.filter(
+    (node): node is Extract<SceneNode, { type: 'mesh' }> => node.type === 'mesh',
+  )
+  const lightNodes = nodes.filter(
+    (node): node is Extract<SceneNode, { type: 'light' }> => node.type === 'light',
+  )
+  const cameraNodes = nodes.filter(
+    (node): node is Extract<SceneNode, { type: 'camera' }> => node.type === 'camera',
+  )
+  const allMeshes = meshNodes.length === nodes.length
+  const sameMeshShape =
+    allMeshes && new Set(meshNodes.map((node) => node.geometry.shape)).size === 1
+  const shape = sameMeshShape ? meshNodes[0].geometry.shape : null
+  const sameLightKind =
+    lightNodes.length === nodes.length &&
+    new Set(lightNodes.map((node) => node.light.kind)).size === 1
+  const sameCameraKind =
+    cameraNodes.length === nodes.length &&
+    new Set(cameraNodes.map((node) => node.camera.kind)).size === 1
+
+  const selectedMaterials = meshNodes.flatMap((node) =>
+    node.materialId && scene.materials[node.materialId] ? [scene.materials[node.materialId]] : [],
+  )
+  const material = selectedMaterials[0] ?? null
+
+  const textureOptions: TextureOption[] = []
+  const seenPaths = new Set<string>()
+  for (const item of materials) {
+    for (const channel of TEXTURE_CHANNELS) {
+      const path = item.params[channel]
+      if (path && !seenPaths.has(path)) {
+        seenPaths.add(path)
+        textureOptions.push({ path, label: item.name })
+      }
+    }
+  }
+
+  const uploadTexture =
+    projectId && !isGuest
+      ? async (file: File) => (await uploadEditorTexture(projectId, file)).path
+      : undefined
+
+  const createMaterialFromTemplate = (template: PublicMaterial) => {
+    const id = createSceneId('mat')
+    const name = `${template.name} ${messages.editorCopySuffix}`.slice(0, 80)
+    upsertMaterial(id, {
+      ...cloneMaterialParams(template.params),
+      name,
+      sourceMaterialId: null,
+    })
+    for (const mesh of meshNodes) setMaterialRef(mesh.id, id)
+  }
+
+  const position = aggregateVector(nodes.map((node) => node.transform.position))
+  const rotation = aggregateVector(nodes.map((node) => rotationDegrees(node.transform.rotation)))
+  const scale = aggregateVector(nodes.map((node) => node.transform.scale))
+  const visibleCount = nodes.filter((node) => node.visible).length
+  const lockedCount = nodes.filter((node) => node.locked).length
+  const meshCastShadow = aggregateBoolean(meshNodes.map((node) => node.castShadow))
+  const meshReceiveShadow = aggregateBoolean(meshNodes.map((node) => node.receiveShadow))
+
+  const updateTransform = (
+    key: 'position' | 'rotation' | 'scale',
+    next: [number, number, number] | [number, number, number, number],
+  ) => {
+    patchNodes(ids, (node) => ({ ...node, transform: { ...node.transform, [key]: next } }), {
+      record: false,
+    })
+  }
+
+  const updateTransformAxis = (key: 'position' | 'scale', index: number, next: number) => {
+    patchNodes(
+      ids,
+      (node) => {
+        const value = [...node.transform[key]] as [number, number, number]
+        value[index] = next
+        return { ...node, transform: { ...node.transform, [key]: value } }
+      },
+      { record: false },
+    )
+  }
+
+  const commitName = () => {
+    const value = name.trim()
+    if (value && value !== commonName.value) {
+      patchNodes(ids, (node) => ({ ...node, name: value }))
+    } else {
+      setNameValue(commonName.value ?? '')
+    }
+  }
+
+  const geometryParams =
+    sameMeshShape && shape ? (meshNodes[0].geometry.params as Record<string, number>) : null
+  const geometryFields =
+    shape && geometryParams
+      ? (getGeometryDefinition(shape)?.params ?? []).map((param) => {
+          const aggregate = aggregateNumber(
+            meshNodes.map((node) => {
+              const params = node.geometry.params as Record<string, number>
+              return params[param.key] ?? param.default
+            }),
+          )
+          return { ...param, ...aggregate }
+        })
+      : []
+
+  const collapseButton = onCollapse ? (
+    <button
+      type="button"
+      className="icon-button tiny panel-collapse"
+      title={messages.editorCollapse}
+      aria-label={messages.editorCollapse}
+      onClick={onCollapse}
+    >
+      <ChevronRight size={14} aria-hidden="true" />
+    </button>
+  ) : null
+  const deleteLabel = formatWebMessage(messages.editorDeleteSelection, {
+    count: nodes.length,
+  })
+
+  return (
+    <section className="editor-inspector">
+      <header className="editor-panel-head">
+        <h2>{messages.editorInspector}</h2>
+        <div className="inspector-actions">
+          <button
+            type="button"
+            className="icon-button tiny danger"
+            title={deleteLabel}
+            aria-label={deleteLabel}
+            onClick={() => setConfirmDelete(true)}
+          >
+            <Trash2 size={14} aria-hidden="true" />
+          </button>
+          {collapseButton}
+        </div>
+      </header>
+
+      <div className="inspector-body">
+        <div className="multi-selection-summary" role="status">
+          <strong>
+            {formatWebMessage(messages.editorSelectionCount, { count: nodes.length })}
+          </strong>
+          <span>{messages.editorMultiEditHint}</span>
+        </div>
+
+        <div className="inspector-name-row">
+          <label className="field">
+            <TruncatedText text={messages.editorNodeName} />
+            <input
+              value={name}
+              maxLength={120}
+              placeholder={commonName.mixed ? messages.editorMixedValue : undefined}
+              onChange={(event) => setNameValue(event.target.value)}
+              onBlur={commitName}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') commitName()
+              }}
+            />
+          </label>
+        </div>
+
+        <div className="inspector-row">
+          <TriStateCheck
+            label={messages.editorNodeVisible}
+            checked={visibleCount === nodes.length}
+            mixed={visibleCount > 0 && visibleCount < nodes.length}
+            onChange={(next) => patchNodes(ids, (node) => ({ ...node, visible: next }))}
+          />
+          <TriStateCheck
+            label={messages.editorNodeLocked}
+            checked={lockedCount === nodes.length}
+            mixed={lockedCount > 0 && lockedCount < nodes.length}
+            onChange={(next) => setLockedMany(ids, next)}
+          />
+        </div>
+        {lockedCount > 0 && <div className="alert alert-info">{messages.editorLockedHint}</div>}
+
+        <InspectorBlock title={messages.editorTransform}>
+          <VectorField
+            label={`${messages.editorPosition} (m)`}
+            value={position.value}
+            mixed={position.mixed}
+            onAxisChange={(index, next) => updateTransformAxis('position', index, next)}
+            onChange={(next) => updateTransform('position', next)}
+          />
+          <EulerField
+            label={`${messages.editorRotation}°`}
+            rotation={nodes[0].transform.rotation}
+            mixed={rotation.mixed}
+            onChange={(next) => updateTransform('rotation', next)}
+          />
+          <VectorField
+            label={messages.editorScale}
+            value={scale.value}
+            mixed={scale.mixed}
+            step={0.05}
+            min={0.001}
+            onAxisChange={(index, next) =>
+              updateTransformAxis('scale', index, Math.max(0.001, next))
+            }
+            onChange={(next) =>
+              updateTransform(
+                'scale',
+                next.map((item) => Math.max(0.001, item)) as [number, number, number],
+              )
+            }
+          />
+        </InspectorBlock>
+
+        <SnapSettings />
+
+        {shape && geometryFields.length > 0 && (
+          <InspectorBlock
+            title={
+              <>
+                {messages.editorGeometry} (<span className="block-title-code">{shape}</span>)
+              </>
+            }
+          >
+            <div className="param-grid">
+              {geometryFields.map((field) => (
+                <NumberField
+                  key={field.key}
+                  label={
+                    messages[PARAM_LABEL_KEYS[field.label] ?? 'editorParamWidth'] ?? field.label
+                  }
+                  value={field.value}
+                  step={field.step}
+                  min={field.min}
+                  max={field.max}
+                  integer={field.integer}
+                  mixed={field.mixed}
+                  onChange={(next) => {
+                    patchNodes(
+                      ids,
+                      (node) => {
+                        if (node.type !== 'mesh' || node.geometry.shape !== shape) return null
+                        const params = node.geometry.params as Record<string, number>
+                        return {
+                          ...node,
+                          geometry: {
+                            ...(node.geometry as PrimitiveGeometry),
+                            params: { ...params, [field.key]: next },
+                          } as PrimitiveGeometry,
+                        }
+                      },
+                      { record: false },
+                    )
+                  }}
+                />
+              ))}
+            </div>
+          </InspectorBlock>
+        )}
+
+        {allMeshes && material && (
+          <InspectorBlock title={messages.editorMaterial}>
+            <MaterialTemplatePicker templates={materials} onCreate={createMaterialFromTemplate} />
+            <MaterialFields
+              materials={selectedMaterials}
+              textureOptions={textureOptions}
+              onUpload={uploadTexture}
+              onPatch={(patch, record) =>
+                updateNodeMaterials(ids, patch, record === undefined ? undefined : { record })
+              }
+            />
+            <div className="inspector-row">
+              <TriStateCheck
+                label={messages.editorCastShadow}
+                checked={meshCastShadow.value}
+                mixed={meshCastShadow.mixed}
+                onChange={(next) =>
+                  patchNodes(ids, (node) =>
+                    node.type === 'mesh' ? { ...node, castShadow: next } : null,
+                  )
+                }
+              />
+              <TriStateCheck
+                label={messages.editorReceiveShadow}
+                checked={meshReceiveShadow.value}
+                mixed={meshReceiveShadow.mixed}
+                onChange={(next) =>
+                  patchNodes(ids, (node) =>
+                    node.type === 'mesh' ? { ...node, receiveShadow: next } : null,
+                  )
+                }
+              />
+            </div>
+          </InspectorBlock>
+        )}
+
+        {sameLightKind && (
+          <InspectorBlock title={messages.editorLight}>
+            <div className="param-grid equal-3">
+              {(() => {
+                const colors = aggregateString(lightNodes.map((node) => node.light.color))
+                return (
+                  <label className="field">
+                    <TruncatedText
+                      text={
+                        colors.mixed
+                          ? `${messages.editorLightColor} · ${messages.editorMixedValue}`
+                          : messages.editorLightColor
+                      }
+                    />
+                    <input
+                      type="color"
+                      className={colors.mixed ? 'is-mixed' : undefined}
+                      value={colors.value ?? '#ffffff'}
+                      onChange={(event) =>
+                        patchNodes(
+                          ids,
+                          (node) =>
+                            node.type === 'light'
+                              ? {
+                                  ...node,
+                                  light: { ...node.light, color: event.target.value },
+                                }
+                              : null,
+                          { record: true },
+                        )
+                      }
+                    />
+                  </label>
+                )
+              })()}
+              <NumberField
+                label={messages.editorLightIntensity}
+                value={aggregateNumber(lightNodes.map((node) => node.light.intensity)).value}
+                mixed={aggregateNumber(lightNodes.map((node) => node.light.intensity)).mixed}
+                step={0.1}
+                min={0}
+                max={50}
+                onChange={(value) =>
+                  patchNodes(
+                    ids,
+                    (node) =>
+                      node.type === 'light'
+                        ? { ...node, light: { ...node.light, intensity: value } }
+                        : null,
+                    { record: false },
+                  )
+                }
+              />
+            </div>
+            <VectorField
+              label={messages.editorLightTarget}
+              value={aggregateVector(lightNodes.map((node) => node.light.target)).value}
+              mixed={aggregateVector(lightNodes.map((node) => node.light.target)).mixed}
+              onChange={(target) =>
+                patchNodes(
+                  ids,
+                  (node) =>
+                    node.type === 'light' ? { ...node, light: { ...node.light, target } } : null,
+                  { record: false },
+                )
+              }
+            />
+            <TriStateCheck
+              label={messages.editorCastShadow}
+              checked={aggregateBoolean(lightNodes.map((node) => node.light.castShadow)).value}
+              mixed={aggregateBoolean(lightNodes.map((node) => node.light.castShadow)).mixed}
+              onChange={(next) =>
+                patchNodes(
+                  ids,
+                  (node) =>
+                    node.type === 'light'
+                      ? { ...node, light: { ...node.light, castShadow: next } }
+                      : null,
+                  { record: true },
+                )
+              }
+            />
+          </InspectorBlock>
+        )}
+
+        {sameCameraKind && (
+          <InspectorBlock title={messages.editorCamera}>
+            <div className="param-grid equal-3">
+              <NumberField
+                label={messages.editorCameraFov}
+                value={aggregateNumber(cameraNodes.map((node) => node.camera.fov)).value}
+                mixed={aggregateNumber(cameraNodes.map((node) => node.camera.fov)).mixed}
+                step={1}
+                min={10}
+                max={120}
+                onChange={(value) =>
+                  patchNodes(ids, (node) =>
+                    node.type === 'camera'
+                      ? { ...node, camera: { ...node.camera, fov: value } }
+                      : null,
+                  )
+                }
+              />
+              <NumberField
+                label={messages.editorCameraNear}
+                value={aggregateNumber(cameraNodes.map((node) => node.camera.near)).value}
+                mixed={aggregateNumber(cameraNodes.map((node) => node.camera.near)).mixed}
+                step={0.01}
+                min={0.001}
+                onChange={(value) =>
+                  patchNodes(ids, (node) =>
+                    node.type === 'camera'
+                      ? { ...node, camera: { ...node.camera, near: value } }
+                      : null,
+                  )
+                }
+              />
+              <NumberField
+                label={messages.editorCameraFar}
+                value={aggregateNumber(cameraNodes.map((node) => node.camera.far)).value}
+                mixed={aggregateNumber(cameraNodes.map((node) => node.camera.far)).mixed}
+                step={1}
+                min={0.1}
+                onChange={(value) =>
+                  patchNodes(ids, (node) =>
+                    node.type === 'camera'
+                      ? { ...node, camera: { ...node.camera, far: value } }
+                      : null,
+                  )
+                }
+              />
+            </div>
+            <VectorField
+              label={messages.editorCameraTarget}
+              value={aggregateVector(cameraNodes.map((node) => node.camera.target)).value}
+              mixed={aggregateVector(cameraNodes.map((node) => node.camera.target)).mixed}
+              onChange={(target) =>
+                patchNodes(ids, (node) =>
+                  node.type === 'camera' ? { ...node, camera: { ...node.camera, target } } : null,
+                )
+              }
+            />
+          </InspectorBlock>
+        )}
+      </div>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title={deleteLabel}
+        message={messages.editorDeleteConfirm}
+        confirmLabel={messages.editorDeleteNode}
+        cancelLabel={messages.cancel}
+        tone="danger"
+        onConfirm={() => {
+          removeNodes(ids)
+          setConfirmDelete(false)
+        }}
+        onClose={() => setConfirmDelete(false)}
+      />
+    </section>
+  )
+}
+
+function aggregateBoolean(values: boolean[]): { value: boolean; mixed: boolean } {
+  const first = values[0] ?? false
+  return { value: first, mixed: values.some((value) => value !== first) }
+}
+
 export function InspectorPanel({
   scene,
   node,
   materials,
   environmentPresetName,
+  projectId,
+  isGuest,
   onCollapse,
 }: {
   scene: Scene
   node: SceneNode | null
   materials: PublicMaterial[]
   environmentPresetName?: string | null
+  projectId?: string | null
+  isGuest?: boolean
   onCollapse?: () => void
 }) {
   const { messages } = useWebPreferences()
   const environmentSelected = useEditorStore((state) => state.environmentSelected)
+  const selectedIds = useEditorStore((state) => state.selectedIds)
+  const selectedNodes = useMemo(() => getSelectedNodes(scene, selectedIds), [scene, selectedIds])
   const setName = useEditorStore((state) => state.setName)
   const patchNode = useEditorStore((state) => state.patchNode)
   const setTransform = useEditorStore((state) => state.setTransform)
@@ -466,6 +1578,7 @@ export function InspectorPanel({
   const setParent = useEditorStore((state) => state.setParent)
   const removeNode = useEditorStore((state) => state.removeNode)
   const duplicateNode = useEditorStore((state) => state.duplicateNode)
+  const ungroupNode = useEditorStore((state) => state.ungroupNode)
   const patchNodeMaterial = useEditorStore((state) => state.patchNodeMaterial)
   const upsertMaterial = useEditorStore((state) => state.upsertMaterial)
   const removeMaterial = useEditorStore((state) => state.removeMaterial)
@@ -510,6 +1623,19 @@ export function InspectorPanel({
     )
   }
 
+  if (selectedNodes.length > 1) {
+    return (
+      <MultiNodeInspector
+        scene={scene}
+        nodes={selectedNodes}
+        materials={materials}
+        projectId={projectId}
+        isGuest={isGuest}
+        onCollapse={onCollapse}
+      />
+    )
+  }
+
   if (!node) {
     return (
       <section className="editor-inspector">
@@ -535,17 +1661,23 @@ export function InspectorPanel({
   const wedgeParams =
     node.type === 'mesh' && node.geometry.shape === 'wedge' ? node.geometry.params : null
 
-  // 素材库中所有可用贴图（三个槽位去重），供 Inspector 贴图槽选择。
+  // 素材库中所有可用贴图（七个通道去重），供 Inspector 贴图槽选择。
   const textureOptions: TextureOption[] = []
   const seenPaths = new Set<string>()
   for (const item of materials) {
-    for (const path of [item.params.map, item.params.normalMap, item.params.roughnessMap]) {
+    for (const channel of TEXTURE_CHANNELS) {
+      const path = item.params[channel]
       if (path && !seenPaths.has(path)) {
         seenPaths.add(path)
         textureOptions.push({ path, label: item.name })
       }
     }
   }
+
+  const uploadTexture =
+    projectId && !isGuest
+      ? async (file: File) => (await uploadEditorTexture(projectId, file)).path
+      : undefined
 
   const duplicateMaterial = () => {
     if (!materialId || !currentMaterial) return
@@ -554,6 +1686,16 @@ export function InspectorPanel({
     upsertMaterial(id, {
       ...currentMaterial,
       name: `${currentMaterial.name} ${messages.editorCopySuffix}`.slice(0, 80),
+    })
+    setMaterialRef(node.id, id)
+  }
+
+  const createMaterialFromTemplate = (template: PublicMaterial) => {
+    const id = createSceneId('mat')
+    upsertMaterial(id, {
+      ...cloneMaterialParams(template.params),
+      name: `${template.name} ${messages.editorCopySuffix}`.slice(0, 80),
+      sourceMaterialId: null,
     })
     setMaterialRef(node.id, id)
   }
@@ -599,6 +1741,17 @@ export function InspectorPanel({
               ) : (
                 <ClipboardCopy size={14} aria-hidden="true" />
               )}
+            </button>
+          )}
+          {node.type === 'group' && (
+            <button
+              type="button"
+              className="icon-button tiny"
+              title={messages.editorUngroupSelection}
+              aria-label={messages.editorUngroupSelection}
+              onClick={() => ungroupNode(node.id)}
+            >
+              <Ungroup size={14} aria-hidden="true" />
             </button>
           )}
           <button
@@ -716,6 +1869,8 @@ export function InspectorPanel({
             }
           />
         </InspectorBlock>
+
+        <SnapSettings />
 
         {node.type === 'mesh' && (
           <>
@@ -875,134 +2030,24 @@ export function InspectorPanel({
               </div>
 
               {currentMaterial && (
-                <div className="inspector-section material-params">
-                  <div className="param-grid equal-3">
-                    <NumberField
-                      label={messages.editorMaterialMetalness}
-                      value={currentMaterial.metalness}
-                      step={0.02}
-                      min={0}
-                      max={1}
-                      onChange={(value) =>
-                        patchNodeMaterial(node.id, { metalness: value }, { record: false })
-                      }
-                    />
-                    <NumberField
-                      label={messages.editorMaterialRoughness}
-                      value={currentMaterial.roughness}
-                      step={0.02}
-                      min={0}
-                      max={1}
-                      onChange={(value) =>
-                        patchNodeMaterial(node.id, { roughness: value }, { record: false })
-                      }
-                    />
-                    <NumberField
-                      label={messages.editorMaterialOpacity}
-                      value={currentMaterial.opacity}
-                      step={0.02}
-                      min={0}
-                      max={1}
-                      onChange={(value) =>
-                        patchNodeMaterial(node.id, { opacity: value }, { record: false })
-                      }
-                    />
-                  </div>
-                  <div className="param-grid equal-3">
-                    <label className="field">
-                      <TruncatedText text={messages.editorMaterialBaseColor} />
-                      <input
-                        type="color"
-                        value={currentMaterial.baseColor}
-                        onChange={(event) =>
-                          patchNodeMaterial(
-                            node.id,
-                            { baseColor: event.target.value },
-                            { record: true },
-                          )
-                        }
-                      />
-                    </label>
-                    <label className="field">
-                      <TruncatedText text={messages.editorMaterialEmissive} />
-                      <input
-                        type="color"
-                        value={currentMaterial.emissive}
-                        onChange={(event) =>
-                          patchNodeMaterial(
-                            node.id,
-                            { emissive: event.target.value },
-                            { record: true },
-                          )
-                        }
-                      />
-                    </label>
-                    <NumberField
-                      label={messages.editorMaterialEmissiveIntensity}
-                      value={currentMaterial.emissiveIntensity}
-                      step={0.1}
-                      min={0}
-                      max={20}
-                      onChange={(value) =>
-                        patchNodeMaterial(node.id, { emissiveIntensity: value }, { record: false })
-                      }
-                    />
-                  </div>
-                  <div className="param-grid equal-3">
-                    <TextureSlot
-                      label={messages.editorMaterialMap}
-                      value={currentMaterial.map}
-                      options={textureOptions}
-                      onChange={(value) =>
-                        patchNodeMaterial(node.id, { map: value }, { record: true })
-                      }
-                    />
-                    <TextureSlot
-                      label={messages.editorMaterialNormalMap}
-                      value={currentMaterial.normalMap}
-                      options={textureOptions}
-                      onChange={(value) =>
-                        patchNodeMaterial(node.id, { normalMap: value }, { record: true })
-                      }
-                    />
-                    <TextureSlot
-                      label={messages.editorMaterialRoughnessMap}
-                      value={currentMaterial.roughnessMap}
-                      options={textureOptions}
-                      onChange={(value) =>
-                        patchNodeMaterial(node.id, { roughnessMap: value }, { record: true })
-                      }
-                    />
-                  </div>
-                  <div className="param-grid equal-3">
-                    <NumberField
-                      label={`${messages.editorMaterialMapRepeat} ${messages.editorMaterialMapRepeatX}`}
-                      value={currentMaterial.mapRepeat[0]}
-                      step={0.5}
-                      min={0}
-                      onChange={(value) =>
-                        patchNodeMaterial(
-                          node.id,
-                          { mapRepeat: [value, currentMaterial.mapRepeat[1]] },
-                          { record: false },
-                        )
-                      }
-                    />
-                    <NumberField
-                      label={`${messages.editorMaterialMapRepeat} ${messages.editorMaterialMapRepeatY}`}
-                      value={currentMaterial.mapRepeat[1]}
-                      step={0.5}
-                      min={0}
-                      onChange={(value) =>
-                        patchNodeMaterial(
-                          node.id,
-                          { mapRepeat: [currentMaterial.mapRepeat[0], value] },
-                          { record: false },
-                        )
-                      }
-                    />
-                  </div>
-                </div>
+                <>
+                  <MaterialTemplatePicker
+                    templates={materials}
+                    onCreate={createMaterialFromTemplate}
+                  />
+                  <MaterialFields
+                    materials={[currentMaterial]}
+                    textureOptions={textureOptions}
+                    onUpload={uploadTexture}
+                    onPatch={(patch, record) =>
+                      patchNodeMaterial(
+                        node.id,
+                        patch(currentMaterial),
+                        record === undefined ? undefined : { record },
+                      )
+                    }
+                  />
+                </>
               )}
               <div className="inspector-row">
                 <label className="check-field">

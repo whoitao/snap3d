@@ -1,7 +1,11 @@
 import * as THREE from 'three'
 import { GLTFExporter } from 'three-stdlib'
 
-import type { PrimitiveGeometry } from '@snap3d/shared'
+import {
+  resolveTextureTransform,
+  type PrimitiveGeometry,
+  type TextureChannel,
+} from '@snap3d/shared'
 
 import { createDefaultMaterial } from './defaults'
 import { createPrimitiveGeometryObject } from './geometry'
@@ -26,15 +30,23 @@ export function createThreeGeometry(geometry: PrimitiveGeometry): THREE.BufferGe
 const textureLoader = new THREE.TextureLoader()
 
 async function loadTexture(
-  url: string | null | undefined,
+  material: SceneMaterial,
+  channel: TextureChannel,
   colorSpace: THREE.ColorSpace,
 ): Promise<THREE.Texture | null> {
+  const url = material[channel]
   if (!url) return null
   try {
     const texture = await textureLoader.loadAsync(url)
+    const transform = resolveTextureTransform(material, channel)
     texture.colorSpace = colorSpace
     texture.wrapS = THREE.RepeatWrapping
     texture.wrapT = THREE.RepeatWrapping
+    texture.repeat.set(transform.repeat[0], transform.repeat[1])
+    texture.offset.set(transform.offset[0], transform.offset[1])
+    texture.center.set(0.5, 0.5)
+    texture.rotation = THREE.MathUtils.degToRad(transform.rotation)
+    texture.needsUpdate = true
     return texture
   } catch {
     return null
@@ -42,18 +54,29 @@ async function loadTexture(
 }
 
 async function buildMaterial(material: SceneMaterial): Promise<THREE.MeshStandardMaterial> {
-  const [map, normalMap, roughnessMap] = await Promise.all([
-    loadTexture(material.map, THREE.SRGBColorSpace),
-    loadTexture(material.normalMap, THREE.NoColorSpace),
-    loadTexture(material.roughnessMap, THREE.NoColorSpace),
-  ])
-  const [repeatX, repeatY] = material.mapRepeat
-  for (const texture of [map, normalMap, roughnessMap]) {
-    if (texture) texture.repeat.set(repeatX, repeatY)
-  }
+  const [map, normalMap, roughnessMap, aoMap, metalnessMap, emissiveMap, alphaMap] =
+    await Promise.all([
+      loadTexture(material, 'map', THREE.SRGBColorSpace),
+      loadTexture(material, 'normalMap', THREE.NoColorSpace),
+      loadTexture(material, 'roughnessMap', THREE.NoColorSpace),
+      loadTexture(material, 'aoMap', THREE.NoColorSpace),
+      loadTexture(material, 'metalnessMap', THREE.NoColorSpace),
+      loadTexture(material, 'emissiveMap', THREE.SRGBColorSpace),
+      loadTexture(material, 'alphaMap', THREE.NoColorSpace),
+    ])
 
-  const built = createStandardMaterial(material, { map, normalMap, roughnessMap })
-  if (map || normalMap || roughnessMap) built.needsUpdate = true
+  const built = createStandardMaterial(material, {
+    map,
+    normalMap,
+    roughnessMap,
+    aoMap,
+    metalnessMap,
+    emissiveMap,
+    alphaMap,
+  })
+  if (map || normalMap || roughnessMap || aoMap || metalnessMap || emissiveMap || alphaMap) {
+    built.needsUpdate = true
+  }
   return built
 }
 

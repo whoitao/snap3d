@@ -21,7 +21,7 @@ import type {
   RestoreProjectVersionResult,
   SessionUser,
 } from '@snap3d/shared'
-import { formatWebMessage } from '@snap3d/shared'
+import { TEXTURE_CHANNELS, formatWebMessage } from '@snap3d/shared'
 import {
   ArrowLeft,
   ChevronDown,
@@ -65,6 +65,7 @@ import {
 import { resolveSceneTextures } from '@/lib/storage'
 
 import { captureEditorCanvas, EditorCanvas } from './editor-canvas'
+import { copySelectionToClipboard, readClipboardPaste } from './clipboard'
 import { useEditorStore } from './editor-store'
 import { HierarchyPanel } from './hierarchy-panel'
 import { InspectorPanel } from './inspector-panel'
@@ -77,6 +78,7 @@ import {
   instantiateAsset,
   type DragPayload,
 } from './scene-factory'
+import { SelectionTools } from './selection-tools'
 import { VersionDrawer } from './version-drawer'
 
 interface EditorShellProps {
@@ -222,7 +224,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           initialSelection = local.selectedId
         }
 
-        // 用 catalog 材质的贴图字段回填场景材质中为空的 map/normalMap/roughnessMap——
+        // 用 catalog 材质的贴图字段回填场景材质中为空的七个通道——
         // 场景创建时这些字段是 catalog 的快照副本，catalog 后续更新（如 admin 上传贴图）
         // 不会自动同步，这里在加载时补齐，避免用户看到空白。
         const catalogById = new Map(materialsResult.items.map((m) => [m.id, m.params] as const))
@@ -230,9 +232,9 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           if (!material.sourceMaterialId) continue
           const src = catalogById.get(material.sourceMaterialId)
           if (!src) continue
-          if (!material.map && src.map) material.map = src.map
-          if (!material.normalMap && src.normalMap) material.normalMap = src.normalMap
-          if (!material.roughnessMap && src.roughnessMap) material.roughnessMap = src.roughnessMap
+          for (const channel of TEXTURE_CHANNELS) {
+            if (!material[channel] && src[channel]) material[channel] = src[channel]
+          }
         }
 
         useEditorStore.getState().init(initial, initialSelection)
@@ -844,6 +846,33 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         return
       }
 
+      if (mod && event.key.toLowerCase() === 'g') {
+        if (editing) return
+        event.preventDefault()
+        if (event.shiftKey) {
+          if (state.selectedId) state.ungroupNode(state.selectedId)
+        } else {
+          state.groupNodes([...state.selectedIds], messages.editorNewGroup)
+        }
+        return
+      }
+
+      if (mod && event.key.toLowerCase() === 'c') {
+        if (editing || state.selectedIds.size === 0 || !state.scene) return
+        event.preventDefault()
+        copySelectionToClipboard(state.scene, state.selectedIds)
+        return
+      }
+
+      if (mod && event.key.toLowerCase() === 'v') {
+        if (editing) return
+        const paste = readClipboardPaste()
+        if (!paste) return
+        event.preventDefault()
+        state.insertNodes(paste.nodes, paste.materials, paste.rootIds)
+        return
+      }
+
       if (editing) return
 
       if (event.key === 'w') state.setTool('translate')
@@ -851,16 +880,16 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       if (event.key === 'r') state.setTool('scale')
       if (event.key === 'q') state.setSpace(state.space === 'world' ? 'local' : 'world')
       if (event.key === 'f') focusSelected()
-      if (event.key === 'Escape') state.select(null)
-      if ((event.key === 'Delete' || event.key === 'Backspace') && state.selectedId) {
+      if (event.key === 'Escape') state.clearSelection()
+      if ((event.key === 'Delete' || event.key === 'Backspace') && state.selectedIds.size > 0) {
         event.preventDefault()
-        state.removeNode(state.selectedId)
+        state.removeNodes([...state.selectedIds])
       }
     }
 
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [focusSelected, saveCloud])
+  }, [focusSelected, saveCloud, messages.editorNewGroup])
 
   const statusText = useMemo(() => {
     if (saveStatus === 'saving') return messages.editorSaving
@@ -1235,6 +1264,8 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
             >
               <Focus size={15} aria-hidden="true" />
             </button>
+
+            <SelectionTools scene={scene} />
           </div>
 
           <EditorCanvas
@@ -1311,6 +1342,8 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
                         (item) => item.key === scene.environment.environmentId,
                       )?.name ?? null
                     }
+                    projectId={project.id}
+                    isGuest={isGuest}
                     onCollapse={() => setInspectorOpen(false)}
                   />
                 </div>

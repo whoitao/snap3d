@@ -20,7 +20,7 @@ import {
   Sun,
   Video,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
 import { TruncatedText } from '@/components/truncated-text'
@@ -66,16 +66,54 @@ export function HierarchyPanel({
   onCollapse?: () => void
 }) {
   const { messages } = useWebPreferences()
+  const selectedIds = useEditorStore((state) => state.selectedIds)
   const selectedId = useEditorStore((state) => state.selectedId)
+  const selectionAnchorId = useEditorStore((state) => state.selectionAnchorId)
   const environmentSelected = useEditorStore((state) => state.environmentSelected)
   const select = useEditorStore((state) => state.select)
+  const toggleSelected = useEditorStore((state) => state.toggleSelected)
+  const selectRange = useEditorStore((state) => state.selectRange)
   const selectEnvironment = useEditorStore((state) => state.selectEnvironment)
   const setParent = useEditorStore((state) => state.setParent)
   const addNodes = useEditorStore((state) => state.addNodes)
   const moveNode = useEditorStore((state) => state.moveNode)
+  const listRef = useRef<HTMLUListElement>(null)
 
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(new Set())
   const rows = useMemo(() => flatten(scene, collapsedGroups), [scene, collapsedGroups])
+
+  // 画布选中或快捷键改变主选中项时，把对应行滚到可见区域；输入框聚焦时不抢焦点。
+  useEffect(() => {
+    if (!selectedId) return
+    const row = listRef.current?.querySelector<HTMLElement>(`[data-node-id="${selectedId}"]`)
+    row?.scrollIntoView({ block: 'nearest' })
+  }, [selectedId, collapsedGroups])
+
+  const handleNodeClick = (nodeId: string, event: ReactMouseEvent<HTMLLIElement>) => {
+    const additive = event.metaKey || event.ctrlKey
+    const range = event.shiftKey
+
+    if (range) {
+      const visibleIds = rows.map((row) => row.node.id)
+      const anchor =
+        selectionAnchorId && visibleIds.includes(selectionAnchorId)
+          ? selectionAnchorId
+          : (selectedId ?? nodeId)
+      const from = visibleIds.indexOf(anchor)
+      const to = visibleIds.indexOf(nodeId)
+      if (from >= 0 && to >= 0) {
+        const start = Math.min(from, to)
+        const end = Math.max(from, to)
+        selectRange(visibleIds.slice(start, end + 1), nodeId)
+      } else {
+        select(nodeId)
+      }
+    } else if (additive) {
+      toggleSelected(nodeId)
+    } else {
+      select(nodeId)
+    }
+  }
 
   const toggleCollapse = (id: string) => {
     setCollapsedGroups((current) => {
@@ -134,7 +172,13 @@ export function HierarchyPanel({
         </div>
       </header>
 
-      <ul className="hierarchy-list">
+      <ul
+        ref={listRef}
+        className="hierarchy-list"
+        role="listbox"
+        aria-multiselectable="true"
+        aria-label={messages.editorHierarchy}
+      >
         <li
           className={
             environmentSelected
@@ -143,6 +187,8 @@ export function HierarchyPanel({
           }
           style={{ paddingInlineStart: '12px' }}
           tabIndex={0}
+          role="option"
+          aria-selected={environmentSelected}
           onClick={selectEnvironment}
           onKeyDown={(event) => {
             if (event.key === 'Enter' || event.key === ' ') {
@@ -171,9 +217,12 @@ export function HierarchyPanel({
         {rows.map(({ node, depth, index, count }) => (
           <li
             key={node.id}
-            className={selectedId === node.id ? 'hierarchy-row is-selected' : 'hierarchy-row'}
+            className={selectedIds.has(node.id) ? 'hierarchy-row is-selected' : 'hierarchy-row'}
             style={{ paddingInlineStart: `${12 + depth * 12}px` }}
             tabIndex={0}
+            role="option"
+            aria-selected={selectedIds.has(node.id)}
+            data-node-id={node.id}
             draggable={node.type !== 'camera'}
             onDragStart={(event) => {
               event.dataTransfer.setData('text/x-snap3d-node', node.id)
@@ -190,7 +239,10 @@ export function HierarchyPanel({
                 setParent(dragged, node.id)
               }
             }}
-            onClick={() => select(node.id)}
+            onClick={(event) => {
+              handleNodeClick(node.id, event)
+              event.currentTarget.focus({ preventScroll: true })
+            }}
             onDoubleClick={() => {
               if (node.type === 'group') toggleCollapse(node.id)
             }}
@@ -198,7 +250,26 @@ export function HierarchyPanel({
               if (event.target !== event.currentTarget) return
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault()
-                select(node.id)
+                if (event.metaKey || event.ctrlKey) toggleSelected(node.id)
+                else if (event.shiftKey) {
+                  const visibleIds = rows.map((row) => row.node.id)
+                  const anchor =
+                    selectionAnchorId && visibleIds.includes(selectionAnchorId)
+                      ? selectionAnchorId
+                      : (selectedId ?? node.id)
+                  const from = visibleIds.indexOf(anchor)
+                  const to = visibleIds.indexOf(node.id)
+                  if (from >= 0 && to >= 0) {
+                    selectRange(
+                      visibleIds.slice(Math.min(from, to), Math.max(from, to) + 1),
+                      node.id,
+                    )
+                  } else {
+                    select(node.id)
+                  }
+                } else {
+                  select(node.id)
+                }
               }
             }}
           >

@@ -195,6 +195,29 @@ export const projectVersions = pgTable(
   ],
 )
 
+/** 用户上传的项目贴图：只记录对象存储路径与元数据，二进制不进数据库。 */
+export const projectTextures = pgTable(
+  'project_textures',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    url: text('url').notNull(),
+    bytes: integer('bytes').notNull(),
+    mimeType: varchar('mime_type', { length: 80 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('project_textures_project_idx').on(table.projectId),
+    index('project_textures_owner_idx').on(table.ownerId),
+    check('project_textures_bytes_check', sql`${table.bytes} > 0`),
+  ],
+)
+
 /** 材质模板：系统材质与用户材质共用一张表。 */
 export const materials = pgTable(
   'materials',

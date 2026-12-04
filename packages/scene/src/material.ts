@@ -10,6 +10,16 @@ export interface MaterialTextures {
   map?: THREE.Texture | null
   normalMap?: THREE.Texture | null
   roughnessMap?: THREE.Texture | null
+  aoMap?: THREE.Texture | null
+  metalnessMap?: THREE.Texture | null
+  emissiveMap?: THREE.Texture | null
+  alphaMap?: THREE.Texture | null
+}
+
+function resolveSide(side: MaterialParams['side']): THREE.Side {
+  if (side === 'front') return THREE.FrontSide
+  if (side === 'back') return THREE.BackSide
+  return THREE.DoubleSide
 }
 
 export interface MaterialRegistryEntry extends MaterialDefinition {
@@ -20,21 +30,32 @@ export interface MaterialRegistryEntry extends MaterialDefinition {
 export const MATERIAL_REGISTRY = {
   standard: {
     ...MATERIAL_DEFS.standard,
-    create: (params, textures = {}) =>
-      new THREE.MeshStandardMaterial({
+    create: (params, textures = {}) => {
+      const transparent =
+        params.opacity < 1 || (Boolean(textures.alphaMap) && params.alphaTest <= 0)
+
+      return new THREE.MeshStandardMaterial({
         color: params.baseColor,
         metalness: params.metalness,
         roughness: params.roughness,
         opacity: params.opacity,
-        transparent: params.opacity < 1,
+        transparent,
         emissive: params.emissive,
         emissiveIntensity: params.emissiveIntensity,
-        side: THREE.DoubleSide,
-        depthWrite: params.opacity >= 1,
+        side: resolveSide(params.side),
+        depthWrite: !transparent,
+        flatShading: params.flatShading,
+        alphaTest: params.alphaTest,
         map: textures.map ?? null,
         normalMap: textures.normalMap ?? null,
+        normalScale: new THREE.Vector2(params.normalScale[0], params.normalScale[1]),
         roughnessMap: textures.roughnessMap ?? null,
-      }),
+        aoMap: textures.aoMap ?? null,
+        metalnessMap: textures.metalnessMap ?? null,
+        emissiveMap: textures.emissiveMap ?? null,
+        alphaMap: textures.alphaMap ?? null,
+      })
+    },
   },
 } satisfies Record<MaterialType, MaterialRegistryEntry>
 

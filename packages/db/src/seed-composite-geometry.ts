@@ -3,8 +3,12 @@ import type { CompositeGeometry } from '@snap3d/shared'
 /**
  * 由编辑器制作并固化的组合素材，seed 不再回退成基础几何。
  * 数据与线上库一致（单位：米）。
+ *
+ * 说明：素材 JSON 生成于 B4 之前，内嵌材质没有 aoMap/metalnessMap/emissiveMap/
+ * alphaMap、normalScale、flatShading、side、alphaTest 等增量字段；读取时由
+ * `compositeNodeMaterialSchema` 的默认值补齐，因此这里按历史形状书写后再断言类型。
  */
-export const COMPOSITE_ASSET_GEOMETRY: Record<string, CompositeGeometry> = {
+export const COMPOSITE_ASSET_GEOMETRY = {
   'appliance.body.fridge': {
     kind: 'composite',
     nodes: [
@@ -2245,4 +2249,4 @@ export const COMPOSITE_ASSET_GEOMETRY: Record<string, CompositeGeometry> = {
       },
     ],
   },
-}
+} as unknown as Record<string, CompositeGeometry>

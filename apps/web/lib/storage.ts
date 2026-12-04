@@ -18,7 +18,13 @@ export function resolveSceneTextures(scene: Scene): Scene {
     JSON.stringify(scene, (key, value) => {
       if (
         typeof value === 'string' &&
-        (key === 'map' || key === 'normalMap' || key === 'roughnessMap')
+        (key === 'map' ||
+          key === 'normalMap' ||
+          key === 'roughnessMap' ||
+          key === 'aoMap' ||
+          key === 'metalnessMap' ||
+          key === 'emissiveMap' ||
+          key === 'alphaMap')
       ) {
         return resolveStorageUrl(value, SUPABASE_URL, STORAGE_BUCKET) ?? value
       }

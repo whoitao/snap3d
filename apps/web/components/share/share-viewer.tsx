@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { materialSide, materialTransparent } from '@/components/scene/material-appearance'
 import { RenderProfileStage } from '@/components/scene/render-profile-stage'
 import { useMaterialTextures } from '../use-material-textures'
 
@@ -238,6 +239,7 @@ function ViewerMesh({ node, scene }: { node: Extract<SceneNode, { type: 'mesh' }
 
   const material = node.materialId ? scene.materials[node.materialId] : undefined
   const textures = useMaterialTextures(material)
+  const transparent = materialTransparent(material, textures)
   const materialRef = useRef<THREE.MeshStandardMaterial>(null)
 
   // 贴图异步加载完成或移除后，着色器需要重新编译。
@@ -253,15 +255,22 @@ function ViewerMesh({ node, scene }: { node: Extract<SceneNode, { type: 'mesh' }
         color={material?.baseColor ?? '#c9ced6'}
         map={textures.map}
         normalMap={textures.normalMap}
+        normalScale={material?.normalScale ?? ([1, 1] as [number, number])}
         roughnessMap={textures.roughnessMap}
+        aoMap={textures.aoMap}
+        metalnessMap={textures.metalnessMap}
+        emissiveMap={textures.emissiveMap}
+        alphaMap={textures.alphaMap}
         metalness={material?.metalness ?? 0.1}
         roughness={material?.roughness ?? 0.6}
         opacity={material?.opacity ?? 1}
-        transparent={(material?.opacity ?? 1) < 1}
+        transparent={transparent}
         emissive={material?.emissive ?? '#000000'}
         emissiveIntensity={material?.emissiveIntensity ?? 0}
-        side={THREE.DoubleSide}
-        depthWrite={(material?.opacity ?? 1) >= 1}
+        flatShading={material?.flatShading ?? false}
+        alphaTest={material?.alphaTest ?? 0}
+        side={materialSide(material)}
+        depthWrite={!transparent}
       />
     </mesh>
   )

@@ -183,6 +183,66 @@ export const DEFAULT_PRIMITIVE_PARAMS: Record<PrimitiveShape, Record<string, num
 // 贴图存相对路径（如 textures/uploads/...），渲染时由 resolveStorageUrl 解析，不做 URL 校验。
 const texturePathSchema = z.string().trim().max(2048).nullable().default(null)
 
+/** B5 用户贴图上传的服务端与前端共同上限（2 MB，png/jpeg/webp）。 */
+export const TEXTURE_UPLOAD_MAX_BYTES = 2 * 1024 * 1024
+export const TEXTURE_UPLOAD_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
+
+/** B5 每个项目的贴图配额：文件数与总字节数（数据库只记元数据，不含二进制）。 */
+export const TEXTURE_QUOTA_MAX_FILES = 50
+export const TEXTURE_QUOTA_MAX_BYTES = 20 * 1024 * 1024
+
+/** 七个可独立变换的贴图通道；`map` 兼容旧的 `mapRepeat`。 */
+export const TEXTURE_CHANNELS = [
+  'map',
+  'normalMap',
+  'roughnessMap',
+  'aoMap',
+  'metalnessMap',
+  'emissiveMap',
+  'alphaMap',
+] as const
+
+export type TextureChannel = (typeof TEXTURE_CHANNELS)[number]
+
+/** 单通道 UV 变换：repeat/offset 为二维，rotation 为角度（UI 与 JSON 均用度）。 */
+export const textureTransformSchema = z.strictObject({
+  repeat: z
+    .tuple([z.number().min(0).max(1000).default(1), z.number().min(0).max(1000).default(1)])
+    .default([1, 1]),
+  offset: z
+    .tuple([z.number().min(-100).max(100).default(0), z.number().min(-100).max(100).default(0)])
+    .default([0, 0]),
+  rotation: z.number().min(-360).max(360).default(0),
+})
+
+export type TextureTransform = z.infer<typeof textureTransformSchema>
+
+export const DEFAULT_TEXTURE_TRANSFORM: TextureTransform = {
+  repeat: [1, 1],
+  offset: [0, 0],
+  rotation: 0,
+}
+
+/**
+ * 逐通道变换是 v2 的增量字段：整体可选、通道也可选，旧场景只有 `mapRepeat` 时
+ * 不会凭空生成对象，从而保持旧 JSON 字节稳定；渲染与 UI 通过
+ * `resolveTextureTransform` 回退到 `mapRepeat` 或默认值。
+ */
+export const textureTransformsSchema = z.strictObject({
+  map: textureTransformSchema.optional(),
+  normalMap: textureTransformSchema.optional(),
+  roughnessMap: textureTransformSchema.optional(),
+  aoMap: textureTransformSchema.optional(),
+  metalnessMap: textureTransformSchema.optional(),
+  emissiveMap: textureTransformSchema.optional(),
+  alphaMap: textureTransformSchema.optional(),
+})
+
+export type TextureTransforms = z.infer<typeof textureTransformsSchema>
+
+export const MATERIAL_SIDES = ['front', 'back', 'double'] as const
+export type MaterialSide = (typeof MATERIAL_SIDES)[number]
+
 export const materialParamsSchema = z.strictObject({
   baseColor: hexColorSchema.default('#c9ced6'),
   metalness: z.number().min(0).max(1).default(0.1),
@@ -193,7 +253,20 @@ export const materialParamsSchema = z.strictObject({
   map: texturePathSchema,
   normalMap: texturePathSchema,
   roughnessMap: texturePathSchema,
+  aoMap: texturePathSchema,
+  metalnessMap: texturePathSchema,
+  emissiveMap: texturePathSchema,
+  alphaMap: texturePathSchema,
+  /** 兼容字段：旧场景使用它控制 map 平铺；新场景优先使用 textureTransforms.map。 */
   mapRepeat: z.tuple([z.number().min(0).default(1), z.number().min(0).default(1)]).default([1, 1]),
+  normalScale: z
+    .tuple([z.number().min(-10).max(10).default(1), z.number().min(-10).max(10).default(1)])
+    .default([1, 1]),
+  flatShading: z.boolean().default(false),
+  /** 默认双面，保持 B4 之前渲染器硬编码 DoubleSide 的视觉。 */
+  side: z.enum(MATERIAL_SIDES).default('double'),
+  alphaTest: z.number().min(0).max(1).default(0),
+  textureTransforms: textureTransformsSchema.optional(),
 })
 
 export type MaterialParams = z.infer<typeof materialParamsSchema>
@@ -208,7 +281,36 @@ export const DEFAULT_MATERIAL_PARAMS: MaterialParams = {
   map: null,
   normalMap: null,
   roughnessMap: null,
+  aoMap: null,
+  metalnessMap: null,
+  emissiveMap: null,
+  alphaMap: null,
   mapRepeat: [1, 1],
+  normalScale: [1, 1],
+  flatShading: false,
+  side: 'double',
+  alphaTest: 0,
+}
+
+/** 读取某通道的 UV 变换：通道对象 > 旧 mapRepeat（仅 map）> 默认值。 */
+export function resolveTextureTransform(
+  params: Pick<MaterialParams, 'mapRepeat' | 'textureTransforms'>,
+  channel: TextureChannel,
+): TextureTransform {
+  const explicit = params.textureTransforms?.[channel]
+  if (explicit) {
+    return {
+      repeat: [explicit.repeat[0], explicit.repeat[1]],
+      offset: [explicit.offset[0], explicit.offset[1]],
+      rotation: explicit.rotation,
+    }
+  }
+
+  return {
+    repeat: channel === 'map' ? [params.mapRepeat[0], params.mapRepeat[1]] : [1, 1],
+    offset: [0, 0],
+    rotation: 0,
+  }
 }
 
 /** 组合素材内嵌材质快照：随素材一起复制，不依赖来源项目的材质表。 */
@@ -916,6 +1018,25 @@ export const uploadResultSchema = z.strictObject({
 })
 
 export type UploadResult = z.infer<typeof uploadResultSchema>
+
+/** B5 用户贴图上传结果：路径 + 本文件元数据 + 当前项目用量。 */
+export const textureUsageSchema = z.strictObject({
+  count: z.number().int().nonnegative(),
+  bytes: z.number().int().nonnegative(),
+  maxFiles: z.number().int().positive(),
+  maxBytes: z.number().int().positive(),
+})
+
+export type TextureUsage = z.infer<typeof textureUsageSchema>
+
+export const textureUploadResultSchema = z.strictObject({
+  path: z.string().trim().min(1),
+  bytes: z.number().int().nonnegative(),
+  mimeType: z.string().trim().min(1),
+  usage: textureUsageSchema,
+})
+
+export type TextureUploadResult = z.infer<typeof textureUploadResultSchema>
 
 // —— 请求契约 ——
 const displayUnitSchema = z.enum(['m', 'cm'])

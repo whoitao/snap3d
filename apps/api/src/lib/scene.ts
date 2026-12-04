@@ -54,6 +54,10 @@ export async function fillSceneMaterialTextures(
       map: mat.map ?? srcParams.map ?? null,
       normalMap: mat.normalMap ?? srcParams.normalMap ?? null,
       roughnessMap: mat.roughnessMap ?? srcParams.roughnessMap ?? null,
+      aoMap: mat.aoMap ?? srcParams.aoMap ?? null,
+      metalnessMap: mat.metalnessMap ?? srcParams.metalnessMap ?? null,
+      emissiveMap: mat.emissiveMap ?? srcParams.emissiveMap ?? null,
+      alphaMap: mat.alphaMap ?? srcParams.alphaMap ?? null,
     }
   }
 

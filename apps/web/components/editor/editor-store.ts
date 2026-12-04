@@ -1,9 +1,11 @@
 'use client'
 
 import { create } from 'zustand'
+import * as THREE from 'three'
 
 import type { PrimitiveGeometry } from '@snap3d/shared'
 import {
+  createIdentityTransform,
   createSceneId,
   getNode,
   getNodeMap,
@@ -16,6 +18,13 @@ import {
   type SceneTransform,
 } from '@snap3d/scene'
 
+import {
+  buildWorldMatrices,
+  composeTransformMatrix,
+  decomposeWorldTransform,
+  topLevelSelectionIds,
+} from './align-distribute'
+
 export type EditorTool = 'translate' | 'rotate' | 'scale'
 export type EditorSpace = 'world' | 'local'
 export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict' | 'local'
@@ -26,9 +35,19 @@ interface PatchOptions {
   record?: boolean
 }
 
+interface HistorySnapshot {
+  scene: Scene
+  selectedIds: string[]
+  selectedId: string | null
+  environmentSelected: boolean
+}
+
 export interface EditorState {
   scene: Scene | null
+  /** 多选集合；selectedId 保留为主选中项，兼容现有单选取值。 */
+  selectedIds: ReadonlySet<string>
   selectedId: string | null
+  selectionAnchorId: string | null
   /** 层级顶部的「环境」为场景级伪条目，不使用节点 id。 */
   environmentSelected: boolean
   tool: EditorTool
@@ -37,12 +56,16 @@ export interface EditorState {
   gridVisible: boolean
   dirty: boolean
   saveStatus: SaveStatus
-  past: Scene[]
-  future: Scene[]
+  past: HistorySnapshot[]
+  future: HistorySnapshot[]
   interactionStart: Scene | null
 
   init: (scene: Scene, selectedId?: string | null) => void
   select: (id: string | null) => void
+  toggleSelected: (id: string) => void
+  selectRange: (ids: readonly string[], primary?: string | null) => void
+  selectMany: (ids: readonly string[], primary?: string | null) => void
+  clearSelection: () => void
   selectEnvironment: () => void
   setTool: (tool: EditorTool) => void
   setSpace: (space: EditorSpace) => void
@@ -54,16 +77,40 @@ export interface EditorState {
   applyScene: (next: Scene, options?: PatchOptions) => void
   addNodes: (nodes: SceneNode[], options?: { select?: string; record?: boolean }) => void
   patchNode: (id: string, patch: Record<string, unknown>, options?: PatchOptions) => void
+  /** 一次批量更新多个节点，只提交一条历史。 */
+  patchNodes: (
+    ids: readonly string[],
+    updater: (node: SceneNode) => SceneNode | null,
+    options?: PatchOptions,
+  ) => void
   setName: (id: string, name: string, options?: PatchOptions) => void
   setTransform: (id: string, transform: SceneTransform, options?: PatchOptions) => void
+  /** 一次写入多个节点的变换，只提交一条历史（多选 gizmo / 对齐分布）。 */
+  setTransforms: (
+    items: ReadonlyArray<{ id: string; transform: SceneTransform }>,
+    options?: PatchOptions,
+  ) => void
+  setSnapStep: (kind: 'translate' | 'rotate' | 'scale', value: number) => void
   /** 分组锁定会同步到全部后代，避免逐个解锁/锁定。 */
   setLocked: (id: string, locked: boolean, options?: PatchOptions) => void
+  setLockedMany: (ids: readonly string[], locked: boolean, options?: PatchOptions) => void
   setGeometry: (id: string, geometry: PrimitiveGeometry, options?: PatchOptions) => void
   setMaterialRef: (id: string, materialId: string | null, options?: PatchOptions) => void
   setLight: (id: string, patch: Partial<LightNodeConfig>, options?: PatchOptions) => void
   setCamera: (id: string, patch: Partial<CameraNodeConfig>, options?: PatchOptions) => void
   setParent: (id: string, parentId: string | null) => void
   removeNode: (id: string) => void
+  removeNodes: (ids: readonly string[]) => void
+  /** 把选中节点收进一个新组，保留各自世界位置；成功返回组 id。 */
+  groupNodes: (ids: readonly string[], name: string) => string | null
+  /** 解组：按世界矩阵把子节点重新挂到组的父级，返回子节点 id。 */
+  ungroupNode: (id: string) => string[] | null
+  /** 粘贴/导入用：一次写入节点与材质并切换选中，只提交一条历史。 */
+  insertNodes: (
+    nodes: readonly SceneNode[],
+    materials: Readonly<Record<string, SceneMaterial>>,
+    selectIds?: readonly string[],
+  ) => void
   duplicateNode: (id: string) => string | null
   moveNode: (id: string, direction: -1 | 1) => void
 
@@ -73,6 +120,17 @@ export interface EditorState {
   removeMaterial: (id: string) => void
   /** 按节点改材质：材质被多个网格共用时先克隆，保证各网格参数互不影响。 */
   patchNodeMaterial: (nodeId: string, patch: Partial<SceneMaterial>, options?: PatchOptions) => void
+  patchNodesMaterial: (
+    nodeIds: readonly string[],
+    patch: Partial<SceneMaterial>,
+    options?: PatchOptions,
+  ) => void
+  /** 按“每个材质现有值”计算补丁，用于嵌套字段（如逐通道 UV 变换），避免覆盖同级通道。 */
+  updateNodeMaterials: (
+    nodeIds: readonly string[],
+    update: (material: SceneMaterial) => Partial<SceneMaterial>,
+    options?: PatchOptions,
+  ) => void
   setEnvironment: (environment: SceneEnvironment, options?: PatchOptions) => void
 
   beginInteraction: () => void
@@ -88,9 +146,18 @@ function touch(scene: Scene): Scene {
   }
 }
 
+function snapshot(state: EditorState, scene: Scene): HistorySnapshot {
+  return {
+    scene,
+    selectedIds: [...state.selectedIds],
+    selectedId: state.selectedId,
+    environmentSelected: state.environmentSelected,
+  }
+}
+
 function pushHistory(state: EditorState, scene: Scene): Pick<EditorState, 'past' | 'future'> {
   return {
-    past: [...state.past, scene].slice(-HISTORY_LIMIT),
+    past: [...state.past, snapshot(state, scene)].slice(-HISTORY_LIMIT),
     future: [],
   }
 }
@@ -115,9 +182,32 @@ export const useEditorStore = create<EditorState>((set, get) => {
     })
   }
 
+  const resolvePrimary = (ids: ReadonlySet<string>, primary?: string | null) => {
+    if (primary && ids.has(primary)) return primary
+    const first = ids.values().next()
+    return first.done ? null : first.value
+  }
+
+  const selectionState = (
+    ids: Iterable<string>,
+    primary?: string | null,
+    anchor?: string | null,
+  ) => {
+    const selectedIds = new Set(ids)
+    const selectedId = resolvePrimary(selectedIds, primary)
+    return {
+      selectedIds,
+      selectedId,
+      selectionAnchorId: anchor === undefined ? selectedId : anchor,
+      environmentSelected: false,
+    }
+  }
+
   return {
     scene: null,
+    selectedIds: new Set<string>(),
     selectedId: null,
+    selectionAnchorId: null,
     environmentSelected: false,
     tool: 'translate',
     space: 'world',
@@ -129,20 +219,61 @@ export const useEditorStore = create<EditorState>((set, get) => {
     future: [],
     interactionStart: null,
 
-    init: (scene, selectedId = null) =>
+    init: (scene, selectedId = null) => {
+      const nextSelectedId = selectedId && getNode(scene, selectedId) ? selectedId : null
       set({
         scene,
-        selectedId: selectedId && getNode(scene, selectedId) ? selectedId : null,
+        selectedIds: nextSelectedId ? new Set([nextSelectedId]) : new Set(),
+        selectedId: nextSelectedId,
+        selectionAnchorId: nextSelectedId,
         environmentSelected: false,
         dirty: false,
         saveStatus: 'saved',
         past: [],
         future: [],
         interactionStart: null,
-      }),
+      })
+    },
 
-    select: (id) => set({ selectedId: id, environmentSelected: false }),
-    selectEnvironment: () => set({ selectedId: null, environmentSelected: true }),
+    select: (id) =>
+      set(
+        id
+          ? selectionState([id], id)
+          : {
+              selectedIds: new Set<string>(),
+              selectedId: null,
+              selectionAnchorId: null,
+              environmentSelected: false,
+            },
+      ),
+
+    toggleSelected: (id) => {
+      const state = get()
+      const next = new Set(state.selectedIds)
+      let primary = state.selectedId
+      if (next.has(id)) {
+        next.delete(id)
+        if (primary === id) primary = resolvePrimary(next, null)
+      } else {
+        next.add(id)
+        primary = id
+      }
+      set(selectionState(next, primary, id))
+    },
+
+    selectRange: (ids, primary) => set(selectionState(ids, primary, get().selectionAnchorId)),
+
+    selectMany: (ids, primary) => set(selectionState(ids, primary)),
+
+    clearSelection: () => get().select(null),
+
+    selectEnvironment: () =>
+      set({
+        selectedIds: new Set<string>(),
+        selectedId: null,
+        selectionAnchorId: null,
+        environmentSelected: true,
+      }),
     setTool: (tool) => set({ tool }),
     setSpace: (space) => set({ space }),
     toggleSnap: () => set((state) => ({ snapEnabled: !state.snapEnabled })),
@@ -166,7 +297,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const next = touch({ ...state.scene, nodes: [...state.scene.nodes, ...nodes] })
       commit(next, { record: options.record ?? true })
 
-      if (options.select) set({ selectedId: options.select, environmentSelected: false })
+      if (options.select) get().select(options.select)
     },
 
     patchNode: (id, patch, options) => {
@@ -177,27 +308,80 @@ export const useEditorStore = create<EditorState>((set, get) => {
       commit(next, options)
     },
 
+    patchNodes: (ids, updater, options) => {
+      const state = get()
+      if (!state.scene) return
+      const targets = new Set(ids)
+      if (targets.size === 0) return
+
+      let changed = false
+      const nodes = state.scene.nodes.map((node) => {
+        if (!targets.has(node.id)) return node
+        const next = updater(node)
+        if (!next || next === node) return node
+        changed = true
+        return next
+      })
+      if (!changed) return
+
+      commit(touch({ ...state.scene, nodes }), options)
+    },
+
     setName: (id, name, options) => get().patchNode(id, { name }, options),
 
     setTransform: (id, transform, options) => get().patchNode(id, { transform }, options),
 
-    setLocked: (id, locked, options) => {
+    setTransforms: (items, options) => {
+      const state = get()
+      if (!state.scene || items.length === 0) return
+      const next = new Map(items.map((item) => [item.id, item.transform]))
+      let changed = false
+      const nodes = state.scene.nodes.map((node) => {
+        const transform = next.get(node.id)
+        if (!transform) return node
+        changed = true
+        return { ...node, transform }
+      })
+      if (!changed) return
+      commit(touch({ ...state.scene, nodes }), options)
+    },
+
+    setSnapStep: (kind, value) => {
+      const state = get()
+      if (!state.scene || !Number.isFinite(value) || value <= 0) return
+      commit(
+        touch({
+          ...state.scene,
+          editor: {
+            ...state.scene.editor,
+            snap: { ...state.scene.editor.snap, [kind]: value },
+          },
+        }),
+        { record: false },
+      )
+    },
+
+    setLocked: (id, locked, options) => get().setLockedMany([id], locked, options),
+
+    setLockedMany: (ids, locked, options) => {
       const state = get()
       if (!state.scene) return
 
-      const targets = new Set<string>([id])
-      const root = getNode(state.scene, id)
-      if (root?.type === 'group') {
-        const queue = [id]
-        while (queue.length > 0) {
-          const parentId = queue.shift()!
+      const targets = new Set<string>()
+      const queue = [...ids]
+      while (queue.length > 0) {
+        const id = queue.shift()!
+        if (targets.has(id)) continue
+        const root = getNode(state.scene, id)
+        if (!root) continue
+        targets.add(id)
+        if (root.type === 'group') {
           for (const node of state.scene.nodes) {
-            if (node.parentId !== parentId || targets.has(node.id)) continue
-            targets.add(node.id)
-            if (node.type === 'group') queue.push(node.id)
+            if (node.parentId === id) queue.push(node.id)
           }
         }
       }
+      if (targets.size === 0) return
 
       const next = touch({
         ...state.scene,
@@ -231,11 +415,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
       commit(replaceNode(state.scene, id, (current) => ({ ...current, parentId })))
     },
 
-    removeNode: (id) => {
-      const state = get()
-      if (!state.scene) return
+    removeNode: (id) => get().removeNodes([id]),
 
-      const removed = new Set<string>([id])
+    removeNodes: (ids) => {
+      const state = get()
+      if (!state.scene || ids.length === 0) return
+
+      const removed = new Set<string>(ids)
       let changed = true
       while (changed) {
         changed = false
@@ -252,7 +438,102 @@ export const useEditorStore = create<EditorState>((set, get) => {
         nodes: state.scene.nodes.filter((node) => !removed.has(node.id)),
       })
       commit(next)
-      if (state.selectedId && removed.has(state.selectedId)) set({ selectedId: null })
+
+      const remaining = new Set([...state.selectedIds].filter((id) => !removed.has(id)))
+      const primary = resolvePrimary(remaining, state.selectedId)
+      set({
+        selectedIds: remaining,
+        selectedId: primary,
+        selectionAnchorId:
+          state.selectionAnchorId && remaining.has(state.selectionAnchorId)
+            ? state.selectionAnchorId
+            : primary,
+      })
+    },
+
+    groupNodes: (ids, name) => {
+      const state = get()
+      if (!state.scene) return null
+      const rootIds = topLevelSelectionIds(state.scene, ids)
+      if (rootIds.length < 2) return null
+
+      const groupId = createSceneId('n')
+      const group: SceneNode = {
+        id: groupId,
+        type: 'group',
+        name: name.trim() || 'Group',
+        parentId: null,
+        transform: createIdentityTransform(),
+        visible: true,
+        locked: false,
+      }
+
+      const roots = new Set(rootIds)
+      const worldMatrices = buildWorldMatrices(state.scene)
+      const nodes = state.scene.nodes.map((node) => {
+        if (!roots.has(node.id)) return node
+        const world = worldMatrices.get(node.id)
+        return {
+          ...node,
+          parentId: groupId,
+          transform: world ? decomposeWorldTransform(world) : node.transform,
+        } as SceneNode
+      })
+
+      commit(touch({ ...state.scene, nodes: [...nodes, group] }))
+      get().select(groupId)
+      return groupId
+    },
+
+    ungroupNode: (id) => {
+      const state = get()
+      if (!state.scene) return null
+      const group = getNode(state.scene, id)
+      if (!group || group.type !== 'group' || group.locked) return null
+
+      const children = state.scene.nodes.filter((node) => node.parentId === id)
+      if (children.length === 0) return null
+
+      const worldMatrices = buildWorldMatrices(state.scene)
+      const groupWorld = worldMatrices.get(id)
+      if (!groupWorld) return null
+      const parentWorld = group.parentId ? worldMatrices.get(group.parentId) : null
+      const inverseParent = parentWorld ? parentWorld.clone().invert() : new THREE.Matrix4()
+
+      const childIds = new Set(children.map((child) => child.id))
+      const nodes = state.scene.nodes
+        .filter((node) => node.id !== id)
+        .map((node) => {
+          if (!childIds.has(node.id)) return node
+          const local = composeTransformMatrix(node.transform)
+          const world = new THREE.Matrix4().multiplyMatrices(groupWorld, local)
+          const target = new THREE.Matrix4().multiplyMatrices(inverseParent, world)
+          return {
+            ...node,
+            parentId: group.parentId,
+            transform: decomposeWorldTransform(target),
+          } as SceneNode
+        })
+
+      commit(touch({ ...state.scene, nodes }))
+      get().selectMany(
+        children.map((child) => child.id),
+        children[0]?.id ?? null,
+      )
+      return children.map((child) => child.id)
+    },
+
+    insertNodes: (nodes, materials, selectIds) => {
+      const state = get()
+      if (!state.scene || nodes.length === 0) return
+      commit(
+        touch({
+          ...state.scene,
+          nodes: [...state.scene.nodes, ...nodes],
+          materials: { ...state.scene.materials, ...materials },
+        }),
+      )
+      if (selectIds && selectIds.length > 0) get().selectMany(selectIds, selectIds[0])
     },
 
     duplicateNode: (id) => {
@@ -318,7 +599,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         }),
       )
       const rootId = map.get(id) ?? null
-      if (rootId) set({ selectedId: rootId, environmentSelected: false })
+      if (rootId) get().select(rootId)
       return rootId
     },
 
@@ -379,37 +660,43 @@ export const useEditorStore = create<EditorState>((set, get) => {
       commit(touch({ ...state.scene, materials, nodes }))
     },
 
-    patchNodeMaterial: (nodeId, patch, options) => {
+    patchNodeMaterial: (nodeId, patch, options) =>
+      get().patchNodesMaterial([nodeId], patch, options),
+
+    patchNodesMaterial: (nodeIds, patch, options) =>
+      get().updateNodeMaterials(nodeIds, () => patch, options),
+
+    updateNodeMaterials: (nodeIds, update, options) => {
       const state = get()
       if (!state.scene) return
-      const node = getNode(state.scene, nodeId)
-      if (!node || node.type !== 'mesh' || !node.materialId) return
-      const materialId = node.materialId
-      const existing = state.scene.materials[materialId]
-      if (!existing) return
+      const targets = new Set(nodeIds)
+      if (targets.size === 0) return
 
-      const shared = state.scene.nodes.some(
-        (item) => item.id !== nodeId && item.type === 'mesh' && item.materialId === materialId,
-      )
-      if (!shared) {
-        get().patchMaterial(materialId, patch, options)
-        return
-      }
+      const scene = state.scene
+      const materials = { ...scene.materials }
+      let changed = false
+      const nodes = scene.nodes.map((node) => {
+        if (!targets.has(node.id) || node.type !== 'mesh' || !node.materialId) return node
+        const existing = materials[node.materialId]
+        if (!existing) return node
 
-      const clonedId = createSceneId('mat')
-      commit(
-        touch({
-          ...state.scene,
-          nodes: state.scene.nodes.map((item) =>
-            item.id === nodeId ? { ...item, materialId: clonedId } : item,
-          ),
-          materials: {
-            ...state.scene.materials,
-            [clonedId]: { ...existing, ...patch },
-          },
-        }),
-        options,
-      )
+        const shared = scene.nodes.some(
+          (item) =>
+            item.id !== node.id && item.type === 'mesh' && item.materialId === node.materialId,
+        )
+        changed = true
+        if (!shared) {
+          materials[node.materialId] = { ...existing, ...update(existing) }
+          return node
+        }
+
+        const clonedId = createSceneId('mat')
+        materials[clonedId] = { ...existing, ...update(existing) }
+        return { ...node, materialId: clonedId }
+      })
+      if (!changed) return
+
+      commit(touch({ ...scene, nodes, materials }), options)
     },
 
     setEnvironment: (environment, options) => {
@@ -433,7 +720,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         interactionStart: null,
         ...(changed
           ? {
-              past: [...state.past, state.interactionStart].slice(-HISTORY_LIMIT),
+              past: [...state.past, snapshot(state, state.interactionStart)].slice(-HISTORY_LIMIT),
               future: [],
               dirty: true,
               saveStatus: 'dirty',
@@ -447,10 +734,15 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const previous = state.past[state.past.length - 1]
       if (!previous || !state.scene) return
 
+      const selectedIds = new Set(previous.selectedIds)
       set({
-        scene: previous,
+        scene: previous.scene,
+        selectedIds,
+        selectedId: previous.selectedId,
+        selectionAnchorId: previous.selectedId,
+        environmentSelected: previous.environmentSelected,
         past: state.past.slice(0, -1),
-        future: [state.scene, ...state.future],
+        future: [snapshot(state, state.scene), ...state.future],
         dirty: true,
         saveStatus: 'dirty',
         interactionStart: null,
@@ -462,9 +754,14 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const next = state.future[0]
       if (!next || !state.scene) return
 
+      const selectedIds = new Set(next.selectedIds)
       set({
-        scene: next,
-        past: [...state.past, state.scene].slice(-HISTORY_LIMIT),
+        scene: next.scene,
+        selectedIds,
+        selectedId: next.selectedId,
+        selectionAnchorId: next.selectedId,
+        environmentSelected: next.environmentSelected,
+        past: [...state.past, snapshot(state, state.scene)].slice(-HISTORY_LIMIT),
         future: state.future.slice(1),
         dirty: true,
         saveStatus: 'dirty',
@@ -476,4 +773,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
 export function selectNodeMap(scene: Scene | null): Map<string, SceneNode> {
   return scene ? getNodeMap(scene) : new Map()
+}
+
+/** 按场景顺序读取当前选中的节点；多选聚合与批量操作共用。 */
+export function getSelectedNodes(
+  scene: Scene | null,
+  selectedIds: ReadonlySet<string>,
+): SceneNode[] {
+  if (!scene || selectedIds.size === 0) return []
+  return scene.nodes.filter((node) => selectedIds.has(node.id))
 }

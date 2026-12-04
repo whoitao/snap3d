@@ -14,12 +14,14 @@ import {
   type SceneTransform,
 } from '@snap3d/scene'
 import { getGeometryDefinition, type PrimitiveGeometry } from '@snap3d/shared'
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 
+import { materialSide, materialTransparent } from '../scene/material-appearance'
 import { RenderProfileStage } from '../scene/render-profile-stage'
 import { useMaterialTextures } from '../use-material-textures'
-import { useEditorStore } from './editor-store'
+import { topLevelSelectionIds } from './align-distribute'
+import { getSelectedNodes, useEditorStore } from './editor-store'
 import { readDragPayload, type DragPayload } from './scene-factory'
 
 interface ObjectRegistry {
@@ -130,6 +132,7 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
         <DropTarget onDrop={onDrop} />
         <CameraRig scene={scene} />
         <GizmoController scene={scene} objectsVersion={objectsVersion} />
+        <MultiGizmoController scene={scene} objectsVersion={objectsVersion} />
       </Canvas>
     </ObjectRegistryContext.Provider>
   )
@@ -158,7 +161,7 @@ function SceneNodeView({
   shadows: RenderProfileShadows
 }) {
   const registry = useObjectRegistry()
-  const selectedId = useEditorStore((state) => state.selectedId)
+  const selected = useEditorStore((state) => state.selectedIds.has(node.id))
   const ref = useRef<THREE.Group>(null)
 
   useEffect(() => {
@@ -167,7 +170,6 @@ function SceneNodeView({
   }, [node.id, registry])
 
   const children = scene.nodes.filter((child) => child.parentId === node.id)
-  const selected = selectedId === node.id
 
   return (
     <group
@@ -217,6 +219,7 @@ function MeshNode({
 
   const material = node.materialId ? scene.materials[node.materialId] : undefined
   const textures = useMaterialTextures(material)
+  const transparent = materialTransparent(material, textures)
   const edgeHighlight = useMemo(() => usesEdgeHighlight(node.geometry), [node.geometry])
   const materialRef = useRef<THREE.MeshStandardMaterial>(null)
 
@@ -232,7 +235,12 @@ function MeshNode({
       userData={{ snapSurface: true, nodeId: node.id }}
       onPointerDown={(event) => {
         event.stopPropagation()
-        useEditorStore.getState().select(node.id)
+        const state = useEditorStore.getState()
+        if (event.nativeEvent.metaKey || event.nativeEvent.ctrlKey) {
+          state.toggleSelected(node.id)
+        } else {
+          state.select(node.id)
+        }
       }}
     >
       <primitive object={geometry} attach="geometry" />
@@ -241,15 +249,22 @@ function MeshNode({
         color={material?.baseColor ?? '#c9ced6'}
         map={textures.map}
         normalMap={textures.normalMap}
+        normalScale={material?.normalScale ?? ([1, 1] as [number, number])}
         roughnessMap={textures.roughnessMap}
+        aoMap={textures.aoMap}
+        metalnessMap={textures.metalnessMap}
+        emissiveMap={textures.emissiveMap}
+        alphaMap={textures.alphaMap}
         metalness={material?.metalness ?? 0.1}
         roughness={material?.roughness ?? 0.6}
         opacity={material?.opacity ?? 1}
-        transparent={(material?.opacity ?? 1) < 1}
+        transparent={transparent}
         emissive={material?.emissive ?? '#000000'}
         emissiveIntensity={material?.emissiveIntensity ?? 0}
-        side={THREE.DoubleSide}
-        depthWrite={(material?.opacity ?? 1) >= 1}
+        flatShading={material?.flatShading ?? false}
+        alphaTest={material?.alphaTest ?? 0}
+        side={materialSide(material)}
+        depthWrite={!transparent}
       />
       {selected &&
         (edgeHighlight ? (
@@ -351,6 +366,7 @@ function LightNode({
 function GizmoController({ scene, objectsVersion }: { scene: Scene; objectsVersion: number }) {
   const registry = useObjectRegistry()
   const selectedId = useEditorStore((state) => state.selectedId)
+  const selectedCount = useEditorStore((state) => state.selectedIds.size)
   const tool = useEditorStore((state) => state.tool)
   const space = useEditorStore((state) => state.space)
   const snapEnabled = useEditorStore((state) => state.snapEnabled)
@@ -359,7 +375,7 @@ function GizmoController({ scene, objectsVersion }: { scene: Scene; objectsVersi
   const object = selectedId ? registry.get(selectedId) : undefined
   void objectsVersion
 
-  if (!node || !object || node.locked) return null
+  if (selectedCount > 1 || !node || !object || node.locked) return null
 
   const snap = scene.editor.snap
 
@@ -400,6 +416,162 @@ function GizmoController({ scene, objectsVersion }: { scene: Scene; objectsVersi
         current.setTransform(selected, transform, { record: false })
       }}
     />
+  )
+}
+
+function MultiGizmoController({ scene, objectsVersion }: { scene: Scene; objectsVersion: number }) {
+  const registry = useObjectRegistry()
+  const selectedIds = useEditorStore((state) => state.selectedIds)
+  const tool = useEditorStore((state) => state.tool)
+  const space = useEditorStore((state) => state.space)
+  const snapEnabled = useEditorStore((state) => state.snapEnabled)
+  const [proxy, setProxy] = useState<THREE.Group | null>(null)
+  const setProxyRef = useCallback((value: THREE.Group | null) => setProxy(value), [])
+  const dragRef = useRef<{
+    proxyMatrix: THREE.Matrix4
+    items: Array<{
+      id: string
+      world: THREE.Matrix4
+      parentWorld: THREE.Matrix4
+    }>
+  } | null>(null)
+
+  // 只驱动选中集合里最上层的未锁定节点；子节点跟随祖先，避免被移动两次。
+  const roots = useMemo(() => {
+    const topIds = new Set(topLevelSelectionIds(scene, selectedIds))
+    return getSelectedNodes(scene, selectedIds).filter(
+      (node) => topIds.has(node.id) && !node.locked,
+    )
+  }, [scene, selectedIds])
+
+  const placePivot = useCallback(() => {
+    if (!proxy) return
+    const box = new THREE.Box3()
+    let hasBox = false
+    const fallback = new THREE.Vector3()
+    let counted = 0
+
+    for (const node of roots) {
+      const object = registry.get(node.id)
+      if (!object) continue
+      object.updateWorldMatrix(true, true)
+      const objectBox = new THREE.Box3().setFromObject(object)
+      if (!objectBox.isEmpty()) {
+        box.union(objectBox)
+        hasBox = true
+      }
+      fallback.add(new THREE.Vector3().setFromMatrixPosition(object.matrixWorld))
+      counted += 1
+    }
+
+    if (counted === 0) return
+    if (!hasBox) fallback.divideScalar(counted)
+    const center = hasBox ? box.getCenter(new THREE.Vector3()) : fallback
+    proxy.position.copy(center)
+    proxy.quaternion.identity()
+    proxy.scale.set(1, 1, 1)
+    proxy.updateMatrixWorld(true)
+  }, [proxy, registry, roots])
+
+  useEffect(() => {
+    // 拖拽过程中场景每帧变化，不要用旧中心覆盖正在拖拽的 pivot。
+    if (!dragRef.current) placePivot()
+  }, [placePivot, objectsVersion, scene])
+
+  if (roots.length < 2) {
+    return <group ref={setProxyRef} />
+  }
+
+  const snap = scene.editor.snap
+
+  const handleMouseDown = () => {
+    if (!proxy) return
+    proxy.updateMatrixWorld(true)
+    const items: Array<{
+      id: string
+      world: THREE.Matrix4
+      parentWorld: THREE.Matrix4
+    }> = []
+
+    for (const node of roots) {
+      const object = registry.get(node.id)
+      if (!object) continue
+      object.updateWorldMatrix(true, false)
+      items.push({
+        id: node.id,
+        world: object.matrixWorld.clone(),
+        parentWorld: object.parent?.matrixWorld.clone() ?? new THREE.Matrix4(),
+      })
+    }
+
+    dragRef.current = { proxyMatrix: proxy.matrixWorld.clone(), items }
+    useEditorStore.getState().beginInteraction()
+  }
+
+  const handleMouseUp = () => {
+    dragRef.current = null
+    useEditorStore.getState().endInteraction()
+    window.requestAnimationFrame(placePivot)
+  }
+
+  const handleObjectChange = () => {
+    const start = dragRef.current
+    if (!start || !proxy) return
+    proxy.updateMatrixWorld(true)
+
+    const delta = new THREE.Matrix4().multiplyMatrices(
+      proxy.matrixWorld,
+      start.proxyMatrix.clone().invert(),
+    )
+    const position = new THREE.Vector3()
+    const rotation = new THREE.Quaternion()
+    const scale = new THREE.Vector3()
+    const items = start.items.map((item) => {
+      const world = new THREE.Matrix4().multiplyMatrices(delta, item.world)
+      const local = new THREE.Matrix4().multiplyMatrices(item.parentWorld.clone().invert(), world)
+      local.decompose(position, rotation, scale)
+      return {
+        id: item.id,
+        transform: {
+          position: [
+            Number(position.x.toFixed(6)),
+            Number(position.y.toFixed(6)),
+            Number(position.z.toFixed(6)),
+          ] as [number, number, number],
+          rotation: [rotation.x, rotation.y, rotation.z, rotation.w] as [
+            number,
+            number,
+            number,
+            number,
+          ],
+          scale: [
+            Math.max(0.001, Number(scale.x.toFixed(6))),
+            Math.max(0.001, Number(scale.y.toFixed(6))),
+            Math.max(0.001, Number(scale.z.toFixed(6))),
+          ] as [number, number, number],
+        },
+      }
+    })
+    useEditorStore.getState().setTransforms(items, { record: false })
+  }
+
+  return (
+    <>
+      <group ref={setProxyRef} />
+      {proxy && (
+        <TransformControls
+          object={proxy}
+          mode={tool}
+          space={space}
+          translationSnap={snapEnabled ? snap.translate : null}
+          rotationSnap={snapEnabled ? (snap.rotate * Math.PI) / 180 : null}
+          scaleSnap={snapEnabled ? snap.scale : null}
+          onMouseDown={handleMouseDown}
+          onMouseUp={handleMouseUp}
+          onObjectChange={handleObjectChange}
+        />
+      )}
+    </>
   )
 }
 

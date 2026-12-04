@@ -1,0 +1,84 @@
+import {
+  createDefaultScene,
+  createIdentityTransform,
+  createSceneId,
+  getNode,
+  type Scene,
+  type SceneNode,
+} from '@snap3d/scene'
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { useEditorStore } from './editor-store'
+
+function meshAt(id: string, materialId: string, x: number): SceneNode {
+  return {
+    id,
+    type: 'mesh',
+    name: id,
+    parentId: null,
+    transform: createIdentityTransform([x, 0, 0]),
+    geometry: { kind: 'primitive', shape: 'box', params: { width: 1, height: 1, depth: 1 } },
+    materialId,
+    castShadow: false,
+    receiveShadow: false,
+    visible: true,
+    locked: false,
+  }
+}
+
+function makeScene(): { scene: Scene; a: string; b: string } {
+  const base = createDefaultScene({ projectType: 'interior' })
+  const materialId = Object.keys(base.materials)[0]
+  const a = createSceneId('n')
+  const b = createSceneId('n')
+  return {
+    scene: { ...base, nodes: [...base.nodes, meshAt(a, materialId, 0), meshAt(b, materialId, 2)] },
+    a,
+    b,
+  }
+}
+
+describe('editor store 组/解组', () => {
+  beforeEach(() => {
+    const { scene } = makeScene()
+    useEditorStore.getState().init(scene)
+  })
+
+  it('成组保留世界位置，解组后回到原父级', () => {
+    const { scene, a, b } = makeScene()
+    useEditorStore.getState().init(scene)
+    const groupId = useEditorStore.getState().groupNodes([a, b], 'G')
+    expect(groupId).toBeTruthy()
+
+    let current = useEditorStore.getState().scene!
+    const group = getNode(current, groupId!)
+    expect(group?.type).toBe('group')
+    expect(getNode(current, a)?.parentId).toBe(groupId)
+    expect(getNode(current, b)?.parentId).toBe(groupId)
+    expect(getNode(current, a)?.transform.position).toEqual([0, 0, 0])
+    expect(getNode(current, b)?.transform.position).toEqual([2, 0, 0])
+    expect(useEditorStore.getState().selectedId).toBe(groupId)
+
+    const childIds = useEditorStore.getState().ungroupNode(groupId!)
+    expect(childIds).toEqual([a, b])
+    current = useEditorStore.getState().scene!
+    expect(getNode(current, groupId!)).toBeNull()
+    expect(getNode(current, a)?.parentId).toBeNull()
+    expect(getNode(current, a)?.transform.position).toEqual([0, 0, 0])
+    expect(getNode(current, b)?.transform.position).toEqual([2, 0, 0])
+  })
+
+  it('成组只压一条历史，单次 undo 可撤销', () => {
+    const { scene, a, b } = makeScene()
+    useEditorStore.getState().init(scene)
+    const before = useEditorStore.getState().past.length
+    useEditorStore.getState().groupNodes([a, b], 'G')
+    expect(useEditorStore.getState().past.length).toBe(before + 1)
+
+    useEditorStore.getState().undo()
+    const current = useEditorStore.getState().scene!
+    expect(getNode(current, a)?.parentId).toBeNull()
+    expect(getNode(current, b)?.parentId).toBeNull()
+    expect(current.nodes).toHaveLength(scene.nodes.length)
+  })
+})

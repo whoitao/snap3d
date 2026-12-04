@@ -8,8 +8,16 @@ import {
   type RestoreProjectVersionResult,
 } from '@snap3d/shared'
 import { computeSceneBudget, type Scene } from '@snap3d/scene'
-import { ChevronLeft, ChevronRight, History, ImageOff, RotateCcw, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  HelpCircle,
+  History,
+  ImageOff,
+  RotateCcw,
+  X,
+} from 'lucide-react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
 import { Toast } from '@/components/toast'
@@ -72,6 +80,10 @@ export function VersionDrawer({
   const [previewTarget, setPreviewTarget] = useState<ProjectVersionSummary | null>(null)
   const [previewLoading, setPreviewLoading] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [helpHovered, setHelpHovered] = useState(false)
+  const [helpFocused, setHelpFocused] = useState(false)
+  const helpTooltipId = useId()
+  const helpOpen = helpHovered || helpFocused
 
   const currentMetrics = useMemo(() => {
     if (!scene) return { nodes: 0, triangles: 0, materials: 0 }
@@ -82,6 +94,22 @@ export function VersionDrawer({
       materials: Object.keys(scene.materials ?? {}).length,
     }
   }, [scene])
+
+  /** 抽屉只有 270px，列表里省略年份，只保留月日与时间；完整时间放 title。 */
+  const timeFormat = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      }),
+    [locale],
+  )
+  const fullTimeFormat = useMemo(
+    () => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
+    [locale],
+  )
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -143,10 +171,22 @@ export function VersionDrawer({
     }
   }
 
-  const formatTime = (value: string) =>
-    new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
-      new Date(value),
-    )
+  const formatTime = (value: string) => timeFormat.format(new Date(value))
+  const formatFullTime = (value: string) => fullTimeFormat.format(new Date(value))
+
+  /**
+   * 列表标题只展示版本号；恢复快照保留来源版本，用 locale 文案区分。
+   * 发布标签仍以「发布 vN」存库，这里只做展示层剥离。
+   */
+  const getVersionTitle = (item: ProjectVersionSummary) => {
+    const label = item.label?.trim()
+    const restored = label?.match(/^恢复自\s*v(\d+)$/)
+    if (restored) {
+      return formatWebMessage(messages.editorVersionRestoredFrom, { version: restored[1] })
+    }
+    if (!label || /^发布\s*v\d+$/.test(label)) return `v${item.version}`
+    return label
+  }
 
   const totalPages = data?.pagination.totalPages ?? 0
   const previewMaterials = preview
@@ -163,21 +203,47 @@ export function VersionDrawer({
         onClick={(event) => event.stopPropagation()}
       >
         <header className="version-drawer-header">
-          <div>
-            <h2>
-              <History size={16} aria-hidden="true" />
-              {messages.editorVersions}
-            </h2>
-            <p className="muted">{messages.editorVersionsDesc}</p>
+          <h2>
+            <History size={16} aria-hidden="true" />
+            <span>{messages.editorVersions}</span>
+          </h2>
+          <div className="version-drawer-actions">
+            <span className="version-help">
+              <button
+                type="button"
+                className="version-help-trigger"
+                aria-label={messages.editorVersionsHelp}
+                aria-describedby={helpOpen ? helpTooltipId : undefined}
+                onMouseEnter={() => setHelpHovered(true)}
+                onMouseLeave={() => setHelpHovered(false)}
+                onFocus={() => setHelpFocused(true)}
+                onBlur={() => setHelpFocused(false)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && helpOpen) {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    setHelpHovered(false)
+                    setHelpFocused(false)
+                  }
+                }}
+              >
+                <HelpCircle size={14} aria-hidden="true" />
+              </button>
+              {helpOpen && (
+                <span id={helpTooltipId} className="version-help-tooltip" role="tooltip">
+                  {messages.editorVersionsDesc}
+                </span>
+              )}
+            </span>
+            <button
+              type="button"
+              className="icon-button version-drawer-close"
+              aria-label={messages.cancel}
+              onClick={onClose}
+            >
+              <X size={12} aria-hidden="true" />
+            </button>
           </div>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={messages.cancel}
-            onClick={onClose}
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
         </header>
 
         {error && (
@@ -196,36 +262,50 @@ export function VersionDrawer({
             <p className="muted version-empty">{messages.editorVersionEmpty}</p>
           ) : (
             <ul>
-              {data.items.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className={`version-item${previewTarget?.id === item.id ? ' active' : ''}`}
-                    onClick={() => void openPreview(item)}
-                  >
-                    <VersionThumbnail
-                      path={item.thumbnailUrl}
-                      emptyLabel={messages.editorVersionNoThumbnail}
-                    />
-                    <span className="version-info">
-                      <strong>{item.label ?? `v${item.version}`}</strong>
-                      <small className="muted">{formatTime(item.createdAt)}</small>
-                      <small className="muted">
-                        {formatWebMessage(messages.editorVersionAuthor, {
-                          name: item.authorName ?? messages.editorVersionUnknownAuthor,
-                        })}
-                      </small>
-                      <span className="version-metrics">
-                        {formatWebMessage(messages.editorVersionNodes, { count: item.nodeCount })}
-                        {' · '}
-                        {formatWebMessage(messages.editorVersionTriangles, {
-                          count: item.triangleCount,
-                        })}
+              {data.items.map((item) => {
+                const title = getVersionTitle(item)
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className={`version-item${previewTarget?.id === item.id ? ' active' : ''}`}
+                      onClick={() => void openPreview(item)}
+                    >
+                      <VersionThumbnail
+                        path={item.thumbnailUrl}
+                        emptyLabel={messages.editorVersionNoThumbnail}
+                      />
+                      <span className="version-info">
+                        <span className="version-title-row">
+                          <strong title={title}>{title}</strong>
+                          <time
+                            className="version-time"
+                            dateTime={item.createdAt}
+                            title={formatFullTime(item.createdAt)}
+                          >
+                            {formatTime(item.createdAt)}
+                          </time>
+                        </span>
+                        <small
+                          className="muted version-author"
+                          title={item.authorName ?? messages.editorVersionUnknownAuthor}
+                        >
+                          {formatWebMessage(messages.editorVersionAuthor, {
+                            name: item.authorName ?? messages.editorVersionUnknownAuthor,
+                          })}
+                        </small>
+                        <span className="version-metrics">
+                          {formatWebMessage(messages.editorVersionNodes, { count: item.nodeCount })}
+                          {' · '}
+                          {formatWebMessage(messages.editorVersionTriangles, {
+                            count: item.triangleCount,
+                          })}
+                        </span>
                       </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </div>
@@ -267,31 +347,33 @@ export function VersionDrawer({
               <p className="muted">{messages.loading}</p>
             ) : (
               <>
-                <VersionThumbnail
-                  path={preview.thumbnailUrl}
-                  large
-                  emptyLabel={messages.editorVersionNoThumbnail}
-                />
-                <ul className="version-diff">
-                  <li>
-                    {formatWebMessage(messages.editorVersionDiffNodes, {
-                      from: currentMetrics.nodes,
-                      to: preview.nodeCount,
-                    })}
-                  </li>
-                  <li>
-                    {formatWebMessage(messages.editorVersionDiffTriangles, {
-                      from: currentMetrics.triangles,
-                      to: preview.triangleCount,
-                    })}
-                  </li>
-                  <li>
-                    {formatWebMessage(messages.editorVersionDiffMaterials, {
-                      from: currentMetrics.materials,
-                      to: previewMaterials,
-                    })}
-                  </li>
-                </ul>
+                <div className="version-preview-summary">
+                  <VersionThumbnail
+                    path={preview.thumbnailUrl}
+                    large
+                    emptyLabel={messages.editorVersionNoThumbnail}
+                  />
+                  <ul className="version-diff">
+                    <li>
+                      {formatWebMessage(messages.editorVersionDiffNodes, {
+                        from: currentMetrics.nodes,
+                        to: preview.nodeCount,
+                      })}
+                    </li>
+                    <li>
+                      {formatWebMessage(messages.editorVersionDiffTriangles, {
+                        from: currentMetrics.triangles,
+                        to: preview.triangleCount,
+                      })}
+                    </li>
+                    <li>
+                      {formatWebMessage(messages.editorVersionDiffMaterials, {
+                        from: currentMetrics.materials,
+                        to: previewMaterials,
+                      })}
+                    </li>
+                  </ul>
+                </div>
                 <p className="version-warning">{messages.editorVersionRestoreWarning}</p>
                 <div className="version-preview-actions">
                   <button

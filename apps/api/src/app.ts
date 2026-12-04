@@ -26,9 +26,11 @@ import { createContentRouter } from './routes/content'
 import { createLanguageRouter } from './routes/languages'
 import { createProjectRouter } from './routes/projects'
 import { createProjectVersionRouter } from './routes/project-versions'
+import { createUploadRouter } from './routes/uploads'
 import { createPublicRouter } from './routes/public'
 import { createDrizzleContentStore, type ContentStore } from './content/store'
 import { createDrizzleProjectStore, type ProjectStore } from './projects/store'
+import type { TextureUsageCounter } from './uploads/quota'
 import type { AppEnv } from './types'
 
 export const SERVICE_NAME = 'snap3d-api'
@@ -51,6 +53,8 @@ export interface AppOptions {
   projectStore?: ProjectStore
   /** 测试注入封面删除；默认删除公开桶 `covers/` 文件。 */
   projectCoverRemover?: (path: string) => Promise<void>
+  /** 测试注入贴图配额台账；默认按 `project_textures` 统计。 */
+  textureQuota?: TextureUsageCounter
   /** 角色未配置项目配额时的平台默认上限，默认 50（PRD S3D_MAX_PROJECTS）。 */
   maxProjects?: number
   /** 本地 http 调试可关闭 Secure；默认开启。 */
@@ -253,6 +257,15 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
       contentStore,
       requireSession: requireUserSession,
       requireCsrf: requireCsrf('web'),
+    }),
+  )
+  app.route(
+    '/v1',
+    createUploadRouter({
+      store: projectStore,
+      requireSession: requireUserSession,
+      requireCsrf: requireCsrf('web'),
+      quota: options.textureQuota,
     }),
   )
   app.route('/v1', createPublicRouter({ store: contentStore, authStore: store }))

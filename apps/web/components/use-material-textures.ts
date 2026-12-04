@@ -1,96 +1,98 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 
+import { resolveTextureTransform, type TextureChannel } from '@snap3d/shared'
 import type { SceneMaterial } from '@snap3d/scene'
+import type { MaterialTextures } from '@snap3d/scene'
 
 import { storageUrl } from '@/lib/storage'
 
-export interface MaterialTextures {
-  map?: THREE.Texture
-  normalMap?: THREE.Texture
-  roughnessMap?: THREE.Texture
-}
+import { materialTextureCache } from './texture-cache'
 
-const textureLoader = new THREE.TextureLoader()
-
-type TextureSlot = keyof MaterialTextures
-
-const SLOT_COLOR_SPACE: Record<TextureSlot, THREE.ColorSpace> = {
-  map: THREE.SRGBColorSpace,
-  normalMap: THREE.NoColorSpace,
-  roughnessMap: THREE.NoColorSpace,
-}
+const SLOTS: Array<{ channel: TextureChannel; colorSpace: THREE.ColorSpace }> = [
+  { channel: 'map', colorSpace: THREE.SRGBColorSpace },
+  { channel: 'normalMap', colorSpace: THREE.NoColorSpace },
+  { channel: 'roughnessMap', colorSpace: THREE.NoColorSpace },
+  { channel: 'aoMap', colorSpace: THREE.NoColorSpace },
+  { channel: 'metalnessMap', colorSpace: THREE.NoColorSpace },
+  { channel: 'emissiveMap', colorSpace: THREE.SRGBColorSpace },
+  { channel: 'alphaMap', colorSpace: THREE.NoColorSpace },
+]
 
 /**
- * 异步加载材质的 PBR 贴图（map / normalMap / roughnessMap），并配置平铺。
- * 不依赖 Suspense：加载期间材质以纯色渲染，加载完成后自动更新。
+ * 异步加载材质的 PBR 贴图，并在 URL 级缓存中复用（B4）。
+ * 加载期间材质以纯色渲染；变换变化不重新下载图片，但会切换纹理变体。
  */
 export function useMaterialTextures(material: SceneMaterial | undefined): MaterialTextures {
-  const mapUrl = storageUrl(material?.map ?? null)
-  const normalUrl = storageUrl(material?.normalMap ?? null)
-  const roughnessUrl = storageUrl(material?.roughnessMap ?? null)
-  const repeatX = material?.mapRepeat?.[0] ?? 1
-  const repeatY = material?.mapRepeat?.[1] ?? 1
+  const signature = material
+    ? JSON.stringify(
+        SLOTS.map(({ channel, colorSpace }) => {
+          const transform = resolveTextureTransform(material, channel)
+          return [
+            channel,
+            storageUrl(material[channel]),
+            colorSpace,
+            transform.repeat,
+            transform.offset,
+            transform.rotation,
+          ]
+        }),
+      )
+    : ''
 
   const [textures, setTextures] = useState<MaterialTextures>({})
+  // 材质对象引用会随 store 更新变化，但贴图是否重载只取决于 signature；
+  // 用 ref 读取最新材质，避免把 material 放进依赖导致重复下载。
+  const materialRef = useRef(material)
+  materialRef.current = material
 
-  // 仅在贴图地址变化时（重新）加载；平铺变化不触发重新加载。
   useEffect(() => {
-    let cancelled = false
-    const current = textures
+    const current = materialRef.current
+    if (!current) {
+      setTextures({})
+      return
+    }
 
-    const targets: Array<[TextureSlot, string]> = (
-      [
-        ['map', mapUrl],
-        ['normalMap', normalUrl],
-        ['roughnessMap', roughnessUrl],
-      ] as Array<[TextureSlot, string | null]>
-    ).filter((entry): entry is [TextureSlot, string] => typeof entry[1] === 'string')
+    let active = true
+    const leases = SLOTS.map(({ channel, colorSpace }) => {
+      const url = storageUrl(current[channel])
+      if (!url) return null
 
-    Promise.all(
-      targets.map(async ([slot, url]) => {
-        try {
-          const texture = await textureLoader.loadAsync(url)
-          texture.colorSpace = SLOT_COLOR_SPACE[slot]
-          texture.wrapS = THREE.RepeatWrapping
-          texture.wrapT = THREE.RepeatWrapping
-          texture.repeat.set(repeatX, repeatY)
-          texture.needsUpdate = true
-          return [slot, texture] as const
-        } catch {
-          return null
-        }
-      }),
-    ).then((results) => {
-      if (cancelled) {
-        for (const result of results) result?.[1].dispose()
-        return
+      const transform = resolveTextureTransform(current, channel)
+      return {
+        channel,
+        lease: materialTextureCache.acquire({
+          url,
+          colorSpace,
+          repeat: transform.repeat,
+          offset: transform.offset,
+          rotation: transform.rotation,
+        }),
       }
+    }).filter((item): item is NonNullable<typeof item> => item !== null)
+
+    // 变换切换时先清空，避免材质继续采样已释放的旧纹理。
+    setTextures({})
+
+    void Promise.all(
+      leases.map(async (item) => [item.channel, await item.lease.promise] as const),
+    ).then((entries) => {
+      if (!active) return
       const next: MaterialTextures = {}
-      for (const result of results) {
-        if (result) next[result[0]] = result[1]
+      for (const [channel, texture] of entries) {
+        if (texture) next[channel] = texture
       }
       setTextures(next)
     })
 
     return () => {
-      cancelled = true
-      for (const slot of Object.keys(current) as TextureSlot[]) {
-        current[slot]?.dispose()
-      }
+      active = false
+      for (const item of leases) item.lease.release()
     }
-    // 仅依赖地址；textures/repeat 故意不加入依赖以避免重复加载。
-  }, [mapUrl, normalUrl, roughnessUrl])
-
-  // 平铺变化时，仅更新已加载纹理的 repeat，不重新下载。
-  useEffect(() => {
-    for (const texture of Object.values(textures)) {
-      texture.repeat.set(repeatX, repeatY)
-      texture.needsUpdate = true
-    }
-  }, [textures, repeatX, repeatY])
+    // signature 已覆盖全部贴图地址、颜色空间与 UV 变换。
+  }, [signature])
 
   return textures
 }

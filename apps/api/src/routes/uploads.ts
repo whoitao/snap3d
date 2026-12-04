@@ -1,0 +1,139 @@
+import {
+  ERROR_CODES,
+  TEXTURE_UPLOAD_MAX_BYTES,
+  TEXTURE_UPLOAD_MIME_TYPES,
+  successResponse,
+  type TextureUploadResult,
+} from '@snap3d/shared'
+import { removePublicImage, uploadPublicImage } from '@snap3d/db'
+import { Hono, type MiddlewareHandler } from 'hono'
+
+import { fail, type AppContext } from '../http'
+import type { ProjectStore } from '../projects/store'
+import type { AppEnv } from '../types'
+import { createDrizzleTextureQuota, type TextureUsageCounter } from '../uploads/quota'
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export interface UploadRouteOptions {
+  store: ProjectStore
+  requireSession: MiddlewareHandler<AppEnv>
+  requireCsrf: MiddlewareHandler<AppEnv>
+  /** 测试注入；默认按 `project_textures` 台账统计。 */
+  quota?: TextureUsageCounter
+}
+
+function isAllowedMimeType(value: string): boolean {
+  return (TEXTURE_UPLOAD_MIME_TYPES as readonly string[]).includes(value)
+}
+
+function quotaFailure(c: AppContext, usage: TextureUploadResult['usage']) {
+  return fail(
+    c,
+    ERROR_CODES.RATE_LIMITED,
+    429,
+    `贴图配额已用尽：${usage.count}/${usage.maxFiles} 个，${usage.bytes}/${usage.maxBytes} 字节`,
+    {
+      usedFiles: String(usage.count),
+      limitFiles: String(usage.maxFiles),
+      usedBytes: String(usage.bytes),
+      limitBytes: String(usage.maxBytes),
+    },
+  )
+}
+
+/**
+ * B5 用户贴图上传：登录用户在自己项目的编辑器内上传 PBR 贴图。
+ * - 只接受 png/jpeg/webp 且 ≤ 2 MB；
+ * - 每个项目 50 个文件 / 20 MB；额度按 `project_textures` 台账统计；
+ * - 二进制进对象存储，数据库只记路径、字节数与 MIME；
+ * - 项目归属校验在落库前完成，越权访问他人项目返回 403。
+ */
+export function createUploadRouter(options: UploadRouteOptions) {
+  const router = new Hono<AppEnv>()
+  const quota = options.quota ?? createDrizzleTextureQuota()
+
+  router.post('/uploads/texture', options.requireSession, options.requireCsrf, async (c) => {
+    const ownerId = c.get('user').id
+
+    let form: FormData
+    try {
+      form = await c.req.formData()
+    } catch {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '请求必须是 multipart/form-data')
+    }
+
+    const projectId = String(form.get('projectId') ?? '').trim()
+    if (!UUID_PATTERN.test(projectId)) {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '缺少合法的 projectId', {
+        projectId: '缺少合法的 projectId',
+      })
+    }
+
+    const project = await options.store.findProjectForOwner(projectId, ownerId)
+    if (!project) {
+      const exists = await options.store.projectExists(projectId)
+      return exists ? fail(c, ERROR_CODES.FORBIDDEN, 403) : fail(c, ERROR_CODES.NOT_FOUND, 404)
+    }
+
+    const file = form.get('file')
+    if (!(file instanceof File)) {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '缺少 file 字段', {
+        file: '缺少 file 字段',
+      })
+    }
+    if (!isAllowedMimeType(file.type)) {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 422, '仅支持 PNG / JPEG / WebP', {
+        file: '仅支持 PNG / JPEG / WebP',
+      })
+    }
+    if (file.size > TEXTURE_UPLOAD_MAX_BYTES) {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 422, '贴图不能超过 2 MB', {
+        file: '贴图不能超过 2 MB',
+      })
+    }
+
+    const usage = await quota.usage(projectId)
+    if (usage.count + 1 > usage.maxFiles || usage.bytes + file.size > usage.maxBytes) {
+      return quotaFailure(c, usage)
+    }
+
+    let uploaded: { path: string } | null = null
+    try {
+      uploaded = await uploadPublicImage(await file.arrayBuffer(), file.type, 'textures')
+      await quota.record({
+        projectId,
+        ownerId,
+        url: uploaded.path,
+        bytes: file.size,
+        mimeType: file.type,
+      })
+
+      const result: TextureUploadResult = {
+        path: uploaded.path,
+        bytes: file.size,
+        mimeType: file.type as TextureUploadResult['mimeType'],
+        usage: {
+          count: usage.count + 1,
+          bytes: usage.bytes + file.size,
+          maxFiles: usage.maxFiles,
+          maxBytes: usage.maxBytes,
+        },
+      }
+      return c.json(successResponse(result), 201)
+    } catch (error) {
+      console.error('[snap3d-api] upload project texture failed', error)
+      // 落库失败时回收刚上传的对象，避免存储里留下无台账的孤儿文件。
+      if (uploaded) {
+        try {
+          await removePublicImage(uploaded.path, 'textures')
+        } catch (removeError) {
+          console.error('[snap3d-api] rollback texture upload failed', uploaded.path, removeError)
+        }
+      }
+      return fail(c, ERROR_CODES.INTERNAL_ERROR, 500, '贴图上传失败')
+    }
+  })
+
+  return router
+}

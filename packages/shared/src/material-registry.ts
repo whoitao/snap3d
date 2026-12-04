@@ -7,7 +7,7 @@ import { DEFAULT_MATERIAL_PARAMS, type MaterialParams } from './content'
 
 export type MaterialType = 'standard'
 
-export type MaterialParamValueType = 'color' | 'number' | 'texture' | 'vec2'
+export type MaterialParamValueType = 'color' | 'number' | 'texture' | 'vec2' | 'boolean' | 'enum'
 
 export interface MaterialParamDefinition {
   key: keyof MaterialParams
@@ -17,6 +17,8 @@ export interface MaterialParamDefinition {
   min?: number
   max?: number
   step?: number
+  /** enum 类型可选项；side 使用 front / back / double。 */
+  options?: readonly string[]
   required: boolean
   default: MaterialParams[keyof MaterialParams]
 }
@@ -51,7 +53,9 @@ function colorParam(key: keyof MaterialParams, fallback: string): MaterialParamD
   return { key, label: key, valueType: 'color', required: true, default: fallback }
 }
 
-function textureParam(key: 'map' | 'normalMap' | 'roughnessMap'): MaterialParamDefinition {
+function textureParam(
+  key: 'map' | 'normalMap' | 'roughnessMap' | 'aoMap' | 'metalnessMap' | 'emissiveMap' | 'alphaMap',
+): MaterialParamDefinition {
   return { key, label: key, valueType: 'texture', required: false, default: null }
 }
 
@@ -69,6 +73,10 @@ export const MATERIAL_DEFS = {
       textureParam('map'),
       textureParam('normalMap'),
       textureParam('roughnessMap'),
+      textureParam('aoMap'),
+      textureParam('metalnessMap'),
+      textureParam('emissiveMap'),
+      textureParam('alphaMap'),
       {
         key: 'mapRepeat',
         label: 'mapRepeat',
@@ -77,6 +85,32 @@ export const MATERIAL_DEFS = {
         required: true,
         default: DEFAULT_MATERIAL_PARAMS.mapRepeat,
       },
+      {
+        key: 'normalScale',
+        label: 'normalScale',
+        valueType: 'vec2',
+        min: -10,
+        max: 10,
+        step: 0.1,
+        required: true,
+        default: DEFAULT_MATERIAL_PARAMS.normalScale,
+      },
+      {
+        key: 'flatShading',
+        label: 'flatShading',
+        valueType: 'boolean',
+        required: true,
+        default: DEFAULT_MATERIAL_PARAMS.flatShading,
+      },
+      {
+        key: 'side',
+        label: 'side',
+        valueType: 'enum',
+        options: ['front', 'back', 'double'],
+        required: true,
+        default: DEFAULT_MATERIAL_PARAMS.side,
+      },
+      numberParam('alphaTest', 0, 1, 0.01, DEFAULT_MATERIAL_PARAMS.alphaTest),
     ],
     defaults: DEFAULT_MATERIAL_PARAMS,
   },
