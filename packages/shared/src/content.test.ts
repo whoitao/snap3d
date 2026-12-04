@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_PROJECT_TYPE_CONFIG,
   assetGeometrySchema,
+  assetPresetListQuerySchema,
+  collectAssetCategoryOptions,
   createProjectTypeBodySchema,
   environmentConfigSchema,
   materialParamsSchema,
@@ -130,5 +132,64 @@ describe('M4 内容配置契约', () => {
     const paths = parsed.error.issues.map((issue) => issue.path.join('.'))
     expect(paths.some((path) => path.startsWith('nodes.'))).toBe(true)
     expect(parsed.error.issues.some((issue) => issue.message === '父子关系不能形成环')).toBe(true)
+  })
+})
+
+describe('素材分类筛选', () => {
+  const projectTypes = [
+    {
+      id: 'type-appliance',
+      config: {
+        assetCategories: [
+          { key: 'appliance', name: '家电' },
+          { key: 'fixture', name: '固定件' },
+        ],
+      },
+    },
+    {
+      id: 'type-interior',
+      config: {
+        assetCategories: [
+          { key: 'furniture', name: '家具' },
+          // 同一 key 在不同项目类型里重复，只保留首次出现的名称
+          { key: 'appliance', name: '电器' },
+        ],
+      },
+    },
+  ]
+
+  it('默认汇总所有项目类型的分类并去重', () => {
+    expect(collectAssetCategoryOptions(projectTypes)).toEqual([
+      { key: 'appliance', name: '家电' },
+      { key: 'fixture', name: '固定件' },
+      { key: 'furniture', name: '家具' },
+    ])
+  })
+
+  it('指定项目类型时只返回该类型的分类', () => {
+    expect(collectAssetCategoryOptions(projectTypes, 'type-interior')).toEqual([
+      { key: 'furniture', name: '家具' },
+      { key: 'appliance', name: '电器' },
+    ])
+    expect(collectAssetCategoryOptions(projectTypes, 'missing')).toEqual([])
+  })
+
+  it('素材列表查询支持 category 与现有条件组合', () => {
+    const parsed = assetPresetListQuerySchema.safeParse({
+      page: '2',
+      limit: '20',
+      q: '洗',
+      projectTypeId: '5b0f8a52-3c1e-4f0e-9f9a-6f7a2b1c0d3e',
+      category: ' appliance ',
+      status: 'active',
+      reviewStatus: 'pending',
+    })
+
+    expect(parsed.success).toBe(true)
+    if (!parsed.success) return
+
+    expect(parsed.data.category).toBe('appliance')
+    expect(parsed.data.projectTypeId).toBe('5b0f8a52-3c1e-4f0e-9f9a-6f7a2b1c0d3e')
+    expect(parsed.data.reviewStatus).toBe('pending')
   })
 })

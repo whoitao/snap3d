@@ -187,6 +187,7 @@ const hiIN: AdminMessages = {
 
   noData: 'कोई डेटा नहीं',
   allTypes: 'सभी प्रकार',
+  allAssetCategories: 'सभी श्रेणियाँ',
   globalScope: 'सभी प्रोजेक्ट प्रकार',
   selectProjectType: 'प्रोजेक्ट प्रकार',
   remove: 'हटाएँ',

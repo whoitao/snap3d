@@ -176,6 +176,7 @@ const viVN: AdminMessages = {
   actionProjectUnpublish: 'Đã hủy xuất bản dự án',
   noData: 'Không có dữ liệu',
   allTypes: 'Tất cả loại',
+  allAssetCategories: 'Tất cả danh mục',
   globalScope: 'Tất cả loại dự án',
   selectProjectType: 'Loại dự án',
   remove: 'Xóa',

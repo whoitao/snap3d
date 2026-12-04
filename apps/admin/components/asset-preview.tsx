@@ -34,6 +34,35 @@ const TEXTURE_CHANNELS = [
 
 const PREVIEW_FOV = 35
 
+/** C4 素材缩略图：固定 200×180（10:9），WebP 按质量阶梯压缩到 30 KB 以内。 */
+const THUMBNAIL_WIDTH = 200
+const THUMBNAIL_HEIGHT = 180
+const THUMBNAIL_MAX_BYTES = 30 * 1024
+const THUMBNAIL_QUALITIES = [0.9, 0.8, 0.7, 0.6, 0.5] as const
+
+function canvasToWebp(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('缩略图编码失败'))),
+      'image/webp',
+      quality,
+    )
+  })
+}
+
+/** 从高到低尝试质量；最低质量仍超限则抛错，调用方按失败计数且不上传。 */
+async function encodeThumbnail(canvas: HTMLCanvasElement): Promise<Blob> {
+  let smallest = 0
+  for (const quality of THUMBNAIL_QUALITIES) {
+    const blob = await canvasToWebp(canvas, quality)
+    if (blob.size <= THUMBNAIL_MAX_BYTES) return blob
+    smallest = blob.size
+  }
+  throw new Error(
+    `缩略图压缩后仍超过 ${Math.round(THUMBNAIL_MAX_BYTES / 1024)} KB（${smallest} B）`,
+  )
+}
+
 function resolveMaterialParams(params: MaterialParams): MaterialParams {
   const resolved = { ...params }
   for (const channel of TEXTURE_CHANNELS) {
@@ -148,15 +177,15 @@ export interface AssetPreviewProps {
 }
 
 /**
- * C4 批量导入后的缩略图：复用预览的场景构建与取景，固定 800×600、深色背景，
- * 在浏览器内离屏渲染为 WebP，保证这批素材缩略图背景/机位一致。
+ * C4 批量导入后的缩略图：复用预览的场景构建与取景，固定 200×180、深色背景，
+ * 在浏览器内离屏渲染为 WebP，并按质量阶梯压到 30 KB 以内，保证这批素材背景/机位一致。
  */
 export async function renderAssetThumbnail(
   asset: AssetPresetView,
   material?: MaterialView,
 ): Promise<Blob> {
-  const width = 800
-  const height = 600
+  const width = THUMBNAIL_WIDTH
+  const height = THUMBNAIL_HEIGHT
   const built = await buildSceneGroup(buildPreviewScene(asset, material), {
     includeLights: false,
     includeCameras: false,
@@ -207,13 +236,7 @@ export async function renderAssetThumbnail(
     scene.add(built.group)
     renderer.render(scene, camera)
 
-    return await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error('缩略图编码失败'))),
-        'image/webp',
-        0.92,
-      )
-    })
+    return await encodeThumbnail(canvas)
   } finally {
     built.group.traverse((object) => {
       const mesh = object as THREE.Mesh

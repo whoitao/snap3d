@@ -177,6 +177,7 @@ const ptBR: AdminMessages = {
   actionProjectUnpublish: 'Projeto despublicado',
   noData: 'Sem dados',
   allTypes: 'Todos os tipos',
+  allAssetCategories: 'Todas as categorias',
   globalScope: 'Todos os tipos de projeto',
   selectProjectType: 'Tipo de projeto',
   remove: 'Remover',

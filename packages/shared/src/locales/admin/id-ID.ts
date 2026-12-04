@@ -175,6 +175,7 @@ const idID: AdminMessages = {
   actionProjectUnpublish: 'Proyek dibatalkan publikasinya',
   noData: 'Tidak ada data',
   allTypes: 'Semua jenis',
+  allAssetCategories: 'Semua kategori',
   globalScope: 'Semua jenis proyek',
   selectProjectType: 'Jenis proyek',
   remove: 'Hapus',

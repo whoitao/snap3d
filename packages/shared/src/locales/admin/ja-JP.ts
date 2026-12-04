@@ -174,6 +174,7 @@ const jaJP: AdminMessages = {
   actionProjectUnpublish: 'プロジェクト非公開化',
   noData: 'データがありません',
   allTypes: 'すべての種別',
+  allAssetCategories: 'すべてのカテゴリ',
   globalScope: 'すべてのプロジェクト種別',
   selectProjectType: 'プロジェクト種別',
   remove: '外す',

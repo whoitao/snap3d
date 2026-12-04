@@ -54,7 +54,7 @@ export function AssetImportModal({ open, materials, onClose, onImported }: Asset
   const [items, setItems] = useState<PendingManifest[]>([])
   const [result, setResult] = useState<AssetManifestImportResult | null>(null)
   const [busy, setBusy] = useState<'preview' | 'apply' | 'thumbnails' | null>(null)
-  const [thumbProgress, setThumbProgress] = useState({ done: 0, total: 0 })
+  const [thumbProgress, setThumbProgress] = useState({ done: 0, total: 0, failed: 0 })
 
   const fill = (template: string, values: object) =>
     template.replace(/\{(\w+)\}/g, (match, key: string) =>
@@ -92,7 +92,7 @@ export function AssetImportModal({ open, materials, onClose, onImported }: Asset
 
     setItems(next)
     setResult(null)
-    setThumbProgress({ done: 0, total: 0 })
+    setThumbProgress({ done: 0, total: 0, failed: 0 })
     if (next.some((item) => item.error)) message.warning(t.assetImportParseFailed)
   }
 
@@ -176,7 +176,7 @@ export function AssetImportModal({ open, materials, onClose, onImported }: Asset
     if (assets.length === 0) return
 
     setBusy('thumbnails')
-    setThumbProgress({ done: 0, total: assets.length })
+    setThumbProgress({ done: 0, total: assets.length, failed: 0 })
     const materialById = new Map(materials.map((material) => [material.id, material]))
     let done = 0
     let failed = 0
@@ -194,6 +194,8 @@ export function AssetImportModal({ open, materials, onClose, onImported }: Asset
             'file',
             new File([blob], `${asset.key}.webp`, { type: blob.type || 'image/webp' }),
           )
+          // 重新生成时把旧图交给服务端替换，避免留下孤儿文件。
+          if (asset.thumbnailUrl) form.append('replace', asset.thumbnailUrl)
           const uploaded = await apiFetch<UploadResult>('/v1/admin/uploads/thumbnail', {
             method: 'POST',
             body: form,
@@ -207,7 +209,7 @@ export function AssetImportModal({ open, materials, onClose, onImported }: Asset
           console.error('[snap3d-admin] manifest thumbnail failed', asset.key, error)
           failed += 1
         }
-        setThumbProgress({ done: index + 1, total: assets.length })
+        setThumbProgress({ done: index + 1, total: assets.length, failed })
       }
 
       if (failed > 0) {
@@ -363,11 +365,17 @@ export function AssetImportModal({ open, materials, onClose, onImported }: Asset
       ) : null}
 
       {busy === 'thumbnails' || thumbProgress.total > 0 ? (
-        <Progress
-          style={{ marginTop: 12 }}
-          percent={Math.round((thumbProgress.done / Math.max(thumbProgress.total, 1)) * 100)}
-          format={() => `${thumbProgress.done}/${thumbProgress.total}`}
-        />
+        <div style={{ marginTop: 12 }}>
+          <Progress
+            percent={Math.round((thumbProgress.done / Math.max(thumbProgress.total, 1)) * 100)}
+            format={() => `${thumbProgress.done}/${thumbProgress.total}`}
+          />
+          {thumbProgress.failed > 0 ? (
+            <Typography.Text type="danger">
+              {fill(t.assetImportThumbnailsFailed, { count: thumbProgress.failed })}
+            </Typography.Text>
+          ) : null}
+        </div>
       ) : null}
     </Modal>
   )

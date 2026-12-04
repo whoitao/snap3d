@@ -826,6 +826,39 @@ export const projectTypeViewSchema = z.strictObject({
 
 export type ProjectTypeView = z.infer<typeof projectTypeViewSchema>
 
+export type AssetCategoryOption = {
+  key: string
+  name: string
+}
+
+type AssetCategorySource = {
+  id: string
+  config: { assetCategories: AssetCategoryOption[] }
+}
+
+/**
+ * 从项目类型配置里汇总素材分类选项（source of truth 是项目类型 config.assetCategories）。
+ * 传入 projectTypeId 时只取该项目类型的分类；同一 key 只保留首次出现的名称。
+ */
+export function collectAssetCategoryOptions(
+  projectTypes: ReadonlyArray<AssetCategorySource>,
+  projectTypeId?: string | null,
+): AssetCategoryOption[] {
+  const source = projectTypeId
+    ? projectTypes.filter((type) => type.id === projectTypeId)
+    : projectTypes
+  const seen = new Set<string>()
+  const options: AssetCategoryOption[] = []
+  for (const type of source) {
+    for (const category of type.config.assetCategories) {
+      if (seen.has(category.key)) continue
+      seen.add(category.key)
+      options.push({ key: category.key, name: category.name })
+    }
+  }
+  return options
+}
+
 export const publicProjectTypeSchema = projectTypeViewSchema
   .omit({
     isActive: true,

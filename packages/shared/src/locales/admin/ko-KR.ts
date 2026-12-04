@@ -173,6 +173,7 @@ const koKR: AdminMessages = {
   actionProjectUnpublish: '프로젝트 게시 취소됨',
   noData: '데이터 없음',
   allTypes: '모든 유형',
+  allAssetCategories: '모든 카테고리',
   globalScope: '모든 프로젝트 유형',
   selectProjectType: '프로젝트 유형',
   remove: '제거',

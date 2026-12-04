@@ -169,6 +169,7 @@ const zhTW: AdminMessages = {
   actionProjectUnpublish: '下架專案',
   noData: '尚無資料',
   allTypes: '所有類型',
+  allAssetCategories: '所有分類',
   globalScope: '所有專案類型',
   selectProjectType: '專案類型',
   remove: '移除',

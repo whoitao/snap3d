@@ -182,6 +182,7 @@ const frFR: AdminMessages = {
   actionProjectUnpublish: 'Projet dépublié',
   noData: 'Aucune donnée',
   allTypes: 'Tous les types',
+  allAssetCategories: 'Toutes les catégories',
   globalScope: 'Tous les types de projet',
   selectProjectType: 'Type de projet',
   remove: 'Retirer',

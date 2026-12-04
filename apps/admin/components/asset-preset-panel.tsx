@@ -16,6 +16,7 @@ import {
   DEFAULT_PRIMITIVE_PARAMS,
   PRIMITIVE_SHAPES,
   assetGeometrySchema,
+  collectAssetCategoryOptions,
   getGeometryDefinition,
   hasPermission,
 } from '@snap3d/shared'
@@ -46,9 +47,9 @@ import { TranslationMatrixEditor } from '@/components/content-translation-drawer
 import { useAdminPreferences } from '@/components/preferences-provider'
 import { FIXED_ACTIONS_COLUMN } from '@/components/table-actions'
 import { useTabAction, type TabActionRegister } from '@/components/tab-action'
+import { ThumbnailCell } from '@/components/thumbnail-cell'
 import { ThumbnailUpload } from '@/components/thumbnail-upload'
 import { ApiError, apiFetch } from '@/lib/api'
-import { storageUrl } from '@/lib/storage'
 
 // three + @snap3d/scene 体积较大，且只读预览无需 SSR；打开弹层时才加载。
 const AssetPreviewModal = dynamic(
@@ -153,6 +154,7 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
     'all',
   )
   const [typeFilter, setTypeFilter] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('')
   const [query, setQuery] = useState('')
   const [previewAsset, setPreviewAsset] = useState<AssetPresetView | null>(null)
   const [rejecting, setRejecting] = useState<AssetPresetView | null>(null)
@@ -182,6 +184,7 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
       })
       if (query.trim()) params.set('q', query.trim())
       if (typeFilter) params.set('projectTypeId', typeFilter)
+      if (categoryFilter) params.set('category', categoryFilter)
       if (reviewStatus !== 'all') params.set('reviewStatus', reviewStatus)
       params.set('locale', locale)
 
@@ -193,7 +196,17 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
     } finally {
       setLoading(false)
     }
-  }, [page, status, reviewStatus, typeFilter, query, message, locale, t.loadAssetsFailed])
+  }, [
+    page,
+    status,
+    reviewStatus,
+    typeFilter,
+    categoryFilter,
+    query,
+    message,
+    locale,
+    t.loadAssetsFailed,
+  ])
 
   useEffect(() => {
     void load()
@@ -285,6 +298,11 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
       label: `${category.name} (${category.key})`,
     }))
   }, [projectTypes, projectTypeId])
+
+  const filterCategoryOptions = useMemo(
+    () => collectAssetCategoryOptions(projectTypes, typeFilter || null),
+    [projectTypes, typeFilter],
+  )
 
   const submit = async () => {
     let values: AssetFormValues
@@ -425,11 +443,33 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
           value={typeFilter}
           onChange={(value) => {
             setTypeFilter(value)
+            if (
+              categoryFilter &&
+              !collectAssetCategoryOptions(projectTypes, value || null).some(
+                (category) => category.key === categoryFilter,
+              )
+            ) {
+              setCategoryFilter('')
+            }
             setPage(1)
           }}
           options={[
             { value: '', label: t.allTypes },
             ...projectTypes.map((type) => ({ value: type.id, label: type.name })),
+          ]}
+        />
+        <Select
+          value={categoryFilter}
+          onChange={(value) => {
+            setCategoryFilter(value)
+            setPage(1)
+          }}
+          options={[
+            { value: '', label: t.allAssetCategories },
+            ...filterCategoryOptions.map((category) => ({
+              value: category.key,
+              label: category.name,
+            })),
           ]}
         />
         <Select
@@ -475,32 +515,25 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
         }}
         columns={[
           {
+            title: t.assetThumbnailLabel,
+            key: 'thumbnail',
+            width: 76,
+            align: 'center',
+            render: (_, record) => (
+              <ThumbnailCell src={record.thumbnailUrl} width={60} height={54} fit="contain" />
+            ),
+          },
+          {
             title: t.assetNameLabel,
             dataIndex: 'name',
             width: 200,
             render: (name: string, record) => (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                {record.thumbnailUrl ? (
-                  <img
-                    src={storageUrl(record.thumbnailUrl) ?? ''}
-                    alt=""
-                    style={{
-                      width: 44,
-                      height: 34,
-                      objectFit: 'contain',
-                      borderRadius: 4,
-                      background: 'rgba(127,127,127,0.08)',
-                      flex: 'none',
-                    }}
-                  />
-                ) : null}
-                <Space orientation="vertical" size={0}>
-                  <Typography.Text strong>{name}</Typography.Text>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    {record.key}
-                  </Typography.Text>
-                </Space>
-              </div>
+              <Space orientation="vertical" size={0}>
+                <Typography.Text strong>{name}</Typography.Text>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {record.key}
+                </Typography.Text>
+              </Space>
             ),
           },
           {

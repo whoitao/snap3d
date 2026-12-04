@@ -179,6 +179,7 @@ const esES: AdminMessages = {
   actionProjectUnpublish: 'Proyecto retirado de publicación',
   noData: 'Sin datos',
   allTypes: 'Todos los tipos',
+  allAssetCategories: 'Todas las categorías',
   globalScope: 'Todos los tipos de proyecto',
   selectProjectType: 'Tipo de proyecto',
   remove: 'Quitar',

@@ -178,6 +178,7 @@ const ruRU: AdminMessages = {
   actionProjectUnpublish: 'Проект снят с публикации',
   noData: 'Нет данных',
   allTypes: 'Все типы',
+  allAssetCategories: 'Все категории',
   globalScope: 'Все типы проектов',
   selectProjectType: 'Тип проекта',
   remove: 'Убрать',

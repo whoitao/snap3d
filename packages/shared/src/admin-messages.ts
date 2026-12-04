@@ -198,6 +198,7 @@ const zhCN = {
 
   noData: '暂无数据',
   allTypes: '全部类型',
+  allAssetCategories: '全部分类',
   globalScope: '全类型通用',
   selectProjectType: '适用项目类型',
   remove: '移除',
@@ -677,6 +678,7 @@ const enUS: AdminMessages = {
 
   noData: 'No data',
   allTypes: 'All types',
+  allAssetCategories: 'All categories',
   globalScope: 'All project types',
   selectProjectType: 'Project type',
   remove: 'Remove',

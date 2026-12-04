@@ -43,6 +43,7 @@ import { useAdminPreferences } from '@/components/preferences-provider'
 import { FIXED_ACTIONS_COLUMN } from '@/components/table-actions'
 import { useTabAction, type TabActionRegister } from '@/components/tab-action'
 import { TextureUpload } from '@/components/texture-upload'
+import { ThumbnailCell } from '@/components/thumbnail-cell'
 import { ThumbnailUpload } from '@/components/thumbnail-upload'
 import { ApiError, apiFetch } from '@/lib/api'
 
@@ -283,6 +284,21 @@ export function MaterialPanel({ registerTabAction }: MaterialPanelProps) {
           onChange: setPage,
         }}
         columns={[
+          {
+            title: t.assetThumbnailLabel,
+            key: 'thumbnail',
+            width: 68,
+            align: 'center',
+            render: (_, record) => (
+              <ThumbnailCell
+                src={record.thumbnailUrl ?? record.params.map}
+                fallbackColor={record.params.baseColor}
+                width={44}
+                height={44}
+                fit="cover"
+              />
+            ),
+          },
           {
             title: t.materialNameLabel,
             dataIndex: 'name',

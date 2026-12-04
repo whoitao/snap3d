@@ -175,6 +175,7 @@ const deDE: AdminMessages = {
   actionProjectUnpublish: 'Projekt zurückgezogen',
   noData: 'Keine Daten',
   allTypes: 'Alle Typen',
+  allAssetCategories: 'Alle Kategorien',
   globalScope: 'Alle Projekttypen',
   selectProjectType: 'Projekttyp',
   remove: 'Entfernen',

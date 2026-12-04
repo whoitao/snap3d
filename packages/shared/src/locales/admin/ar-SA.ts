@@ -188,6 +188,7 @@ const arSA: AdminMessages = {
 
   noData: 'لا توجد بيانات',
   allTypes: 'جميع الأنواع',
+  allAssetCategories: 'جميع الفئات',
   globalScope: 'جميع أنواع المشاريع',
   selectProjectType: 'نوع المشروع',
   remove: 'إزالة',
