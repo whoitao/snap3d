@@ -1,4 +1,5 @@
 import type {
+  CompositeGeometry,
   EnvironmentConfig,
   LightConfig,
   LightKind,
@@ -11,6 +12,7 @@ import { eq } from 'drizzle-orm'
 
 import type { Database } from './client'
 import { CONTENT_TRANSLATIONS } from './content-translations'
+import { COMPOSITE_ASSET_GEOMETRY } from './seed-composite-geometry'
 import {
   assetPresetTranslations,
   assetPresets,
@@ -58,17 +60,28 @@ interface LightSeed {
   config: LightConfig
 }
 
-interface AssetSeed {
+type AssetSeed = {
   typeCode: string
   key: string
   category: string
   name: string
-  shape: PrimitiveShape
-  params: Record<string, number>
   materialKey: string
   triangleCount: number
   tags: string[]
-}
+} & (
+  | {
+      kind?: 'primitive'
+      shape: PrimitiveShape
+      params: Record<string, number>
+      geometry?: never
+    }
+  | {
+      kind: 'composite'
+      geometry: CompositeGeometry
+      shape?: never
+      params?: never
+    }
+)
 
 const ALL_MATERIAL_KEYS = [
   'metal.brushed',
@@ -699,8 +712,8 @@ const ASSET_SEEDS: AssetSeed[] = [
     key: 'appliance.body.fridge',
     category: 'body',
     name: '双开门冰箱',
-    shape: 'box',
-    params: { width: 90, height: 180, depth: 70 },
+    kind: 'composite',
+    geometry: COMPOSITE_ASSET_GEOMETRY['appliance.body.fridge'],
     materialKey: 'metal.brushed',
     triangleCount: 12,
     tags: ['家电', '冰箱'],
@@ -710,8 +723,8 @@ const ASSET_SEEDS: AssetSeed[] = [
     key: 'appliance.body.washer',
     category: 'body',
     name: '洗衣机',
-    shape: 'box',
-    params: { width: 60, height: 85, depth: 60 },
+    kind: 'composite',
+    geometry: COMPOSITE_ASSET_GEOMETRY['appliance.body.washer'],
     materialKey: 'plastic.white',
     triangleCount: 12,
     tags: ['家电', '洗衣机'],
@@ -899,8 +912,8 @@ const ASSET_SEEDS: AssetSeed[] = [
     key: 'interior.furniture.sofa',
     category: 'furniture',
     name: '布艺沙发',
-    shape: 'roundedBox',
-    params: { width: 2.2, height: 0.85, depth: 0.95, radius: 0.08, segments: 4 },
+    kind: 'composite',
+    geometry: COMPOSITE_ASSET_GEOMETRY['interior.furniture.sofa'],
     materialKey: 'fabric.gray',
     triangleCount: 480,
     tags: ['家具', '沙发'],
@@ -910,8 +923,8 @@ const ASSET_SEEDS: AssetSeed[] = [
     key: 'interior.furniture.table',
     category: 'furniture',
     name: '茶几',
-    shape: 'box',
-    params: { width: 1.1, height: 0.42, depth: 0.6 },
+    kind: 'composite',
+    geometry: COMPOSITE_ASSET_GEOMETRY['interior.furniture.table'],
     materialKey: 'stone.marble',
     triangleCount: 12,
     tags: ['家具', '茶几'],
@@ -1175,11 +1188,15 @@ export async function seedContent(db: Database): Promise<void> {
     if (!projectTypeId) throw new Error(`missing project type ${seed.typeCode}`)
     if (!materialId) throw new Error(`missing material ${seed.materialKey}`)
 
-    const geometry = assetGeometrySchema.parse({
-      kind: 'primitive',
-      shape: seed.shape,
-      params: seed.params,
-    })
+    const kind = seed.kind ?? 'primitive'
+    const geometry =
+      seed.kind === 'composite'
+        ? assetGeometrySchema.parse(seed.geometry)
+        : assetGeometrySchema.parse({
+            kind: 'primitive',
+            shape: seed.shape,
+            params: seed.params,
+          })
 
     const [row] = await db
       .insert(assetPresets)
@@ -1187,7 +1204,7 @@ export async function seedContent(db: Database): Promise<void> {
         key: seed.key,
         projectTypeId,
         category: seed.category,
-        kind: 'primitive',
+        kind,
         geometry,
         materialId,
         triangleCount: seed.triangleCount,
@@ -1201,7 +1218,7 @@ export async function seedContent(db: Database): Promise<void> {
         set: {
           projectTypeId,
           category: seed.category,
-          kind: 'primitive',
+          kind,
           geometry,
           materialId,
           triangleCount: seed.triangleCount,

@@ -346,21 +346,22 @@ export function EnvironmentPanel({ registerTabAction }: EnvironmentPanelProps) {
             key: 'background',
             width: 150,
             render: (_, record) => (
-              <Space size={6}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <span
                   style={{
                     width: 16,
                     height: 16,
                     borderRadius: 4,
+                    flex: 'none',
                     display: 'inline-block',
                     background: record.config.background.color,
                     border: '1px solid var(--oc-card-border)',
                   }}
                 />
-                <Typography.Text style={{ fontSize: 12 }}>
+                <Typography.Text style={{ fontSize: 12, lineHeight: 1 }}>
                   {record.config.background.type}
                 </Typography.Text>
-              </Space>
+              </span>
             ),
           },
           {

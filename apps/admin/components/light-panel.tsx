@@ -365,21 +365,22 @@ export function LightPanel({ registerTabAction }: LightPanelProps) {
             key: 'color',
             width: 150,
             render: (_, record) => (
-              <Space size={6}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <span
                   style={{
                     width: 16,
                     height: 16,
                     borderRadius: 4,
+                    flex: 'none',
                     display: 'inline-block',
                     background: record.config.color,
                     border: '1px solid var(--oc-card-border)',
                   }}
                 />
-                <Typography.Text style={{ fontSize: 12 }}>
+                <Typography.Text style={{ fontSize: 12, lineHeight: 1 }}>
                   {record.config.intensity}
                 </Typography.Text>
-              </Space>
+              </span>
             ),
           },
           {
