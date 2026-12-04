@@ -436,6 +436,11 @@ const zhCN = {
   editorMaterialUploadTooLarge: '贴图不能超过 2 MB',
   editorMaterialUploadQuota: '贴图配额已用尽（{used}/{limit} 个）',
   editorMaterialFromTemplate: '从模板新建',
+  editorMaterialNew: '新建材质',
+  editorMaterialDuplicateCurrent: '复制当前',
+  editorMaterialCurrent: '当前材质',
+  editorMaterialCreateHint:
+    '如果现有材质不能满足需求，你可以新建材质。然后，新建的材质就会出现在当前材质中',
   editorTexturePick: '选择贴图',
   editorTextureNone: '无',
   editorTextureEmpty: '素材库暂无贴图',
@@ -903,6 +908,11 @@ const enUS: WebMessages = {
   editorMaterialUploadTooLarge: 'Texture must be 2 MB or smaller',
   editorMaterialUploadQuota: 'Texture quota reached ({used}/{limit} files)',
   editorMaterialFromTemplate: 'New from template',
+  editorMaterialNew: 'New material',
+  editorMaterialDuplicateCurrent: 'Duplicate current',
+  editorMaterialCurrent: 'Current material',
+  editorMaterialCreateHint:
+    'If the existing materials don’t meet your needs, you can create a new material. The new material will then appear in Current material.',
   editorTexturePick: 'Choose texture',
   editorTextureNone: 'None',
   editorTextureEmpty: 'No textures in the library',

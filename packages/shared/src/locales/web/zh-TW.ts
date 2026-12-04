@@ -415,6 +415,11 @@ const zhTW: WebMessages = {
   editorMaterialUploadTooLarge: '貼圖不能超過 2 MB',
   editorMaterialUploadQuota: '貼圖配額已用盡（{used}/{limit} 個）',
   editorMaterialFromTemplate: '從範本新建',
+  editorMaterialNew: '新建材質',
+  editorMaterialDuplicateCurrent: '複製目前材質',
+  editorMaterialCurrent: '目前材質',
+  editorMaterialCreateHint:
+    '如果現有材質不能滿足需求，你可以新建材質。然後，新建的材質就會出現在目前材質中',
   editorTexturePick: '選擇貼圖',
   editorTextureNone: '無',
   editorTextureEmpty: '素材庫暫無貼圖',

@@ -193,7 +193,11 @@ export function SelectField({
                 index === activeIndex ? ' is-active' : ''
               }`}
               onMouseEnter={() => setActiveIndex(index)}
-              onClick={() => choose(option.value)}
+              onClick={(event) => {
+                // 下拉可能嵌在 <label> 内，阻止 label 默认激活触发器导致关闭后又被重新打开。
+                event.preventDefault()
+                choose(option.value)
+              }}
             >
               {option.preview && (
                 <span

@@ -426,6 +426,11 @@ const jaJP: WebMessages = {
   editorMaterialUploadTooLarge: 'テクスチャは 2 MB 以下にしてください',
   editorMaterialUploadQuota: 'テクスチャ枠を使い切りました（{used}/{limit} ファイル）',
   editorMaterialFromTemplate: 'テンプレートから新規作成',
+  editorMaterialNew: '新しいマテリアル',
+  editorMaterialDuplicateCurrent: '現在のマテリアルを複製',
+  editorMaterialCurrent: '現在のマテリアル',
+  editorMaterialCreateHint:
+    '既存のマテリアルで要件を満たせない場合は、新しいマテリアルを作成できます。作成したマテリアルは「現在のマテリアル」に表示されます。',
   editorTexturePick: 'テクスチャを選択',
   editorTextureNone: 'なし',
   editorTextureEmpty: 'ライブラリにテクスチャがありません',

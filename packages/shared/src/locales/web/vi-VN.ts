@@ -425,6 +425,11 @@ const viVN: WebMessages = {
   editorMaterialUploadTooLarge: 'Họa tiết không được vượt quá 2 MB',
   editorMaterialUploadQuota: 'Đã hết hạn mức họa tiết ({used}/{limit} tệp)',
   editorMaterialFromTemplate: 'Tạo mới từ mẫu',
+  editorMaterialNew: 'Vật liệu mới',
+  editorMaterialDuplicateCurrent: 'Nhân bản vật liệu hiện tại',
+  editorMaterialCurrent: 'Vật liệu hiện tại',
+  editorMaterialCreateHint:
+    'Nếu vật liệu hiện có không đáp ứng nhu cầu, bạn có thể tạo vật liệu mới. Vật liệu mới sau đó sẽ xuất hiện trong Vật liệu hiện tại.',
   editorTexturePick: 'Chọn hoạ tiết',
   editorTextureNone: 'Không có',
   editorTextureEmpty: 'Thư viện chưa có hoạ tiết',

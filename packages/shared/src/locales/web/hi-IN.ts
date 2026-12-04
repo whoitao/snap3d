@@ -426,6 +426,11 @@ const hiIN: WebMessages = {
   editorMaterialUploadTooLarge: 'टेक्सचर 2 MB से अधिक नहीं हो सकता',
   editorMaterialUploadQuota: 'टेक्सचर कोटा समाप्त ({used}/{limit} फ़ाइलें)',
   editorMaterialFromTemplate: 'टेम्पलेट से नया',
+  editorMaterialNew: 'नया मटेरियल',
+  editorMaterialDuplicateCurrent: 'वर्तमान की प्रतिलिपि',
+  editorMaterialCurrent: 'वर्तमान मटेरियल',
+  editorMaterialCreateHint:
+    'यदि मौजूदा मटेरियल आपकी ज़रूरतें पूरी नहीं करते, तो आप नया मटेरियल बना सकते हैं। नया मटेरियल फिर वर्तमान मटेरियल में दिखाई देगा।',
   editorTexturePick: 'बनावट चुनें',
   editorTextureNone: 'कोई नहीं',
   editorTextureEmpty: 'लाइब्रेरी में कोई बनावट नहीं',

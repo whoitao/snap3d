@@ -1512,6 +1512,34 @@ html[data-theme='dark'] .button-primary {
   gap: 8px;
 }
 
+.project-list-area {
+  position: relative;
+}
+
+/* 首屏无旧列表时给蒙层一个可显示的高度；有旧列表时保持原高度。 */
+.project-list-area.is-loading {
+  min-height: 220px;
+}
+
+.project-list-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: var(--s3d-radius-card);
+  background: color-mix(in srgb, var(--s3d-bg) 76%, transparent);
+  color: var(--s3d-text-muted);
+}
+
+.project-list-loading p {
+  margin: 0;
+  font-size: var(--s3d-font-sm);
+}
+
 .project-row {
   display: flex;
   align-items: center;
@@ -1734,10 +1762,6 @@ html[data-theme='dark'] .button-primary {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 14px;
-}
-
-.save-modal {
-  max-width: 320px;
 }
 
 .modal-header h2 {
@@ -3359,7 +3383,7 @@ html[data-theme='dark'] .button-primary {
   flex: 1;
   flex-direction: column;
   gap: 10px;
-  padding: 10px 12px 20px;
+  padding: 6px;
   overflow-y: auto;
 }
 
@@ -3489,6 +3513,20 @@ html[data-theme='dark'] .button-primary {
   gap: 12px;
 }
 
+/* 三个布尔开关并排时等宽分配；标签超长继续沿用省略号和 title。 */
+.inspector-row.is-flags > .check-field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.inspector-row.is-flags > .check-field > input {
+  flex: none;
+}
+
+.inspector-row.is-flags > .check-field > span {
+  min-width: 0;
+}
+
 .inspector-section {
   display: flex;
   flex-direction: column;
@@ -3582,19 +3620,29 @@ html[data-theme='dark'] .button-primary {
 .inspector-block {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 8px;
+  gap: 6px;
+  padding: 6px;
   border: 1px solid var(--s3d-border);
   border-radius: var(--s3d-radius-control);
   background: var(--s3d-elevated);
 }
 
+/* 标题行只承接布局；仅左侧箭头+标题组成可点击的折叠开关。 */
 .inspector-block-head {
   display: flex;
   align-items: center;
   gap: 4px;
   align-self: stretch;
-  margin: -4px -4px 0;
+  min-height: 22px;
+}
+
+/* 固定行高并居中内容，折叠/展开状态不产生垂直位移。 */
+.inspector-block-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  margin-inline-start: -4px;
   padding: 4px;
   border: 0;
   border-radius: var(--s3d-radius-xs);
@@ -3604,23 +3652,24 @@ html[data-theme='dark'] .button-primary {
   font-size: var(--s3d-font-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
+  line-height: 1;
   text-align: start;
   text-transform: uppercase;
   cursor: pointer;
 }
 
-.inspector-block-head:hover {
+.inspector-block-toggle:hover {
   color: var(--s3d-text);
   background: color-mix(in srgb, var(--s3d-border) 30%, transparent);
 }
 
-.inspector-block-head:focus-visible {
+.inspector-block-toggle:focus-visible {
   outline: none;
   box-shadow: var(--s3d-ring);
   border-radius: var(--s3d-radius-xs);
 }
 
-.inspector-block-head > svg {
+.inspector-block-toggle > svg {
   transition: transform 0.15s ease;
 }
 
@@ -3628,7 +3677,7 @@ html[data-theme='dark'] .button-primary {
   text-transform: none;
 }
 
-.inspector-block.is-open .inspector-block-head > svg {
+.inspector-block.is-open .inspector-block-toggle > svg {
   transform: rotate(90deg);
 }
 
@@ -3838,15 +3887,15 @@ html[data-theme='dark'] .button-primary {
   border-radius: calc(var(--s3d-radius-control) - 1px);
 }
 
+/* 浮层挂到 body 并用 fixed 定位，避免被属性面板的滚动容器裁剪。 */
 .texture-picker {
-  position: absolute;
-  top: calc(100% + 4px);
-  inset-inline-start: 0;
-  z-index: 20;
+  position: fixed;
+  z-index: 80;
   display: flex;
   flex-direction: column;
   gap: 2px;
   width: 180px;
+  max-width: calc(100vw - 16px);
   max-height: 220px;
   padding: 4px;
   overflow-y: auto;
@@ -3907,14 +3956,124 @@ html[data-theme='dark'] .button-primary {
 
 /* B4/B5：材质贴图通道、逐通道 UV 变换与上传入口 */
 .inspector-body .material-subhead {
-  margin: 10px 0 6px;
+  margin: 0;
   color: var(--s3d-text-muted);
   font-size: var(--s3d-font-xs);
   font-weight: 600;
 }
 
-.material-template {
-  margin-bottom: 8px;
+/* 材质区两行等分：左侧 label 1/3，右侧控件 2/3。 */
+/* 与下方三列参数表单共用 .param-grid.equal-3，列宽与 gap 完全一致。 */
+.material-field-row {
+  position: relative;
+  align-items: center;
+}
+
+/* 动作按钮跟在 label 文字后，仍留在左侧 1/3 列内。 */
+.material-field-label-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.material-field-label-cell > .icon-button,
+.material-field-label-cell > .field-help {
+  flex: 0 0 auto;
+}
+
+/* 与金属度/粗糙度等 NumberField 标签保持一致的小字灰色样式。 */
+.material-field-label {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.material-field-controls {
+  display: flex;
+  grid-column: 2 / -1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.material-field-controls > .select-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.material-field-controls > .icon-button,
+.material-field-controls > .field-help {
+  flex: 0 0 auto;
+}
+
+.field-help {
+  position: relative;
+  display: inline-flex;
+}
+
+.field-help-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--s3d-radius-xs);
+  background: transparent;
+  color: var(--s3d-text-muted);
+  cursor: help;
+}
+
+.field-help-trigger:hover,
+.field-help-trigger:focus-visible {
+  border-color: var(--s3d-border);
+  background: var(--s3d-elevated);
+  color: var(--s3d-text);
+}
+
+.field-help-trigger:focus-visible {
+  outline: none;
+  border-color: var(--s3d-brand);
+  box-shadow: var(--s3d-ring);
+}
+
+.field-help-tooltip {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline-end: 0;
+  z-index: 40;
+  width: 236px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 10px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: var(--s3d-elevated);
+  box-shadow: var(--s3d-shadow);
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-sm);
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: start;
+  pointer-events: none;
+}
+
+/* 问号移到 label 后：提示以整行为锚点向左对齐，避免撑出面板右缘。 */
+.material-field-label-cell .field-help {
+  position: static;
+}
+
+.material-field-label-cell .field-help-tooltip {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  max-width: 100%;
 }
 
 .texture-picker-upload {
@@ -3994,7 +4153,7 @@ html[data-theme='dark'] .button-primary {
 .check-field {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 3px;
   font-size: var(--s3d-font-sm);
   color: var(--s3d-text-muted);
 }
@@ -4010,17 +4169,6 @@ html[data-theme='dark'] .button-primary {
   height: 24px;
   padding: 1px;
   border-radius: var(--s3d-radius-control);
-}
-
-.material-select-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.material-select-row .select-field {
-  flex: 1;
-  min-width: 0;
 }
 
 .editor-footer {
@@ -4137,6 +4285,76 @@ html[data-theme='dark'] .button-primary {
   gap: 14px;
   min-height: 100vh;
   color: var(--s3d-text-muted);
+}
+
+/* 通用加载动画：复用登录页的 CSS 3D 立方体，透明面 + 1px 白线构成完整线框。
+   尺寸由组件内联的 --loading-logo-* 变量驱动，默认值对应编辑器加载页 88px。 */
+.loading-logo {
+  display: grid;
+  place-items: center;
+  width: var(--loading-logo-tile, 88px);
+  height: var(--loading-logo-tile, 88px);
+  border-radius: var(--loading-logo-radius, 22px);
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  box-shadow: 0 18px 36px -16px rgba(2, 132, 199, 0.55);
+  perspective: var(--loading-logo-perspective, 272px);
+}
+
+.loading-logo-cube {
+  position: relative;
+  width: var(--loading-logo-cube, 40px);
+  height: var(--loading-logo-cube, 40px);
+  /* reduce-motion 时停在这里，固定俯视角度仍能看到三个面。 */
+  transform: rotateX(-24deg) rotateY(-28deg);
+  transform-style: preserve-3d;
+  animation: loading-logo-cube-spin var(--loading-logo-spin, 3.5s) linear infinite;
+}
+
+.loading-logo-face {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 4px;
+  background: transparent;
+}
+
+.loading-logo-face.is-front {
+  transform: translateZ(var(--loading-logo-depth, 20px));
+}
+
+.loading-logo-face.is-back {
+  transform: rotateY(180deg) translateZ(var(--loading-logo-depth, 20px));
+}
+
+.loading-logo-face.is-right {
+  transform: rotateY(90deg) translateZ(var(--loading-logo-depth, 20px));
+}
+
+.loading-logo-face.is-left {
+  transform: rotateY(-90deg) translateZ(var(--loading-logo-depth, 20px));
+}
+
+.loading-logo-face.is-top {
+  transform: rotateX(90deg) translateZ(var(--loading-logo-depth, 20px));
+}
+
+.loading-logo-face.is-bottom {
+  transform: rotateX(-90deg) translateZ(var(--loading-logo-depth, 20px));
+}
+
+@keyframes loading-logo-cube-spin {
+  from {
+    transform: rotateX(-24deg) rotateY(0deg);
+  }
+  to {
+    transform: rotateX(-24deg) rotateY(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-logo-cube {
+    animation: none;
+  }
 }
 
 @media (max-width: 1180px) {

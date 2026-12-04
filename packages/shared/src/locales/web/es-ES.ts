@@ -429,6 +429,11 @@ const esES: WebMessages = {
   editorMaterialUploadTooLarge: 'La textura no puede superar 2 MB',
   editorMaterialUploadQuota: 'Cuota de texturas agotada ({used}/{limit} archivos)',
   editorMaterialFromTemplate: 'Nuevo desde plantilla',
+  editorMaterialNew: 'Nuevo material',
+  editorMaterialDuplicateCurrent: 'Duplicar actual',
+  editorMaterialCurrent: 'Material actual',
+  editorMaterialCreateHint:
+    'Si los materiales existentes no cubren tus necesidades, puedes crear uno nuevo. El nuevo material aparecerá entonces en Material actual.',
   editorTexturePick: 'Elegir textura',
   editorTextureNone: 'Ninguna',
   editorTextureEmpty: 'No hay texturas en la biblioteca',

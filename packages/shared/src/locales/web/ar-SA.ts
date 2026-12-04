@@ -427,6 +427,11 @@ const arSA: WebMessages = {
   editorMaterialUploadTooLarge: 'يجب ألا يتجاوز النسيج 2 MB',
   editorMaterialUploadQuota: 'تم استهلاك حصة النسيج ({used}/{limit} ملفات)',
   editorMaterialFromTemplate: 'جديد من قالب',
+  editorMaterialNew: 'مادة جديدة',
+  editorMaterialDuplicateCurrent: 'تكرار المادة الحالية',
+  editorMaterialCurrent: 'المادة الحالية',
+  editorMaterialCreateHint:
+    'إذا لم تلبي المواد الحالية احتياجاتك، يمكنك إنشاء مادة جديدة. ستظهر المادة الجديدة بعد ذلك في المادة الحالية.',
   editorTexturePick: 'اختيار نسيج',
   editorTextureNone: 'لا شيء',
   editorTextureEmpty: 'لا توجد نسيج في المكتبة',

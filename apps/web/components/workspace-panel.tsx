@@ -13,6 +13,7 @@ import { ImageOff } from 'lucide-react'
 import Link from 'next/link'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { LoadingLogo } from '@/components/loading-logo'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
 import { Toast } from '@/components/toast'
@@ -396,64 +397,79 @@ export function WorkspacePanel() {
         </div>
       </div>
 
-      {loading ? (
-        <p className="muted">{messages.loading}</p>
-      ) : projects.length === 0 ? (
-        <section className="empty-state">
-          <h2>{messages.emptyProjectsTitle}</h2>
-          <p>{messages.emptyProjectsDesc}</p>
-          <button
-            type="button"
-            className="button button-primary"
-            onClick={openCreate}
-            disabled={types.length === 0}
-          >
-            {messages.createProject}
-          </button>
-        </section>
-      ) : (
-        <div className="project-list">
-          {projects.map((project) => (
-            <article className="project-row" key={project.id}>
-              <ProjectCover path={project.thumbnailUrl} name={project.name} />
-              <div className="project-row-main">
-                <TruncatedText as="h2" text={project.name} />
-                {project.description && <p className="project-desc">{project.description}</p>}
-              </div>
+      <div className={loading ? 'project-list-area is-loading' : 'project-list-area'}>
+        {projects.length === 0 ? (
+          loading ? null : (
+            <section className="empty-state">
+              <h2>{messages.emptyProjectsTitle}</h2>
+              <p>{messages.emptyProjectsDesc}</p>
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={openCreate}
+                disabled={types.length === 0}
+              >
+                {messages.createProject}
+              </button>
+            </section>
+          )
+        ) : (
+          <div className="project-list">
+            {projects.map((project) => (
+              <article className="project-row" key={project.id}>
+                <ProjectCover path={project.thumbnailUrl} name={project.name} />
+                <div className="project-row-main">
+                  <TruncatedText as="h2" text={project.name} />
+                  {project.description && <p className="project-desc">{project.description}</p>}
+                </div>
 
-              <div className="project-row-meta">
-                <TruncatedText
-                  className="tag project-type-tag"
-                  text={typeNameById.get(project.projectTypeId) ?? project.projectTypeName}
-                />
-                <span className={`tag tag-${project.status}`}>{statusLabels[project.status]}</span>
-                <TruncatedText
-                  className="project-meta"
-                  text={formatWebMessage(messages.updatedAtLabel, {
-                    time: formatDate(project.updatedAt),
-                  })}
-                />
-              </div>
+                <div className="project-row-meta">
+                  <TruncatedText
+                    className="tag project-type-tag"
+                    text={typeNameById.get(project.projectTypeId) ?? project.projectTypeName}
+                  />
+                  <span className={`tag tag-${project.status}`}>
+                    {statusLabels[project.status]}
+                  </span>
+                  <TruncatedText
+                    className="project-meta"
+                    text={formatWebMessage(messages.updatedAtLabel, {
+                      time: formatDate(project.updatedAt),
+                    })}
+                  />
+                </div>
 
-              <div className="project-actions">
-                <Link className="button button-primary button-sm" href={`/editor/${project.id}`}>
-                  {messages.openEditor}
-                </Link>
-                <button type="button" className="link-button" onClick={() => startRename(project)}>
-                  {messages.renameProject}
-                </button>
-                <button
-                  type="button"
-                  className="link-button danger"
-                  onClick={() => setDeletingProject(project)}
-                >
-                  {messages.deleteProject}
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
+                <div className="project-actions">
+                  <Link className="button button-primary button-sm" href={`/editor/${project.id}`}>
+                    {messages.openEditor}
+                  </Link>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => startRename(project)}
+                  >
+                    {messages.renameProject}
+                  </button>
+                  <button
+                    type="button"
+                    className="link-button danger"
+                    onClick={() => setDeletingProject(project)}
+                  >
+                    {messages.deleteProject}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+
+        {loading && (
+          <div className="project-list-loading" role="status" aria-live="polite">
+            <LoadingLogo size={52} spinDuration="3s" />
+            <p>{messages.loading}</p>
+          </div>
+        )}
+      </div>
 
       {!loading && projects.length > 0 && pagination.totalPages > 1 && (
         <nav className="pager">

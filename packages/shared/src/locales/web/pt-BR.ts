@@ -426,6 +426,11 @@ const ptBR: WebMessages = {
   editorMaterialUploadTooLarge: 'A textura não pode exceder 2 MB',
   editorMaterialUploadQuota: 'Cota de texturas esgotada ({used}/{limit} arquivos)',
   editorMaterialFromTemplate: 'Novo a partir de modelo',
+  editorMaterialNew: 'Novo material',
+  editorMaterialDuplicateCurrent: 'Duplicar atual',
+  editorMaterialCurrent: 'Material atual',
+  editorMaterialCreateHint:
+    'Se os materiais existentes não atenderem às suas necessidades, você pode criar um novo. O novo material aparecerá então em Material atual.',
   editorTexturePick: 'Escolher textura',
   editorTextureNone: 'Nenhuma',
   editorTextureEmpty: 'Nenhuma textura na biblioteca',

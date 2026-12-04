@@ -431,6 +431,11 @@ const frFR: WebMessages = {
   editorMaterialUploadTooLarge: 'La texture ne doit pas dépasser 2 Mo',
   editorMaterialUploadQuota: 'Quota de textures atteint ({used}/{limit} fichiers)',
   editorMaterialFromTemplate: 'Nouveau depuis un modèle',
+  editorMaterialNew: 'Nouveau matériau',
+  editorMaterialDuplicateCurrent: 'Dupliquer l’actuel',
+  editorMaterialCurrent: 'Matériau actuel',
+  editorMaterialCreateHint:
+    'Si les matériaux existants ne répondent pas à vos besoins, vous pouvez en créer un nouveau. Le nouveau matériau apparaîtra ensuite dans Matériau actuel.',
   editorTexturePick: 'Choisir une texture',
   editorTextureNone: 'Aucune',
   editorTextureEmpty: 'Aucune texture dans la bibliothèque',

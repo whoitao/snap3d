@@ -426,6 +426,11 @@ const idID: WebMessages = {
   editorMaterialUploadTooLarge: 'Tekstur tidak boleh melebihi 2 MB',
   editorMaterialUploadQuota: 'Kuota tekstur habis ({used}/{limit} berkas)',
   editorMaterialFromTemplate: 'Baru dari templat',
+  editorMaterialNew: 'Material baru',
+  editorMaterialDuplicateCurrent: 'Duplikat material saat ini',
+  editorMaterialCurrent: 'Material saat ini',
+  editorMaterialCreateHint:
+    'Jika material yang ada tidak memenuhi kebutuhan, Anda dapat membuat material baru. Material baru akan muncul di Material saat ini.',
   editorTexturePick: 'Pilih tekstur',
   editorTextureNone: 'Tidak ada',
   editorTextureEmpty: 'Tidak ada tekstur di pustaka',

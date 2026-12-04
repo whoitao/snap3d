@@ -431,6 +431,11 @@ const deDE: WebMessages = {
   editorMaterialUploadTooLarge: 'Textur darf höchstens 2 MB groß sein',
   editorMaterialUploadQuota: 'Texturkontingent erschöpft ({used}/{limit} Dateien)',
   editorMaterialFromTemplate: 'Neu aus Vorlage',
+  editorMaterialNew: 'Neues Material',
+  editorMaterialDuplicateCurrent: 'Aktuelles duplizieren',
+  editorMaterialCurrent: 'Aktuelles Material',
+  editorMaterialCreateHint:
+    'Wenn die vorhandenen Materialien nicht ausreichen, kannst du ein neues Material erstellen. Das neue Material erscheint dann unter „Aktuelles Material“.',
   editorTexturePick: 'Textur wählen',
   editorTextureNone: 'Keine',
   editorTextureEmpty: 'Keine Texturen in der Bibliothek',

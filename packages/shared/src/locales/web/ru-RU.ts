@@ -427,6 +427,11 @@ const ruRU: WebMessages = {
   editorMaterialUploadTooLarge: 'Текстура не должна превышать 2 МБ',
   editorMaterialUploadQuota: 'Квота текстур исчерпана ({used}/{limit} файлов)',
   editorMaterialFromTemplate: 'Создать из шаблона',
+  editorMaterialNew: 'Новый материал',
+  editorMaterialDuplicateCurrent: 'Дублировать текущий',
+  editorMaterialCurrent: 'Текущий материал',
+  editorMaterialCreateHint:
+    'Если существующие материалы не подходят, можно создать новый. Новый материал появится в списке «Текущий материал».',
   editorTexturePick: 'Выбрать текстуру',
   editorTextureNone: 'Нет',
   editorTextureEmpty: 'В библиотеке нет текстур',

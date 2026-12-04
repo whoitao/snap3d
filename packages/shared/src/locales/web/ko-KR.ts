@@ -421,6 +421,11 @@ const koKR: WebMessages = {
   editorMaterialUploadTooLarge: '텍스처는 2 MB 이하여야 합니다',
   editorMaterialUploadQuota: '텍스처 할당량 소진 ({used}/{limit}개 파일)',
   editorMaterialFromTemplate: '템플릿으로 새로 만들기',
+  editorMaterialNew: '새 머티리얼',
+  editorMaterialDuplicateCurrent: '현재 머티리얼 복제',
+  editorMaterialCurrent: '현재 머티리얼',
+  editorMaterialCreateHint:
+    '기존 머티리얼이 요구 사항을 충족하지 못하면 새 머티리얼을 만들 수 있습니다. 그러면 새 머티리얼이 현재 머티리얼에 표시됩니다.',
   editorTexturePick: '텍스처 선택',
   editorTextureNone: '없음',
   editorTextureEmpty: '라이브러리에 텍스처가 없습니다',

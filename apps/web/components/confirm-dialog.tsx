@@ -5,9 +5,11 @@ import { useEffect, useRef } from 'react'
 interface ConfirmDialogProps {
   open: boolean
   title: string
-  message: string
+  /** 说明文字；传入空值时只显示标题与操作按钮。 */
+  message?: string
   confirmLabel: string
-  cancelLabel: string
+  /** 不传则只保留确认按钮（用于保存成功等单操作提示）。 */
+  cancelLabel?: string
   tone?: 'default' | 'danger'
   onConfirm: () => void
   onClose: () => void
@@ -50,11 +52,17 @@ export function ConfirmDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <h2 className="confirm-title">{title}</h2>
-        <p className="confirm-message">{message}</p>
+        {message ? <p className="confirm-message">{message}</p> : null}
         <div className="modal-actions">
-          <button type="button" className="button button-ghost" onClick={() => closeRef.current()}>
-            {cancelLabel}
-          </button>
+          {cancelLabel ? (
+            <button
+              type="button"
+              className="button button-ghost"
+              onClick={() => closeRef.current()}
+            >
+              {cancelLabel}
+            </button>
+          ) : null}
           <button
             ref={confirmRef}
             type="button"

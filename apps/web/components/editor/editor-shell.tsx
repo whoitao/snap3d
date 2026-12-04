@@ -39,7 +39,6 @@ import {
   RotateCw,
   Scaling,
   Undo2,
-  X,
 } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -53,6 +52,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { Toast } from '@/components/toast'
 import { TruncatedText } from '@/components/truncated-text'
@@ -66,6 +66,7 @@ import {
 import { resolveSceneTextures } from '@/lib/storage'
 
 import { captureEditorCanvas, EditorCanvas } from './editor-canvas'
+import { EditorLoadingLogo } from './editor-loading-logo'
 import { copySelectionToClipboard, readClipboardPaste } from './clipboard'
 import { useEditorStore } from './editor-store'
 import { HierarchyPanel } from './hierarchy-panel'
@@ -959,6 +960,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   if (!scene || !library || !projectType) {
     return (
       <main className="editor-loading">
+        <EditorLoadingLogo />
         <p>{messages.editorLoading}</p>
       </main>
     )
@@ -1477,37 +1479,13 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         />
       )}
 
-      {saveDialogOpen && (
-        <div className="modal-backdrop" role="presentation">
-          <section
-            className="modal save-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="editor-save-title"
-          >
-            <header className="modal-header">
-              <h2 id="editor-save-title">{messages.editorSaved}</h2>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={messages.cancel}
-                onClick={() => setSaveDialogOpen(false)}
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </header>
-            <div className="modal-actions">
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={() => setSaveDialogOpen(false)}
-              >
-                {messages.confirm}
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
+      <ConfirmDialog
+        open={saveDialogOpen}
+        title={messages.editorSaved}
+        confirmLabel={messages.confirm}
+        onConfirm={() => setSaveDialogOpen(false)}
+        onClose={() => setSaveDialogOpen(false)}
+      />
     </div>
   )
 }

@@ -241,11 +241,20 @@ function ViewerMesh({ node, scene }: { node: Extract<SceneNode, { type: 'mesh' }
   const textures = useMaterialTextures(material)
   const transparent = materialTransparent(material, textures)
   const materialRef = useRef<THREE.MeshStandardMaterial>(null)
+  const flatShading = material?.flatShading ?? false
+  const previousFlatShading = useRef(flatShading)
 
   // 贴图异步加载完成或移除后，着色器需要重新编译。
   useEffect(() => {
     if (materialRef.current) materialRef.current.needsUpdate = true
   }, [textures])
+
+  // flatShading 是着色器宏，切换后必须重新编译；只在值变化时触发。
+  useEffect(() => {
+    if (previousFlatShading.current === flatShading) return
+    previousFlatShading.current = flatShading
+    if (materialRef.current) materialRef.current.needsUpdate = true
+  }, [flatShading])
 
   return (
     <mesh castShadow={node.castShadow} receiveShadow={node.receiveShadow}>

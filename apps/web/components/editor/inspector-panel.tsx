@@ -38,7 +38,8 @@ import {
   Unlock,
   Upload,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import * as THREE from 'three'
 
 import { ApiError } from '@/lib/api'
@@ -226,6 +227,28 @@ interface TextureOption {
   label: string
 }
 
+/**
+ * 贴图槽在网格中的列位置决定弹窗展开方向：
+ * 首列向右、末列向左、中间列居中。列数从实际 grid 计算，布局变化时自动回退。
+ */
+function resolveTextureSlotColumn(trigger: HTMLElement): { index: number; count: number } {
+  const slot = trigger.closest<HTMLElement>('.texture-slot')
+  const grid = slot?.parentElement
+  if (!slot || !grid) return { index: 0, count: 1 }
+
+  const columns =
+    getComputedStyle(grid).gridTemplateColumns.split(/\s+/).filter(Boolean).length || 1
+  const slots = Array.from(grid.children).filter(
+    (child): child is HTMLElement =>
+      child instanceof HTMLElement && child.classList.contains('texture-slot'),
+  )
+  const rowTop = slot.getBoundingClientRect().top
+  const row = slots.filter((item) => Math.abs(item.getBoundingClientRect().top - rowTop) < 1)
+  const index = Math.max(0, row.indexOf(slot))
+
+  return { index, count: columns }
+}
+
 function TextureSlot({
   label,
   value,
@@ -245,16 +268,72 @@ function TextureSlot({
   const [open, setOpen] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
+  const [menuStyle, setMenuStyle] = useState<{ top: number; left: number } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  const openMenu = () => {
+    const rect = triggerRef.current?.getBoundingClientRect()
+    if (!rect) return
+    // 先给出贴住触发按钮的初始位置，等菜单渲染后再按列对齐并收敛到视口内。
+    setMenuStyle({ top: rect.bottom + 4, left: rect.left })
+    setOpen(true)
+  }
+
+  useLayoutEffect(() => {
+    if (!open) return
+    const trigger = triggerRef.current
+    const menu = menuRef.current
+    if (!trigger || !menu) return
+
+    const rect = trigger.getBoundingClientRect()
+    const menuRect = menu.getBoundingClientRect()
+    const { index, count } = resolveTextureSlotColumn(trigger)
+    const margin = 8
+
+    let left: number
+    if (count <= 1 || index <= 0) {
+      left = rect.left
+    } else if (index >= count - 1) {
+      left = rect.right - menuRect.width
+    } else {
+      left = rect.left + rect.width / 2 - menuRect.width / 2
+    }
+    left = Math.max(margin, Math.min(left, window.innerWidth - menuRect.width - margin))
+
+    let top = rect.bottom + 4
+    if (top + menuRect.height > window.innerHeight - margin) {
+      const above = rect.top - menuRect.height - 4
+      top =
+        above >= margin ? above : Math.max(margin, window.innerHeight - menuRect.height - margin)
+    }
+
+    setMenuStyle({ top, left })
+  }, [open])
 
   useEffect(() => {
     if (!open) return
     const onPointerDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+      const target = event.target as Node
+      if (rootRef.current?.contains(target) || menuRef.current?.contains(target)) return
+      setOpen(false)
+    }
+    const close = () => setOpen(false)
+    // 菜单自身滚动不关闭；页面或属性面板滚动时收起，避免固定定位的菜单脱离槽位。
+    const onScroll = (event: Event) => {
+      if (menuRef.current?.contains(event.target as Node)) return
+      close()
     }
     window.addEventListener('mousedown', onPointerDown)
-    return () => window.removeEventListener('mousedown', onPointerDown)
+    window.addEventListener('resize', close)
+    window.addEventListener('scroll', onScroll, true)
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown)
+      window.removeEventListener('resize', close)
+      window.removeEventListener('scroll', onScroll, true)
+    }
   }, [open])
 
   const handleFile = async (file: File) => {
@@ -292,6 +371,7 @@ function TextureSlot({
     <div className="field texture-slot" ref={rootRef}>
       <TruncatedText text={label} />
       <button
+        ref={triggerRef}
         type="button"
         className={value && !mixed ? 'texture-slot-button' : 'texture-slot-button is-empty'}
         aria-haspopup="listbox"
@@ -301,7 +381,7 @@ function TextureSlot({
             ? `${label} · ${messages.editorMixedValue} · ${messages.editorTexturePick}`
             : `${label} · ${messages.editorTexturePick}`
         }
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => (open ? setOpen(false) : openMenu())}
       >
         {mixed ? (
           <span>{messages.editorMixedValue}</span>
@@ -312,79 +392,88 @@ function TextureSlot({
         )}
       </button>
 
-      {open && (
-        <div className="texture-picker" role="listbox" aria-label={label}>
-          {onUpload && (
-            <div className="texture-picker-upload">
-              <input
-                ref={fileRef}
-                type="file"
-                accept={TEXTURE_UPLOAD_MIME_TYPES.join(',')}
-                hidden
-                onChange={(event) => {
-                  const file = event.target.files?.[0]
-                  event.target.value = ''
-                  if (file) void handleFile(file)
-                }}
-              />
-              <button
-                type="button"
-                className="texture-picker-upload-button"
-                disabled={uploading}
-                onClick={() => fileRef.current?.click()}
-              >
-                <Upload size={12} aria-hidden="true" />
-                {uploading ? messages.editorMaterialUploading : messages.editorMaterialUpload}
-              </button>
-              <span className="texture-picker-upload-hint">
-                {messages.editorMaterialUploadHint}
-              </span>
-              {uploadError && <p className="texture-picker-upload-error">{uploadError}</p>}
-            </div>
-          )}
-          <button
-            type="button"
-            role="option"
-            aria-selected={!value}
-            className={
-              value ? 'texture-picker-item is-none' : 'texture-picker-item is-none is-active'
-            }
-            onClick={() => {
-              onChange(null)
-              setOpen(false)
-            }}
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className="texture-picker"
+            style={menuStyle ?? undefined}
+            role="listbox"
+            aria-label={label}
           >
-            {messages.editorTextureNone}
-          </button>
-          {options.length === 0 ? (
-            <p className="texture-picker-empty">{messages.editorTextureEmpty}</p>
-          ) : (
-            options.map((option) => (
-              <button
-                key={option.path}
-                type="button"
-                role="option"
-                aria-selected={value === option.path}
-                className={
-                  value === option.path ? 'texture-picker-item is-active' : 'texture-picker-item'
-                }
-                onClick={() => {
-                  onChange(option.path)
-                  setOpen(false)
-                }}
-              >
-                <img
-                  src={storageUrl(option.path) ?? ''}
-                  alt=""
-                  className="texture-picker-thumb"
-                  draggable={false}
+            {onUpload && (
+              <div className="texture-picker-upload">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept={TEXTURE_UPLOAD_MIME_TYPES.join(',')}
+                  hidden
+                  onChange={(event) => {
+                    const file = event.target.files?.[0]
+                    event.target.value = ''
+                    if (file) void handleFile(file)
+                  }}
                 />
-                <TruncatedText className="texture-picker-label" text={option.label} />
-              </button>
-            ))
-          )}
-        </div>
-      )}
+                <button
+                  type="button"
+                  className="texture-picker-upload-button"
+                  disabled={uploading}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <Upload size={12} aria-hidden="true" />
+                  {uploading ? messages.editorMaterialUploading : messages.editorMaterialUpload}
+                </button>
+                <span className="texture-picker-upload-hint">
+                  {messages.editorMaterialUploadHint}
+                </span>
+                {uploadError && <p className="texture-picker-upload-error">{uploadError}</p>}
+              </div>
+            )}
+            <button
+              type="button"
+              role="option"
+              aria-selected={!value}
+              className={
+                value ? 'texture-picker-item is-none' : 'texture-picker-item is-none is-active'
+              }
+              onClick={() => {
+                onChange(null)
+                setOpen(false)
+              }}
+            >
+              {messages.editorTextureNone}
+            </button>
+            {options.length === 0 ? (
+              <p className="texture-picker-empty">{messages.editorTextureEmpty}</p>
+            ) : (
+              options.map((option) => (
+                <button
+                  key={option.path}
+                  type="button"
+                  role="option"
+                  aria-selected={value === option.path}
+                  className={
+                    value === option.path ? 'texture-picker-item is-active' : 'texture-picker-item'
+                  }
+                  onClick={() => {
+                    onChange(option.path)
+                    setOpen(false)
+                  }}
+                >
+                  <img
+                    src={storageUrl(option.path) ?? ''}
+                    alt=""
+                    className="texture-picker-thumb"
+                    draggable={false}
+                  />
+                  <TruncatedText className="texture-picker-label" text={option.label} />
+                </button>
+              ))
+            )}
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }
@@ -476,8 +565,6 @@ function MaterialFields({
   const normalScaleX = aggregateNumber(materials.map((item) => item.normalScale[0]))
   const normalScaleY = aggregateNumber(materials.map((item) => item.normalScale[1]))
   const alphaTest = aggregateNumber(materials.map((item) => item.alphaTest))
-  const flatShading = aggregateBoolean(materials.map((item) => item.flatShading))
-  const side = aggregateString(materials.map((item) => item.side))
   const activeChannels = TEXTURE_CHANNELS.filter((channel) =>
     materials.some((item) => item[channel]),
   )
@@ -681,10 +768,7 @@ function MaterialFields({
             })}
           </>
         )}
-      </div>
 
-      <div className="inspector-section material-advanced">
-        <div className="material-subhead">{messages.editorMaterialAdvanced}</div>
         <div className="param-grid equal-3">
           <NumberField
             label={`${messages.editorMaterialNormalScale} X`}
@@ -718,70 +802,188 @@ function MaterialFields({
             onChange={(value) => onPatch(() => ({ alphaTest: value }), false)}
           />
         </div>
-        <div className="param-grid equal-3">
-          <label className="field">
-            <TruncatedText
-              text={
-                side.mixed
-                  ? `${messages.editorMaterialSide} · ${messages.editorMixedValue}`
-                  : messages.editorMaterialSide
-              }
-            />
-            <SelectField
-              ariaLabel={messages.editorMaterialSide}
-              value={side.mixed ? '' : (side.value ?? 'double')}
-              options={[
-                ...(side.mixed ? [{ value: '', label: messages.editorMixedValue }] : []),
-                { value: 'front', label: messages.editorMaterialSideFront },
-                { value: 'back', label: messages.editorMaterialSideBack },
-                { value: 'double', label: messages.editorMaterialSideDouble },
-              ]}
-              onChange={(value) => {
-                if (!value) return
-                onPatch(() => ({ side: value as MaterialSide }), true)
-              }}
-            />
-          </label>
-          <div className="field">
-            <TriStateCheck
-              label={messages.editorMaterialFlatShading}
-              checked={flatShading.value}
-              mixed={flatShading.mixed}
-              onChange={(value) => onPatch(() => ({ flatShading: value }), true)}
-            />
-          </div>
-        </div>
       </div>
     </>
   )
 }
 
-function MaterialTemplatePicker({
+/** 渲染面单独成行，放在投影/接收阴影与平面着色之后。 */
+function MaterialSideField({
+  materials,
+  onPatch,
+}: {
+  materials: SceneMaterial[]
+  onPatch: MaterialPatchHandler
+}) {
+  const { messages } = useWebPreferences()
+  if (materials.length === 0) return null
+  const side = aggregateString(materials.map((item) => item.side))
+
+  return (
+    <div className="param-grid equal-3">
+      <label className="field">
+        <TruncatedText
+          text={
+            side.mixed
+              ? `${messages.editorMaterialSide} · ${messages.editorMixedValue}`
+              : messages.editorMaterialSide
+          }
+        />
+        <SelectField
+          ariaLabel={messages.editorMaterialSide}
+          value={side.mixed ? '' : (side.value ?? 'double')}
+          options={[
+            ...(side.mixed ? [{ value: '', label: messages.editorMixedValue }] : []),
+            { value: 'front', label: messages.editorMaterialSideFront },
+            { value: 'back', label: messages.editorMaterialSideBack },
+            { value: 'double', label: messages.editorMaterialSideDouble },
+          ]}
+          onChange={(value) => {
+            if (!value) return
+            onPatch(() => ({ side: value as MaterialSide }), true)
+          }}
+        />
+      </label>
+    </div>
+  )
+}
+
+/** 平面着色是材质开关，但按产品要求与阴影开关并排展示。 */
+function FlatShadingField({
+  materials,
+  onPatch,
+}: {
+  materials: SceneMaterial[]
+  onPatch: MaterialPatchHandler
+}) {
+  const { messages } = useWebPreferences()
+  const flatShading = aggregateBoolean(materials.map((item) => item.flatShading))
+
+  return (
+    <TriStateCheck
+      label={messages.editorMaterialFlatShading}
+      checked={flatShading.value}
+      mixed={flatShading.mixed}
+      onChange={(value) => onPatch(() => ({ flatShading: value }), true)}
+    />
+  )
+}
+
+/** label 占 1/3，控件区占 2/3；label 后的动作按钮留在左列，两行共用网格对齐。 */
+function MaterialFieldRow({
+  label,
+  action,
+  children,
+}: {
+  label: string
+  action?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className="param-grid equal-3 material-field-row">
+      <div className="material-field-label-cell">
+        <TruncatedText className="material-field-label" text={label} />
+        {action}
+      </div>
+      <div className="material-field-controls">{children}</div>
+    </div>
+  )
+}
+
+/** 与现有帮助图标一致：hover / 聚焦 / 点击均可显示提示。 */
+function FieldHelp({ text }: { text: string }) {
+  const tooltipId = useId()
+  const rootRef = useRef<HTMLSpanElement>(null)
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [pinned, setPinned] = useState(false)
+  const open = hovered || focused || pinned
+
+  useEffect(() => {
+    if (!pinned) return
+    const onPointerDown = (event: MouseEvent) => {
+      if (rootRef.current?.contains(event.target as Node)) return
+      setPinned(false)
+    }
+    window.addEventListener('mousedown', onPointerDown)
+    return () => window.removeEventListener('mousedown', onPointerDown)
+  }, [pinned])
+
+  return (
+    <span className="field-help" ref={rootRef}>
+      <button
+        type="button"
+        className="field-help-trigger"
+        aria-label={text}
+        aria-describedby={open ? tooltipId : undefined}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onClick={(event) => {
+          if (pinned) {
+            setPinned(false)
+            event.currentTarget.blur()
+            return
+          }
+          setPinned(true)
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !open) return
+          event.preventDefault()
+          event.stopPropagation()
+          setPinned(false)
+          event.currentTarget.blur()
+        }}
+      >
+        <HelpCircle size={12} aria-hidden="true" />
+      </button>
+      {open && (
+        <span id={tooltipId} className="field-help-tooltip" role="tooltip">
+          {text}
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** 动作项使用不可能与模板 UUID 冲突的保留值。 */
+const MATERIAL_DUPLICATE_CURRENT = '__duplicate_current__'
+
+function MaterialCreatePicker({
   templates,
+  onDuplicate,
   onCreate,
 }: {
   templates: PublicMaterial[]
+  onDuplicate: () => void
   onCreate: (template: PublicMaterial) => void
 }) {
   const { messages } = useWebPreferences()
-  if (templates.length === 0) return null
 
   return (
-    <label className="field material-template">
-      <TruncatedText text={messages.editorMaterialFromTemplate} />
+    <MaterialFieldRow
+      label={messages.editorMaterialNew}
+      action={<FieldHelp text={messages.editorMaterialCreateHint} />}
+    >
       <SelectField
-        ariaLabel={messages.editorMaterialFromTemplate}
+        ariaLabel={messages.editorMaterialNew}
         value=""
         options={[
-          { value: '', label: messages.editorMaterialFromTemplate },
+          { value: '', label: messages.editorMaterialNew },
+          { value: MATERIAL_DUPLICATE_CURRENT, label: messages.editorMaterialDuplicateCurrent },
           ...templates.map((item) => ({ value: item.id, label: item.name })),
         ]}
         onChange={(value) => {
+          if (value === MATERIAL_DUPLICATE_CURRENT) {
+            onDuplicate()
+            return
+          }
           const template = templates.find((item) => item.id === value)
           if (template) onCreate(template)
         }}
       />
-    </label>
+    </MaterialFieldRow>
   )
 }
 
@@ -908,25 +1110,22 @@ function InspectorBlock({
 
   return (
     <section className={open ? 'inspector-block is-open' : 'inspector-block'}>
-      <button
-        type="button"
-        className="inspector-block-head"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <ChevronRight size={12} aria-hidden="true" />
-        <span>{title}</span>
+      <div className="inspector-block-head">
+        <button
+          type="button"
+          className="inspector-block-toggle"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <ChevronRight size={12} aria-hidden="true" />
+          <span>{title}</span>
+        </button>
         {hint && (
-          <span
-            className="inspector-block-hint"
-            title={hint}
-            aria-label={hint}
-            onClick={(event) => event.stopPropagation()}
-          >
+          <span className="inspector-block-hint" title={hint} aria-label={hint}>
             <HelpCircle size={12} aria-hidden="true" />
           </span>
         )}
-      </button>
+      </div>
       {open && <div className="inspector-block-body">{children}</div>}
     </section>
   )
@@ -1086,12 +1285,16 @@ function MultiNodeInspector({
   const updateNodeMaterials = useEditorStore((state) => state.updateNodeMaterials)
   const upsertMaterial = useEditorStore((state) => state.upsertMaterial)
   const setMaterialRef = useEditorStore((state) => state.setMaterialRef)
+  const removeMaterial = useEditorStore((state) => state.removeMaterial)
+  const beginInteraction = useEditorStore((state) => state.beginInteraction)
+  const endInteraction = useEditorStore((state) => state.endInteraction)
 
   const ids = useMemo(() => nodes.map((node) => node.id), [nodes])
   const selectedKey = ids.join('|')
   const commonName = aggregateString(nodes.map((node) => node.name))
   const [name, setNameValue] = useState(commonName.value ?? '')
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [pendingMaterialDelete, setPendingMaterialDelete] = useState('')
 
   useEffect(() => {
     setNameValue(commonName.value ?? '')
@@ -1121,6 +1324,13 @@ function MultiNodeInspector({
     node.materialId && scene.materials[node.materialId] ? [scene.materials[node.materialId]] : [],
   )
   const material = selectedMaterials[0] ?? null
+  const selectedMaterialIds = [
+    ...new Set(meshNodes.flatMap((node) => (node.materialId ? [node.materialId] : []))),
+  ]
+  const sharedMaterialId = selectedMaterialIds.length === 1 ? selectedMaterialIds[0] : null
+  const materialMixed = selectedMaterialIds.length > 1
+  const defaultMaterialId =
+    Object.entries(scene.materials).find(([, item]) => item.sourceMaterialId === null)?.[0] ?? null
 
   const textureOptions: TextureOption[] = []
   const seenPaths = new Set<string>()
@@ -1139,15 +1349,28 @@ function MultiNodeInspector({
       ? async (file: File) => (await uploadEditorTexture(projectId, file)).path
       : undefined
 
-  const createMaterialFromTemplate = (template: PublicMaterial) => {
+  const assignNewMaterial = (source: SceneMaterial) => {
     const id = createSceneId('mat')
-    const name = `${template.name} ${messages.editorCopySuffix}`.slice(0, 80)
-    upsertMaterial(id, {
+    beginInteraction()
+    upsertMaterial(id, source, { record: false })
+    for (const mesh of meshNodes) setMaterialRef(mesh.id, id, { record: false })
+    endInteraction()
+  }
+
+  const duplicateMaterial = () => {
+    if (!material) return
+    assignNewMaterial({
+      ...material,
+      name: `${material.name} ${messages.editorCopySuffix}`.slice(0, 80),
+    })
+  }
+
+  const createMaterialFromTemplate = (template: PublicMaterial) => {
+    assignNewMaterial({
       ...cloneMaterialParams(template.params),
-      name,
+      name: `${template.name} ${messages.editorCopySuffix}`.slice(0, 80),
       sourceMaterialId: null,
     })
-    for (const mesh of meshNodes) setMaterialRef(mesh.id, id)
   }
 
   const position = aggregateVector(nodes.map((node) => node.transform.position))
@@ -1365,7 +1588,51 @@ function MultiNodeInspector({
 
         {allMeshes && material && (
           <InspectorBlock title={messages.editorMaterial}>
-            <MaterialTemplatePicker templates={materials} onCreate={createMaterialFromTemplate} />
+            <MaterialFieldRow
+              label={messages.editorMaterialCurrent}
+              action={
+                sharedMaterialId ? (
+                  <button
+                    type="button"
+                    className="icon-button tiny danger"
+                    title={messages.editorMaterialDelete}
+                    aria-label={messages.editorMaterialDelete}
+                    onClick={() => setPendingMaterialDelete(sharedMaterialId)}
+                  >
+                    <Trash2 size={12} aria-hidden="true" />
+                  </button>
+                ) : undefined
+              }
+            >
+              <SelectField
+                ariaLabel={messages.editorMaterialCurrent}
+                value={sharedMaterialId ?? ''}
+                onChange={(next) => {
+                  if (materialMixed && !next) return
+                  const targetId = next || defaultMaterialId || null
+                  patchNodes(ids, (node) =>
+                    node.type === 'mesh' ? { ...node, materialId: targetId } : null,
+                  )
+                }}
+                options={[
+                  {
+                    value: '',
+                    label: materialMixed
+                      ? messages.editorMixedValue
+                      : messages.editorDefaultMaterial,
+                  },
+                  ...Object.entries(scene.materials).map(([id, item]) => ({
+                    value: id,
+                    label: item.name,
+                  })),
+                ]}
+              />
+            </MaterialFieldRow>
+            <MaterialCreatePicker
+              templates={materials}
+              onDuplicate={duplicateMaterial}
+              onCreate={createMaterialFromTemplate}
+            />
             <MaterialFields
               materials={selectedMaterials}
               textureOptions={textureOptions}
@@ -1374,7 +1641,7 @@ function MultiNodeInspector({
                 updateNodeMaterials(ids, patch, record === undefined ? undefined : { record })
               }
             />
-            <div className="inspector-row">
+            <div className="inspector-row is-flags">
               <TriStateCheck
                 label={messages.editorCastShadow}
                 checked={meshCastShadow.value}
@@ -1395,7 +1662,19 @@ function MultiNodeInspector({
                   )
                 }
               />
+              <FlatShadingField
+                materials={selectedMaterials}
+                onPatch={(patch, record) =>
+                  updateNodeMaterials(ids, patch, record === undefined ? undefined : { record })
+                }
+              />
             </div>
+            <MaterialSideField
+              materials={selectedMaterials}
+              onPatch={(patch, record) =>
+                updateNodeMaterials(ids, patch, record === undefined ? undefined : { record })
+              }
+            />
           </InspectorBlock>
         )}
 
@@ -1558,6 +1837,20 @@ function MultiNodeInspector({
         }}
         onClose={() => setConfirmDelete(false)}
       />
+
+      <ConfirmDialog
+        open={pendingMaterialDelete !== ''}
+        title={messages.editorMaterialDelete}
+        message={messages.editorMaterialDeleteConfirm}
+        confirmLabel={messages.editorMaterialDelete}
+        cancelLabel={messages.cancel}
+        tone="danger"
+        onConfirm={() => {
+          removeMaterial(pendingMaterialDelete)
+          setPendingMaterialDelete('')
+        }}
+        onClose={() => setPendingMaterialDelete('')}
+      />
     </section>
   )
 }
@@ -1610,6 +1903,8 @@ export function InspectorPanel({
   const patchNodeMaterial = useEditorStore((state) => state.patchNodeMaterial)
   const upsertMaterial = useEditorStore((state) => state.upsertMaterial)
   const removeMaterial = useEditorStore((state) => state.removeMaterial)
+  const beginInteraction = useEditorStore((state) => state.beginInteraction)
+  const endInteraction = useEditorStore((state) => state.endInteraction)
 
   const [name, setNameValue] = useState(node?.name ?? '')
   const [pendingMaterialDelete, setPendingMaterialDelete] = useState('')
@@ -1711,25 +2006,28 @@ export function InspectorPanel({
       ? async (file: File) => (await uploadEditorTexture(projectId, file)).path
       : undefined
 
+  const assignNewMaterial = (source: SceneMaterial) => {
+    const id = createSceneId('mat')
+    beginInteraction()
+    upsertMaterial(id, source, { record: false })
+    setMaterialRef(node.id, id, { record: false })
+    endInteraction()
+  }
+
   const duplicateMaterial = () => {
     if (!materialId || !currentMaterial) return
-
-    const id = createSceneId('mat')
-    upsertMaterial(id, {
+    assignNewMaterial({
       ...currentMaterial,
       name: `${currentMaterial.name} ${messages.editorCopySuffix}`.slice(0, 80),
     })
-    setMaterialRef(node.id, id)
   }
 
   const createMaterialFromTemplate = (template: PublicMaterial) => {
-    const id = createSceneId('mat')
-    upsertMaterial(id, {
+    assignNewMaterial({
       ...cloneMaterialParams(template.params),
       name: `${template.name} ${messages.editorCopySuffix}`.slice(0, 80),
       sourceMaterialId: null,
     })
-    setMaterialRef(node.id, id)
   }
 
   const commitName = () => {
@@ -2029,53 +2327,41 @@ export function InspectorPanel({
             </InspectorBlock>
 
             <InspectorBlock title={messages.editorMaterial}>
-              <div>
-                <div className="field">
-                  <div className="material-select-row">
-                    <SelectField
-                      ariaLabel={messages.editorMaterial}
-                      value={node.materialId ?? ''}
-                      onChange={(next) =>
-                        setMaterialRef(node.id, next || defaultMaterialId || null)
-                      }
-                      options={[
-                        { value: '', label: messages.editorDefaultMaterial },
-                        ...Object.entries(scene.materials).map(([id, material]) => ({
-                          value: id,
-                          label: material.name,
-                        })),
-                      ]}
-                    />
-                    {currentMaterial && (
-                      <>
-                        <button
-                          type="button"
-                          className="icon-button tiny"
-                          title={messages.editorMaterialDuplicate}
-                          aria-label={messages.editorMaterialDuplicate}
-                          onClick={duplicateMaterial}
-                        >
-                          <Copy size={12} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-button tiny danger"
-                          title={messages.editorMaterialDelete}
-                          aria-label={messages.editorMaterialDelete}
-                          onClick={() => setPendingMaterialDelete(materialId ?? '')}
-                        >
-                          <Trash2 size={12} aria-hidden="true" />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
+              <MaterialFieldRow
+                label={messages.editorMaterialCurrent}
+                action={
+                  currentMaterial ? (
+                    <button
+                      type="button"
+                      className="icon-button tiny danger"
+                      title={messages.editorMaterialDelete}
+                      aria-label={messages.editorMaterialDelete}
+                      onClick={() => setPendingMaterialDelete(materialId ?? '')}
+                    >
+                      <Trash2 size={12} aria-hidden="true" />
+                    </button>
+                  ) : undefined
+                }
+              >
+                <SelectField
+                  ariaLabel={messages.editorMaterialCurrent}
+                  value={node.materialId ?? ''}
+                  onChange={(next) => setMaterialRef(node.id, next || defaultMaterialId || null)}
+                  options={[
+                    { value: '', label: messages.editorDefaultMaterial },
+                    ...Object.entries(scene.materials).map(([id, material]) => ({
+                      value: id,
+                      label: material.name,
+                    })),
+                  ]}
+                />
+              </MaterialFieldRow>
 
               {currentMaterial && (
                 <>
-                  <MaterialTemplatePicker
+                  <MaterialCreatePicker
                     templates={materials}
+                    onDuplicate={duplicateMaterial}
                     onCreate={createMaterialFromTemplate}
                   />
                   <MaterialFields
@@ -2092,7 +2378,7 @@ export function InspectorPanel({
                   />
                 </>
               )}
-              <div className="inspector-row">
+              <div className="inspector-row is-flags">
                 <label className="check-field">
                   <input
                     type="checkbox"
@@ -2111,7 +2397,31 @@ export function InspectorPanel({
                   />
                   <TruncatedText text={messages.editorReceiveShadow} />
                 </label>
+                {currentMaterial && (
+                  <FlatShadingField
+                    materials={[currentMaterial]}
+                    onPatch={(patch, record) =>
+                      patchNodeMaterial(
+                        node.id,
+                        patch(currentMaterial),
+                        record === undefined ? undefined : { record },
+                      )
+                    }
+                  />
+                )}
               </div>
+              {currentMaterial && (
+                <MaterialSideField
+                  materials={[currentMaterial]}
+                  onPatch={(patch, record) =>
+                    patchNodeMaterial(
+                      node.id,
+                      patch(currentMaterial),
+                      record === undefined ? undefined : { record },
+                    )
+                  }
+                />
+              )}
             </InspectorBlock>
           </>
         )}
