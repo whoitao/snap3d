@@ -1,6 +1,7 @@
 import {
   DEFAULT_MATERIAL_PARAMS,
-  DEFAULT_PRIMITIVE_PARAMS,
+  createDefaultGeometryParams,
+  scaleGeometryParams,
   type CompositeNodeMaterial,
   type PrimitiveGeometry,
   type PrimitiveShape,
@@ -26,17 +27,6 @@ export type DragPayload =
   | { kind: 'light'; lightId: string }
 
 export const DRAG_MIME = 'application/x-snap3d'
-
-const LENGTH_PARAMS = new Set([
-  'width',
-  'height',
-  'depth',
-  'radius',
-  'radiusTop',
-  'radiusBottom',
-  'tube',
-  'length',
-])
 
 export interface DragPayloadSource {
   dataTransfer: DataTransfer | null
@@ -66,19 +56,17 @@ export function readDragPayload(event: DragPayloadSource): DragPayload | null {
 export function scaleGeometry(geometry: PrimitiveGeometry, scale: number): PrimitiveGeometry {
   if (scale === 1) return geometry
 
-  const params: Record<string, number> = {}
-  for (const [key, value] of Object.entries(geometry.params)) {
-    params[key] = LENGTH_PARAMS.has(key) ? value * scale : value
-  }
-
-  return { ...geometry, params } as PrimitiveGeometry
+  return {
+    ...geometry,
+    params: scaleGeometryParams(geometry.shape, geometry.params as Record<string, number>, scale),
+  } as PrimitiveGeometry
 }
 
 export function createPrimitiveGeometry(shape: PrimitiveShape): PrimitiveGeometry {
   return {
     kind: 'primitive',
     shape,
-    params: { ...DEFAULT_PRIMITIVE_PARAMS[shape] },
+    params: createDefaultGeometryParams(shape),
   } as PrimitiveGeometry
 }
 

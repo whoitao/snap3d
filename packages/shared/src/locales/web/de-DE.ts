@@ -244,6 +244,17 @@ const deDE: WebMessages = {
   editorDeleteConfirm:
     'Gelöschte Objekte können mit „Rückgängig“ wiederhergestellt werden. Fortfahren?',
   editorStats: '{nodes} Objekte · ~{triangles} Dreiecke',
+  editorStatsWithLimit: '{nodes} Objekte · {triangles} / {limit} Dreiecke',
+  editorBudgetOver: 'Projektlimit überschritten; Veröffentlichen wird blockiert',
+  editorCheckTitle: 'Prüfung vor Veröffentlichung',
+  editorCheckBlocked:
+    'Folgende Werte überschreiten die Grenzen. Bitte vor dem Veröffentlichen anpassen.',
+  editorCheckMetricNodes: 'Knoten',
+  editorCheckMetricTriangles: 'Dreiecke',
+  editorCheckMetricShadowLights: 'Schattenlichter',
+  editorCheckMetricBytes: 'Szenengröße',
+  editorCheckMetricUnknownGeometry: 'Unbekannte Geometrie',
+  editorCheckLocate: 'Anzeigen',
   editorShortcuts:
     'Tastenkürzel: W/E/R-Werkzeuge, F fokussieren, Ctrl/⌘+S speichern, Ctrl/⌘+Z rückgängig',
   editorFocus: 'Auswahl fokussieren',
@@ -296,6 +307,8 @@ const deDE: WebMessages = {
   editorPublishing: 'Veröffentlichen…',
   editorPublished: 'Veröffentlicht',
   editorPublishFailed: 'Veröffentlichen fehlgeschlagen',
+  editorThumbnailFailed:
+    'Cover-Erstellung fehlgeschlagen, übersprungen (Veröffentlichung läuft weiter)',
   editorUnpublish: 'Zurückziehen',
   editorUnpublishing: 'Wird zurückgezogen…',
   editorUnpublished: 'Zurückgezogen',
@@ -311,6 +324,29 @@ const deDE: WebMessages = {
   editorShareQuota: 'Bis zu 5 aktive Freigabelinks pro Projekt. Widerrufen Sie zuerst einen.',
   editorShareFailed: 'Freigabeaktion fehlgeschlagen',
   editorOpenShare: 'Vitrine öffnen',
+  editorVersions: 'Versionsverlauf',
+  editorVersionsDesc:
+    'Jede Veröffentlichung oder Wiederherstellung erstellt einen unveränderlichen Snapshot. Ältere Versionen bleiben erhalten.',
+  editorVersionEmpty:
+    'Noch keine Versionen. Beim Veröffentlichen wird automatisch ein Snapshot erstellt.',
+  editorVersionLoadFailed: 'Versionen konnten nicht geladen werden',
+  editorVersionNoThumbnail: 'Kein Vorschaubild',
+  editorVersionAuthor: 'Von {name}',
+  editorVersionUnknownAuthor: 'Unbekannter Autor',
+  editorVersionNodes: '{count} Knoten',
+  editorVersionTriangles: '{count} Dreiecke',
+  editorVersionRestore: 'Diese Version wiederherstellen',
+  editorVersionRestoring: 'Wird wiederhergestellt…',
+  editorVersionRestoreTitle: 'Auf v{version} zurücksetzen',
+  editorVersionRestoreWarning:
+    'Beim Wiederherstellen wird die aktuelle Szene durch diesen Snapshot ersetzt und nicht gespeicherte Änderungen gehen verloren. Danach kannst du rückgängig machen (⌘Z).',
+  editorVersionConfirm: 'Wiederherstellen bestätigen',
+  editorVersionRestored: 'Auf v{version} zurückgesetzt',
+  editorVersionRestoreFailed:
+    'Version konnte nicht wiederhergestellt werden. Bitte erneut versuchen.',
+  editorVersionDiffNodes: 'Knoten: {from} → {to}',
+  editorVersionDiffTriangles: 'Dreiecke: {from} → {to}',
+  editorVersionDiffMaterials: 'Materialien: {from} → {to}',
   editorGuestBadge: 'Gastmodus · lokal gespeichert',
   editorGuestSave: 'Anmelden und speichern',
   editorGuestSaving: 'Projekt wird erstellt…',

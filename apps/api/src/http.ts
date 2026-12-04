@@ -1,4 +1,10 @@
-import { ERROR_CODES, errorResponse, resolveLocale, type ErrorCode } from '@snap3d/shared'
+import {
+  ERROR_CODES,
+  errorResponse,
+  resolveLocale,
+  type ErrorCode,
+  type SceneBudgetFailureDetail,
+} from '@snap3d/shared'
 import type { Context } from 'hono'
 import type { ZodType } from 'zod'
 
@@ -14,9 +20,10 @@ export function fail(
   status: FailureStatus,
   message?: string,
   fields?: Record<string, string>,
+  budget?: SceneBudgetFailureDetail,
 ) {
   const locale = resolveLocale(c.req.header('accept-language'))
-  return c.json(errorResponse(code, { locale, message, fields }), status)
+  return c.json(errorResponse(code, { locale, message, fields, budget }), status)
 }
 
 export type ParsedBody<T> =

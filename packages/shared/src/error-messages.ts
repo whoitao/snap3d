@@ -42,6 +42,10 @@ const ERROR_MESSAGES: Record<ErrorCode, Record<Locale, string>> = {
     'zh-CN': '项目数量或存储空间已用尽',
     'en-US': 'Project or storage quota has been reached',
   },
+  [ERROR_CODES.SCENE_BUDGET_EXCEEDED]: {
+    'zh-CN': '场景超出项目预算限制',
+    'en-US': 'The scene exceeds the project budget limits',
+  },
   [ERROR_CODES.RATE_LIMITED]: {
     'zh-CN': '请求过于频繁，请稍后再试',
     'en-US': 'Too many requests. Please try again later.',

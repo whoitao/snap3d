@@ -1,11 +1,12 @@
 'use client'
 
 import {
-  estimateTriangleCount,
+  computeSceneBudget,
   exportSceneToGlb,
   normalizeScene,
   createDefaultScene,
   getNode,
+  resolveRenderProfile,
   type Scene,
   type SceneMaterial,
 } from '@snap3d/scene'
@@ -17,6 +18,7 @@ import type {
   PublicLight,
   PublicMaterial,
   PublicProjectType,
+  RestoreProjectVersionResult,
   SessionUser,
 } from '@snap3d/shared'
 import { formatWebMessage } from '@snap3d/shared'
@@ -29,6 +31,7 @@ import {
   Focus,
   Globe,
   Grid3x3,
+  History,
   Magnet,
   Move,
   Redo2,
@@ -40,6 +43,7 @@ import {
 import Link from 'next/link'
 import {
   useCallback,
+  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -73,6 +77,7 @@ import {
   instantiateAsset,
   type DragPayload,
 } from './scene-factory'
+import { VersionDrawer } from './version-drawer'
 
 interface EditorShellProps {
   project: ProjectDetail
@@ -123,6 +128,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [exportingPng, setExportingPng] = useState(false)
   const [guestSaving, setGuestSaving] = useState(false)
   const [publishOpen, setPublishOpen] = useState(false)
+  const [versionsOpen, setVersionsOpen] = useState(false)
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
 
   const [dockOpen, setDockOpen] = useState(true)
@@ -147,7 +153,30 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
   const selectedNode = scene ? getNode(scene, selectedId) : null
 
+  const sceneLimits = projectType?.config.sceneLimits
+  const deferredScene = useDeferredValue(scene)
+
+  /**
+   * 编辑器只做轻量提示：不测字节、不生成逐节点明细，
+   * 并用 deferred scene 避免拖拽/缩放时与交互帧抢时间。
+   */
+  const sceneBudget = useMemo(() => {
+    if (!deferredScene) return null
+    return computeSceneBudget(deferredScene, {
+      limits: sceneLimits
+        ? {
+            maxNodes: sceneLimits.maxNodes,
+            maxTriangles: sceneLimits.maxTriangles,
+            maxShadowLights: sceneLimits.maxShadowLights,
+          }
+        : undefined,
+      measureBytes: false,
+      collectBreakdown: false,
+    })
+  }, [deferredScene, sceneLimits])
+
   const setSaveStatus = useEditorStore((state) => state.setSaveStatus)
+  const selectNode = useEditorStore((state) => state.select)
 
   useEffect(() => {
     let cancelled = false
@@ -396,6 +425,27 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     }
   }, [messages.editorSaveFailed, project.id])
 
+  /** A6：恢复成功后用服务端快照刷新编辑器；历史保留，可 Cmd+Z 撤销。 */
+  const handleVersionRestored = useCallback(
+    (result: RestoreProjectVersionResult) => {
+      const restored = normalizeScene(result.project.scene, fallbackRef.current)
+      revisionRef.current = result.project.revision
+      setRevision(result.project.revision)
+      setProjectName(result.project.name)
+      setConflict(false)
+      setServerRevision(null)
+      clearLocalDraft(project.id)
+      useEditorStore.getState().applyScene(restored)
+      useEditorStore.getState().select(null)
+      useEditorStore.getState().markSaved()
+      setVersionsOpen(false)
+      setNotice(
+        formatWebMessage(messages.editorVersionRestored, { version: result.version.version }),
+      )
+    },
+    [messages.editorVersionRestored, project.id],
+  )
+
   const saveCopy = useCallback(async () => {
     if (!scene) return
 
@@ -432,9 +482,13 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     setActionError('')
 
     try {
+      // 导出与编辑器/分享页共用 RenderProfile：profile 已合并预设灯与场景灯，
+      // 作为唯一灯光来源，避免场景灯节点重复导出（背景/雾/曝光/地面按契约不导出）。
+      const profile = resolveRenderProfile(scene, { environments: library?.environments ?? [] })
       const glb = await exportSceneToGlb(resolveSceneTextures(scene), {
         includeLights: projectType.config.exportDefaults.includeLights,
         includeCameras: projectType.config.exportDefaults.includeCameras,
+        profile,
       })
 
       const buffer = new ArrayBuffer(glb.byteLength)
@@ -455,6 +509,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     }
   }, [
     exporting,
+    library,
     messages.editorExportFailed,
     messages.editorExportGlb,
     projectName,
@@ -836,6 +891,18 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   }
 
   const backLabel = isGuest ? messages.editorBackHome : messages.editorBackWorkspace
+  const triangleLimit = sceneLimits?.maxTriangles
+  const budgetOver = sceneBudget ? !sceneBudget.ok : false
+  const budgetStats = sceneBudget
+    ? formatWebMessage(triangleLimit ? messages.editorStatsWithLimit : messages.editorStats, {
+        nodes: sceneBudget.totals.nodes,
+        triangles: sceneBudget.totals.triangles,
+        limit: triangleLimit ?? 0,
+      })
+    : formatWebMessage(messages.editorStats, {
+        nodes: scene.nodes.length,
+        triangles: 0,
+      })
   const runExport = (action: () => void) => {
     if (exportMenuRef.current) exportMenuRef.current.open = false
     action()
@@ -940,6 +1007,15 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
             </button>
           ) : (
             <>
+              <button
+                type="button"
+                className="button button-ghost button-sm"
+                title={messages.editorVersions}
+                onClick={() => setVersionsOpen(true)}
+              >
+                <History size={14} aria-hidden="true" />
+                {messages.editorVersions}
+              </button>
               <button
                 type="button"
                 className="button button-ghost button-sm"
@@ -1163,32 +1239,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
           <EditorCanvas
             scene={scene}
-            environment={
-              library.environments.find((item) => item.key === scene.environment.environmentId)
-                ?.config ??
-              library.environments[0]?.config ?? {
-                background: scene.environment.background,
-                exposure: scene.environment.exposure,
-                toneMapping: scene.environment.toneMapping,
-                ground: true,
-                lights: [
-                  {
-                    kind: 'hemisphere',
-                    color: '#ffffff',
-                    intensity: 0.8,
-                    position: [0, 5, 0],
-                    castShadow: false,
-                  },
-                  {
-                    kind: 'directional',
-                    color: '#ffffff',
-                    intensity: 2.4,
-                    position: [3, 5, 4],
-                    castShadow: true,
-                  },
-                ],
-              }
-            }
+            environments={library.environments}
             gridStep={gridStep}
             onDrop={handleDrop}
           />
@@ -1293,11 +1344,14 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           </a>
         </span>
         <div className="editor-footer-right">
-          <span className="editor-stats">
-            {formatWebMessage(messages.editorStats, {
-              nodes: scene.nodes.length,
-              triangles: estimateTriangleCount(scene),
-            })}
+          <span
+            className={`editor-stats${budgetOver ? ' is-over' : ''}`}
+            title={budgetOver ? messages.editorBudgetOver : undefined}
+          >
+            {budgetStats}
+            {budgetOver && (
+              <span className="editor-stats-warning"> · {messages.editorBudgetOver}</span>
+            )}
           </span>
           <span className="editor-footer-rev">rev {revision}</span>
           <details className="editor-help">
@@ -1314,11 +1368,30 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         </div>
       </footer>
 
-      {publishOpen && !isGuest && (
+      {publishOpen && !isGuest && scene && (
         <PublishDialog
           project={project}
+          scene={scene}
+          environments={library?.environments ?? []}
+          limits={sceneLimits}
+          onLocateNode={(id) => {
+            selectNode(id)
+            setPublishOpen(false)
+            // 场景状态是同步写入 store 的，定位事件可以在关闭弹窗后立即触发。
+            window.dispatchEvent(new Event('s3d:focus-selected'))
+          }}
           onClose={() => setPublishOpen(false)}
           onPublished={() => setNotice(messages.editorPublished)}
+        />
+      )}
+
+      {versionsOpen && !isGuest && (
+        <VersionDrawer
+          projectId={project.id}
+          scene={scene}
+          revision={revisionRef.current}
+          onClose={() => setVersionsOpen(false)}
+          onRestored={handleVersionRestored}
         />
       )}
 

@@ -16,6 +16,7 @@ import {
   DEFAULT_PRIMITIVE_PARAMS,
   PRIMITIVE_SHAPES,
   assetGeometrySchema,
+  getGeometryDefinition,
   hasPermission,
 } from '@snap3d/shared'
 import {
@@ -598,18 +599,24 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                       </Form.Item>
 
                       <div className="oc-user-editor__grid">
-                        {Object.keys(DEFAULT_PRIMITIVE_PARAMS[shape]).map((param) => (
+                        {(getGeometryDefinition(shape)?.params ?? []).map((param) => (
                           <Form.Item
-                            key={param}
-                            name={['params', param]}
+                            key={param.key}
+                            name={['params', param.key]}
                             label={
-                              PARAM_LABEL_KEYS[param]
-                                ? t[PARAM_LABEL_KEYS[param] as AdminMessageKey]
-                                : param
+                              PARAM_LABEL_KEYS[param.key]
+                                ? t[PARAM_LABEL_KEYS[param.key] as AdminMessageKey]
+                                : param.label
                             }
-                            rules={[{ required: true, message: t.requiredField }]}
+                            rules={[{ required: param.required, message: t.requiredField }]}
                           >
-                            <InputNumber min={0.0001} step={0.1} style={{ width: '100%' }} />
+                            <InputNumber
+                              min={param.min}
+                              max={param.max}
+                              step={param.step}
+                              precision={param.integer ? 0 : undefined}
+                              style={{ width: '100%' }}
+                            />
                           </Form.Item>
                         ))}
                       </div>

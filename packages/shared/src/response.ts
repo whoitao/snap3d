@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { ERROR_CODES, SUCCESS_CODE, SUCCESS_MESSAGE, type ErrorCode } from './errors'
 import { getErrorMessage } from './error-messages'
 import { DEFAULT_LOCALE, type Locale } from './messages'
+import { sceneBudgetFailureDetailSchema, type SceneBudgetFailureDetail } from './scene-budget'
 
 /**
  * 统一响应体只允许 code / message / data / timestamp 四个顶层字段。
@@ -17,6 +18,8 @@ export interface ApiSuccess<T> {
 /** 字段级校验错误；键为字段机器名或 `locale.machineName`。 */
 export interface ApiFailureData {
   fields: Record<string, string>
+  /** 场景预算超限时的结构化明细（A5）。 */
+  budget?: SceneBudgetFailureDetail
 }
 
 export interface ApiFailure {
@@ -45,7 +48,13 @@ export const successEnvelopeSchema = <T extends z.ZodType>(dataSchema: T) =>
 export const errorEnvelopeSchema = z.strictObject({
   code: errorCodeSchema,
   message: z.string().min(1),
-  data: z.union([z.null(), z.strictObject({ fields: z.record(z.string(), z.string()) })]),
+  data: z.union([
+    z.null(),
+    z.strictObject({
+      fields: z.record(z.string(), z.string()),
+      budget: sceneBudgetFailureDetailSchema.optional(),
+    }),
+  ]),
   timestamp: z.number().int().nonnegative(),
 })
 
@@ -62,18 +71,26 @@ export interface ErrorResponseOptions {
   message?: string
   /** 字段级错误放在 data.fields。 */
   fields?: Record<string, string>
+  /** 场景预算超限明细放在 data.budget。 */
+  budget?: SceneBudgetFailureDetail
   locale?: Locale
   timestamp?: number
 }
 
 export function errorResponse(
   code: ErrorCode,
-  { message, fields, locale = DEFAULT_LOCALE, timestamp = Date.now() }: ErrorResponseOptions = {},
+  {
+    message,
+    fields,
+    budget,
+    locale = DEFAULT_LOCALE,
+    timestamp = Date.now(),
+  }: ErrorResponseOptions = {},
 ): ApiFailure {
   return {
     code,
     message: message ?? getErrorMessage(code, locale),
-    data: fields ? { fields } : null,
+    data: fields || budget ? { fields: fields ?? {}, ...(budget ? { budget } : {}) } : null,
     timestamp,
   }
 }

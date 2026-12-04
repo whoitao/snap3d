@@ -1,7 +1,29 @@
 import { validateBytes } from 'gltf-validator'
 import { describe, expect, it } from 'vitest'
 
-import { createDefaultScene, createSceneId, exportSceneToGlb, type Scene } from './index'
+import {
+  createDefaultScene,
+  createSceneId,
+  exportSceneToGlb,
+  mapRenderProfileToGltf,
+  resolveRenderProfile,
+  type Scene,
+} from './index'
+
+interface GlbJson {
+  extensions?: {
+    KHR_lights_punctual?: { lights?: Array<{ name?: string }> }
+  }
+  nodes?: Array<{ name?: string; extensions?: Record<string, unknown> }>
+}
+
+/** 读取 GLB 的 JSON chunk（12 字节头 + 8 字节 chunk 头），用于断言导出内容。 */
+function readGlbJson(glb: Uint8Array): GlbJson {
+  const view = new DataView(glb.buffer, glb.byteOffset, glb.byteLength)
+  const chunkLength = view.getUint32(12, true)
+  const chunk = glb.slice(20, 20 + chunkLength)
+  return JSON.parse(new TextDecoder().decode(chunk)) as GlbJson
+}
 
 function addBox(scene: Scene, index: number): Scene {
   const materialId = Object.keys(scene.materials)[0]!
@@ -51,5 +73,68 @@ describe('GLB 导出', () => {
 
     expect(errors).toEqual([])
     expect(report.issues.numErrors).toBe(0)
+  })
+
+  it('profile 作为唯一灯光来源：预设灯与场景灯合并后不重复导出', async () => {
+    const base = createDefaultScene({ projectType: 'generic' })
+    const sceneLightId = createSceneId('n')
+    const scene: Scene = {
+      ...base,
+      nodes: [
+        ...base.nodes,
+        {
+          id: sceneLightId,
+          type: 'light',
+          name: '场景方向光',
+          parentId: null,
+          transform: {
+            position: [1, 2, 3],
+            rotation: [0, 0, 0, 1],
+            scale: [1, 1, 1],
+          },
+          light: {
+            kind: 'directional',
+            color: '#ffffff',
+            intensity: 1.2,
+            target: [0, 0, 0],
+            castShadow: true,
+          },
+          visible: true,
+          locked: false,
+        },
+      ],
+    }
+
+    const profile = resolveRenderProfile(scene)
+    const mapping = mapRenderProfileToGltf(profile)
+    const expected = mapping.lights.reduce((total, group) => total + group.lights.length, 0)
+
+    // 默认预设（半球光 1 + 方向光 1）+ 场景方向光 1；半球光拆成 2 盏方向光 → 4 盏。
+    expect(expected).toBe(4)
+
+    const glb = await exportSceneToGlb(scene, {
+      profile,
+      includeLights: true,
+      includeCameras: false,
+    })
+    const json = readGlbJson(glb)
+    const lights = json.extensions?.KHR_lights_punctual?.lights ?? []
+
+    expect(lights).toHaveLength(expected)
+    // buildSceneGroup 的 includeLights 被关闭，场景灯节点只经 profile 导出一份。
+    expect(lights.filter((light) => light.name?.startsWith(`${sceneLightId}:`))).toHaveLength(1)
+    expect(lights.some((light) => light.name === 'env:0:directional:0')).toBe(true)
+
+    const report = await validateBytes(glb, { maxIssues: 100, ignoredIssues: [] })
+    expect(report.issues.numErrors).toBe(0)
+  })
+
+  it('includeLights=false 时不导出任何灯光（即使传入 profile）', async () => {
+    const scene = createDefaultScene({ projectType: 'generic' })
+    const profile = resolveRenderProfile(scene)
+    const glb = await exportSceneToGlb(scene, { profile, includeLights: false })
+    const json = readGlbJson(glb)
+
+    expect(json.extensions?.KHR_lights_punctual?.lights ?? []).toHaveLength(0)
   })
 })

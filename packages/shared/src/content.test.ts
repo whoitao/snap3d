@@ -79,6 +79,42 @@ describe('M4 内容配置契约', () => {
     expect(parsed.error.issues[0]?.path.join('.')).toBe('lights')
   })
 
+  it('环境预设的渲染扩展字段可选，旧数据保持缺省', () => {
+    const legacy = environmentConfigSchema.safeParse({ lights: [{ kind: 'ambient' }] })
+    expect(legacy.success).toBe(true)
+    if (!legacy.success) return
+    expect(legacy.data.shadows).toBeUndefined()
+    expect(legacy.data.groundSize).toBeUndefined()
+    expect(legacy.data.background.intensity).toBeUndefined()
+
+    const extended = environmentConfigSchema.safeParse({
+      background: {
+        type: 'color',
+        color: '#000000',
+        from: '#000000',
+        to: '#000000',
+        intensity: 1.5,
+      },
+      shadows: { enabled: false, mapSize: 2048 },
+      groundSize: 80,
+      environmentMap: null,
+      fog: { enabled: true },
+      lights: [{ kind: 'point' }],
+    })
+    expect(extended.success).toBe(true)
+    if (!extended.success) return
+    expect(extended.data.shadows?.mapSize).toBe(2048)
+    expect(extended.data.background.intensity).toBe(1.5)
+    expect(extended.data.fog).toMatchObject({ enabled: true, type: 'linear' })
+
+    const invalid = environmentConfigSchema.safeParse({
+      background: { intensity: 9 },
+      shadows: { mapSize: 999 },
+      lights: [{ kind: 'ambient' }],
+    })
+    expect(invalid.success).toBe(false)
+  })
+
   it('组合素材校验父节点与环', () => {
     const parsed = assetGeometrySchema.safeParse({
       kind: 'composite',

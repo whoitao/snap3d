@@ -9,6 +9,7 @@ import {
   type PublicProjectType,
 } from '@snap3d/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ImageOff } from 'lucide-react'
 import Link from 'next/link'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
@@ -20,10 +21,32 @@ import { ApiError, apiFetch } from '@/lib/api'
 import { clearPendingGuestProject, loadPendingGuestProject } from '@/lib/editor-storage'
 import { DEFAULT_PROJECT_TYPE_COOKIE, readClientCookie } from '@/lib/preferences'
 import { buildStarterScene } from '@/lib/starter-scene'
+import { storageUrl } from '@/lib/storage'
 
 type StatusFilter = 'all' | 'draft' | 'published' | 'archived'
 
 const PAGE_SIZE = 10
+
+/** A7：项目封面；无图或加载失败时回退占位图标。 */
+function ProjectCover({ path, name }: { path: string | null; name: string }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [path])
+  const url = storageUrl(path)
+
+  if (!url || failed) {
+    return (
+      <div className="project-cover is-empty" aria-hidden="true">
+        <ImageOff size={18} />
+      </div>
+    )
+  }
+
+  return (
+    <div className="project-cover">
+      <img src={url} alt={name} loading="lazy" decoding="async" onError={() => setFailed(true)} />
+    </div>
+  )
+}
 
 export function WorkspacePanel() {
   const { locale, messages } = useWebPreferences()
@@ -392,6 +415,7 @@ export function WorkspacePanel() {
         <div className="project-list">
           {projects.map((project) => (
             <article className="project-row" key={project.id}>
+              <ProjectCover path={project.thumbnailUrl} name={project.name} />
               <div className="project-row-main">
                 <TruncatedText as="h2" text={project.name} />
                 {project.description && <p className="project-desc">{project.description}</p>}

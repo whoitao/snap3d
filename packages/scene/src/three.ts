@@ -1,9 +1,12 @@
 import * as THREE from 'three'
-import { GLTFExporter, RoundedBoxGeometry } from 'three-stdlib'
+import { GLTFExporter } from 'three-stdlib'
 
 import type { PrimitiveGeometry } from '@snap3d/shared'
 
 import { createDefaultMaterial } from './defaults'
+import { createPrimitiveGeometryObject } from './geometry'
+import { createStandardMaterial } from './material'
+import { mapRenderProfileToGltf, type GltfLightExport, type RenderProfile } from './render-profile'
 import type { Scene, SceneMaterial, SceneNode } from './schema'
 
 export interface BuildSceneOptions {
@@ -17,134 +20,7 @@ export interface BuiltScene {
 }
 
 export function createThreeGeometry(geometry: PrimitiveGeometry): THREE.BufferGeometry {
-  return buildGeometry(geometry)
-}
-
-/**
- * 三棱柱（山墙/坡屋顶）：横截面为直角三角形，竖直面在 -X 侧，
- * 斜面从 +X 底部升到 -X 顶部，沿 Z 挤出；几何中心在包围盒中心。
- */
-function createWedgeGeometry(
-  width: number,
-  height: number,
-  depth: number,
-  uvRotation = 0,
-): THREE.BufferGeometry {
-  const hw = width / 2
-  const hh = height / 2
-  const hd = depth / 2
-
-  const positions: number[] = []
-  const uvs: number[] = []
-
-  const quad = (
-    a: [number, number, number],
-    b: [number, number, number],
-    c: [number, number, number],
-    d: [number, number, number],
-  ) => {
-    positions.push(...a, ...b, ...c, ...a, ...c, ...d)
-    uvs.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1)
-  }
-
-  const triangle = (
-    a: [number, number, number],
-    b: [number, number, number],
-    c: [number, number, number],
-  ) => {
-    positions.push(...a, ...b, ...c)
-    uvs.push(0, 0, 1, 0, 0.5, 1)
-  }
-
-  // 底面（法线 -Y）
-  quad([hw, -hh, hd], [-hw, -hh, hd], [-hw, -hh, -hd], [hw, -hh, -hd])
-  // 左坡面（法线 -X/+Y）
-  quad([-hw, -hh, hd], [0, hh, hd], [0, hh, -hd], [-hw, -hh, -hd])
-  // 右坡面（法线 +X/+Y）
-  quad([hw, -hh, hd], [hw, -hh, -hd], [0, hh, -hd], [0, hh, hd])
-  // 后三角端面（-Z）
-  triangle([-hw, -hh, -hd], [0, hh, -hd], [hw, -hh, -hd])
-  // 前三角端面（+Z）
-  triangle([-hw, -hh, hd], [hw, -hh, hd], [0, hh, hd])
-
-  if (uvRotation) {
-    const theta = (uvRotation * Math.PI) / 180
-    const cos = Math.cos(theta)
-    const sin = Math.sin(theta)
-    for (let i = 0; i < uvs.length; i += 2) {
-      const du = uvs[i] - 0.5
-      const dv = uvs[i + 1] - 0.5
-      uvs[i] = 0.5 + du * cos - dv * sin
-      uvs[i + 1] = 0.5 + du * sin + dv * cos
-    }
-  }
-
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
-  geometry.computeVertexNormals()
-  return geometry
-}
-
-function buildGeometry(geometry: PrimitiveGeometry): THREE.BufferGeometry {
-  switch (geometry.shape) {
-    case 'box':
-      return new THREE.BoxGeometry(
-        geometry.params.width,
-        geometry.params.height,
-        geometry.params.depth,
-      )
-    case 'wedge':
-      return createWedgeGeometry(
-        geometry.params.width,
-        geometry.params.height,
-        geometry.params.depth,
-        geometry.params.uvRotation,
-      )
-    case 'sphere':
-      return new THREE.SphereGeometry(
-        geometry.params.radius,
-        geometry.params.widthSegments,
-        geometry.params.heightSegments,
-      )
-    case 'cylinder':
-      return new THREE.CylinderGeometry(
-        geometry.params.radiusTop,
-        geometry.params.radiusBottom,
-        geometry.params.height,
-        geometry.params.radialSegments,
-      )
-    case 'cone':
-      return new THREE.ConeGeometry(
-        geometry.params.radius,
-        geometry.params.height,
-        geometry.params.radialSegments,
-      )
-    case 'torus':
-      return new THREE.TorusGeometry(
-        geometry.params.radius,
-        geometry.params.tube,
-        geometry.params.radialSegments,
-        geometry.params.tubularSegments,
-      )
-    case 'plane':
-      return new THREE.PlaneGeometry(geometry.params.width, geometry.params.height)
-    case 'capsule':
-      return new THREE.CapsuleGeometry(
-        geometry.params.radius,
-        geometry.params.length,
-        geometry.params.capSegments,
-        geometry.params.radialSegments,
-      )
-    case 'roundedBox':
-      return new RoundedBoxGeometry(
-        geometry.params.width,
-        geometry.params.height,
-        geometry.params.depth,
-        geometry.params.segments,
-        geometry.params.radius,
-      )
-  }
+  return createPrimitiveGeometryObject(geometry)
 }
 
 const textureLoader = new THREE.TextureLoader()
@@ -176,20 +52,7 @@ async function buildMaterial(material: SceneMaterial): Promise<THREE.MeshStandar
     if (texture) texture.repeat.set(repeatX, repeatY)
   }
 
-  const built = new THREE.MeshStandardMaterial({
-    color: material.baseColor,
-    metalness: material.metalness,
-    roughness: material.roughness,
-    opacity: material.opacity,
-    transparent: material.opacity < 1,
-    emissive: material.emissive,
-    emissiveIntensity: material.emissiveIntensity,
-    side: THREE.DoubleSide,
-    depthWrite: material.opacity >= 1,
-  })
-  if (map) built.map = map
-  if (normalMap) built.normalMap = normalMap
-  if (roughnessMap) built.roughnessMap = roughnessMap
+  const built = createStandardMaterial(material, { map, normalMap, roughnessMap })
   if (map || normalMap || roughnessMap) built.needsUpdate = true
   return built
 }
@@ -202,6 +65,30 @@ function createLight(node: Extract<SceneNode, { type: 'light' }>): THREE.Light {
       return new THREE.AmbientLight(light.color, light.intensity)
     case 'hemisphere':
       return new THREE.HemisphereLight(light.color, '#3d4652', light.intensity)
+    case 'point':
+      return new THREE.PointLight(light.color, light.intensity, light.distance ?? 0, 2)
+    case 'spot':
+      return new THREE.SpotLight(
+        light.color,
+        light.intensity,
+        light.distance ?? 0,
+        light.angle ?? Math.PI / 6,
+        light.penumbra ?? 0.3,
+        2,
+      )
+    case 'directional':
+    default:
+      return new THREE.DirectionalLight(light.color, light.intensity)
+  }
+}
+
+/**
+ * RenderProfile 灯光 → three 灯光：只使用 glTF 核心可表达的 directional/point/spot。
+ * 半球光/环境光在 mapRenderProfileToGltf 里已被拆成多盏方向光（近似降级），
+ * 导出后的明暗关系与原场景接近但不完全等价。
+ */
+function createGltfLight(light: GltfLightExport): THREE.Light {
+  switch (light.kind) {
     case 'point':
       return new THREE.PointLight(light.color, light.intensity, light.distance ?? 0, 2)
     case 'spot':
@@ -269,7 +156,7 @@ export async function buildSceneGroup(
     if (node.type === 'group') {
       object = new THREE.Group()
     } else if (node.type === 'mesh') {
-      const geometry = buildGeometry(node.geometry)
+      const geometry = createPrimitiveGeometryObject(node.geometry)
       geometries.push(geometry)
       const material = node.materialId ? materials.get(node.materialId) : undefined
       if (!material) {
@@ -339,6 +226,11 @@ export async function buildSceneGroup(
 
 export interface ExportSceneOptions extends BuildSceneOptions {
   binary?: boolean
+  /**
+   * 单一灯光来源：传入 RenderProfile 时按 profile 导出灯光，场景灯节点不再单独导出，
+   * 避免与预设灯/场景灯合并后的结果重复。profile 已包含环境预设灯 + 场景灯。
+   */
+  profile?: RenderProfile
 }
 
 /** 浏览器与 Node 均可运行的最小 GLB 导出。 */
@@ -346,7 +238,41 @@ export async function exportSceneToGlb(
   scene: Scene,
   options: ExportSceneOptions = {},
 ): Promise<Uint8Array> {
-  const built = await buildSceneGroup(scene, options)
+  const includeLights = options.includeLights ?? true
+  const profile = options.profile
+  const useProfileLights = profile !== undefined && includeLights
+
+  // profile 已合并预设与场景灯：用 includeLights=false 建树，再由 profile 统一补灯。
+  const built = await buildSceneGroup(scene, {
+    includeLights: useProfileLights ? false : includeLights,
+    includeCameras: options.includeCameras,
+  })
+
+  if (useProfileLights && profile) {
+    const mapping = mapRenderProfileToGltf(profile)
+    for (const group of mapping.lights) {
+      group.lights.forEach((light, index) => {
+        const object = createGltfLight(light)
+        object.name = `${group.sourceId}:${light.kind}:${index}`
+        built.group.add(object)
+
+        if (object instanceof THREE.DirectionalLight || object instanceof THREE.SpotLight) {
+          // glTF 用节点旋转表达方向光朝向：让本地 -Z 指向 target，
+          // 并把 target 作为灯的子节点放在 (0,0,-1)，避免 GLTFExporter 丢失朝向。
+          const targetPosition = new THREE.Vector3().fromArray(light.target ?? [0, 0, 0])
+          const direction = targetPosition.clone().sub(object.position).normalize()
+          if (direction.lengthSq() > 0) {
+            object.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), direction)
+          }
+          const target = new THREE.Object3D()
+          target.position.set(0, 0, -1)
+          object.add(target)
+          object.target = target
+        }
+      })
+    }
+  }
+
   const exporter = new GLTFExporter()
 
   try {

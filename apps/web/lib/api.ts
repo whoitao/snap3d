@@ -1,4 +1,4 @@
-import { getWebMessages } from '@snap3d/shared'
+import { getWebMessages, type SceneBudgetFailureDetail } from '@snap3d/shared'
 
 import { readClientLocale } from './preferences'
 
@@ -30,13 +30,22 @@ export class ApiError extends Error {
   readonly status: number
   /** 400 校验失败时的字段级错误，形如 `{ email: '该邮箱已注册' }`。 */
   readonly fields?: Record<string, string>
+  /** 422 场景预算超限时的结构化明细。 */
+  readonly budget?: SceneBudgetFailureDetail
 
-  constructor(code: number, status: number, message: string, fields?: Record<string, string>) {
+  constructor(
+    code: number,
+    status: number,
+    message: string,
+    fields?: Record<string, string>,
+    budget?: SceneBudgetFailureDetail,
+  ) {
     super(message)
     this.name = 'ApiError'
     this.code = code
     this.status = status
     this.fields = fields
+    this.budget = budget
   }
 }
 
@@ -100,12 +109,16 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   }
 
   if (!response.ok || !envelope || envelope.code !== 0) {
-    const failureData = envelope?.data as { fields?: Record<string, string> } | null
+    const failureData = envelope?.data as {
+      fields?: Record<string, string>
+      budget?: SceneBudgetFailureDetail
+    } | null
     throw new ApiError(
       envelope?.code ?? 50000,
       response.status,
       envelope?.message ?? messages.requestFailed,
       failureData?.fields,
+      failureData?.budget,
     )
   }
 

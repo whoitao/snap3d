@@ -200,17 +200,24 @@ export function EnvironmentPanel({ registerTabAction }: EnvironmentPanelProps) {
       return
     }
 
+    const existingConfig = editor?.mode === 'edit' ? editor.record.config : null
     const parsedConfig = environmentConfigSchema.safeParse({
       background: {
         type: values.backgroundType,
         color: values.backgroundColor,
         from: values.backgroundFrom,
         to: values.backgroundTo,
+        intensity: existingConfig?.background.intensity,
       },
       exposure: values.exposure,
       toneMapping: values.toneMapping,
       ground: values.ground,
       lights: lightsJson.value,
+      // 保留表单未展示的渲染扩展字段，避免保存时被 strictObject 丢弃。
+      shadows: existingConfig?.shadows,
+      groundSize: existingConfig?.groundSize,
+      environmentMap: existingConfig?.environmentMap,
+      fog: existingConfig?.fog,
     })
 
     if (!parsedConfig.success) {

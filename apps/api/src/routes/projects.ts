@@ -5,19 +5,28 @@ import {
   createProjectShareBodySchema,
   projectListQuerySchema,
   publishProjectBodySchema,
+  resolveLocale,
   successResponse,
   updateProjectBodySchema,
 } from '@snap3d/shared'
-import type { ProjectTypeView } from '@snap3d/shared'
-import { parseScene } from '@snap3d/scene'
+import { IMAGE_EXTENSIONS, removePublicImage, uploadProjectCover } from '@snap3d/db'
 import { Hono, type MiddlewareHandler } from 'hono'
 
 import type { ContentStore } from '../content/store'
 import { fail, readJson, type AppContext } from '../http'
+import { guardSceneForProjectType, validateSceneForType } from '../projects/scene-guard'
 import type { ProjectStore } from '../projects/store'
 import type { AppEnv } from '../types'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** A7：项目封面只允许本存储 `covers/` 前缀下的相对路径，避免把任意 URL 写进快照。 */
+function normalizeProjectThumbnailPath(value: string): string | null {
+  const path = value.trim().split('?')[0] ?? ''
+  return path.startsWith('covers/') && !path.includes('..') ? path : null
+}
+
+const MAX_THUMBNAIL_BYTES = 4 * 1024 * 1024
 
 export interface ProjectRouteOptions {
   store: ProjectStore
@@ -25,52 +34,22 @@ export interface ProjectRouteOptions {
   requireSession: MiddlewareHandler<AppEnv>
   requireCsrf: MiddlewareHandler<AppEnv>
   maxProjects: number
+  /** 测试注入；默认删除公开桶 `covers/` 下的文件。 */
+  removeCover?: (path: string) => Promise<void>
 }
 
-function readId(c: AppContext): string | null {
+export function readId(c: AppContext): string | null {
   const id = c.req.param('id') ?? ''
   return UUID_PATTERN.test(id) ? id : null
 }
 
 /** If-Match: {revision}；缺失或非正整数按版本冲突处理。 */
-function readIfMatch(c: AppContext): number | null {
+export function readIfMatch(c: AppContext): number | null {
   const raw = c.req.header('if-match')?.replace(/^W\//, '').replace(/"/g, '').trim()
   if (!raw) return null
 
   const value = Number(raw)
   return Number.isInteger(value) && value > 0 ? value : null
-}
-
-/** 用项目类型上限校验 Scene v1，并把 Zod 路径映射为 data.fields。 */
-function validateSceneForType(
-  scene: Record<string, unknown>,
-  projectType: ProjectTypeView,
-):
-  | { ok: true; scene: Record<string, unknown> }
-  | { ok: false; message: string; fields: Record<string, string> } {
-  const parsed = parseScene(scene, {
-    maxNodes: projectType.config.sceneLimits.maxNodes,
-    maxShadowLights: projectType.config.sceneLimits.maxShadowLights,
-  })
-
-  if (parsed.success === false) {
-    const fields: Record<string, string> = {}
-    for (const issue of parsed.issues.slice(0, 20)) {
-      const key = issue.path.length > 0 ? `scene.${issue.path.join('.')}` : 'scene'
-      if (!(key in fields)) fields[key] = issue.message
-    }
-    return { ok: false, message: '场景数据不合法', fields }
-  }
-
-  if (parsed.data.projectType !== projectType.code) {
-    return {
-      ok: false,
-      message: '场景项目类型与项目不一致',
-      fields: { 'scene.projectType': '场景项目类型与项目不一致' },
-    }
-  }
-
-  return { ok: true, scene: parsed.data as unknown as Record<string, unknown> }
 }
 
 /** 发布校验：至少 1 个可见网格。 */
@@ -85,8 +64,25 @@ function hasVisibleMesh(scene: Record<string, unknown>): boolean {
 
 export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> {
   const { store, contentStore } = options
+  const removeCover = options.removeCover ?? ((path) => removePublicImage(path, 'covers'))
   const router = new Hono<AppEnv>()
   const guard = [options.requireSession, options.requireCsrf] as const
+
+  /**
+   * 发布失败补偿：只处理本次项目前缀下的封面，且仍未被任何版本/项目引用时才删。
+   * 删除失败仅记录日志，不覆盖原始发布错误。
+   */
+  const compensateUploadedCover = async (projectId: string, thumbnailUrl?: string | null) => {
+    const path = normalizeProjectThumbnailPath(thumbnailUrl ?? '')
+    if (!path || !path.startsWith(`covers/projects/${projectId}/`)) return
+
+    try {
+      if (await store.isThumbnailReferenced(path)) return
+      await removeCover(path)
+    } catch (error) {
+      console.error('[snap3d-api] compensate uploaded cover failed', error)
+    }
+  }
 
   /** 配额优先取会员等级（角色）配置，未配置时回退到平台默认上限。 */
   const resolveQuota = (c: AppContext): number => c.get('user').maxProjects ?? options.maxProjects
@@ -207,6 +203,51 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
 
   // —— M7 发布与分享 ——
 
+  /**
+   * A7：用户级项目封面上传（编辑器离屏截图 → 公开桶 `covers/`）。
+   * 只校验归属与图片类型，不改项目行；发布接口再把路径写入版本快照与项目封面。
+   */
+  router.post('/projects/:id/thumbnail', ...guard, async (c) => {
+    const id = readId(c)
+    if (!id) return fail(c, ERROR_CODES.NOT_FOUND, 404)
+
+    const project = await store.findProjectForOwner(id, c.get('user').id)
+    if (!project) return fail(c, ERROR_CODES.NOT_FOUND, 404)
+
+    let form: FormData
+    try {
+      form = await c.req.formData()
+    } catch {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '请求必须是 multipart/form-data')
+    }
+
+    const file = form.get('file')
+    if (!(file instanceof File)) {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '缺少 file 字段', {
+        file: '缺少 file 字段',
+      })
+    }
+    // 封面由 canvas.toBlob 生成，只接受位图；SVG 不参与。
+    if (!Object.hasOwn(IMAGE_EXTENSIONS, file.type) || file.type === 'image/svg+xml') {
+      return fail(c, ERROR_CODES.UNSUPPORTED_FORMAT, 415, '仅支持 PNG / JPEG / WebP', {
+        file: '仅支持 PNG / JPEG / WebP',
+      })
+    }
+    if (file.size > MAX_THUMBNAIL_BYTES) {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '封面不能超过 4 MB', {
+        file: '封面不能超过 4 MB',
+      })
+    }
+
+    try {
+      const uploaded = await uploadProjectCover(id, await file.arrayBuffer(), file.type)
+      return c.json(successResponse({ path: uploaded.path }), 201)
+    } catch (error) {
+      console.error('[snap3d-api] upload project thumbnail failed', error)
+      return fail(c, ERROR_CODES.INTERNAL_ERROR, 500, '封面上传失败')
+    }
+  })
+
   router.post('/projects/:id/publish', ...guard, async (c) => {
     const id = readId(c)
     if (!id) return fail(c, ERROR_CODES.NOT_FOUND, 404)
@@ -219,37 +260,67 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
     if (body.ok === false)
       return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
-    if (!project.name.trim()) {
-      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '发布前请填写项目名称', {
-        name: '项目名称不能为空',
-      })
+    let thumbnailUrl = body.data.thumbnailUrl
+    if (typeof thumbnailUrl === 'string') {
+      const normalized = normalizeProjectThumbnailPath(thumbnailUrl)
+      if (!normalized) {
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '封面路径不合法', {
+          thumbnailUrl: '封面路径不合法',
+        })
+      }
+      thumbnailUrl = normalized
     }
 
-    const projectType = await contentStore.findProjectTypeById(project.projectTypeId)
-    if (!projectType) return fail(c, ERROR_CODES.NOT_FOUND, 404)
+    try {
+      if (!project.name.trim()) {
+        await compensateUploadedCover(id, thumbnailUrl)
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '发布前请填写项目名称', {
+          name: '项目名称不能为空',
+        })
+      }
 
-    const scene = validateSceneForType(project.scene, projectType)
-    if (scene.ok === false)
-      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, scene.message, scene.fields)
+      const projectType = await contentStore.findProjectTypeById(project.projectTypeId)
+      if (!projectType) {
+        await compensateUploadedCover(id, thumbnailUrl)
+        return fail(c, ERROR_CODES.NOT_FOUND, 404)
+      }
 
-    if (!hasVisibleMesh(scene.scene)) {
-      return fail(c, ERROR_CODES.INVALID_STATE, 409, '发布需要至少 1 个可见网格对象', {
-        scene: '请先添加并显示至少一个网格对象',
-      })
+      const locale = resolveLocale(c.req.header('accept-language'))
+      const result = guardSceneForProjectType(project.scene, projectType, locale)
+      if (result.ok === false) {
+        await compensateUploadedCover(id, thumbnailUrl)
+        return fail(c, result.code, result.status, result.message, result.fields, result.budget)
+      }
+
+      if (!hasVisibleMesh(result.scene)) {
+        await compensateUploadedCover(id, thumbnailUrl)
+        return fail(c, ERROR_CODES.INVALID_STATE, 409, '发布需要至少 1 个可见网格对象', {
+          scene: '请先添加并显示至少一个网格对象',
+        })
+      }
+
+      const published = await store.publishProject(id, ownerId, body.data.visibility, thumbnailUrl)
+      if (published.ok === false) {
+        await compensateUploadedCover(id, thumbnailUrl)
+        return fail(c, ERROR_CODES.NOT_FOUND, 404)
+      }
+
+      let shares = (await store.listShares(id, ownerId)) ?? []
+      if (shares.length === 0) {
+        const created = await store.createShare(id, ownerId, null)
+        if (created.ok) shares = [created.share]
+      }
+      const share = shares[0]
+      if (!share) {
+        await compensateUploadedCover(id, thumbnailUrl)
+        return fail(c, ERROR_CODES.QUOTA_EXCEEDED, 422, '无法创建分享链接')
+      }
+
+      return c.json(successResponse({ project: published.project, share, showcaseUrl: share.url }))
+    } catch (error) {
+      await compensateUploadedCover(id, thumbnailUrl)
+      throw error
     }
-
-    const published = await store.publishProject(id, ownerId, body.data.visibility)
-    if (published.ok === false) return fail(c, ERROR_CODES.NOT_FOUND, 404)
-
-    let shares = (await store.listShares(id, ownerId)) ?? []
-    if (shares.length === 0) {
-      const created = await store.createShare(id, ownerId, null)
-      if (created.ok) shares = [created.share]
-    }
-    const share = shares[0]
-    if (!share) return fail(c, ERROR_CODES.QUOTA_EXCEEDED, 422, '无法创建分享链接')
-
-    return c.json(successResponse({ project: published.project, share, showcaseUrl: share.url }))
   })
 
   router.post('/projects/:id/unpublish', ...guard, async (c) => {

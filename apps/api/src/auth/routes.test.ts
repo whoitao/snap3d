@@ -2,6 +2,7 @@ import {
   ADMIN_PERMISSIONS,
   DEFAULT_PROJECT_TYPE_CONFIG,
   EMPTY_PROJECT_SCENE,
+  ERROR_CODES,
   SUPER_ADMIN_PERMISSIONS,
   type AdminUser,
   type AuditLogView,
@@ -10,10 +11,18 @@ import {
   type ProjectListQuery,
   type ProjectShareView,
   type ProjectTypeView,
+  type ProjectVersionDetail,
+  type ProjectVersionSummary,
   type RoleView,
 } from '@snap3d/shared'
 import { hashPassword } from '@snap3d/db'
-import { createDefaultScene, createSceneId } from '@snap3d/scene'
+import {
+  computeSceneBudget,
+  createDefaultScene,
+  createSceneId,
+  downgradeScene,
+  type SceneBudgetScene,
+} from '@snap3d/scene'
 import { randomUUID } from 'node:crypto'
 import { beforeAll, describe, expect, it } from 'vitest'
 
@@ -614,6 +623,69 @@ const PROJECT_TYPE: ProjectTypeView = {
 class MemoryProjectStore implements ProjectStore {
   private readonly projects = new Map<string, ProjectDetail>()
   private readonly shares = new Map<string, { share: ProjectShareView; projectId: string }>()
+  private readonly versions = new Map<string, ProjectVersionDetail & { projectId: string }>()
+
+  private addVersion(
+    projectId: string,
+    scene: Record<string, unknown>,
+    label: string | ((version: number) => string),
+    createdBy: string | null,
+    authorName: string | null,
+    thumbnailUrl: string | null = null,
+  ): ProjectVersionSummary {
+    const existing = [...this.versions.values()].filter((item) => item.projectId === projectId)
+    const version = existing.reduce((max, item) => Math.max(max, item.version), 0) + 1
+    const budget = computeSceneBudget(
+      {
+        ...scene,
+        nodes: Array.isArray(scene.nodes) ? scene.nodes : [],
+      } as unknown as SceneBudgetScene,
+      { collectBreakdown: false },
+    )
+    const detail: ProjectVersionDetail & { projectId: string } = {
+      id: randomUUID(),
+      projectId,
+      version,
+      label: typeof label === 'function' ? label(version) : label,
+      createdBy,
+      authorName,
+      createdAt: new Date().toISOString(),
+      nodeCount: budget.totals.nodes,
+      triangleCount: budget.totals.triangles,
+      byteSize: budget.totals.bytes ?? 0,
+      thumbnailUrl,
+      schemaVersion: typeof scene.schemaVersion === 'number' ? scene.schemaVersion : 1,
+      scene,
+    }
+    this.versions.set(detail.id, detail)
+    return this.versionView(detail)
+  }
+
+  /** 测试专用：绕过发布流程直接写入历史快照（含 v1 等历史结构）。 */
+  seedVersion(
+    projectId: string,
+    scene: Record<string, unknown>,
+    label = '测试版本',
+    thumbnailUrl: string | null = null,
+  ) {
+    return this.addVersion(projectId, scene, label, null, null, thumbnailUrl)
+  }
+
+  /** 与真实 store 一致：读取时追加版本号，避免缓存串图。 */
+  private versionView(version: ProjectVersionDetail & { projectId: string }) {
+    return {
+      id: version.id,
+      version: version.version,
+      label: version.label,
+      createdBy: version.createdBy,
+      authorName: version.authorName,
+      createdAt: version.createdAt,
+      nodeCount: version.nodeCount,
+      triangleCount: version.triangleCount,
+      byteSize: version.byteSize,
+      thumbnailUrl: version.thumbnailUrl ? `${version.thumbnailUrl}?v=${version.version}` : null,
+    } satisfies ProjectVersionSummary
+  }
 
   async listProjects(ownerId: string, params: ProjectListQuery) {
     const items = [...this.projects.values()].filter((project) => {
@@ -690,11 +762,25 @@ class MemoryProjectStore implements ProjectStore {
     return true
   }
 
-  async publishProject(id: string, ownerId: string, visibility: 'unlisted' | 'public') {
+  async publishProject(
+    id: string,
+    ownerId: string,
+    visibility: 'unlisted' | 'public',
+    thumbnailUrl?: string | null,
+  ) {
     const project = await this.findProjectForOwner(id, ownerId)
     if (!project) return { ok: false, reason: 'not_found' } as const
+    this.addVersion(
+      id,
+      project.scene,
+      (version) => `发布 v${version}`,
+      ownerId,
+      'Owner',
+      thumbnailUrl ?? null,
+    )
     project.status = 'published'
     project.visibility = visibility
+    if (thumbnailUrl !== undefined) project.thumbnailUrl = thumbnailUrl
     project.updatedAt = new Date().toISOString()
     return { ok: true, project } as const
   }
@@ -742,6 +828,74 @@ class MemoryProjectStore implements ProjectStore {
     if (!record || record.projectId !== id) return false
     record.share.revokedAt = new Date().toISOString()
     return true
+  }
+
+  async projectExists(id: string) {
+    return this.projects.has(id)
+  }
+
+  async listVersions(id: string, params: { page: number; limit: number }) {
+    const items = [...this.versions.values()]
+      .filter((item) => item.projectId === id)
+      .sort((a, b) => b.version - a.version)
+    const start = (params.page - 1) * params.limit
+    return {
+      items: items.slice(start, start + params.limit).map((item) => this.versionView(item)),
+      total: items.length,
+    }
+  }
+
+  async findVersion(id: string, versionId: string) {
+    const version = this.versions.get(versionId)
+    if (!version || version.projectId !== id) return null
+    return { ...version, ...this.versionView(version) }
+  }
+
+  async isThumbnailReferenced(path: string) {
+    return (
+      [...this.versions.values()].some((version) => version.thumbnailUrl === path) ||
+      [...this.projects.values()].some((project) => project.thumbnailUrl === path)
+    )
+  }
+
+  async restoreVersion(
+    id: string,
+    ownerId: string,
+    versionId: string,
+    input: {
+      expectedRevision: number
+      scene: Record<string, unknown>
+      schemaVersion: number
+      authorName: string | null
+    },
+  ) {
+    const project = await this.findProjectForOwner(id, ownerId)
+    if (!project) return { ok: false, reason: 'not_found' } as const
+
+    const source = this.versions.get(versionId)
+    if (!source || source.projectId !== id) {
+      return { ok: false, reason: 'version_not_found' } as const
+    }
+    if (project.revision !== input.expectedRevision) {
+      return { ok: false, reason: 'revision_mismatch' } as const
+    }
+
+    project.scene = input.scene
+    project.schemaVersion = input.schemaVersion
+    project.thumbnailUrl = source.thumbnailUrl
+    project.lastSavedAt = new Date().toISOString()
+    project.updatedAt = new Date().toISOString()
+    project.revision += 1
+
+    const version = this.addVersion(
+      id,
+      input.scene,
+      `恢复自 v${source.version}`,
+      ownerId,
+      input.authorName,
+      source.thumbnailUrl,
+    )
+    return { ok: true, project, version } as const
   }
 }
 
@@ -839,7 +993,7 @@ describe('M5 注册与项目接口', () => {
     expect((emptyBody.data?.items as unknown[]).length).toBe(0)
   })
 
-  it('保存 Scene v1 时校验结构、项目类型与 If-Match', async () => {
+  it('保存 Scene 时校验结构、项目类型与 If-Match，v1 入参自动升级为 v2', async () => {
     const app = buildWebApp()
     const email = 'scene@snap3d.local'
 
@@ -867,7 +1021,7 @@ describe('M5 注册与项目接口', () => {
     })
     const createdBody = await readBody(created)
     expect(created.status).toBe(201)
-    expect((createdBody.data as { scene: { schemaVersion: number } }).scene.schemaVersion).toBe(1)
+    expect((createdBody.data as { scene: { schemaVersion: number } }).scene.schemaVersion).toBe(2)
 
     const projectId = (createdBody.data as { id: string }).id
     const savedScene = {
@@ -909,13 +1063,35 @@ describe('M5 注册与项目接口', () => {
     expect((savedBody.data as { revision: number }).revision).toBe(2)
     expect((savedBody.data as { scene: { nodes: unknown[] } }).scene.nodes.length).toBe(2)
 
-    const invalid = await app.request(`/v1/projects/${projectId}`, {
+    // 旧客户端只会发 v1：服务端迁移后再落库，避免把 v1 原样写进存储
+    const legacyScene = downgradeScene(savedScene)
+    expect(legacyScene.ok).toBe(true)
+    if (!legacyScene.ok) return
+    expect(legacyScene.scene.schemaVersion).toBe(1)
+
+    const savedLegacy = await app.request(`/v1/projects/${projectId}`, {
       method: 'PUT',
       headers: {
         'content-type': 'application/json',
         cookie,
         'x-csrf-token': token,
         'if-match': '2',
+      },
+      body: JSON.stringify({ scene: legacyScene.scene }),
+    })
+    const legacyBody = await readBody(savedLegacy)
+    expect(savedLegacy.status).toBe(200)
+    expect((legacyBody.data as { revision: number }).revision).toBe(3)
+    expect((legacyBody.data as { scene: { schemaVersion: number } }).scene.schemaVersion).toBe(2)
+    expect((legacyBody.data as { scene: { rendering?: unknown } }).scene.rendering).toBeDefined()
+
+    const invalid = await app.request(`/v1/projects/${projectId}`, {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/json',
+        cookie,
+        'x-csrf-token': token,
+        'if-match': '3',
       },
       body: JSON.stringify({ scene: { schemaVersion: 1, nodes: [] } }),
     })
@@ -948,5 +1124,844 @@ describe('M5 注册与项目接口', () => {
 
     const anonymous = await app.request('/v1/projects')
     expect(anonymous.status).toBe(401)
+  })
+})
+
+describe('A5 发布前场景预算体检', () => {
+  const LIMITED_PROJECT_TYPE: ProjectTypeView = {
+    ...PROJECT_TYPE,
+    config: {
+      ...PROJECT_TYPE.config,
+      sceneLimits: { maxNodes: 500, maxTriangles: 1000, maxShadowLights: 8 },
+    },
+  }
+
+  function buildBudgetApp(projectType: ProjectTypeView): {
+    app: TestApp
+    projectStore: MemoryProjectStore
+    contentStore: ContentStore
+  } {
+    const projectStore = new MemoryProjectStore()
+    const contentStore = {
+      findProjectTypeById: async (id: string) => (id === PROJECT_TYPE_ID ? projectType : null),
+    } as unknown as ContentStore
+
+    const app = createApp({
+      store: new MemoryAuthStore(),
+      sessionSecret: SECRET,
+      secureCookies: false,
+      projectStore,
+      contentStore,
+      maxProjects: 5,
+    })
+
+    return { app, projectStore, contentStore }
+  }
+
+  async function registerUser(app: TestApp, email: string) {
+    const response = await app.request('/v1/auth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'http://localhost:3002' },
+      body: JSON.stringify({ email, password: 'Passw0rd!' }),
+    })
+    const body = await readBody(response)
+    return {
+      userId: (body.data?.user as { id: string }).id,
+      cookie: cookieHeader(response, ['s3d_user_session', 's3d_user_csrf']),
+      csrf: readCookie(response, 's3d_user_csrf') ?? '',
+    }
+  }
+
+  function sceneWithSpheres(count: number) {
+    const scene = createDefaultScene({ projectType: PROJECT_TYPE.code })
+    const materialId = Object.keys(scene.materials)[0] ?? ''
+    return {
+      ...scene,
+      nodes: [
+        ...scene.nodes,
+        ...Array.from({ length: count }, () => ({
+          id: createSceneId('n'),
+          type: 'mesh' as const,
+          name: '球体',
+          parentId: null,
+          transform: { position: [0, 0.5, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
+          geometry: {
+            kind: 'primitive' as const,
+            shape: 'sphere',
+            params: { radius: 0.5, widthSegments: 32, heightSegments: 16 },
+          },
+          materialId,
+          visible: true,
+          locked: false,
+          castShadow: true,
+          receiveShadow: true,
+        })),
+      ],
+    }
+  }
+
+  async function createProject(
+    app: TestApp,
+    auth: { cookie: string; csrf: string },
+    scene: Record<string, unknown>,
+  ) {
+    const response = await app.request('/v1/projects', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrf,
+      },
+      body: JSON.stringify({
+        name: '预算体检项目',
+        projectTypeId: PROJECT_TYPE_ID,
+        scene,
+      }),
+    })
+    const body = await readBody(response)
+    expect(response.status).toBe(201)
+    return (body.data as { id: string }).id
+  }
+
+  const publish = (app: TestApp, auth: { cookie: string; csrf: string }, projectId: string) =>
+    app.request(`/v1/projects/${projectId}/publish`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrf,
+        'accept-language': 'zh-CN',
+      },
+      body: JSON.stringify({ visibility: 'public' }),
+    })
+
+  it('未超限时发布成功并返回分享链接', async () => {
+    const { app } = buildBudgetApp(LIMITED_PROJECT_TYPE)
+    const auth = await registerUser(app, 'budget-ok@snap3d.local')
+    const projectId = await createProject(app, auth, sceneWithSpheres(1))
+
+    const response = await publish(app, auth, projectId)
+    const body = await readBody(response)
+
+    expect(response.status).toBe(200)
+    expect((body.data as { showcaseUrl: string }).showcaseUrl).toContain('/share/')
+  })
+
+  it('超限返回 422 与结构化预算明细', async () => {
+    const { app } = buildBudgetApp(LIMITED_PROJECT_TYPE)
+    const auth = await registerUser(app, 'budget-over@snap3d.local')
+    const projectId = await createProject(app, auth, sceneWithSpheres(2))
+
+    const response = await publish(app, auth, projectId)
+    const body = await readBody(response)
+
+    expect(response.status).toBe(422)
+    expect(body.code).toBe(ERROR_CODES.SCENE_BUDGET_EXCEEDED)
+
+    const data = body.data as {
+      fields: Record<string, string>
+      budget: {
+        totals: { triangles: number }
+        violations: Array<{
+          metric: string
+          value: number
+          limit: number | null
+          nodeIds: string[]
+          advice: string
+          suggestion?: string
+        }>
+        nodes: Array<{ triangles: number }>
+      }
+    }
+
+    expect(data.fields.scene).toContain('无法发布')
+    expect(data.fields['scene.budget.triangles']).toContain('1000')
+    expect(data.budget.totals.triangles).toBe(1920)
+
+    const violation = data.budget.violations[0]
+    expect(violation).toMatchObject({
+      metric: 'triangles',
+      value: 1920,
+      limit: 1000,
+      advice: 'reduce_triangles',
+    })
+    expect(violation?.nodeIds).toHaveLength(2)
+    expect(violation?.suggestion).toBeTruthy()
+    expect(data.budget.nodes[0]?.triangles).toBe(960)
+  })
+
+  it('场景含未知几何时在结构校验前给出 422 阻断', async () => {
+    const { app, projectStore } = buildBudgetApp(LIMITED_PROJECT_TYPE)
+    const auth = await registerUser(app, 'budget-unknown@snap3d.local')
+
+    const scene = {
+      ...sceneWithSpheres(0),
+      nodes: [
+        {
+          id: createSceneId('n'),
+          type: 'mesh',
+          name: '未来几何',
+          parentId: null,
+          transform: { position: [0, 0.5, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
+          geometry: { kind: 'primitive', shape: 'hypercube', params: {} },
+          materialId: null,
+          visible: true,
+          locked: false,
+          castShadow: true,
+          receiveShadow: true,
+        },
+      ],
+    }
+
+    // 模拟历史数据：绕过创建接口校验直接落库
+    const seeded = await projectStore.createProject(auth.userId, {
+      name: '历史未知几何',
+      description: null,
+      projectTypeId: PROJECT_TYPE_ID,
+      scene,
+    } as unknown as CreateProjectBody)
+
+    const response = await publish(app, auth, seeded.id)
+    const body = await readBody(response)
+
+    expect(response.status).toBe(422)
+    expect(body.code).toBe(ERROR_CODES.SCENE_BUDGET_EXCEEDED)
+    const budget = (body.data as { budget: { violations: Array<{ metric: string }> } }).budget
+    expect(budget.violations.map((item) => item.metric)).toContain('unknownGeometry')
+  })
+
+  it('项目类型未设置 maxTriangles 时不按面数拦截', async () => {
+    const unlimited = {
+      maxNodes: LIMITED_PROJECT_TYPE.config.sceneLimits.maxNodes,
+      maxShadowLights: LIMITED_PROJECT_TYPE.config.sceneLimits.maxShadowLights,
+    }
+    const typeWithoutLimit: ProjectTypeView = {
+      ...LIMITED_PROJECT_TYPE,
+      config: {
+        ...LIMITED_PROJECT_TYPE.config,
+        sceneLimits: unlimited as ProjectTypeView['config']['sceneLimits'],
+      },
+    }
+
+    const { app } = buildBudgetApp(typeWithoutLimit)
+    const auth = await registerUser(app, 'budget-no-limit@snap3d.local')
+    const projectId = await createProject(app, auth, sceneWithSpheres(2))
+
+    const response = await publish(app, auth, projectId)
+    expect(response.status).toBe(200)
+  })
+
+  async function publishSeeded(
+    email: string,
+    scene: Record<string, unknown>,
+  ): Promise<{ status: number; body: JsonBody }> {
+    const { app, projectStore } = buildBudgetApp(PROJECT_TYPE)
+    const auth = await registerUser(app, email)
+    const seeded = await projectStore.createProject(auth.userId, {
+      name: '验收场景',
+      description: null,
+      projectTypeId: PROJECT_TYPE_ID,
+      scene,
+    } as unknown as CreateProjectBody)
+
+    const response = await publish(app, auth, seeded.id)
+    return { status: response.status, body: await readBody(response) }
+  }
+
+  const meshNode = (index: number, shape = 'box') => ({
+    id: createSceneId('n'),
+    type: 'mesh' as const,
+    name: `网格 ${index}`,
+    parentId: null,
+    transform: { position: [index, 0.5, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
+    geometry: {
+      kind: 'primitive' as const,
+      shape,
+      params:
+        shape === 'sphere'
+          ? { radius: 0.5, widthSegments: 32, heightSegments: 16 }
+          : { width: 1, height: 1, depth: 1 },
+    },
+    materialId: null,
+    visible: true,
+    locked: false,
+    castShadow: true,
+    receiveShadow: true,
+  })
+
+  const shadowLightNode = (index: number) => ({
+    id: createSceneId('n'),
+    type: 'light' as const,
+    name: `灯 ${index}`,
+    parentId: null,
+    transform: { position: [0, 3, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
+    light: {
+      kind: 'directional' as const,
+      color: '#ffffff',
+      intensity: 1,
+      target: [0, 0, 0],
+      castShadow: true,
+    },
+    visible: true,
+    locked: false,
+  })
+
+  const baseNodes = () => createDefaultScene({ projectType: PROJECT_TYPE.code }).nodes
+
+  it('501 个节点发布被 422 阻断，并列出超出上限的节点 id', async () => {
+    const { status, body } = await publishSeeded('budget-nodes@snap3d.local', {
+      ...createDefaultScene({ projectType: PROJECT_TYPE.code }),
+      nodes: [...baseNodes(), ...Array.from({ length: 500 }, (_, index) => meshNode(index))],
+    })
+
+    expect(status).toBe(422)
+    expect(body.code).toBe(ERROR_CODES.SCENE_BUDGET_EXCEEDED)
+    const violation = (
+      body.data as { budget: { violations: Array<Record<string, unknown>> } }
+    ).budget.violations.find((item) => item.metric === 'nodes')
+    expect(violation).toMatchObject({ value: 501, limit: 500 })
+    expect((violation?.nodeIds as string[] | undefined)?.length).toBe(1)
+  })
+
+  it('300001 三角面发布被 422 阻断，并指出贡献最大的节点', async () => {
+    const spheres = Array.from({ length: 313 }, (_, index) => meshNode(index, 'sphere'))
+    const { status, body } = await publishSeeded('budget-triangles@snap3d.local', {
+      ...createDefaultScene({ projectType: PROJECT_TYPE.code }),
+      nodes: [...baseNodes(), ...spheres],
+    })
+
+    expect(status).toBe(422)
+    expect(body.code).toBe(ERROR_CODES.SCENE_BUDGET_EXCEEDED)
+    const budget = (
+      body.data as {
+        budget: {
+          totals: { triangles: number }
+          violations: Array<{ metric: string; value: number; limit: number; nodeIds: string[] }>
+        }
+      }
+    ).budget
+    expect(budget.totals.triangles).toBe(300_480)
+    const violation = budget.violations.find((item) => item.metric === 'triangles')
+    expect(violation).toMatchObject({ value: 300_480, limit: 300_000 })
+    expect(violation?.nodeIds).toHaveLength(10)
+  })
+
+  it('2.1MB 场景按 UTF-8 计被 422 阻断', async () => {
+    const scene = createDefaultScene({ projectType: PROJECT_TYPE.code })
+    const materialId = Object.keys(scene.materials)[0] ?? ''
+    const huge = {
+      ...scene,
+      materials: {
+        ...scene.materials,
+        [materialId]: {
+          ...scene.materials[materialId],
+          // 历史数据可能因 UTF-8 口径变化而超限；直接落库模拟
+          map: 'textures/'.concat('长'.repeat(700_000)),
+        },
+      },
+    }
+
+    const { status, body } = await publishSeeded('budget-bytes@snap3d.local', huge)
+
+    expect(status).toBe(422)
+    expect(body.code).toBe(ERROR_CODES.SCENE_BUDGET_EXCEEDED)
+    const violation = (
+      body.data as { budget: { violations: Array<Record<string, unknown>> } }
+    ).budget.violations.find((item) => item.metric === 'bytes')
+    expect(violation?.value as number).toBeGreaterThan(2_000_000)
+    expect(violation?.limit).toBe(2_000_000)
+  })
+
+  it('9 盏阴影灯发布被 422 阻断', async () => {
+    const { status, body } = await publishSeeded('budget-lights@snap3d.local', {
+      ...createDefaultScene({ projectType: PROJECT_TYPE.code }),
+      nodes: [...baseNodes(), ...Array.from({ length: 9 }, (_, index) => shadowLightNode(index))],
+    })
+
+    expect(status).toBe(422)
+    expect(body.code).toBe(ERROR_CODES.SCENE_BUDGET_EXCEEDED)
+    const violation = (
+      body.data as { budget: { violations: Array<Record<string, unknown>> } }
+    ).budget.violations.find((item) => item.metric === 'shadowLights')
+    expect(violation).toMatchObject({ value: 9, limit: 8 })
+    expect((violation?.nodeIds as string[] | undefined)?.length).toBe(9)
+  })
+})
+
+describe('A6 版本列表与恢复', () => {
+  function buildVersionApp(
+    projectType: ProjectTypeView = PROJECT_TYPE,
+    projectCoverRemover?: (path: string) => Promise<void>,
+  ) {
+    const projectStore = new MemoryProjectStore()
+    const contentStore = {
+      findProjectTypeById: async (id: string) => (id === PROJECT_TYPE_ID ? projectType : null),
+    } as unknown as ContentStore
+
+    const app = createApp({
+      store: new MemoryAuthStore(),
+      sessionSecret: SECRET,
+      secureCookies: false,
+      projectStore,
+      contentStore,
+      maxProjects: 5,
+      projectCoverRemover,
+    })
+
+    return { app, projectStore, contentStore }
+  }
+
+  async function registerUser(app: TestApp, email: string) {
+    const response = await app.request('/v1/auth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'http://localhost:3002' },
+      body: JSON.stringify({ email, password: 'Passw0rd!' }),
+    })
+    const body = await readBody(response)
+    return {
+      userId: (body.data?.user as { id: string }).id,
+      cookie: cookieHeader(response, ['s3d_user_session', 's3d_user_csrf']),
+      csrf: readCookie(response, 's3d_user_csrf') ?? '',
+    }
+  }
+
+  async function createProject(app: TestApp, auth: { cookie: string; csrf: string }) {
+    const response = await app.request('/v1/projects', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrf,
+      },
+      body: JSON.stringify({
+        name: '版本恢复项目',
+        projectTypeId: PROJECT_TYPE_ID,
+        scene: sceneWithSpheres(1),
+      }),
+    })
+    const body = await readBody(response)
+    expect(response.status).toBe(201)
+    return body.data as ProjectDetail
+  }
+
+  const publish = (app: TestApp, auth: { cookie: string; csrf: string }, projectId: string) =>
+    app.request(`/v1/projects/${projectId}/publish`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrf,
+      },
+      body: JSON.stringify({ visibility: 'unlisted' }),
+    })
+
+  /** A7：带封面的发布；body 原样透传，便于测试非法路径。 */
+  const publishWith = (
+    app: TestApp,
+    auth: { cookie: string; csrf: string },
+    projectId: string,
+    body: Record<string, unknown>,
+  ) =>
+    app.request(`/v1/projects/${projectId}/publish`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrf,
+      },
+      body: JSON.stringify(body),
+    })
+
+  const getVersion = (
+    app: TestApp,
+    auth: { cookie: string; csrf: string },
+    projectId: string,
+    versionId: string,
+  ) =>
+    app.request(`/v1/projects/${projectId}/versions/${versionId}`, {
+      headers: { cookie: auth.cookie, 'x-csrf-token': auth.csrf },
+    })
+
+  const listVersions = (
+    app: TestApp,
+    auth: { cookie: string; csrf: string },
+    projectId: string,
+    query = '',
+  ) =>
+    app.request(`/v1/projects/${projectId}/versions${query}`, {
+      headers: { cookie: auth.cookie, 'x-csrf-token': auth.csrf },
+    })
+
+  const restore = (
+    app: TestApp,
+    auth: { cookie: string; csrf: string },
+    projectId: string,
+    versionId: string,
+    revision: string,
+  ) =>
+    app.request(`/v1/projects/${projectId}/versions/${versionId}/restore`, {
+      method: 'POST',
+      headers: {
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrf,
+        'if-match': revision,
+        'accept-language': 'zh-CN',
+      },
+    })
+
+  function sceneWithSpheres(count: number) {
+    const scene = createDefaultScene({ projectType: PROJECT_TYPE.code })
+    const materialId = Object.keys(scene.materials)[0] ?? ''
+    return {
+      ...scene,
+      nodes: [
+        ...scene.nodes,
+        ...Array.from({ length: count }, () => ({
+          id: createSceneId('n'),
+          type: 'mesh' as const,
+          name: '球体',
+          parentId: null,
+          transform: { position: [0, 0.5, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
+          geometry: {
+            kind: 'primitive' as const,
+            shape: 'sphere',
+            params: { radius: 0.5, widthSegments: 32, heightSegments: 16 },
+          },
+          materialId,
+          visible: true,
+          locked: false,
+          castShadow: true,
+          receiveShadow: true,
+        })),
+      ],
+    }
+  }
+
+  it('列表按版本号倒序分页，并返回作者、节点与面数', async () => {
+    const { app } = buildVersionApp()
+    const auth = await registerUser(app, 'versions-list@snap3d.local')
+    const project = await createProject(app, auth)
+
+    for (let index = 0; index < 3; index += 1) {
+      expect((await publish(app, auth, project.id)).status).toBe(200)
+    }
+
+    const first = await listVersions(app, auth, project.id, '?page=1&limit=20')
+    const firstBody = await readBody(first)
+    expect(first.status).toBe(200)
+    const page = firstBody.data as {
+      items: ProjectVersionSummary[]
+      pagination: { page: number; limit: number; total: number; totalPages: number }
+    }
+    expect(page.items.map((item) => item.version)).toEqual([3, 2, 1])
+    expect(page.items[0]?.label).toBe('发布 v3')
+    expect(page.items[0]?.authorName).toBeTruthy()
+    expect(page.items[0]?.nodeCount).toBeGreaterThan(0)
+    expect(page.items[0]?.triangleCount).toBeGreaterThanOrEqual(0)
+    expect(page.pagination).toMatchObject({ page: 1, limit: 20, total: 3, totalPages: 1 })
+
+    const second = await listVersions(app, auth, project.id, '?page=2&limit=2')
+    const secondBody = await readBody(second)
+    const secondPage = secondBody.data as {
+      items: ProjectVersionSummary[]
+      pagination: { totalPages: number }
+    }
+    expect(secondPage.items.map((item) => item.version)).toEqual([1])
+    expect(secondPage.pagination.totalPages).toBe(2)
+  })
+
+  it('他人项目返回 403，未知项目与版本返回 404', async () => {
+    const { app } = buildVersionApp()
+    const owner = await registerUser(app, 'versions-owner@snap3d.local')
+    const intruder = await registerUser(app, 'versions-intruder@snap3d.local')
+    const project = await createProject(app, owner)
+    expect((await publish(app, owner, project.id)).status).toBe(200)
+
+    const forbiddenList = await listVersions(app, intruder, project.id)
+    expect(forbiddenList.status).toBe(403)
+    expect((await readBody(forbiddenList)).code).toBe(ERROR_CODES.FORBIDDEN)
+
+    const detail = await listVersions(app, owner, project.id)
+    const versionId = ((await readBody(detail)).data as { items: ProjectVersionSummary[] }).items[0]
+      ?.id as string
+
+    const forbiddenRestore = await restore(app, intruder, project.id, versionId, '1')
+    expect(forbiddenRestore.status).toBe(403)
+
+    const missingProject = await listVersions(app, owner, randomUUID())
+    expect(missingProject.status).toBe(404)
+
+    const missingVersion = await restore(app, owner, project.id, randomUUID(), '1')
+    expect(missingVersion.status).toBe(404)
+    expect((await readBody(missingVersion)).code).toBe(ERROR_CODES.NOT_FOUND)
+  })
+
+  it('恢复到指定版本：revision+1、新增“恢复自 vN”记录且历史保留', async () => {
+    const { app, projectStore } = buildVersionApp()
+    const auth = await registerUser(app, 'versions-restore@snap3d.local')
+    const project = await createProject(app, auth)
+
+    const firstScene = sceneWithSpheres(1)
+    projectStore.seedVersion(project.id, firstScene, '发布 v1')
+    projectStore.seedVersion(project.id, sceneWithSpheres(2), '发布 v2')
+    projectStore.seedVersion(project.id, sceneWithSpheres(3), '发布 v3')
+
+    const listBody = await readBody(await listVersions(app, auth, project.id))
+    const firstVersion = (listBody.data as { items: ProjectVersionSummary[] }).items.find(
+      (item) => item.version === 1,
+    )
+    expect(firstVersion).toBeTruthy()
+
+    const response = await restore(
+      app,
+      auth,
+      project.id,
+      firstVersion!.id,
+      String(project.revision),
+    )
+    const body = await readBody(response)
+    expect(response.status).toBe(200)
+
+    const result = body.data as {
+      project: ProjectDetail
+      version: ProjectVersionSummary
+    }
+    expect(result.project.revision).toBe(project.revision + 1)
+    expect(result.project.scene.nodes).toHaveLength(
+      (firstScene as { nodes: unknown[] }).nodes.length,
+    )
+    expect(result.version).toMatchObject({ version: 4, label: '恢复自 v1' })
+
+    const after = await readBody(await listVersions(app, auth, project.id))
+    const afterPage = after.data as {
+      items: ProjectVersionSummary[]
+      pagination: { total: number }
+    }
+    expect(afterPage.pagination.total).toBe(4)
+    expect(afterPage.items[0]?.version).toBe(4)
+    expect(afterPage.items[0]?.label).toBe('恢复自 v1')
+  })
+
+  it('恢复 v1 快照时先迁移为 v2 再写回', async () => {
+    const { app, projectStore } = buildVersionApp()
+    const auth = await registerUser(app, 'versions-v1@snap3d.local')
+    const project = await createProject(app, auth)
+
+    const legacy = downgradeScene(sceneWithSpheres(1))
+    expect(legacy.ok).toBe(true)
+    if (!legacy.ok) return
+    const seeded = projectStore.seedVersion(project.id, legacy.scene, '历史 v1')
+
+    const response = await restore(app, auth, project.id, seeded.id, String(project.revision))
+    const body = await readBody(response)
+    expect(response.status).toBe(200)
+
+    const result = body.data as {
+      project: ProjectDetail
+      version: ProjectVersionSummary
+    }
+    expect(result.project.schemaVersion).toBe(2)
+    expect((result.project.scene as { schemaVersion: number }).schemaVersion).toBe(2)
+    expect(result.version.label).toBe('恢复自 v1')
+  })
+
+  it('恢复超预算快照返回 422 且不写入新版本', async () => {
+    const limited: ProjectTypeView = {
+      ...PROJECT_TYPE,
+      config: {
+        ...PROJECT_TYPE.config,
+        sceneLimits: { maxNodes: 500, maxTriangles: 1000, maxShadowLights: 8 },
+      },
+    }
+    const { app, projectStore } = buildVersionApp(limited)
+    const auth = await registerUser(app, 'versions-budget@snap3d.local')
+    const project = await createProject(app, auth)
+    const heavy = projectStore.seedVersion(project.id, sceneWithSpheres(2), '超预算快照')
+
+    const response = await restore(app, auth, project.id, heavy.id, String(project.revision))
+    const body = await readBody(response)
+
+    expect(response.status).toBe(422)
+    expect(body.code).toBe(ERROR_CODES.SCENE_BUDGET_EXCEEDED)
+    expect((body.data as { fields: Record<string, string> }).fields.scene).toContain('无法恢复')
+
+    const after = await readBody(await listVersions(app, auth, project.id))
+    expect((after.data as { pagination: { total: number } }).pagination.total).toBe(1)
+  })
+
+  it('发布写入版本封面与项目封面，列表/详情返回带版本号的 URL', async () => {
+    const { app } = buildVersionApp()
+    const auth = await registerUser(app, 'a7-publish@snap3d.local')
+    const project = await createProject(app, auth)
+    const cover = 'covers/uploads/2026-12-04/cover-a.png'
+
+    const response = await publishWith(app, auth, project.id, {
+      visibility: 'unlisted',
+      thumbnailUrl: cover,
+    })
+    const body = await readBody(response)
+    expect(response.status).toBe(200)
+    expect((body.data as { project: ProjectDetail }).project.thumbnailUrl).toContain(cover)
+
+    const listed = await readBody(await listVersions(app, auth, project.id))
+    const item = (listed.data as { items: ProjectVersionSummary[] }).items[0]
+    expect(item?.thumbnailUrl).toBe(`${cover}?v=1`)
+
+    const detail = await readBody(await getVersion(app, auth, project.id, item!.id))
+    expect((detail.data as ProjectVersionSummary).thumbnailUrl).toBe(`${cover}?v=1`)
+  })
+
+  it('发布未带封面时版本封面为 null，不伪造图片', async () => {
+    const { app } = buildVersionApp()
+    const auth = await registerUser(app, 'a7-no-cover@snap3d.local')
+    const project = await createProject(app, auth)
+
+    expect((await publish(app, auth, project.id)).status).toBe(200)
+    const listed = await readBody(await listVersions(app, auth, project.id))
+    expect((listed.data as { items: ProjectVersionSummary[] }).items[0]?.thumbnailUrl).toBeNull()
+  })
+
+  it('发布拒绝非本存储的封面路径', async () => {
+    const { app } = buildVersionApp()
+    const auth = await registerUser(app, 'a7-bad-cover@snap3d.local')
+    const project = await createProject(app, auth)
+
+    const response = await publishWith(app, auth, project.id, {
+      visibility: 'unlisted',
+      thumbnailUrl: 'https://evil.example/cover.png',
+    })
+    expect(response.status).toBe(400)
+    expect((await readBody(response)).code).toBe(ERROR_CODES.VALIDATION_FAILED)
+  })
+
+  it('恢复历史版本时封面跟随该版本，而不是沿用当前封面', async () => {
+    const { app, projectStore } = buildVersionApp()
+    const auth = await registerUser(app, 'a7-restore-cover@snap3d.local')
+    const project = await createProject(app, auth)
+
+    const coverA = 'covers/uploads/2026-12-04/cover-a.png'
+    const coverB = 'covers/uploads/2026-12-04/cover-b.png'
+    const first = projectStore.seedVersion(project.id, sceneWithSpheres(1), '发布 v1', coverA)
+    projectStore.seedVersion(project.id, sceneWithSpheres(2), '发布 v2', coverB)
+
+    const response = await restore(app, auth, project.id, first.id, String(project.revision))
+    const body = await readBody(response)
+    expect(response.status).toBe(200)
+
+    const result = body.data as { project: ProjectDetail; version: ProjectVersionSummary }
+    expect(result.project.thumbnailUrl).toContain(coverA)
+    expect(result.version.thumbnailUrl).toBe(`${coverA}?v=3`)
+
+    const listed = await readBody(await listVersions(app, auth, project.id))
+    const items = (listed.data as { items: ProjectVersionSummary[] }).items
+    expect(items.find((item) => item.version === 2)?.thumbnailUrl).toBe(`${coverB}?v=2`)
+    expect(items.find((item) => item.version === 3)?.thumbnailUrl).toBe(`${coverA}?v=3`)
+  })
+
+  it('恢复到无封面版本时清空项目封面，不拿当前封面冒充', async () => {
+    const { app, projectStore } = buildVersionApp()
+    const auth = await registerUser(app, 'a7-restore-null@snap3d.local')
+    const project = await createProject(app, auth)
+
+    expect(
+      (
+        await publishWith(app, auth, project.id, {
+          visibility: 'unlisted',
+          thumbnailUrl: 'covers/uploads/2026-12-04/cover-a.png',
+        })
+      ).status,
+    ).toBe(200)
+    const legacy = projectStore.seedVersion(project.id, sceneWithSpheres(2), '无封面快照', null)
+
+    const response = await restore(app, auth, project.id, legacy.id, String(project.revision))
+    const body = await readBody(response)
+    expect(response.status).toBe(200)
+    const result = body.data as { project: ProjectDetail; version: ProjectVersionSummary }
+    expect(result.project.thumbnailUrl).toBeNull()
+    expect(result.version.thumbnailUrl).toBeNull()
+  })
+
+  it('发布失败时删除本次上传且未被引用的项目封面', async () => {
+    const removed: string[] = []
+    const { app, projectStore } = buildVersionApp(PROJECT_TYPE, async (path) => {
+      removed.push(path)
+    })
+    const auth = await registerUser(app, 'a7-compensate@snap3d.local')
+    const project = await createProject(app, auth)
+    await projectStore.updateProject(project.id, auth.userId, {
+      scene: createDefaultScene({ projectType: PROJECT_TYPE.code }),
+    })
+    const cover = `covers/projects/${project.id}/uploads/2026-12-04/cover-a.webp`
+
+    const response = await publishWith(app, auth, project.id, {
+      visibility: 'unlisted',
+      thumbnailUrl: cover,
+    })
+    expect(response.status).toBe(409)
+    expect(removed).toEqual([cover])
+  })
+
+  it('发布失败时不会删除已被版本引用的封面', async () => {
+    const removed: string[] = []
+    const { app, projectStore } = buildVersionApp(PROJECT_TYPE, async (path) => {
+      removed.push(path)
+    })
+    const auth = await registerUser(app, 'a7-compensate-ref@snap3d.local')
+    const project = await createProject(app, auth)
+    const cover = `covers/projects/${project.id}/uploads/2026-12-04/cover-a.webp`
+
+    expect(
+      (
+        await publishWith(app, auth, project.id, {
+          visibility: 'unlisted',
+          thumbnailUrl: cover,
+        })
+      ).status,
+    ).toBe(200)
+
+    await projectStore.updateProject(project.id, auth.userId, {
+      scene: createDefaultScene({ projectType: PROJECT_TYPE.code }),
+    })
+    removed.length = 0
+
+    const response = await publishWith(app, auth, project.id, {
+      visibility: 'unlisted',
+      thumbnailUrl: cover,
+    })
+    expect(response.status).toBe(409)
+    expect(removed).toEqual([])
+  })
+
+  it('封面补偿删除失败不改变发布失败的响应', async () => {
+    const { app, projectStore } = buildVersionApp(PROJECT_TYPE, async () => {
+      throw new Error('storage unavailable')
+    })
+    const auth = await registerUser(app, 'a7-compensate-fail@snap3d.local')
+    const project = await createProject(app, auth)
+    await projectStore.updateProject(project.id, auth.userId, {
+      scene: createDefaultScene({ projectType: PROJECT_TYPE.code }),
+    })
+    const cover = `covers/projects/${project.id}/uploads/2026-12-04/cover-a.webp`
+
+    const response = await publishWith(app, auth, project.id, {
+      visibility: 'unlisted',
+      thumbnailUrl: cover,
+    })
+    expect(response.status).toBe(409)
+    expect((await readBody(response)).code).toBe(ERROR_CODES.INVALID_STATE)
+  })
+
+  it('If-Match 与当前 revision 不一致时返回 409', async () => {
+    const { app } = buildVersionApp()
+    const auth = await registerUser(app, 'versions-conflict@snap3d.local')
+    const project = await createProject(app, auth)
+    expect((await publish(app, auth, project.id)).status).toBe(200)
+
+    const listBody = await readBody(await listVersions(app, auth, project.id))
+    const versionId = (listBody.data as { items: ProjectVersionSummary[] }).items[0]?.id as string
+
+    const response = await restore(app, auth, project.id, versionId, '99')
+    expect(response.status).toBe(409)
+    expect((await readBody(response)).code).toBe(ERROR_CODES.REVISION_MISMATCH)
   })
 })

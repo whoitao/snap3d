@@ -1,0 +1,1469 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Snap3D V2.0 详细开发计划</title>
+<style>
+  :root{
+    --ink:#151a23;
+    --body:#2c3441;
+    --muted:#6b7484;
+    --line:#e2e6ee;
+    --line-strong:#cfd6e2;
+    --bg:#f6f7f9;
+    --card:#ffffff;
+    --accent:#2557e6;
+    --accent-soft:#eaf0ff;
+    --teal:#0d8f7c;
+    --teal-soft:#e5f5f1;
+    --amber:#b45309;
+    --amber-soft:#fdf2e3;
+    --red:#b42318;
+    --red-soft:#fdeceb;
+    --mono:"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif;
+    --serif:"Songti SC","Noto Serif SC",Georgia,"Times New Roman",serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--bg);color:var(--body);
+    font-family:var(--sans);font-size:15px;line-height:1.75;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  code{
+    font-family:var(--mono);font-size:.86em;background:#eef1f6;
+    border:1px solid #e0e5ee;border-radius:4px;padding:.08em .35em;
+    color:#243043;word-break:break-word;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+  /* ---------- hero ---------- */
+  .hero{
+    background:linear-gradient(160deg,#121722 0%,#1b2434 58%,#243049 100%);
+    color:#e9edf5;padding:64px 0 56px;position:relative;overflow:hidden;
+    border-bottom:1px solid #0c111a;
+  }
+  .hero::after{
+    content:"";position:absolute;right:-120px;top:-120px;width:460px;height:460px;
+    background:radial-gradient(circle at center,rgba(37,87,230,.38),transparent 62%);
+    pointer-events:none;
+  }
+  .kicker{
+    font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;
+    color:#8fa4c9;margin:0 0 18px;
+  }
+  .hero h1{
+    font-family:var(--serif);font-weight:700;font-size:44px;line-height:1.22;
+    margin:0 0 14px;letter-spacing:.01em;color:#fff;
+  }
+  .hero .lead{max-width:760px;font-size:16px;line-height:1.85;color:#c3cddd;margin:0}
+  .hero .lead code{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.14);color:#dfe7f5}
+  .stats{
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;
+    margin-top:40px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14);
+    border-radius:10px;overflow:hidden;
+  }
+  .stat{background:#18202e;padding:18px 20px}
+  .stat b{display:block;font-family:var(--serif);font-size:30px;line-height:1.1;color:#fff}
+  .stat span{display:block;font-size:12px;color:#93a3bd;margin-top:6px;letter-spacing:.04em}
+  /* ---------- layout ---------- */
+  .shell{display:grid;grid-template-columns:236px minmax(0,1fr);gap:44px;padding:48px 0 90px}
+  .toc{position:sticky;top:26px;align-self:start;font-size:13.5px}
+  .toc h4{
+    font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--muted);margin:0 0 12px;font-weight:600;
+  }
+  .toc ol{list-style:none;margin:0;padding:0;counter-reset:t}
+  .toc li{counter-increment:t;margin:0 0 2px}
+  .toc a{
+    display:block;padding:6px 10px;border-radius:6px;color:#414b5c;
+    border-left:2px solid transparent;
+  }
+  .toc a::before{
+    content:counter(t,decimal-leading-zero);font-family:var(--mono);font-size:10.5px;
+    color:#9aa3b2;margin-right:8px;
+  }
+  .toc a:hover{background:#eceff5;text-decoration:none;color:var(--ink)}
+  main{min-width:0}
+  section{margin:0 0 58px;scroll-margin-top:22px}
+  h2{
+    font-family:var(--serif);font-size:27px;line-height:1.3;color:var(--ink);
+    margin:0 0 6px;padding-bottom:12px;border-bottom:2px solid var(--ink);
+    display:flex;align-items:baseline;gap:12px;
+  }
+  h2 .no{
+    font-family:var(--mono);font-size:12px;font-weight:600;color:var(--accent);
+    letter-spacing:.1em;flex:none;transform:translateY(-2px);
+  }
+  h3{font-size:17px;color:var(--ink);margin:30px 0 10px;font-weight:700}
+  h4{font-size:14px;color:var(--ink);margin:18px 0 6px;font-weight:700}
+  p{margin:0 0 12px}
+  .sub{color:var(--muted);font-size:13.5px;margin:10px 0 22px}
+  ul,ol{margin:0 0 14px;padding-left:22px}
+  li{margin:0 0 5px}
+  .note{
+    background:var(--card);border:1px solid var(--line);border-left:3px solid var(--accent);
+    border-radius:0 8px 8px 0;padding:14px 18px;margin:16px 0;font-size:13.5px;color:#3b4453;
+  }
+  .note b{color:var(--ink)}
+  .note.warn{border-left-color:var(--amber);background:#fffdf7}
+  /* ---------- tables ---------- */
+  .tbl{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;margin:16px 0}
+  table{border-collapse:collapse;width:100%;font-size:13px;min-width:640px}
+  th,td{padding:9px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+  th{
+    background:#f0f3f8;color:#3a4353;font-weight:600;font-size:11.5px;
+    letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;
+    border-bottom:1px solid var(--line-strong);
+  }
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:nth-child(even) td{background:#fbfcfe}
+  td.nw,th.nw{white-space:nowrap}
+  td.num{font-family:var(--mono);font-size:12.5px;white-space:nowrap;text-align:right}
+  .id{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--accent);white-space:nowrap}
+  .id.b{color:var(--teal)}
+  .id.c{color:var(--amber)}
+  .id.d{color:#5b6474}
+  /* ---------- tags ---------- */
+  .tag{
+    display:inline-block;font-size:11px;line-height:1.6;padding:0 7px;border-radius:20px;
+    border:1px solid var(--line-strong);background:#f3f5f9;color:#4a5364;white-space:nowrap;
+  }
+  .tag.blue{border-color:#c9d6ff;background:var(--accent-soft);color:#1d47c0}
+  .tag.teal{border-color:#bfe6dd;background:var(--teal-soft);color:#0a6b5d}
+  .tag.amber{border-color:#f2d9b4;background:var(--amber-soft);color:#8a4308}
+  .tag.red{border-color:#f5c6c3;background:var(--red-soft);color:var(--red)}
+  /* ---------- task cards ---------- */
+  .task{
+    background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:0;margin:0 0 18px;overflow:hidden;
+  }
+  .task > header{
+    display:flex;flex-wrap:wrap;align-items:center;gap:10px;
+    padding:12px 18px;background:#f7f9fc;border-bottom:1px solid var(--line);
+  }
+  .task > header .id{font-size:13px}
+  .task > header h4{margin:0;font-size:15px;flex:1 1 260px;min-width:200px}
+  .task .bd{padding:16px 18px 6px}
+  .meta{
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
+    margin:0 0 14px;padding:0;list-style:none;
+  }
+  .meta li{
+    background:#f7f9fc;border:1px solid var(--line);border-radius:8px;
+    padding:7px 10px;margin:0;font-size:12.5px;line-height:1.5;
+  }
+  .meta li span{display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+  .meta li b{font-weight:600;color:var(--ink)}
+  .task dl{margin:0}
+  .task dt{
+    font-size:11.5px;font-weight:700;letter-spacing:.08em;color:var(--muted);
+    margin:14px 0 5px;text-transform:uppercase;
+  }
+  .task dd{margin:0;font-size:13.5px;color:#39424f}
+  .task dd ul{margin:4px 0 0;padding-left:20px}
+  .task dd li{margin-bottom:3px}
+  .files{font-family:var(--mono);font-size:12px;line-height:1.9;background:#f4f6fa;border:1px solid var(--line);border-radius:7px;padding:10px 12px;margin:6px 0 0;overflow-x:auto;white-space:pre}
+  .files .new{color:#0a7a3f}
+  .files .mod{color:#1d47c0}
+  /* ---------- dag ---------- */
+  .dag{margin:20px 0 8px}
+  .layer{
+    display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:start;
+    position:relative;padding-bottom:18px;
+  }
+  .layer:not(:last-child)::after{
+    content:"";position:absolute;left:31px;bottom:0;top:26px;width:1px;background:var(--line-strong);
+  }
+  .layer .lv{
+    font-family:var(--mono);font-size:11px;color:#8b94a4;text-align:center;
+    border:1px solid var(--line-strong);background:#fff;border-radius:6px;padding:3px 0;
+    position:relative;z-index:1;
+  }
+  .nodes{display:flex;flex-wrap:wrap;gap:8px}
+  .node{
+    border:1px solid var(--line-strong);background:#fff;border-radius:7px;
+    padding:5px 9px;font-size:12.5px;line-height:1.5;box-shadow:0 1px 0 rgba(20,26,35,.04);
+  }
+  .node b{font-family:var(--mono);font-size:11.5px;margin-right:5px;color:var(--accent)}
+  .node.b b{color:var(--teal)}
+  .node.c b{color:var(--amber)}
+  .node.d b{color:#5b6474}
+  .node.d{background:#f6f7f9;color:#5b6474;border-style:dashed}
+  /* ---------- gantt ---------- */
+  .gantt{
+    background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:16px 18px 10px;margin:18px 0;overflow-x:auto;
+  }
+  .gantt-inner{min-width:760px}
+  .g-head{display:grid;grid-template-columns:190px minmax(0,1fr);gap:10px;align-items:end;margin-bottom:6px}
+  .g-head .lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding-bottom:4px}
+  .weeks{display:grid;grid-template-columns:repeat(14,1fr);font-family:var(--mono);font-size:10.5px;color:#8b94a4;text-align:center}
+  .weeks span{padding:2px 0;border-left:1px solid var(--line)}
+  .weeks span:last-child{border-right:1px solid var(--line)}
+  .g-band{display:grid;grid-template-columns:190px minmax(0,1fr);gap:10px;margin-bottom:8px}
+  .g-band .lbl{font-size:11.5px;color:var(--muted);font-family:var(--mono)}
+  .bands{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+  .bands span{
+    font-size:10.5px;font-family:var(--mono);text-align:center;padding:2px 0;border-radius:4px;
+    background:#eef2f9;color:#4c586c;
+  }
+  .bands span:nth-child(odd){background:#e7edf8}
+  .g-row{display:grid;grid-template-columns:190px minmax(0,1fr);gap:10px;align-items:center;margin:3px 0}
+  .g-row .gl{font-size:12px;line-height:1.35;color:#39424f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .g-row .gl em{font-family:var(--mono);font-style:normal;font-size:11px;color:#8b94a4;margin-right:5px}
+  .track{
+    position:relative;height:22px;border-radius:4px;
+    background-image:linear-gradient(90deg,var(--line) 1px,transparent 1px);
+    background-size:calc(100% / 14) 100%;
+  }
+  .bar{
+    position:absolute;top:4px;height:14px;border-radius:3px;
+    background:var(--accent);opacity:.9;
+    display:flex;align-items:center;padding:0 5px;
+    font-size:10px;line-height:1;color:#fff;white-space:nowrap;overflow:hidden;
+  }
+  .bar.b{background:var(--teal)}
+  .bar.c{background:#cf7a12}
+  .bar.d{background:#7b8494}
+  .bar.mile{background:var(--ink);border-radius:2px;height:8px;top:7px}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--muted);margin:8px 0 0;padding-left:200px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  /* ---------- checklist ---------- */
+  .check{list-style:none;margin:14px 0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .check li{
+    display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;
+    padding:11px 16px;margin:0;border-bottom:1px solid var(--line);font-size:13.5px;
+  }
+  .check li:last-child{border-bottom:none}
+  .check li::before{
+    content:"";width:15px;height:15px;border:1.5px solid #aab3c2;border-radius:3px;margin-top:3px;
+  }
+  .check li b{color:var(--ink)}
+  .check li .k{font-family:var(--mono);font-size:11px;color:var(--accent);margin-right:6px}
+  /* ---------- misc ---------- */
+  .cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+  .panel h4{margin-top:0}
+  .panel ul{margin:0;padding-left:20px}
+  .kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+  .kpi div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .kpi b{display:block;font-family:var(--serif);font-size:22px;color:var(--ink);line-height:1.2}
+  .kpi span{font-size:12px;color:var(--muted)}
+  footer{border-top:1px solid var(--line);padding:26px 0 60px;color:var(--muted);font-size:12.5px}
+  .risk{border-left:3px solid var(--red);background:#fffafa}
+  .risk h4{color:var(--red)}
+  @media (max-width:980px){
+    .shell{grid-template-columns:1fr;gap:0}
+    .toc{display:none}
+    .stats{grid-template-columns:1fr 1fr}
+    .meta{grid-template-columns:1fr 1fr}
+    .hero h1{font-size:34px}
+    .cols2{grid-template-columns:1fr}
+    .legend{padding-left:0}
+    .g-head,.g-band,.g-row{grid-template-columns:120px minmax(0,1fr)}
+  }
+  @media print{
+    body{background:#fff}
+    .hero{background:#fff;color:#000;border-bottom:2px solid #000}
+    .hero h1,.stat b{color:#000}
+    .hero .lead{color:#333}
+    .stats{border-color:#ccc;background:#ccc}
+    .stat{background:#fff}
+    .toc{display:none}
+    .shell{display:block;padding:20px 0}
+    .task,.tbl,.gantt,.check,.panel{break-inside:avoid}
+    a{color:#000}
+  }
+</style>
+</head>
+<body id="top">
+<div class="hero">
+  <div class="wrap">
+    <p class="kicker">Snap3D · 产品与工程文档 · V2.0</p>
+    <h1>V2.0 详细开发计划</h1>
+    <p class="lead">
+      这份计划接续 <code>docs/snap3d-V2.html</code> 的第 05 章任务表与第 09 章 V2.0 里程碑（70–100 人天），
+      把“可信渲染、编辑效率、素材生产、预算闸门”四条主线拆成 16 项工程任务与 1 项内容任务，
+      并给出无环依赖、双周迭代节奏、纯 CSS 甘特图与可逐条勾选的验收清单。
+    </p>
+    <div class="stats">
+      <div class="stat"><b>16 + 1</b><span>工程任务 + 内容任务</span></div>
+      <div class="stat"><b>92.5</b><span>工程人天（不含内容制作）</span></div>
+      <div class="stat"><b>6 + 1</b><span>双周迭代 + 验收缓冲</span></div>
+      <div class="stat"><b>14 周</b><span>2 人并行日历时间</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap shell">
+  <aside class="toc">
+    <h4>目录</h4>
+    <ol>
+      <li><a href="#s1">范围与目标</a></li>
+      <li><a href="#s2">任务总表</a></li>
+      <li><a href="#s3">依赖顺序</a></li>
+      <li><a href="#s4">任务详情</a></li>
+      <li><a href="#s5">迭代节奏</a></li>
+      <li><a href="#s6">甘特与时间线</a></li>
+      <li><a href="#s7">完成定义 DoD</a></li>
+      <li><a href="#s8">不包含范围</a></li>
+      <li><a href="#s9">验收清单</a></li>
+      <li><a href="#s10">拖期风险</a></li>
+      <li><a href="#s11">度量与复盘</a></li>
+    </ol>
+  </aside>
+
+  <main>
+    <section id="s1">
+      <h2><span class="no">01</span>范围与目标</h2>
+      <p class="sub">一句话：V2.0 让 Snap3D 从“能画出来”变成“画出来可信、能复用、可交付”。</p>
+
+      <p>V1 的能力已经覆盖建模主链路（几何、材质、灯光、相机、层级、分享、发布、GLB 导出），但代码里存在三类硬伤，直接限制了对外售卖与团队协作：</p>
+      <ul>
+        <li><b>三端各画各的。</b>编辑器用 <code>PresetLights</code> + 固定环境光 0.15，分享页写死 <code>ambientLight 0.55</code>、<code>hemisphereLight 0.6</code>、<code>directionalLight 2</code> 和 <code>#111a23</code> 地面，GLB 只导出节点灯。同一个场景在三个出口长得不一样。</li>
+        <li><b>预算没有闸门。</b><code>parseScene</code> 只校验 <code>maxNodes</code> 与 <code>maxShadowLights</code>，<code>maxTriangles</code>、<code>maxBytes</code> 在类型里存在但从未生效；组合素材展开后的真实三角面无人计算。</li>
+        <li><b>素材生产靠手抄 JSON。</b>后台素材面板只有一个 <code>geometryJson</code> 文本框，没有预览；普通用户没有“存为素材”的入口，首个内容包只能靠人工。</li>
+      </ul>
+      <p>因此 V2.0 不追求新造型能力，只做四件事，四条主线与第 09 章的里程碑一一对应：</p>
+
+      <div class="tbl">
+        <table>
+          <thead><tr><th>主线</th><th>目标（可观测）</th><th>任务</th><th class="num">人天</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="tag blue">M1 可信渲染</span></td>
+              <td>同一场景在编辑器 / 分享页 / GLB 三处光照、背景、地面、曝光一致，固定机位像素差 &lt; 2%</td>
+              <td><span class="id">A2</span> <span class="id">A3</span> <span class="id">A7</span></td>
+              <td class="num">20</td>
+            </tr>
+            <tr>
+              <td><span class="tag teal">M2 编辑效率</span></td>
+              <td>多选、对齐分布、吸附、成组、材质多通道与纹理缓存，10 个对象的常规布局 ≤ 3 次操作</td>
+              <td><span class="id b">B1</span> <span class="id b">B2</span> <span class="id b">B3</span> <span class="id b">B4</span> <span class="id b">B5</span></td>
+              <td class="num">24</td>
+            </tr>
+            <tr>
+              <td><span class="tag amber">M3 素材生产</span></td>
+              <td>用户在编辑器里把选中对象存为素材，10 分钟内入库并自动带缩略图/包围盒/三角面；后台可视化审核</td>
+              <td><span class="id c">C1a</span> <span class="id c">C1b</span> <span class="id c">C2</span> <span class="id c">C3</span> <span class="id c">C4</span></td>
+              <td class="num">27</td>
+            </tr>
+            <tr>
+              <td><span class="tag d">M4 地基与闸门</span></td>
+              <td>Scene Schema v2 无损迁移，几何注册表单一口径，发布体检拦截超限，版本可恢复</td>
+              <td><span class="id d">A1</span> <span class="id d">A4</span> <span class="id d">A5</span> <span class="id d">A6</span></td>
+              <td class="num">21.5</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>计划的三条约定</h3>
+      <ul>
+        <li><b>粒度：</b>单项任务 ≤ 5.5 人天，必须能由一个人独立完成，并在迭代末给出可演示的结果或可运行的测试；跨迭代的大项（C1）已拆成 a/b 两段，各自有独立验收。</li>
+        <li><b>容量：</b>按 2 人（P1 前端/3D，P2 全栈/平台）、每人每天 6 小时有效工时、每迭代 10 个工作日、15% 缓冲估算，单迭代可承诺 ≈ 17 人天。</li>
+        <li><b>依赖：</b>只允许指向更早的阶段，任何一项都可以在依赖表里追到源头 A1；第 03 章给出分层证明，无环。</li>
+      </ul>
+
+      <div class="note">
+        <b>与 V2.html 的对应关系：</b>§05 的 D1–D7 收敛为 A/B 两组可交付任务；§06 的 C1–C3 对应本计划的素材闭环，C4–C8 推迟到 v2.1；§09 的 70–100 人天落在 92.5（工程）+ 内容包（不折算人天，由内容同学并行产出）。
+      </div>
+    </section>
+
+    <section id="s2">
+      <h2><span class="no">02</span>任务总表</h2>
+      <p class="sub">按依赖排序，编号即开工顺序；人天为净开发时间，不含 Code Review 与联调等待。</p>
+
+      <div class="tbl">
+        <table>
+          <thead>
+            <tr><th>编号</th><th>任务</th><th>组</th><th class="num">人天</th><th>前置依赖</th><th>主要产出</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="id">A1</td><td>Scene Schema v2 与双向迁移</td><td>A 地基</td><td class="num">6</td><td class="nw">—</td><td><code>packages/scene/src/{schema,migrate}.ts</code></td></tr>
+            <tr><td class="id">A2</td><td>RenderProfile 契约与解析器</td><td>A 地基</td><td class="num">9</td><td class="nw">A1</td><td><code>packages/scene/src/render-profile.ts</code></td></tr>
+            <tr><td class="id">A3</td><td>三端接入 RenderProfile</td><td>A 地基</td><td class="num">6</td><td class="nw">A1 A2</td><td><code>components/scene/render-profile-stage.tsx</code></td></tr>
+            <tr><td class="id">A4</td><td>几何/材质注册表与三角面估算</td><td>A 地基</td><td class="num">6.5</td><td class="nw">A1</td><td><code>packages/shared/src/geometry-registry.ts</code></td></tr>
+            <tr><td class="id">A5</td><td>场景预算与发布体检</td><td>A 地基</td><td class="num">4.5</td><td class="nw">A1 A4</td><td><code>packages/scene/src/budget.ts</code></td></tr>
+            <tr><td class="id">A6</td><td>版本列表 / 恢复 API 与抽屉</td><td>A 地基</td><td class="num">4.5</td><td class="nw">A1</td><td><code>apps/api/src/routes/project-versions.ts</code></td></tr>
+            <tr><td class="id">A7</td><td>离屏缩略图与项目封面</td><td>A 地基</td><td class="num">5</td><td class="nw">A2 A3</td><td><code>apps/web/lib/render-thumbnail.ts</code></td></tr>
+            <tr><td class="id b">B1</td><td>多选底座（selection Set）</td><td>B 编辑</td><td class="num">5.5</td><td class="nw">A1</td><td><code>editor-store.ts</code> 选择模型</td></tr>
+            <tr><td class="id b">B2</td><td>多选变换与对齐 / 分布</td><td>B 编辑</td><td class="num">5</td><td class="nw">B1</td><td><code>transform-gizmo-multi.tsx</code>、<code>align-distribute.ts</code></td></tr>
+            <tr><td class="id b">B3</td><td>吸附步长、组 / 解组、复制粘贴</td><td>B 编辑</td><td class="num">4.5</td><td class="nw">B1 B2</td><td><code>snap.ts</code>、<code>clipboard.ts</code></td></tr>
+            <tr><td class="id b">B4</td><td>材质多通道与纹理 URL 缓存</td><td>B 编辑</td><td class="num">5</td><td class="nw">A1 A4</td><td><code>use-material-textures.ts</code> 重写</td></tr>
+            <tr><td class="id b">B5</td><td>材质模板引用与用户贴图上传</td><td>B 编辑</td><td class="num">4</td><td class="nw">A4 B4</td><td><code>routes/uploads.ts</code> 扩展</td></tr>
+            <tr><td class="id c">C1a</td><td>素材模式 · 编辑器入口与用户态 API</td><td>C 素材</td><td class="num">8</td><td class="nw">A1 A3 A4 B1</td><td><code>routes/library-user.ts</code>、<code>save-as-asset.tsx</code></td></tr>
+            <tr><td class="id c">C1b</td><td>素材模式 · 后台 3D 预览与审核</td><td>C 素材</td><td class="num">9</td><td class="nw">C1a C2</td><td><code>apps/admin/components/asset-preview.tsx</code></td></tr>
+            <tr><td class="id c">C2</td><td>素材元数据自动生成与 DB 字段</td><td>C 素材</td><td class="num">4.5</td><td class="nw">A4 A7</td><td><code>0008_asset_meta.sql</code>、<code>asset-metrics.ts</code></td></tr>
+            <tr><td class="id c">C3</td><td>目录按项目类型配置过滤与搜索</td><td>C 素材</td><td class="num">5.5</td><td class="nw">A1</td><td><code>content/store.ts</code> 查询层</td></tr>
+            <tr><td class="id c">C4</td><td>首期内容包 15–20 件（内容）</td><td>C 内容</td><td class="num">—</td><td class="nw">C1b C2</td><td>素材 + 14 语言文案 + 缩略图</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="kpi">
+        <div><b>92.5 pd</b><span>工程合计（A 41.5 / B 24 / C 27）</span></div>
+        <div><b>4 条</b><span>最长依赖链：A1→A2→A3→C1a→C1b</span></div>
+        <div><b>0</b><span>循环依赖（见第 03 章分层）</span></div>
+      </div>
+
+      <div class="note warn">
+        <b>为什么 C1 要拆两段：</b>17 人天连续做一件事风险最高。C1a 先打通“用户在编辑器里存为素材 → 落库 → 同类型项目可见”这一条最小闭环，迭代末就能真实使用；C1b 再把后台从文本框升级为 3D 预览并接审核。若 C1b 拖期，C1a 的成果不受影响。
+      </div>
+    </section>
+    <section id="s3">
+      <h2><span class="no">03</span>依赖顺序</h2>
+      <p class="sub">按“只依赖更早层”分层，层内可并行；任何任务都能沿箭头追到 A1，不存在环。</p>
+
+      <div class="dag">
+        <div class="layer">
+          <div class="lv">L0</div>
+          <div class="nodes">
+            <div class="node"><b>A1</b>Scene v2 + 迁移</div>
+          </div>
+        </div>
+        <div class="layer">
+          <div class="lv">L1</div>
+          <div class="nodes">
+            <div class="node"><b>A2</b>RenderProfile</div>
+            <div class="node"><b>A4</b>几何注册表</div>
+            <div class="node"><b>A6</b>版本恢复</div>
+            <div class="node b"><b>B1</b>多选底座</div>
+            <div class="node c"><b>C3</b>目录过滤</div>
+          </div>
+        </div>
+        <div class="layer">
+          <div class="lv">L2</div>
+          <div class="nodes">
+            <div class="node"><b>A3</b>三端接入</div>
+            <div class="node"><b>A7</b>缩略图</div>
+            <div class="node"><b>A5</b>预算体检</div>
+            <div class="node b"><b>B2</b>多选变换</div>
+            <div class="node b"><b>B4</b>材质通道</div>
+          </div>
+        </div>
+        <div class="layer">
+          <div class="lv">L3</div>
+          <div class="nodes">
+            <div class="node b"><b>B3</b>吸附/组/粘贴</div>
+            <div class="node b"><b>B5</b>材质模板</div>
+            <div class="node c"><b>C1a</b>素材入口</div>
+            <div class="node c"><b>C2</b>素材元数据</div>
+          </div>
+        </div>
+        <div class="layer">
+          <div class="lv">L4</div>
+          <div class="nodes">
+            <div class="node c"><b>C1b</b>后台预览/审核</div>
+          </div>
+        </div>
+        <div class="layer">
+          <div class="lv">L5</div>
+          <div class="nodes">
+            <div class="node c"><b>C4</b>内容包</div>
+            <div class="node d"><b>V2.0 验收</b>DoD 全量回归</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tbl">
+        <table>
+          <thead><tr><th>边</th><th>原因（代码/数据层面）</th></tr></thead>
+          <tbody>
+            <tr><td class="nw"><span class="id">A1</span> → A2 / A4 / A6 / B1 / C3</td><td>五者都要落 schema 字段或读 v2 场景：profile 需要 environment 新字段，注册表要挂到 v2 节点，版本恢复要能解析旧版本，多选与目录过滤都从 v2 的 <code>parseScene</code> 起步。</td></tr>
+            <tr><td class="nw"><span class="id">A2</span> → A3 / A7</td><td>A3 是 profile 的三个消费端；A7 的离屏渲染必须复用同一份 profile，否则封面与成品不一致。</td></tr>
+            <tr><td class="nw"><span class="id">A3</span> → C1a</td><td>“存为素材”的预览与缩略图走统一舞台；若分享端仍在硬编码光照，素材预览会与真实插入效果不符。</td></tr>
+            <tr><td class="nw"><span class="id">A4</span> → A5 / B4 / C2 / C1a</td><td>三角面估算、材质参数校验、素材 bbox/指标、composite 校验共用注册表，避免四份 switch。</td></tr>
+            <tr><td class="nw"><span class="id">A7</span> → C2</td><td>素材缩略图直接复用项目封面的离屏渲染管线。</td></tr>
+            <tr><td class="nw"><span class="id">B1</span> → B2 / C1a</td><td>多选是“选中多个对象存为一个素材”的前置；B2 也只能在多选模型上做 pivot。</td></tr>
+            <tr><td class="nw"><span class="id">B2</span> → B3</td><td>成组需要先有多选与包围盒计算。</td></tr>
+            <tr><td class="nw"><span class="id">B4</span> → B5</td><td>模板引用的是增强后的材质结构；贴图上传要落到新的通道字段。</td></tr>
+            <tr><td class="nw"><span class="id">C1a</span> / <span class="id">C2</span> → C1b</td><td>后台预览要读用户提交的素材与其自动指标；审核字段由 C2 迁移提供。</td></tr>
+            <tr><td class="nw"><span class="id">C1b</span> / <span class="id">C2</span> → C4</td><td>内容包必须有“可预览、可审核、带指标”的生产工具，否则 15–20 件靠手抄 JSON 不可维护。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note">
+        <b>关键路径：</b>A1(6) → A2(9) → A3(6) → C1a(8) → C1b(9) = 38 人天，是串行下限；两人并行时被压缩进 6 个迭代。真正决定日历的不是总人天，而是 <b>A2→A3 的返工窗口</b>与 <b>C1a 的接口冻结</b>，这两处各留 2 天缓冲。
+      </div>
+    </section>
+
+    <section id="s4">
+      <h2><span class="no">04</span>任务详情</h2>
+      <p class="sub">每张卡片即一份可直接派工的单子：目标、动机、改动点、验收、风险。文件路径均相对仓库根 <code>github/snap3d/</code>。</p>
+
+      <h3>A 组 · 地基与闸门（41.5 pd）</h3>
+
+      <article class="task">
+        <header><span class="id">A1</span><h4>Scene Schema v2 与双向迁移</h4><span class="tag blue">P2 主责</span><span class="tag">6 pd</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>无</b></li>
+            <li><span>阻塞</span><b>A2 A4 A6 B1 C3</b></li>
+            <li><span>风险</span><b>中</b></li>
+            <li><span>演示</span><b>迁移报告</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd>把 <code>schemaVersion</code> 从 <code>z.literal(1)</code> 升到 2，提供 <code>migrateScene</code> / <code>downgradeScene</code>，保证线上全部历史场景无损升级、灰度期可回滚。</dd>
+            <dt>为什么现在做</dt>
+            <dd>其余 15 项工程任务里有 7 项要往场景或材质里加字段。如果每次各自打补丁，兼容逻辑会散落到 API、编辑器和分享页；先把迁移做成基础设施，一次付费。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="mod">packages/scene/src/schema.ts</span>      SCENE_SCHEMA_VERSION = 2；v2 增加材质通道字段（B4 用）、node.locked、assetRef 占位
+<span class="new">packages/scene/src/migrate.ts</span>       migrateScene(v1→v2) 幂等；downgradeScene(v2→v1) 丢弃可选字段
+<span class="mod">packages/scene/src/index.ts</span>       导出 migrate / downgrade
+<span class="new">packages/scene/src/__tests__/migrate.test.ts</span>
+<span class="new">packages/scene/fixtures/scene-v1/*.json</span> 生产导出 100 条脱敏样本
+<span class="mod">apps/api/src/routes/projects.ts</span>  保存/发布统一 parseScene（v2），不再接受未迁移的 v1 直写</div>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>100 条线上场景导出 → <code>migrateScene</code> → <code>parseScene</code> 全部通过，语义 diff 为空（只多出默认值字段）。</li>
+                <li>幂等：对已是 v2 的场景再跑一次，输出字节完全一致。</li>
+                <li>降级可用：<code>downgradeScene</code> 产物能被当前生产代码解析，回滚演练通过。</li>
+                <li>单测 ≥ 10 条：空场景、无相机、父节点非组、成环、超 500 节点、未知字段、组合素材、负缩放、NaN、2MB 边界。</li>
+                <li><code>pnpm --filter @snap3d/scene test</code> 全绿，<code>pnpm typecheck</code> 无新增错误。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>历史库存在漂移样本（此前 db 测试基线已发现）。应对：先跑只读盘点脚本把失败样本单列，逐条人工确认后再定迁移策略，<b>不做静默修复</b>。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="task">
+        <header><span class="id">A2</span><h4>RenderProfile 契约与解析器</h4><span class="tag blue">P2 主责</span><span class="tag">9 pd</span><span class="tag amber">高风险</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>A1</b></li>
+            <li><span>阻塞</span><b>A3 A7</b></li>
+            <li><span>风险</span><b>高</b></li>
+            <li><span>演示</span><b>profile JSON 对比</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd>定义一个纯数据、零 three 依赖的 <code>RenderProfile</code>：背景、地面、曝光、色调映射、灯光列表、阴影参数、警告列表；由 <code>resolveRenderProfile(scene, catalogs)</code> 从“场景 environment + 环境预设 + 默认值”三源合并得出。</dd>
+            <dt>为什么现在做</dt>
+            <dd>A3 要让三端同源，A7 的封面要复用同一结果。没有单一契约，三端会继续各写一份“补光”，像素一致永远做不到。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="new">packages/scene/src/render-profile.ts</span>  RenderProfile 类型、DEFAULT_RENDER_PROFILE、resolveRenderProfile()
+<span class="new">packages/scene/src/render-profile.test.ts</span>
+<span class="mod">packages/shared/src/content.ts</span>            environmentConfigSchema 补可选：shadows{enabled,mapSize}、ground.size、background.intensity
+<span class="new">packages/db/migrations/0009_env_defaults.sql</span> 环境预设补齐地面/阴影默认值（数据，不删旧列）</div>
+            </dd>
+            <dt>合并规则（写进代码注释）</dt>
+            <dd>
+              <ul>
+                <li>优先级：场景 <code>environment</code> 显式值 &gt; 项目类型选中的环境预设 &gt; <code>DEFAULT_RENDER_PROFILE</code>。</li>
+                <li>灯光按 id 稳定排序，保证三端与快照测试可复现；灯数 1–12 之外截断并产 warning。</li>
+                <li>返回值附带 <code>warnings[]</code>（preset 缺失、灯超限、地面尺寸非法、exposure 越界），编辑器可展示。</li>
+              </ul>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>纯函数，可在 node 环境直接跑；同一输入两次序列化字节一致（快照测试）。</li>
+                <li>覆盖矩阵全绿：preset 缺失 / 0 盏灯 / 13 盏灯 / ground.size=0 / exposure 越界 / 旧场景无 shadows 字段。</li>
+                <li>10 个线上场景解析结果交美术确认；与现网编辑器的亮度差异仅来自“移除硬编码补光”，差异清单留档。</li>
+                <li>契约文档写进 <code>render-profile.ts</code> 顶部注释，并列出 GLB 映射表（hemisphere → 双向光降级说明）。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>契约反复会导致 A3/A7 返工。应对：动手前用半天把三个消费端的字段清单钉死（R3F 组件属性、GLB 扩展、缩略图参数），评审通过后再写实现；把“新增字段”与“合并规则”拆成两个提交。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="task">
+        <header><span class="id">A3</span><h4>三端接入 RenderProfile</h4><span class="tag blue">P1 主责</span><span class="tag">6 pd</span><span class="tag red">最易拖期</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>A1 A2</b></li>
+            <li><span>阻塞</span><b>C1a</b></li>
+            <li><span>风险</span><b>高</b></li>
+            <li><span>演示</span><b>像素对比报告</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd>编辑器画布、分享页、GLB 导出三处统一消费 profile，删除分享端写死的补光与地面，达到“固定机位像素差 &lt; 2%”。</dd>
+            <dt>为什么现在做</dt>
+            <dd>这是 V2.0 对外最可感知的承诺。当前 <code>share-viewer.tsx</code> 的 <code>ambientLight 0.55 / hemisphereLight 0.6 / directionalLight 2 / #111a23 地面</code> 是为“没有环境配置的旧场景”打的补丁，导致有灯场景在分享页明显偏亮偏平。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="new">apps/web/components/scene/render-profile-stage.tsx</span> 共享 R3F 舞台：背景/地面/灯光/阴影/曝光
+<span class="mod">apps/web/components/editor/editor-canvas.tsx</span>        删除 PresetLights 与 ambient 0.15，改挂 stage
+<span class="mod">apps/web/components/share/share-viewer.tsx</span>          删除 4 处硬编码补光与写死 floor；保留 walk/tour 模式
+<span class="mod">apps/web/lib/export-glb.ts</span>                            灯光由 profile 生成；ground 按开关写入
+<span class="mod">apps/web/components/editor/editor-shell.tsx</span>            把 profile 传给画布与导出</div>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>10 个固定机位用例（5 个线上场景 × 2 机位）编辑器截图 vs 分享截图，逐像素差 &lt; 2%，报告随迭代产出。</li>
+                <li>无灯场景不再全黑或过曝；地面开关在分享页实时生效；切换环境预设后分享页刷新即变。</li>
+                <li>GLB 通过 Khronos glTF Validator 0 error；灯光/相机数量与 profile 一致；hemisphere 降级方案有注释与视觉对比。</li>
+                <li>分享首帧无闪烁：profile 在 Suspense 之外同步计算，不进异步链路。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>去掉补光会让所有旧场景视觉变化，可能引发“变暗了”的反馈。应对：先建立 10 例基线截图库；对无灯场景在 profile 层注入统一的默认环境光（而非分享端私有），把“补偿”变成契约的一部分而不是补丁。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="task">
+        <header><span class="id">A4</span><h4>几何 / 材质注册表与三角面估算</h4><span class="tag blue">P1 主责</span><span class="tag">6.5 pd</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>A1</b></li>
+            <li><span>阻塞</span><b>A5 B4 C1a C2</b></li>
+            <li><span>风险</span><b>中</b></li>
+            <li><span>演示</span><b>估算 vs 实测表</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd>把 9 种 primitive（box/wedge/sphere/cylinder/cone/torus/plane/capsule/roundedBox）的参数、three 构造参数、三角面估算收敛到一张注册表，供渲染、预算、素材校验共用。</dd>
+            <dt>为什么现在做</dt>
+            <dd>当前 shape 分支散落在 <code>scene-node.tsx</code> 的 switch 与后台的 JSON 文本框里；不收敛，A5 的 maxTriangles 无法可信，C2 的素材指标也无从计算。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="new">packages/shared/src/geometry-registry.ts</span>  GEOMETRY_DEFS、describeGeometry()、geometryArgs()、estimateTriangles()
+<span class="new">packages/shared/src/geometry-registry.test.ts</span>
+<span class="mod">apps/web/components/scene/scene-node.tsx</span>          switch 改为查表，never 兜底防漏注册
+<span class="mod">apps/web/lib/composite-export.ts</span>                   三角面统计复用 registry
+<span class="mod">apps/admin/components/asset-preset-panel.tsx</span>       参数说明改由 describeGeometry() 生成</div>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>9 种 primitive 的估算值与 three 实际 <code>index.count/3</code> 误差 &lt; 1%（脚本逐一实测，含 wedge 与 roundedBox）。</li>
+                <li>新增形状只改注册表一处；漏注册时 <code>tsc</code> 直接报错（exhaustive never）。</li>
+                <li>composite 递归展开：深度 ≤ 8、节点 ≤ 200，超限返回结构化错误（code + path），不抛未捕获异常。</li>
+                <li>后台素材表单的参数提示与编辑器属性面板来自同一份描述，不再手写文案。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>自研 wedge/roundedBox 的三角面依赖细分参数，估算易偏。应对：预留 0.5 天做实测对比脚本，把系数写进注册表并加注释说明来源。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="task">
+        <header><span class="id">A5</span><h4>场景预算与发布体检</h4><span class="tag blue">P1 主责</span><span class="tag">4.5 pd</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>A1 A4</b></li>
+            <li><span>阻塞</span><b>发布闸门</b></li>
+            <li><span>风险</span><b>中</b></li>
+            <li><span>演示</span><b>超限拦截</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd><code>computeSceneBudget(scene, catalogs)</code> 输出节点、网格、三角面、灯光、阴影灯、字节、贴图、缺失引用与超限项；发布时用真实预算校验，超限 422 阻断并指出具体节点。</dd>
+            <dt>为什么现在做</dt>
+            <dd><code>DEFAULT_SCENE_LIMITS.maxTriangles = 300_000</code> 与 <code>maxBytes = 2_000_000</code> 目前只存在于类型里，<code>validateSceneForType</code> 只传了 <code>maxNodes/maxShadowLights</code>。没有闸门，一次误拖组合素材就能让分享页卡死。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="new">packages/scene/src/budget.ts</span>                     computeSceneBudget()、limit 差分
+<span class="mod">apps/api/src/routes/projects.ts</span>                  validateSceneForType 改用 budget；publish 返回 422 SCENE_BUDGET_EXCEEDED + detail
+<span class="new">apps/web/components/editor/publish-check.tsx</span>     发布前体检弹层（按项列出、可点击定位节点）
+<span class="mod">apps/web/components/editor/editor-shell.tsx</span>      发布流程接入</div>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>构造 501 节点 / 300001 三角面 / 2.1MB / 9 盏阴影灯四种场景，发布均被阻断，错误体含节点 id 与“现值 vs 上限”。</li>
+                <li>组合素材展开后的三角面计入总数；缺失材质或贴图引用在体检中列出且可定位。</li>
+                <li>字节以 <code>TextEncoder</code> 的 UTF-8 实际长度计；与旧 <code>sceneByteLength</code> 的差异在注释中说明并统一为一处实现。</li>
+                <li>合法场景发布耗时增加 &lt; 50ms（500 节点基准）。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>composite 深层展开可能指数级增长。应对：复用 A4 的深度/节点上限，先剪枝再计数；预算计算失败时 fail-closed（阻断发布）而不是放行。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="task">
+        <header><span class="id">A6</span><h4>版本列表 / 恢复 API 与抽屉</h4><span class="tag blue">P1 主责</span><span class="tag">4.5 pd</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>A1</b></li>
+            <li><span>阻塞</span><b>—</b></li>
+            <li><span>风险</span><b>低</b></li>
+            <li><span>演示</span><b>恢复 v3</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd>把已存在的 <code>project_versions</code> 表变成可用能力：列表、查看、恢复到指定版本，恢复生成新 revision 且不覆盖历史。</dd>
+            <dt>为什么现在做</dt>
+            <dd>发布已经在写 <code>project_versions</code>，但没有任何读接口；用户误改后只能靠 100 步 undo。这是低成本、高感知的“可信”补强。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="new">apps/api/src/routes/project-versions.ts</span>  GET /v1/projects/:id/versions（分页）
+                                            POST /v1/projects/:id/versions/:versionId/restore
+<span class="mod">apps/api/src/routes/projects.ts</span>             复用 readIfMatch 与 revision 递增
+<span class="new">apps/web/components/editor/version-drawer.tsx</span>  列表 + 恢复确认（含节点/材质数 diff 摘要）
+<span class="mod">apps/web/components/editor/editor-shell.tsx</span>    入口与恢复后刷新</div>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>恢复 v3 后 revision +1，versions 新增“恢复自 v3”记录，原历史完整保留。</li>
+                <li>两窗口同时恢复同一项目，后到者收到 409 <code>REVISION_MISMATCH</code>；恢复结果可 Cmd+Z 撤销。</li>
+                <li>列表每页 20 条，展示 label、时间、作者、缩略图；空态与加载态完整。</li>
+                <li>权限：仅项目所有者可恢复，他人 403。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>频繁恢复会让历史膨胀。V2.0 只做分页不删除；保留/归档策略留给 v2.1，文档中明确标注。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="task">
+        <header><span class="id">A7</span><h4>离屏缩略图与项目封面</h4><span class="tag blue">P2 主责</span><span class="tag">5 pd</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>A2 A3</b></li>
+            <li><span>阻塞</span><b>C2</b></li>
+            <li><span>风险</span><b>中</b></li>
+            <li><span>演示</span><b>列表封面</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd>用离屏 WebGL 按 profile + 项目默认相机渲染 512×512 封面，保存后自动更新，列表与分享 OG 图共用。</dd>
+            <dt>为什么现在做</dt>
+            <dd><code>projects.thumbnailUrl</code> 字段一直为 null，项目列表全靠占位图；素材缩略图（C2）也需要同一条渲染管线，先做一次。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="new">apps/web/lib/render-thumbnail.ts</span>              离屏 renderer + profile + defaultCamera，512×512，超时降级
+<span class="mod">apps/api/src/routes/projects.ts</span>                PUT /v1/projects/:id/thumbnail（session + If-Match）
+<span class="mod">apps/web/app/(workspace)/projects/page.tsx</span>    封面展示与懒加载
+<span class="mod">apps/web/app/share/[slug]/page.tsx</span>            og:image 指向缩略图</div>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>500 节点场景生成 &lt; 3s；超时或 context 丢失时不阻塞保存，落“无封面”占位并重试一次。</li>
+                <li>列表页 20 张封面首屏 LCP 劣化 &lt; 10%（懒加载 + 固定宽高）。</li>
+                <li>缩略图 URL 带 revision 查询参数，保存后自然失效旧缓存。</li>
+                <li>分享页 <code>og:image</code> 可被抓取，尺寸 512×512。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>离屏 WebGL 在 Safari 与低端机会 context 丢失。应对：生成失败静默降级 + 服务端不做 GPU 渲染（明确列为不包含）；封面生成放在保存成功后的空闲回调，不进入关键路径。</dd>
+          </dl>
+        </div>
+      </article>
+      <h3>B 组 · 编辑效率（24 pd）</h3>
+
+      <article class="task">
+        <header><span class="id b">B1</span><h4>多选底座（selection Set）</h4><span class="tag teal">P1 主责</span><span class="tag">5.5 pd</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>A1</b></li>
+            <li><span>阻塞</span><b>B2 C1a</b></li>
+            <li><span>风险</span><b>中</b></li>
+            <li><span>演示</span><b>批量删除 1 步撤销</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd>把 <code>selectedId: string | null</code> 升级为多选模型，同时保持单选交互 100% 兼容；一次批量操作只产生一条历史。</dd>
+            <dt>为什么现在做</dt>
+            <dd>B2 的 pivot、C1a 的“多对象存为素材”都依赖它。当前 store 只有单选，且 <code>commit</code> 每次都 pushHistory，批量改 10 个对象会产生 10 条撤销记录。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="mod">apps/web/components/editor/editor-store.ts</span>   selection: Set&lt;string&gt;；select(id,{additive})、selectMany、clear
+                                                         selectedId 改为派生（兼容旧调用），commit 支持 batch
+<span class="mod">apps/web/components/editor/hierarchy-panel.tsx</span>  Shift 区间选、Cmd/Ctrl 追加、行高亮
+<span class="mod">apps/web/components/editor/inspector-panel.tsx</span>  多选时显示“n 个对象”与公共属性只读聚合
+<span class="mod">apps/web/components/editor/editor-shell.tsx</span>     快捷键与 Delete 批处理</div>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>选中 10 个对象删除 = 1 条 undo，撤销后全部恢复且选择集还原。</li>
+                <li>单选路径回归：单击、右键菜单、快捷键、属性面板行为与改动前一致（手工用例 12 条）。</li>
+                <li>500 节点全选高亮 &lt; 100ms；层级树滚动不掉帧。</li>
+                <li>多选时几何/变换控件禁用并给出原因，不写入错误值。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>全仓多处直接读 <code>selectedId</code>，漏改会出现“属性面板作用到错对象”。应对：先用 grep 列出全部引用点形成清单，逐处标注“派生/改造”，并在 store 里保留只读 getter 兜底。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="task">
+        <header><span class="id b">B2</span><h4>多选变换与对齐 / 分布</h4><span class="tag teal">P1 主责</span><span class="tag">5 pd</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>B1</b></li>
+            <li><span>阻塞</span><b>B3</b></li>
+            <li><span>风险</span><b>中</b></li>
+            <li><span>演示</span><b>4 盒对齐</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd>多选时以包围盒中心为 pivot 进行移动/旋转/缩放；提供 6 向对齐与水平/垂直等距分布（≥3 个对象）。</dd>
+            <dt>为什么现在做</dt>
+            <dd>室内场景摆放是最高频操作；没有对齐分布，用户只能逐个改数值，效率差距直接决定留存。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="new">apps/web/components/editor/transform-gizmo-multi.tsx</span>  多选 gizmo（包围盒 pivot）
+<span class="new">apps/web/components/editor/align-distribute.ts</span>       纯函数：align(nodes, axis, mode)、distribute(nodes, axis)
+<span class="mod">apps/web/components/editor/inspector-panel.tsx</span>        对齐/分布按钮组（图标 + tooltip）
+<span class="mod">apps/web/components/editor/editor-store.ts</span>            batch transform 提交</div>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>4 个不同尺寸盒左对齐后，包围盒左边严格相等（误差 &lt; 1e-6）；分布后相邻间距相等。</li>
+                <li>多选缩放不出剪切：默认等比，按轴缩放时其余轴保持不变。</li>
+                <li>组节点与其子节点同时选中时不重复变换（子节点只随父级移动一次）。</li>
+                <li>对齐/分布结果一次 undo 可回退。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>组与子节点混合选择是经典 bug 源。应对：变换前做“选择集剪枝”（若祖先已选中则剔除后代），并写进单测。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="task">
+        <header><span class="id b">B3</span><h4>吸附步长、组 / 解组、复制粘贴</h4><span class="tag teal">P2 主责</span><span class="tag">4.5 pd</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>B1 B2</b></li>
+            <li><span>阻塞</span><b>—</b></li>
+            <li><span>风险</span><b>低</b></li>
+            <li><span>演示</span><b>解组不跳位</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd>可配置吸附步长（0.05 / 0.1 / 0.25 / 0.5 / 关）、旋转 15° 吸附；Cmd+G 成组、Cmd+Shift+G 解组（保留世界变换）；Cmd+C/V 跨项目粘贴。</dd>
+            <dt>为什么现在做</dt>
+            <dd>与 B2 同属“摆放效率”三件套，成本低；跨项目粘贴还能让用户把旧项目里的家具搬到新项目，减少重复建模。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="new">apps/web/lib/snap.ts</span>                         snapValue(v, step)、snapAngle(deg, 15)
+<span class="new">apps/web/lib/clipboard.ts</span>                   序列化选中子树（含材质子集），localStorage，版本号
+<span class="mod">apps/web/components/editor/editor-shell.tsx</span> 快捷键：G / Shift+G / C / V
+<span class="mod">apps/web/components/editor/editor-store.ts</span>  group/ungroup（世界矩阵重算 local）
+<span class="mod">apps/web/components/editor/inspector-panel.tsx</span> 吸附步长设置项</div>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>解组前后每个子节点的世界矩阵不变（误差 &lt; 1e-5），位置不跳。</li>
+                <li>跨项目粘贴：材质按 key 冲突检测，自动重命名为 <code>key_copy1</code> 并正确引用；粘贴偏移 +0.2 且新对象被选中。</li>
+                <li>吸附 0.1 档拖拽后，坐标严格落在 0.1 网格；关闭吸附时保留浮点精度。</li>
+                <li>粘贴内容通过 <code>parseScene</code> 片段校验，损坏剪贴板给出提示而非崩溃。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>跨项目材质 key 冲突与 projectType 白名单不一致。应对：明确“复制为新 key”策略，不修改目标项目已有材质；白名单外的材质标灰并提示。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="task">
+        <header><span class="id b">B4</span><h4>材质多通道与纹理 URL 缓存</h4><span class="tag teal">P1 主责</span><span class="tag">5 pd</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>A1 A4</b></li>
+            <li><span>阻塞</span><b>B5</b></li>
+            <li><span>风险</span><b>中</b></li>
+            <li><span>演示</span><b>请求数对比</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd>材质支持 AO / metalness / emissive / alpha 贴图、normalScale、flatShading、side、逐通道 repeat/offset/rotation；同一 URL 的贴图全场景只加载一次，引用归零才释放。</dd>
+            <dt>为什么现在做</dt>
+            <dd>当前只有 map/normal/roughness 三张且共用一个 <code>mapRepeat</code>，木纹在不同家具上比例无法独立控制；<code>use-material-textures.ts</code> 无 URL 缓存，50 个节点同贴图会发 50 次请求。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="mod">packages/shared/src/content.ts</span>              materialParamsSchema 增加通道与 transform 对象（v2 字段）
+<span class="mod">apps/web/components/use-material-textures.ts</span>    重写：Map&lt;url,{texture,refs}&gt; + acquire/release + clone 共享 image
+<span class="mod">apps/web/components/scene/scene-node.tsx</span>         应用新通道与 normalScale/flatShading/side
+<span class="mod">apps/web/components/editor/inspector-panel.tsx</span>   材质面板分组（基础/贴图/高级），14 语言
+<span class="mod">apps/web/components/share/share-viewer.tsx</span>       走同一 hook</div>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>50 个节点引用同一贴图：网络请求 1 次，<code>renderer.info.memory.textures</code> 只 +1。</li>
+                <li>切换项目后旧贴图释放，纹理计数回落（无泄漏）；共享 image 的 clone 正确 dispose。</li>
+                <li>四个新通道在编辑器与分享页表现一致（含 alphaTest 与 transparent 排序）。</li>
+                <li>旧场景（只有 mapRepeat）迁移后视觉不变。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>clone 的 clone 与 dispose 生命周期最易泄漏。应对：refcount 归零只 dispose clone，image 交给浏览器缓存；写一个 20 次进出项目的压力用例。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="task">
+        <header><span class="id b">B5</span><h4>材质模板引用与用户贴图上传</h4><span class="tag teal">P2 主责</span><span class="tag">4 pd</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>A4 B4</b></li>
+            <li><span>阻塞</span><b>—</b></li>
+            <li><span>风险</span><b>中</b></li>
+            <li><span>演示</span><b>上传即用</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd>编辑器可从材质模板一键新建材质（复制值，不建立活引用）；普通登录用户可在编辑器内上传贴图（≤2MB，png/jpg/webp），受项目配额约束。</dd>
+            <dt>为什么现在做</dt>
+            <dd>贴图上传目前只在 <code>/v1/admin/uploads/texture</code>（LIBRARY_WRITE），普通用户无法给自己的模型贴图，这是“能交付”的硬门槛。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="mod">apps/api/src/routes/uploads.ts</span>             新增用户态 /v1/uploads/texture（session，非 admin）
+<span class="new">apps/api/src/uploads/quota.ts</span>                每项目 50 张 / 20MB 配额检查
+<span class="mod">apps/web/components/editor/material-editor.tsx</span> 上传入口 + 进度 + 失败重试
+<span class="mod">apps/web/components/editor/inspector-panel.tsx</span> “从模板新建”下拉
+<span class="new">packages/db/migrations/0010_texture_quota.sql</span>  可选：贴图归属表（project_id, url, bytes）</div>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>普通用户上传 png/jpg/webp ≤2MB 成功并自动填入对应通道；&gt;2MB 或非法类型返回 422 且有本地化文案。</li>
+                <li>超配额返回 429，提示已用/上限；删除材质不自动删贴图（文档注明 GC 在 v2.1）。</li>
+                <li>“从模板新建”一次点击生成独立材质，改模板不影响已创建实例。</li>
+                <li>跨用户不可读写他人贴图 URL（403/404）。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>滥用与存储成本。应对：配额 + 类型白名单 + 服务端重编码校验；孤儿贴图 GC 明确排除在 V2.0 之外，避免范围蔓延。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <h3>C 组 · 素材生产（27 pd + 内容）</h3>
+
+      <article class="task">
+        <header><span class="id c">C1a</span><h4>素材模式 · 编辑器入口与用户态 API</h4><span class="tag amber">P2 主责</span><span class="tag">8 pd</span><span class="tag red">高风险</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>A1 A3 A4 B1</b></li>
+            <li><span>阻塞</span><b>C1b</b></li>
+            <li><span>风险</span><b>高</b></li>
+            <li><span>演示</span><b>10 分钟入库</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd>打通最小闭环：编辑器选中一个根节点 →“存为素材”→ 命名/分类/标签 → 校验 → 落库 → 同项目类型的素材库立即可见可拖入。</dd>
+            <dt>为什么现在做</dt>
+            <dd>V2.0 的商业价值在“素材可复用”。当前只有后台管理员能通过粘贴 JSON 创建素材，用户侧完全空白；没有这条闭环，C4 的内容包也无人消费。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="new">apps/api/src/routes/library-user.ts</span>            POST /v1/library/assets（session，非 admin）
+                                                        校验 composite schema、≤200 节点、三角面上限、projectType 白名单
+<span class="mod">apps/api/src/content/store.ts</span>                createUserAsset()，isSystem=false，reviewStatus=pending
+<span class="new">apps/web/components/editor/save-as-asset.tsx</span> 选中 → 预览（统一舞台）→ 表单 → 提交
+<span class="mod">apps/web/components/editor/editor-shell.tsx</span>   入口与提交后跳转素材库
+<span class="mod">apps/web/components/editor/asset-library-panel.tsx</span> 展示本人 pending 素材（带状态角标）
+<span class="mod">packages/db/migrations/0008_asset_meta.sql</span>   source / review_status / created_by 字段</div>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>从选中到入库 ≤ 10 分钟（含自动缩略图），全流程无 JSON 手抄。</li>
+                <li>入库后同 projectType 的编辑器素材库 30s 内可见并成功拖入场景，三角面/材质与源一致。</li>
+                <li>含灯光/相机、超 200 节点、超三角面上限、跨白名单分类的提交均被 422 阻断并给出可读原因。</li>
+                <li>用户不能修改/删除他人素材（403）；pending 素材仅本人与管理员可见。</li>
+                <li>所有新增文案 14 语言齐全，zh-CN 无英文占位。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>这是 V2.0 最大单项：新增用户态写接口、权限语义拆分（LIBRARY_WRITE 是管理员语义）、素材可见性规则、前端表单与预览。应对：接口契约先冻结（请求/响应/错误码），用 curl 冒烟后再写 UI；把“审核流”压缩为两态（pending/approved），不做多级审批。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="task">
+        <header><span class="id c">C1b</span><h4>素材模式 · 后台 3D 预览与审核</h4><span class="tag amber">P1 主责</span><span class="tag">9 pd</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>C1a C2</b></li>
+            <li><span>阻塞</span><b>C4</b></li>
+            <li><span>风险</span><b>高</b></li>
+            <li><span>演示</span><b>后台可旋转预览</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd>后台素材面板从“纯 JSON 文本框”升级为“3D 预览 + 可折叠 JSON”，支持审核通过/驳回/下架，RBAC 与用户提交区分。</dd>
+            <dt>为什么现在做</dt>
+            <dd>用户开始提交素材后，管理员必须能看懂它长什么样才能审核；继续靠 JSON 与缩略图会直接卡住内容运营。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="new">apps/admin/components/asset-preview.tsx</span>       动态 import 的只读 R3F 画布（禁用首屏 SSR）
+<span class="mod">apps/admin/components/asset-preset-panel.tsx</span>   预览 + 指标（bbox/三角面/材质数）+ 审核按钮
+<span class="mod">apps/admin/next.config.*</span>                       transpilePackages 增加 three/R3F 相关包
+<span class="mod">apps/api/src/routes/content.ts</span>                 PATCH 增加 reviewStatus；审核权限单独校验
+<span class="new">apps/admin/lib/permissions.ts</span>                    LIBRARY_REVIEW 权限常量与菜单显隐</div>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>后台可旋转/缩放预览任意素材，首帧 &lt; 1.5s；素材列表 20 条时页面不卡。</li>
+                <li>审核通过后素材在编辑器可见；驳回需填理由并回显给提交者；下架立即从公开目录消失。</li>
+                <li>无 LIBRARY_REVIEW 权限的账号看不到审核按钮，直接调接口 403。</li>
+                <li>后台首屏 JS 体积增量 &lt; 120KB gzip（预览组件动态加载，不进首屏 chunk）。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>后台首次引入 three/R3F：构建配置、SSR、包体、CSP 都可能踩坑。应对：先做一个“hello cube”探针页验证构建与部署，再替换面板；预览组件用 <code>dynamic(..., {ssr:false})</code> 隔离。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="task">
+        <header><span class="id c">C2</span><h4>素材元数据自动生成与 DB 字段</h4><span class="tag amber">P2 主责</span><span class="tag">4.5 pd</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>A4 A7</b></li>
+            <li><span>阻塞</span><b>C1b C4</b></li>
+            <li><span>风险</span><b>中</b></li>
+            <li><span>演示</span><b>指标自动填充</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd>素材入库时自动计算包围盒、三角面、材质数、节点数、贴图数与缩略图；DB 增加对应字段与来源/审核状态，老数据提供可执行回填脚本。</dd>
+            <dt>为什么现在做</dt>
+            <dd>没有 bbox，拖入时无法贴地/贴墙；没有三角面，预算与排序无从谈起；这些必须在素材量还小的时候补齐。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="new">packages/db/migrations/0008_asset_meta.sql</span>   bbox jsonb、anchors jsonb、metrics jsonb、
+                                                     source enum(manual,editor)、review_status、created_by
+<span class="new">packages/shared/src/asset-metrics.ts</span>         computeAssetMetrics(composite)：bbox/三角面/材质/贴图
+<span class="mod">apps/api/src/content/store.ts</span>               创建/更新时写入指标
+<span class="new">packages/db/scripts/backfill-assets.ts</span>       老素材回填（人工执行，打印 diff）
+<span class="mod">apps/web/lib/render-thumbnail.ts</span>            导出素材缩略图入口</div>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>新入库素材 100% 带 bbox 与 metrics；bbox 与 three <code>Box3</code> 实测误差 &lt; 1e-4。</li>
+                <li>回填脚本 dry-run 输出变更清单，确认后执行；重复执行幂等。</li>
+                <li>素材缩略图与项目封面同一管线，风格一致（同背景/同光照）。</li>
+                <li>指标缺失的历史素材在后台显示“待回填”而非 0。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>回填需要 three 计算，不能纯 SQL。应对：脚本放 <code>packages/db</code> 内、由人手动执行并先备份；把“自动回填”列为不包含，避免误跑生产。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="task">
+        <header><span class="id c">C3</span><h4>目录按项目类型配置过滤与搜索</h4><span class="tag amber">P2 主责</span><span class="tag">5.5 pd</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>A1</b></li>
+            <li><span>阻塞</span><b>—</b></li>
+            <li><span>风险</span><b>中</b></li>
+            <li><span>演示</span><b>白名单生效</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd>公开目录（素材/材质/环境）按项目类型的 <code>assetCategories</code>、<code>materialKeys</code>、<code>environmentKeys</code> 过滤，并支持名称/标签搜索；未配置白名单保持现状。</dd>
+            <dt>为什么现在做</dt>
+            <dd><code>listPublicAssets</code> 目前只按 <code>isSystem &amp;&amp; isActive</code> 与 projectType 归属过滤，完全忽略配置白名单。室内项目会看到工业风构件，素材越多越乱。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="mod">apps/api/src/content/store.ts</span>               listPublicAssets/Materials/Environments 读取 projectType 配置
+                                                       SQL where in + 应用层兜底；q 命中名称/翻译/标签
+<span class="mod">apps/api/src/routes/content.ts</span>             暴露过滤后的公开目录
+<span class="mod">apps/web/components/editor/asset-library-panel.tsx</span> 分类空态与“无匹配”提示
+<span class="new">apps/api/src/content/__tests__/public-filter.test.ts</span></div>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>某项目类型只配 3 个分类时，接口只返回这 3 类（断言条数与 key 集合）。</li>
+                <li>未配置（字段缺失或 null）时不过滤，向后兼容；配置为空数组视为“全禁”并在后台给出警示文案。</li>
+                <li>切换项目类型后目录刷新 &lt; 300ms，无闪烁。</li>
+                <li>搜索命中中文名、英文名与标签；大小写与全半角不敏感。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>“未配置”与“空数组”语义混淆会误伤线上。应对：迁移前统计两种取值分布，后台表单明确区分“不限制 / 不提供”，并用测试锁死。</dd>
+          </dl>
+        </div>
+      </article>
+
+      <article class="task">
+        <header><span class="id c">C4</span><h4>首期内容包 15–20 件（内容任务）</h4><span class="tag amber">内容并行</span><span class="tag">不折算</span></header>
+        <div class="bd">
+          <ul class="meta">
+            <li><span>前置</span><b>C1b C2</b></li>
+            <li><span>阻塞</span><b>V2.0 验收</b></li>
+            <li><span>风险</span><b>中</b></li>
+            <li><span>演示</span><b>可拖入整套客厅</b></li>
+          </ul>
+          <dl>
+            <dt>目标</dt>
+            <dd>产出首批 15–20 件高频构件（客厅 8 / 卧室 6 / 厨卫 6），全部通过新素材工具入库，带 14 语言名称、分类、缩略图与指标。</dd>
+            <dt>为什么现在做</dt>
+            <dd>工具做完没有内容等于零。内容与 C1/C2 并行准备，工具一上线即可灌入，避免“功能上线但空库”。</dd>
+            <dt>具体改动点</dt>
+            <dd>
+              <div class="files"><span class="new">packages/db/scripts/import-manifest.ts</span>       manifest JSON → 素材 + 翻译 + 缩略图（dry-run 优先）
+<span class="new">content/v2-manifest/*.json</span>                  每件：节点树、材质、分类、标签、14 语言名称
+<span class="mod">apps/admin 素材面板</span>                          批量导入入口（复用 C1b 预览）</div>
+            </dd>
+            <dt>验收标准</dt>
+            <dd>
+              <ul>
+                <li>每件 ≤ 200 节点、三角面 ≤ 2 万；bbox 与实物尺寸一致（人工核对表签字）。</li>
+                <li>14 语言名称/分类/标签齐全，无英文占位；缩略图统一背景与机位。</li>
+                <li>在室内项目里可连续拖入组成一间客厅，帧率 ≥ 50fps（M 系列笔记本基准）。</li>
+                <li>导入脚本幂等：同 key 重跑只更新不重复插入。</li>
+              </ul>
+            </dd>
+            <dt>风险</dt>
+            <dd>内容制作工时最易被低估，且依赖工具链就绪。应对：manifest 先于工具定稿，工具未完成时用 dry-run 校验结构；首批只做 15 件，宁少勿糙。</dd>
+          </dl>
+        </div>
+      </article>
+    </section>
+
+    <section id="s5">
+      <h2><span class="no">05</span>迭代节奏</h2>
+      <p class="sub">2 人并行、双周迭代。每个阶段末都有“看得见的东西 + 跑得通的验证”，不做只完成 80% 的黑盒。</p>
+
+      <div class="tbl">
+        <table>
+          <thead>
+            <tr><th>阶段</th><th class="nw">周期</th><th>任务（主责）</th><th class="num">人天</th><th>结束时能看到</th><th>能验证什么</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="nw"><b>S0</b> 地基</td><td class="nw">W1–2</td>
+              <td><span class="id">A1</span> P2 · <span class="id">A4</span> P1</td>
+              <td class="num">12.5</td>
+              <td>v2 场景可在编辑器打开；9 种形状的参数说明统一</td>
+              <td>100 条历史场景迁移报告；三角面估算 vs 实测表（误差 &lt;1%）</td>
+            </tr>
+            <tr>
+              <td class="nw"><b>S1</b> 光照契约</td><td class="nw">W3–4</td>
+              <td><span class="id">A2</span> P2 · <span class="id b">B1</span> P1</td>
+              <td class="num">14.5</td>
+              <td>同一场景可导出 profile JSON；编辑器可 Shift/Cmd 多选</td>
+              <td>profile 快照测试与 6 类异常回退；批量删除 1 步撤销</td>
+            </tr>
+            <tr>
+              <td class="nw"><b>S2</b> 三端一致</td><td class="nw">W5–6</td>
+              <td><span class="id">A3</span> P1 · <span class="id">A7</span> P2</td>
+              <td class="num">11</td>
+              <td>分享页与编辑器同一光照；项目列表出现真实封面</td>
+              <td>10 例固定机位像素差 &lt;2%；GLB validator 0 error；封面生成 &lt;3s</td>
+            </tr>
+            <tr>
+              <td class="nw"><b>S3</b> 闸门与历史</td><td class="nw">W7–8</td>
+              <td><span class="id">A5</span> + <span class="id">A6</span> P1 · <span class="id c">C3</span> P2</td>
+              <td class="num">14.5</td>
+              <td>发布前体检弹层；版本抽屉；素材目录按项目类型收敛</td>
+              <td>4 类超限场景被 422 拦截；恢复 v3 后 revision+1；白名单断言</td>
+            </tr>
+            <tr>
+              <td class="nw"><b>S4</b> 素材闭环 a</td><td class="nw">W9–10</td>
+              <td><span class="id c">C1a</span> 8（P1 3/P2 5）· <span class="id b">B2</span> P1 · <span class="id c">C2</span> P2</td>
+              <td class="num">17.5</td>
+              <td>编辑器“存为素材”上线，入库即带缩略图/bbox；多选对齐分布</td>
+              <td>10 分钟入库计时；四盒对齐误差 &lt;1e-6；三角面白名单拦截</td>
+            </tr>
+            <tr>
+              <td class="nw"><b>S5</b> 素材闭环 b</td><td class="nw">W11–12</td>
+              <td><span class="id c">C1b</span> 9（P1 4/P2 5）· <span class="id b">B4</span> P1 · <span class="id b">B3</span> P2</td>
+              <td class="num">18.5</td>
+              <td>后台可旋转预览并审核；材质四通道；吸附/成组/跨项目粘贴</td>
+              <td>首帧 &lt;1.5s、后台包体 +&lt;120KB；50 节点同贴图 1 次请求；解组不跳位</td>
+            </tr>
+            <tr>
+              <td class="nw"><b>S6</b> 内容与验收</td><td class="nw">W13–14</td>
+              <td><span class="id b">B5</span> P2 · <span class="id c">C4</span> 内容 · 全量回归</td>
+              <td class="num">4 + 内容</td>
+              <td>15–20 件首批构件可拖入组客厅；DoD 清单逐条打勾</td>
+              <td>内容导入幂等；DoD 12 条 + 验收清单 22 条全部通过；拖期项收口</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cols2">
+        <div class="panel">
+          <h4>每迭代固定动作</h4>
+          <ul>
+            <li><b>周一：</b>任务拆到 0.5 天，确认依赖已合并，冻结本周接口。</li>
+            <li><b>周三：</b>中途演示一次（哪怕半成品），只回答“能不能按计划验收”。</li>
+            <li><b>周五：</b>产出验收证据（截图/报告/测试输出）并入 <code>docs/verify/</code>。</li>
+            <li><b>迭代末：</b>30 分钟复盘，只记三件事：超期项、依赖阻塞、下轮要改的一个做法。</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h4>容量与缓冲约定</h4>
+          <ul>
+            <li>单迭代承诺 ≤ 17 pd（2 × 10 天 × 85%）。S5 的 18.5 pd 预支 1.5 天缓冲。</li>
+            <li>缓冲优先吸收 A2/A3 的返工；其次 C1b 的构建问题；不得用于加需求。</li>
+            <li>任何任务超预估 50% 立即上报，由另一人接走同迭代的低优先级项（B3/B5 可顺延）。</li>
+            <li>总计 12 周开发 + 2 周内容/验收，整体缓冲约 9.5 pd，对应约 10% 风险敞口。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="note">
+        <b>单人模式：</b>若只有 1 人，按 L0→L5 串行执行，日历约 4.5–5 个月（92.5 pd ÷ 每周 4.25 有效 pd ≈ 22 周，加 15% 缓冲）。此模式下应砍掉 B3 与 C4 的首批规模（15 件 → 8 件），保证 M1/M3 主线先闭环。
+      </div>
+    </section>
+
+    <section id="s6">
+      <h2><span class="no">06</span>甘特与时间线</h2>
+      <p class="sub">纯 CSS 示意：每格 1 周，条形按“开始周 / 持续周数”定位；颜色对应 A/B/C 三组，深色为验收节点。</p>
+
+      <div class="gantt">
+        <div class="gantt-inner">
+          <div class="g-head">
+            <div class="lbl">任务 / 周次</div>
+            <div class="weeks">
+              <span>W1</span><span>W2</span><span>W3</span><span>W4</span><span>W5</span><span>W6</span><span>W7</span>
+              <span>W8</span><span>W9</span><span>W10</span><span>W11</span><span>W12</span><span>W13</span><span>W14</span>
+            </div>
+          </div>
+          <div class="g-band">
+            <div class="lbl">阶段</div>
+            <div class="bands">
+              <span>S0</span><span>S1</span><span>S2</span><span>S3</span><span>S4</span><span>S5</span><span>S6</span>
+            </div>
+          </div>
+
+          <div class="g-row"><div class="gl"><em>A1</em>Scene v2 + 迁移</div>
+            <div class="track"><span class="bar" style="left:0%;width:14.28%">A1</span></div></div>
+          <div class="g-row"><div class="gl"><em>A4</em>几何注册表</div>
+            <div class="track"><span class="bar" style="left:0%;width:14.28%">A4</span></div></div>
+          <div class="g-row"><div class="gl"><em>A2</em>RenderProfile</div>
+            <div class="track"><span class="bar" style="left:14.28%;width:14.28%">A2</span></div></div>
+          <div class="g-row"><div class="gl"><em>B1</em>多选底座</div>
+            <div class="track"><span class="bar b" style="left:14.28%;width:14.28%">B1</span></div></div>
+          <div class="g-row"><div class="gl"><em>A3</em>三端接入</div>
+            <div class="track"><span class="bar" style="left:28.57%;width:14.28%">A3</span></div></div>
+          <div class="g-row"><div class="gl"><em>A7</em>缩略图 / 封面</div>
+            <div class="track"><span class="bar" style="left:28.57%;width:14.28%">A7</span></div></div>
+          <div class="g-row"><div class="gl"><em>A5</em>预算体检</div>
+            <div class="track"><span class="bar" style="left:42.86%;width:7.14%">A5</span></div></div>
+          <div class="g-row"><div class="gl"><em>A6</em>版本恢复</div>
+            <div class="track"><span class="bar" style="left:50%;width:7.14%">A6</span></div></div>
+          <div class="g-row"><div class="gl"><em>C3</em>目录白名单</div>
+            <div class="track"><span class="bar c" style="left:42.86%;width:14.28%">C3</span></div></div>
+          <div class="g-row"><div class="gl"><em>C1a</em>素材入口 / 用户 API</div>
+            <div class="track"><span class="bar c" style="left:57.14%;width:14.28%">C1a</span></div></div>
+          <div class="g-row"><div class="gl"><em>B2</em>对齐 / 分布</div>
+            <div class="track"><span class="bar b" style="left:57.14%;width:14.28%">B2</span></div></div>
+          <div class="g-row"><div class="gl"><em>C2</em>素材元数据</div>
+            <div class="track"><span class="bar c" style="left:60.71%;width:7.14%">C2</span></div></div>
+          <div class="g-row"><div class="gl"><em>C1b</em>后台预览 / 审核</div>
+            <div class="track"><span class="bar c" style="left:71.43%;width:14.28%">C1b</span></div></div>
+          <div class="g-row"><div class="gl"><em>B4</em>材质通道 / 缓存</div>
+            <div class="track"><span class="bar b" style="left:71.43%;width:14.28%">B4</span></div></div>
+          <div class="g-row"><div class="gl"><em>B3</em>吸附 / 成组 / 粘贴</div>
+            <div class="track"><span class="bar b" style="left:71.43%;width:14.28%">B3</span></div></div>
+          <div class="g-row"><div class="gl"><em>B5</em>材质模板 / 上传</div>
+            <div class="track"><span class="bar b" style="left:85.71%;width:7.14%">B5</span></div></div>
+          <div class="g-row"><div class="gl"><em>C4</em>内容包 15–20 件</div>
+            <div class="track"><span class="bar c" style="left:85.71%;width:14.28%">C4</span></div></div>
+          <div class="g-row"><div class="gl"><em>DoD</em>全量回归</div>
+            <div class="track"><span class="bar d" style="left:85.71%;width:14.28%">验收</span></div></div>
+
+          <div class="legend">
+            <span><i style="background:#2557e6"></i>A 组 · 地基与闸门</span>
+            <span><i style="background:#0d8f7c"></i>B 组 · 编辑效率</span>
+            <span><i style="background:#cf7a12"></i>C 组 · 素材生产</span>
+            <span><i style="background:#7b8494"></i>验收</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="note warn">
+        <b>读图提示：</b>A1/A4 并行起跑，A2 必须等 A1 的字段冻结；C1a 横跨 S4 由两人分食（P1 只做 3 天的预览 UI）。图中 C2 略窄是因为它复用 A7 的渲染管线，净编码量小于名义人天。
+      </div>
+    </section>
+
+    <section id="s7">
+      <h2><span class="no">07</span>完成定义 DoD</h2>
+      <p class="sub">以下 12 条全部满足，V2.0 才算完成；任一条不满足，版本号停在 v1.9，不发布对外公告。</p>
+
+      <ol>
+        <li><b>迁移无损。</b>生产导出 100 条场景（覆盖 9 形状、组合素材、多相机）经 <code>migrateScene</code> 后 <code>parseScene</code> 通过，语义 diff 为空，重复执行幂等；<code>downgradeScene</code> 回滚演练成功。</li>
+        <li><b>渲染一致。</b>10 个固定机位用例的编辑器与分享页截图逐像素差 &lt; 2%，对比报告随迭代归档；无灯场景不再全黑或过曝。</li>
+        <li><b>GLB 合规。</b>Khronos glTF Validator 0 error；灯光/相机数量与 RenderProfile 一致；地面开关生效；hemisphere 降级方案有文档。</li>
+        <li><b>预算闸门。</b>节点、三角面、字节、阴影灯任一超限时发布被 422 阻断，并指出具体节点与“现值/上限”；组合素材展开计入。</li>
+        <li><b>版本可恢复。</b>任意版本可恢复为最新 revision，历史不删，冲突返回 409，恢复可撤销，仅所有者可操作。</li>
+        <li><b>素材闭环。</b>普通用户从选中到素材入库 ≤ 10 分钟，自动带缩略图、bbox、三角面与 14 语言名称；后台可 3D 预览、审核、下架。</li>
+        <li><b>多选效率。</b>10 个对象完成对齐/分布/成组 ≤ 3 次操作，仅产生 1 条 undo；单选行为无回归。</li>
+        <li><b>材质与缓存。</b>AO/normal/metalness/emissive/alpha 五类贴图在编辑器与分享一致；50 节点同贴图仅 1 次请求，切换项目后纹理计数回落。</li>
+        <li><b>目录白名单。</b>按项目类型只输出配置内分类/材质/环境；未配置保持兼容；“空数组=全禁”语义有测试锁定。</li>
+        <li><b>内容首包。</b>15–20 件构件入库，单件 ≤ 200 节点、≤ 2 万三角面，14 语言齐全，可拼出一间客厅且 ≥ 50fps。</li>
+        <li><b>质量门。</b><code>pnpm check</code>、<code>pnpm typecheck</code>、<code>pnpm test</code> 全绿；新增单测 ≥ 30 条（迁移、profile、budget、registry、align、snap、纹理缓存）。</li>
+        <li><b>文档同步。</b><code>docs/</code> 更新 Scene v2 字段说明、迁移与回滚手册、素材制作 SOP、RenderProfile 契约（含 GLB 映射表）。</li>
+      </ol>
+    </section>
+
+    <section id="s8">
+      <h2><span class="no">08</span>不包含范围</h2>
+      <p class="sub">明确写出来，是为了在评审时能直接说“这个不做”，而不是每次重新讨论。</p>
+
+      <div class="cols2">
+        <div class="panel">
+          <h4>能力类（推迟到 v2.1+）</h4>
+          <ul>
+            <li>程序化曲面、布尔/CSG、倒角建模</li>
+            <li>材质节点图、程序纹理、材质分层混合</li>
+            <li>IBL/HDRI、后处理（Bloom、SSAO、景深）</li>
+            <li>实例化渲染（InstancedMesh）、LOD、自动合批</li>
+            <li>glTF/FBX/OBJ 导入；动画、物理、脚本</li>
+            <li>正交相机编辑、相机路径动画（分享端已有多机位切换除外）</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h4>产品类（不在 V2.0 承诺内）</h4>
+          <ul>
+            <li>素材参数化/变体/嵌套组合（C4 之后的参数化素材）</li>
+            <li>用户个人素材库、团队共享空间、收藏与评分</li>
+            <li>实时协作、评论批注、完整多级审批流（仅做 pending/approved）</li>
+            <li>孤儿贴图 GC、存储计费与清理任务</li>
+            <li>服务端 GPU 缩略图渲染</li>
+            <li>移动端编辑器、全站视觉改版</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="note">
+        <b>边界判定：</b>若一项需求需要新增 three 依赖之外的能力、改动数据库结构超过“加字段”、或让任一任务超过 5.5 人天，默认不进 V2.0，登记到 backlog 并标注来源迭代。
+      </div>
+    </section>
+
+    <section id="s9">
+      <h2><span class="no">09</span>验收清单</h2>
+      <p class="sub">可直接打印勾选；每条都给出验证动作，避免“感觉完成了”。</p>
+
+      <ul class="check">
+        <li><span><span class="k">V-01</span><b>迁移：</b>运行 <code>pnpm --filter @snap3d/scene test</code>，迁移用例全绿；用 100 条 fixture 跑脚本，失败数 = 0，重复执行输出字节一致。</span></li>
+        <li><span><span class="k">V-02</span><b>降级：</b>对 v2 场景执行 <code>downgradeScene</code>，产物用上一版代码解析成功，编辑器可打开。</span></li>
+        <li><span><span class="k">V-03</span><b>Profile 幂等：</b>同一 scene 连续解析两次，<code>JSON.stringify</code> 结果相等；6 类异常输入均返回 warning 且不抛错。</span></li>
+        <li><span><span class="k">V-04</span><b>像素一致：</b>打开 10 例固定机位，分别截编辑器与分享页，逐像素差 &lt; 2%，报告在 <code>docs/verify/</code>。</span></li>
+        <li><span><span class="k">V-05</span><b>GLB：</b>导出含灯光的场景，过 Khronos validator 0 error，灯光数与 profile 一致，地面可开关。</span></li>
+        <li><span><span class="k">V-06</span><b>预算：</b>依次构造 501 节点 / 300001 面 / 2.1MB / 9 阴影灯，发布均 422，错误体含节点 id 与上限。</span></li>
+        <li><span><span class="k">V-07</span><b>版本：</b>恢复 v3 → revision+1、新增“恢复自 v3”；双窗口同时恢复，后到 409；Cmd+Z 可撤销。</span></li>
+        <li><span><span class="k">V-08</span><b>封面：</b>保存 500 节点项目后 3s 内出现封面；列表 LCP 劣化 &lt; 10%；分享页 <code>og:image</code> 可抓取。</span></li>
+        <li><span><span class="k">V-09</span><b>多选：</b>选中 10 个对象删除仅 1 条 undo；12 条单选回归用例全过；全选高亮 &lt; 100ms。</span></li>
+        <li><span><span class="k">V-10</span><b>对齐分布：</b>4 个异尺寸盒左对齐误差 &lt; 1e-6；3 个以上等距分布间距相等；组+子节点混合选择不重复位移。</span></li>
+        <li><span><span class="k">V-11</span><b>组与粘贴：</b>解组世界矩阵误差 &lt; 1e-5；跨项目粘贴材质冲突自动改名；损坏剪贴板有提示不崩溃。</span></li>
+        <li><span><span class="k">V-12</span><b>吸附：</b>0.1 档拖拽后坐标落在 0.1 网格；关闭吸附保留浮点；旋转按 15° 步进。</span></li>
+        <li><span><span class="k">V-13</span><b>材质：</b>50 节点同贴图网络请求 1 次、纹理计数 +1；进出项目 20 次后计数回落无泄漏。</span></li>
+        <li><span><span class="k">V-14</span><b>贴图上传：</b>普通用户上传 ≤2MB png/jpg/webp 成功；超限 422；超配额 429；越权读他人贴图 403/404。</span></li>
+        <li><span><span class="k">V-15</span><b>存素材：</b>从选中到入库全程计时 ≤ 10 分钟；入库后 30s 内同类型项目可见并成功拖入。</span></li>
+        <li><span><span class="k">V-16</span><b>素材校验：</b>含灯光/相机、超 200 节点、超面上限、跨白名单分类四种提交均 422 且原因可读。</span></li>
+        <li><span><span class="k">V-17</span><b>后台审核：</b>3D 预览首帧 &lt; 1.5s；通过/驳回/下架状态正确传播；无权限账号调用 403。</span></li>
+        <li><span><span class="k">V-18</span><b>后台包体：</b>预览组件动态加载，后台首屏 gzip 增量 &lt; 120KB。</span></li>
+        <li><span><span class="k">V-19</span><b>目录过滤：</b>配置 3 分类的项目类型只返回 3 类；未配置不过滤；空数组全禁；切换类型刷新 &lt; 300ms。</span></li>
+        <li><span><span class="k">V-20</span><b>内容包：</b>15–20 件全部带 14 语言与缩略图，单件指标达上限内；连续拖入组客厅 ≥ 50fps。</span></li>
+        <li><span><span class="k">V-21</span><b>文案：</b>新增 UI key 在 14 个语言包中均有译文，zh-CN 无英文占位（脚本扫描）。</span></li>
+        <li><span><span class="k">V-22</span><b>质量门：</b><code>pnpm check &amp;&amp; pnpm typecheck &amp;&amp; pnpm test</code> 全绿；新增单测 ≥ 30 条。</span></li>
+      </ul>
+    </section>
+
+    <section id="s10">
+      <h2><span class="no">10</span>拖期风险</h2>
+      <p class="sub">按“概率 × 影响”排序，只列最可能让 V2.0 整体滑期的三项，以及可执行的应对。</p>
+
+      <div class="task risk">
+        <header><span class="id">R1</span><h4>A3 三端收敛：视觉回归会反复</h4><span class="tag red">最可能拖期</span><span class="tag">+2–3 pd</span></header>
+        <div class="bd">
+          <dl>
+            <dt>为什么会拖</dt>
+            <dd>分享端的 <code>0.55 / 0.6 / 2</code> 是对旧场景的视觉补偿，删掉后所有既有分享链接都会“变样”。像素差阈值 2% 需要基线管理（机位、随机种子、AA 设置、字体渲染），每次调 profile 都要重跑 10 例；GLB 端 hemisphere 没有原生对应，需要自定降级并被 validator 认可。</dd>
+            <dt>应对</dt>
+            <dd>先建基线库再改代码；把“无灯场景默认补光”放进 profile 契约而不是分享端；像素对比只做固定机位、固定 devicePixelRatio 的裁剪区域；GLB 的 hemisphere 用“双向光 + 环境色”近似，并在 DoD 里明确“一致”指视觉等价而非逐灯类型一致。</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="task risk">
+        <header><span class="id">R2</span><h4>C1 素材模式：跨端 + 权限 + 构建</h4><span class="tag red">体量最大</span><span class="tag">+3–4 pd</span></header>
+        <div class="bd">
+          <dl>
+            <dt>为什么会拖</dt>
+            <dd>17 人天横跨 web、api、admin 三个应用；后台首次引入 three/R3F，涉及构建配置、SSR 禁用、包体预算与部署验证；用户态写接口意味着新的权限语义（现有 <code>LIBRARY_WRITE</code> 是管理员语义）、可见性规则与审核状态机；composite 校验在前端与后端两份实现，容易漂移。</dd>
+            <dt>应对</dt>
+            <dd>拆成 C1a/C1b 两段，各自可独立交付；接口先用 curl 冻结（错误码 422/403/429）；校验以服务端为唯一真相，前端只做预检；后台预览先做“hello cube”探针页验证构建，再替换面板；审核只保留 pending/approved 两态。</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="task risk">
+        <header><span class="id">R3</span><h4>A2 RenderProfile：契约一改，三端返工</h4><span class="tag red">连锁反应</span><span class="tag">+2 pd</span></header>
+        <div class="bd">
+          <dl>
+            <dt>为什么会拖</dt>
+            <dd>profile 同时喂给 R3F 舞台、GLB 导出和缩略图渲染，字段含义（强度单位、色调映射枚举、地面尺寸语义）在三个消费端理解不同；旧环境预设缺少 shadows/ground.size，需要补数据；一旦 A3 开工后才发现字段不够，A3/A7 都要回头改。</dd>
+            <dt>应对</dt>
+            <dd>动手前用半天开一次“三端字段对齐会”，把每个字段的单位、缺省值、越界行为写进契约注释；先写快照测试再写实现；为“新增字段”预留一个 patch 版本，不改结构只加可选字段。</dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="note warn">
+        <b>次级观察项（暂不列为主风险）：</b>A5 的 composite 三角面计数（依赖 A4 估算精度）、C4 的内容制作工时（依赖工具链）、B4 的纹理生命周期（Safari 上 context 行为差异）。三者均已有降级路径，不单独占用缓冲。
+      </div>
+    </section>
+
+    <section id="s11">
+      <h2><span class="no">11</span>度量与复盘</h2>
+      <p class="sub">用 6 个可自动采集的指标判断“是否真的按计划走”，每迭代末更新一次。</p>
+
+      <div class="tbl">
+        <table>
+          <thead><tr><th>指标</th><th>采集方式</th><th>目标</th><th>红灯阈值</th></tr></thead>
+          <tbody>
+            <tr><td>迁移通过率</td><td>fixture 脚本输出</td><td>100%</td><td>&lt; 100% 即停线</td></tr>
+            <tr><td>三端像素差</td><td>固定机位截图对比</td><td>&lt; 2%</td><td>&gt; 5%</td></tr>
+            <tr><td>预算拦截准确率</td><td>构造用例 + 误报统计</td><td>100% 拦截 / 0 误报</td><td>出现放行超限</td></tr>
+            <tr><td>素材入库时长</td><td>前端埋点（选中→成功）</td><td>≤ 10 分钟</td><td>&gt; 20 分钟</td></tr>
+            <tr><td>同贴图请求数</td><td>Network 面板 / 单测断言</td><td>1 次 / 50 节点</td><td>&gt; 5 次</td></tr>
+            <tr><td>新增单测数</td><td>CI 统计</td><td>≥ 30</td><td>&lt; 15</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>复盘只回答三个问题</h3>
+      <ol>
+        <li>本迭代哪一项的“实际耗时 / 预估”超过 1.5？根因是估算、依赖还是未知技术？</li>
+        <li>有没有任务因为“等接口/等评审/等部署”空转超过 1 天？下次怎样提前解锁？</li>
+        <li>下个迭代只改一个做法，改什么？（只写一条，写多了等于没改）</li>
+      </ol>
+
+      <div class="note">
+        <b>完成即冻结：</b>V2.0 发布后进入两周观察期，只修 P0/P1 缺陷，不接新需求；观察期结束再启动 v2.1 规划（素材参数化、用户素材库、孤儿贴图 GC 优先）。
+      </div>
+    </section>
+  </main>
+</div>
+<footer>
+  <div class="wrap">
+    Snap3D V2.0 详细开发计划 · 依据 <code>docs/snap3d-V2.html</code> §05/§06/§09 与当前仓库代码整理 · 2026-12-04
+  </div>
+</footer>
+</body>
+</html>

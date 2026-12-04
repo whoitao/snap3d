@@ -5,15 +5,19 @@ import { Canvas, useThree } from '@react-three/fiber'
 import {
   createThreeGeometry,
   getNode,
+  resolveRenderProfile,
+  RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
+  type RenderProfileEnvironmentPreset,
+  type RenderProfileShadows,
   type Scene,
   type SceneNode,
   type SceneTransform,
 } from '@snap3d/scene'
-import type { EnvironmentConfig, PrimitiveGeometry } from '@snap3d/shared'
+import { getGeometryDefinition, type PrimitiveGeometry } from '@snap3d/shared'
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 
-import { SceneBackground } from '../scene-background'
+import { RenderProfileStage } from '../scene/render-profile-stage'
 import { useMaterialTextures } from '../use-material-textures'
 import { useEditorStore } from './editor-store'
 import { readDragPayload, type DragPayload } from './scene-factory'
@@ -41,15 +45,20 @@ function useObjectRegistry(): ObjectRegistry {
 
 export interface EditorCanvasProps {
   scene: Scene
-  environment: EnvironmentConfig
+  /** 与分享页 / GLB 导出共用的环境预设目录。 */
+  environments: readonly RenderProfileEnvironmentPreset[]
   gridStep: number
   onDrop: (payload: DragPayload, position: [number, number, number]) => void
 }
 
-export function EditorCanvas({ scene, environment, gridStep, onDrop }: EditorCanvasProps) {
+export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCanvasProps) {
   const objectsRef = useRef(new Map<string, THREE.Object3D>())
   const [objectsVersion, setObjectsVersion] = useState(0)
   const gridVisible = useEditorStore((state) => state.gridVisible)
+  const profile = useMemo(
+    () => resolveRenderProfile(scene, { environments }),
+    [scene, environments],
+  )
 
   const registry = useMemo<ObjectRegistry>(
     () => ({
@@ -75,7 +84,7 @@ export function EditorCanvas({ scene, environment, gridStep, onDrop }: EditorCan
   return (
     <ObjectRegistryContext.Provider value={registry}>
       <Canvas
-        shadows
+        shadows={profile.shadows.enabled}
         dpr={[1, 1.75]}
         camera={{
           position: cameraPosition,
@@ -86,17 +95,22 @@ export function EditorCanvas({ scene, environment, gridStep, onDrop }: EditorCan
         gl={{ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }}
         onPointerMissed={() => useEditorStore.getState().select(null)}
       >
-        <SceneBackground background={scene.environment.background} />
         <SnapshotBridge />
-        <RendererSettings environment={scene.environment} />
-        <PresetLights config={environment} />
-        <ambientLight intensity={0.15} />
+        <RenderProfileStage
+          profile={profile}
+          groundOffset={0}
+          interactiveGround
+          onGroundPointerDown={(event) => {
+            event.stopPropagation()
+            useEditorStore.getState().select(null)
+          }}
+        />
 
         <group>
           {scene.nodes
             .filter((node) => node.parentId === null)
             .map((node) => (
-              <SceneNodeView key={node.id} node={node} scene={scene} />
+              <SceneNodeView key={node.id} node={node} scene={scene} shadows={profile.shadows} />
             ))}
         </group>
 
@@ -112,20 +126,6 @@ export function EditorCanvas({ scene, environment, gridStep, onDrop }: EditorCan
             userData={{ ignoreDrop: true }}
           />
         )}
-
-        <mesh
-          rotation-x={-Math.PI / 2}
-          position={[0, 0, 0]}
-          receiveShadow
-          userData={{ snapSurface: true }}
-          onPointerDown={(event) => {
-            event.stopPropagation()
-            useEditorStore.getState().select(null)
-          }}
-        >
-          <planeGeometry args={[200, 200]} />
-          <meshStandardMaterial color="#111a23" roughness={1} metalness={0} />
-        </mesh>
 
         <DropTarget onDrop={onDrop} />
         <CameraRig scene={scene} />
@@ -148,86 +148,15 @@ function SnapshotBridge() {
   return null
 }
 
-function RendererSettings({ environment }: { environment: Scene['environment'] }) {
-  const gl = useThree((state) => state.gl)
-
-  useEffect(() => {
-    const mapping: Record<Scene['environment']['toneMapping'], THREE.ToneMapping> = {
-      ACESFilmic: THREE.ACESFilmicToneMapping,
-      AgX: THREE.AgXToneMapping,
-      Neutral: THREE.NeutralToneMapping,
-      Linear: THREE.LinearToneMapping,
-      Reinhard: THREE.ReinhardToneMapping,
-      Cineon: THREE.CineonToneMapping,
-    }
-
-    gl.toneMapping = mapping[environment.toneMapping] ?? THREE.ACESFilmicToneMapping
-    gl.toneMappingExposure = environment.exposure
-  }, [environment.exposure, environment.toneMapping, gl])
-
-  return null
-}
-
-function PresetLights({ config }: { config: EnvironmentConfig }) {
-  return (
-    <>
-      {config.lights.map((light, index) => {
-        if (light.kind === 'ambient') {
-          return <ambientLight key={index} color={light.color} intensity={light.intensity} />
-        }
-        if (light.kind === 'hemisphere') {
-          return (
-            <hemisphereLight
-              key={index}
-              color={light.color}
-              groundColor="#2b333d"
-              intensity={light.intensity}
-            />
-          )
-        }
-        if (light.kind === 'point') {
-          return (
-            <pointLight
-              key={index}
-              color={light.color}
-              intensity={light.intensity}
-              position={light.position}
-              castShadow={light.castShadow}
-            />
-          )
-        }
-        if (light.kind === 'spot') {
-          return (
-            <spotLight
-              key={index}
-              color={light.color}
-              intensity={light.intensity}
-              position={light.position}
-              angle={Math.PI / 6}
-              penumbra={0.4}
-              castShadow={light.castShadow}
-            />
-          )
-        }
-        return (
-          <directionalLight
-            key={index}
-            color={light.color}
-            intensity={light.intensity}
-            position={light.position}
-            castShadow={light.castShadow}
-            shadow-mapSize-width={1024}
-            shadow-mapSize-height={1024}
-            shadow-bias={-0.0005}
-            shadow-normalBias={0.02}
-          />
-        )
-      })}
-    </>
-  )
-}
-
-function SceneNodeView({ node, scene }: { node: SceneNode; scene: Scene }) {
+function SceneNodeView({
+  node,
+  scene,
+  shadows,
+}: {
+  node: SceneNode
+  scene: Scene
+  shadows: RenderProfileShadows
+}) {
   const registry = useObjectRegistry()
   const selectedId = useEditorStore((state) => state.selectedId)
   const ref = useRef<THREE.Group>(null)
@@ -250,7 +179,7 @@ function SceneNodeView({ node, scene }: { node: SceneNode; scene: Scene }) {
       visible={node.visible}
     >
       {node.type === 'mesh' && <MeshNode node={node} scene={scene} selected={selected} />}
-      {node.type === 'light' && <LightNode node={node} selected={selected} />}
+      {node.type === 'light' && <LightNode node={node} selected={selected} shadows={shadows} />}
       {node.type === 'camera' && selected && (
         <mesh userData={{ ignoreDrop: true }}>
           <sphereGeometry args={[0.08, 16, 12]} />
@@ -259,7 +188,7 @@ function SceneNodeView({ node, scene }: { node: SceneNode; scene: Scene }) {
       )}
 
       {children.map((child) => (
-        <SceneNodeView key={child.id} node={child} scene={scene} />
+        <SceneNodeView key={child.id} node={child} scene={scene} shadows={shadows} />
       ))}
     </group>
   )
@@ -271,12 +200,7 @@ function SceneNodeView({ node, scene }: { node: SceneNode; scene: Scene }) {
  * 世界单位外扩，整片糊屏）。
  */
 function usesEdgeHighlight(geometry: PrimitiveGeometry): boolean {
-  return (
-    geometry.shape === 'plane' ||
-    geometry.shape === 'box' ||
-    geometry.shape === 'wedge' ||
-    geometry.shape === 'roundedBox'
-  )
+  return getGeometryDefinition(geometry.shape)?.edgeHighlight ?? false
 }
 
 function MeshNode({
@@ -340,9 +264,11 @@ function MeshNode({
 function LightNode({
   node,
   selected,
+  shadows,
 }: {
   node: Extract<SceneNode, { type: 'light' }>
   selected: boolean
+  shadows: RenderProfileShadows
 }) {
   const target = useMemo(() => new THREE.Object3D(), [])
   const relativeTarget = useMemo<[number, number, number]>(
@@ -360,20 +286,27 @@ function LightNode({
   }, [relativeTarget, target])
 
   const light = node.light
+  const castShadow = shadows.enabled && light.castShadow
 
   return (
     <>
       {light.kind === 'ambient' && <ambientLight color={light.color} intensity={light.intensity} />}
       {light.kind === 'hemisphere' && (
-        <hemisphereLight color={light.color} groundColor="#2b333d" intensity={light.intensity} />
+        <hemisphereLight
+          color={light.color}
+          groundColor={RENDER_PROFILE_HEMISPHERE_GROUND_COLOR}
+          intensity={light.intensity}
+        />
       )}
       {light.kind === 'directional' && (
         <directionalLight
           color={light.color}
           intensity={light.intensity}
-          castShadow={light.castShadow}
-          shadow-bias={-0.0005}
-          shadow-normalBias={0.02}
+          castShadow={castShadow}
+          shadow-mapSize-width={shadows.mapSize}
+          shadow-mapSize-height={shadows.mapSize}
+          shadow-bias={shadows.bias}
+          shadow-normalBias={shadows.normalBias}
           target={target}
         />
       )}
@@ -382,7 +315,11 @@ function LightNode({
           color={light.color}
           intensity={light.intensity}
           distance={light.distance ?? 0}
-          castShadow={light.castShadow}
+          castShadow={castShadow}
+          shadow-mapSize-width={shadows.mapSize}
+          shadow-mapSize-height={shadows.mapSize}
+          shadow-bias={shadows.bias}
+          shadow-normalBias={shadows.normalBias}
         />
       )}
       {light.kind === 'spot' && (
@@ -392,7 +329,11 @@ function LightNode({
           distance={light.distance ?? 0}
           angle={light.angle ?? Math.PI / 6}
           penumbra={light.penumbra ?? 0.3}
-          castShadow={light.castShadow}
+          castShadow={castShadow}
+          shadow-mapSize-width={shadows.mapSize}
+          shadow-mapSize-height={shadows.mapSize}
+          shadow-bias={shadows.bias}
+          shadow-normalBias={shadows.normalBias}
           target={target}
         />
       )}

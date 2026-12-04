@@ -1,0 +1,135 @@
+import {
+  DEFAULT_MATERIAL_PARAMS,
+  DEFAULT_PRIMITIVE_PARAMS,
+  PRIMITIVE_SHAPES,
+  estimateTriangles,
+  type PrimitiveGeometry,
+} from '@snap3d/shared'
+import { describe, expect, it } from 'vitest'
+import * as THREE from 'three'
+
+import { GEOMETRY_REGISTRY, createPrimitiveGeometryObject } from './geometry'
+import { createStandardMaterial } from './material'
+
+function triangleCount(geometry: THREE.BufferGeometry): number {
+  if (geometry.index) return geometry.index.count / 3
+  return geometry.attributes.position.count / 3
+}
+
+function asGeometry(shape: PrimitiveGeometry['shape'], params: Record<string, number>) {
+  return { kind: 'primitive', shape, params } as PrimitiveGeometry
+}
+
+const SAMPLE_PARAMS: Record<PrimitiveGeometry['shape'], Array<Record<string, number>>> = {
+  box: [DEFAULT_PRIMITIVE_PARAMS.box, { width: 2.5, height: 0.4, depth: 7 }],
+  wedge: [DEFAULT_PRIMITIVE_PARAMS.wedge, { width: 3, height: 1.2, depth: 4, uvRotation: 90 }],
+  sphere: [
+    DEFAULT_PRIMITIVE_PARAMS.sphere,
+    { radius: 1.5, widthSegments: 5, heightSegments: 3 },
+    { radius: 0.2, widthSegments: 128, heightSegments: 128 },
+  ],
+  cylinder: [
+    DEFAULT_PRIMITIVE_PARAMS.cylinder,
+    { radiusTop: 0.2, radiusBottom: 0.8, height: 3, radialSegments: 7 },
+  ],
+  cone: [DEFAULT_PRIMITIVE_PARAMS.cone, { radius: 1, height: 2, radialSegments: 5 }],
+  torus: [
+    DEFAULT_PRIMITIVE_PARAMS.torus,
+    { radius: 1.2, tube: 0.3, radialSegments: 5, tubularSegments: 11 },
+  ],
+  plane: [DEFAULT_PRIMITIVE_PARAMS.plane, { width: 12, height: 7 }],
+  capsule: [
+    DEFAULT_PRIMITIVE_PARAMS.capsule,
+    { radius: 0.5, length: 1.4, capSegments: 3, radialSegments: 9 },
+  ],
+  roundedBox: [
+    DEFAULT_PRIMITIVE_PARAMS.roundedBox,
+    { width: 2, height: 1, depth: 3, radius: 0.2, segments: 2 },
+    { width: 1, height: 1, depth: 1, radius: 0.05, segments: 16 },
+  ],
+}
+
+describe('A4 几何创建与估算一致性', () => {
+  it('注册表覆盖全部 primitive，且每个形状都能创建非空几何', () => {
+    expect(Object.keys(GEOMETRY_REGISTRY).sort()).toEqual([...PRIMITIVE_SHAPES].sort())
+
+    for (const shape of PRIMITIVE_SHAPES) {
+      for (const params of SAMPLE_PARAMS[shape]) {
+        const geometry = createPrimitiveGeometryObject(asGeometry(shape, params))
+
+        expect(geometry.attributes.position.count, shape).toBeGreaterThan(0)
+        // roundedBox（three-stdlib）与 wedge（自研 BufferGeometry）为非索引几何，其余均带索引。
+        if (shape === 'roundedBox' || shape === 'wedge') {
+          expect(geometry.index, shape).toBeNull()
+        } else {
+          expect(geometry.index?.count ?? 0, shape).toBeGreaterThan(0)
+        }
+
+        const estimated = estimateTriangles(shape, params).triangles
+        const actual = triangleCount(geometry)
+        expect(actual, `${shape} ${JSON.stringify(params)}`).toBe(estimated)
+        geometry.dispose()
+      }
+    }
+  })
+
+  it('新形状构造参数与直接调用 three 一致（wedge / roundedBox）', () => {
+    const wedge = createPrimitiveGeometryObject(
+      asGeometry('wedge', { width: 3, height: 1.2, depth: 4, uvRotation: 33 }),
+    )
+    const wedgeAgain = createPrimitiveGeometryObject(
+      asGeometry('wedge', { width: 3, height: 1.2, depth: 4, uvRotation: 33 }),
+    )
+    expect(wedge.attributes.position.count).toBe(wedgeAgain.attributes.position.count)
+    expect(wedge.attributes.uv?.count).toBe(wedgeAgain.attributes.uv?.count)
+
+    const rounded = createPrimitiveGeometryObject(
+      asGeometry('roundedBox', { width: 2, height: 1, depth: 3, radius: 0.2, segments: 2 }),
+    )
+    const direct = new THREE.BoxGeometry(1, 1, 1, 5, 5, 5).toNonIndexed()
+    expect(rounded.attributes.position.count).toBe(direct.attributes.position.count)
+
+    wedge.dispose()
+    wedgeAgain.dispose()
+    rounded.dispose()
+    direct.dispose()
+  })
+
+  it('未知形状抛错，不静默返回空几何', () => {
+    const unknown = {
+      kind: 'primitive',
+      shape: 'future-surface',
+      params: {},
+    } as unknown as PrimitiveGeometry
+    expect(() => createPrimitiveGeometryObject(unknown)).toThrow(/未注册的几何形状/)
+  })
+})
+
+describe('A4 材质创建', () => {
+  it('standard 按参数创建 MeshStandardMaterial', () => {
+    const opaque = createStandardMaterial({
+      ...DEFAULT_MATERIAL_PARAMS,
+      baseColor: '#c9ced6',
+    })
+
+    expect(opaque).toBeInstanceOf(THREE.MeshStandardMaterial)
+    expect(opaque.side).toBe(THREE.DoubleSide)
+    expect(opaque.transparent).toBe(false)
+    expect(opaque.depthWrite).toBe(true)
+    expect(opaque.color.getHexString()).toBe('c9ced6')
+
+    const translucent = createStandardMaterial({
+      ...DEFAULT_MATERIAL_PARAMS,
+      baseColor: '#ffffff',
+      metalness: 0,
+      roughness: 1,
+      opacity: 0.4,
+      mapRepeat: [2, 3],
+    })
+    expect(translucent.transparent).toBe(true)
+    expect(translucent.depthWrite).toBe(false)
+
+    opaque.dispose()
+    translucent.dispose()
+  })
+})

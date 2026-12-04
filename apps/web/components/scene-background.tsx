@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  applyBackgroundIntensity,
   normalizeSceneBackground,
   type SceneBackground as SceneBackgroundValue,
 } from '@snap3d/scene'
@@ -15,8 +16,18 @@ const FALLBACK: SceneBackgroundValue = {
 }
 
 /** 场景背景：单色用 color，渐变用竖直 CanvasTexture（缩略图从画布截取，不能用 CSS 背景）。 */
-export function SceneBackground({ background }: { background: SceneBackgroundValue | string }) {
-  const bg = useMemo(() => normalizeSceneBackground(background, FALLBACK), [background])
+export function SceneBackground({
+  background,
+  intensity = 1,
+}: {
+  background: SceneBackgroundValue | string
+  /** 背景亮度倍率，1 = 原色；由 RenderProfile.background.intensity 提供。 */
+  intensity?: number
+}) {
+  const bg = useMemo(
+    () => applyBackgroundIntensity(normalizeSceneBackground(background, FALLBACK), intensity),
+    [background, intensity],
+  )
 
   // 不在 effect 里 dispose：StrictMode 会双调用清理，纹理尚未重建就被销毁。
   const texture = useMemo(() => {

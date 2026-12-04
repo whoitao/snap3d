@@ -13,6 +13,7 @@
     "seed": "tsx src/seed.ts",
     "reset": "tsx src/reset.ts",
     "storage": "tsx src/storage.ts",
+    "cleanup:covers": "tsx src/covers-cleanup.ts",
     "backup": "tsx src/backup.ts",
     "bootstrap": "pnpm migrate && pnpm seed && pnpm storage",
     "lint": "eslint .",

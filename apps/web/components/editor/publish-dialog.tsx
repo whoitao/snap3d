@@ -6,17 +6,28 @@ import {
   type ProjectShareListData,
   type ProjectShareView,
   type PublishProjectResult,
+  type PublicEnvironment,
+  type SceneBudgetLimits,
 } from '@snap3d/shared'
+import { computeSceneBudget, type Scene } from '@snap3d/scene'
 import { X } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
 import { Toast } from '@/components/toast'
 import { ApiError, apiFetch } from '@/lib/api'
 
+import { PublishCheck } from './publish-check'
+
 interface PublishDialogProps {
   project: ProjectDetail
+  /** 当前编辑器场景，用于发布前体检；缺省时跳过体检。 */
+  scene?: Scene | null
+  /** A7：环境预设目录，与编辑器渲染保持一致。 */
+  environments?: readonly PublicEnvironment[]
+  limits?: SceneBudgetLimits
+  onLocateNode?: (id: string) => void
   onClose: () => void
   onPublished: () => void
 }
@@ -24,8 +35,22 @@ interface PublishDialogProps {
 type BusyState = '' | 'publish' | 'share' | 'revoke' | 'unpublish'
 
 /** M7 发布弹窗：生成发布快照、管理分享链接与下架。 */
-export function PublishDialog({ project, onClose, onPublished }: PublishDialogProps) {
+export function PublishDialog({
+  project,
+  scene,
+  environments = [],
+  limits,
+  onLocateNode,
+  onClose,
+  onPublished,
+}: PublishDialogProps) {
   const { messages, locale } = useWebPreferences()
+
+  const check = useMemo(
+    () => (scene ? computeSceneBudget(scene, { limits }) : null),
+    [scene, limits],
+  )
+  const blocked = check ? !check.ok : false
 
   const [visibility, setVisibility] = useState<'unlisted' | 'public'>(
     project.visibility === 'public' ? 'public' : 'unlisted',
@@ -38,6 +63,7 @@ export function PublishDialog({ project, onClose, onPublished }: PublishDialogPr
   const [notice, setNotice] = useState('')
   const [copiedId, setCopiedId] = useState('')
   const [result, setResult] = useState<PublishProjectResult | null>(null)
+  const [thumbnailNotice, setThumbnailNotice] = useState('')
 
   const loadShares = useCallback(async () => {
     setLoading(true)
@@ -69,16 +95,45 @@ export function PublishDialog({ project, onClose, onPublished }: PublishDialogPr
     }
   }
 
+  /**
+   * A7：发布前离屏渲染当前场景并上传封面，返回存储相对路径。
+   * 任何一步失败都只提示并继续发布——封面是增强信息，不阻塞主流程。
+   */
+  const createThumbnail = async (): Promise<string | null> => {
+    if (!scene) return null
+    try {
+      const { renderSceneThumbnail } = await import('@/lib/render-thumbnail')
+      const blob = await renderSceneThumbnail(scene, { environments })
+      const form = new FormData()
+      const extension = blob.type === 'image/webp' ? 'webp' : 'png'
+      form.append('file', blob, `cover.${extension}`)
+      const uploaded = await apiFetch<{ path: string }>(`/v1/projects/${project.id}/thumbnail`, {
+        method: 'POST',
+        body: form,
+      })
+      return uploaded.path
+    } catch (caught) {
+      console.warn('[snap3d] 封面生成/上传失败，发布继续', caught)
+      setThumbnailNotice(messages.editorThumbnailFailed)
+      return null
+    }
+  }
+
   const handlePublish = async () => {
-    if (busy) return
+    if (busy || blocked) return
     setBusy('publish')
     setError('')
     setNotice('')
+    setThumbnailNotice('')
 
     try {
+      const thumbnailUrl = await createThumbnail()
       const published = await apiFetch<PublishProjectResult>(`/v1/projects/${project.id}/publish`, {
         method: 'POST',
-        body: JSON.stringify({ visibility }),
+        body: JSON.stringify({
+          visibility,
+          ...(thumbnailUrl ? { thumbnailUrl } : {}),
+        }),
       })
       setResult(published)
       setIsPublished(true)
@@ -200,6 +255,16 @@ export function PublishDialog({ project, onClose, onPublished }: PublishDialogPr
             onClose={() => setNotice('')}
           />
         )}
+        {thumbnailNotice && (
+          <Toast
+            message={thumbnailNotice}
+            tone="info"
+            closeLabel={messages.cancel}
+            onClose={() => setThumbnailNotice('')}
+          />
+        )}
+
+        <PublishCheck result={check} onLocateNode={onLocateNode} />
 
         <div className="field">
           <span>{messages.editorVisibility}</span>
@@ -300,7 +365,7 @@ export function PublishDialog({ project, onClose, onPublished }: PublishDialogPr
           <button
             type="button"
             className="button button-primary"
-            disabled={busy === 'publish'}
+            disabled={busy === 'publish' || blocked}
             onClick={() => void handlePublish()}
           >
             {busy === 'publish' ? messages.editorPublishing : messages.editorPublishAction}

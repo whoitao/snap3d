@@ -31,12 +31,15 @@ function addBox(scene: Scene, name: string, position: [number, number, number]):
   }
 }
 
-describe('Scene Schema v1', () => {
-  it('默认场景通过校验并包含相机与默认材质', () => {
+describe('Scene Schema（当前 v2）', () => {
+  it('默认场景通过校验并包含相机、默认材质与渲染扩展位', () => {
     const scene = createDefaultScene({ projectType: 'generic' })
     const parsed = parseScene(scene)
 
     expect(parsed.success).toBe(true)
+    expect(scene.schemaVersion).toBe(2)
+    expect(scene.rendering.ground.enabled).toBe(true)
+    expect(scene.rendering.shadows.mapSize).toBe(1024)
     expect(scene.nodes.some((node) => node.type === 'camera')).toBe(true)
     expect(Object.keys(scene.materials).length).toBeGreaterThan(0)
     expect(scene.units).toBe('m')
@@ -84,10 +87,11 @@ describe('Scene Schema v1', () => {
     expect(parseScene(cyclic).success).toBe(false)
   })
 
-  it('修复 M5 的极简场景并补齐相机', () => {
+  it('修复 M5 的极简场景：v1 入参升级为 v2 并补齐相机', () => {
     const scene = normalizeScene({ schemaVersion: 1, nodes: [] })
 
-    expect(scene.schemaVersion).toBe(1)
+    expect(scene.schemaVersion).toBe(2)
+    expect(scene.rendering.shadows.enabled).toBe(true)
     expect(scene.nodes.some((node) => node.type === 'camera')).toBe(true)
     expect(scene.editor.activeCameraId).not.toBeNull()
   })
@@ -95,7 +99,7 @@ describe('Scene Schema v1', () => {
 
 describe('M7 模板场景', () => {
   it.each(['generic', 'appliance', 'interior'] as const)(
-    '%s 模板通过 Scene v1 校验且包含可见网格',
+    '%s 模板通过 Scene 校验且包含可见网格',
     (code) => {
       const scene = createTemplateScene(code, { now: new Date('2026-01-01T00:00:00Z') })
       const parsed = parseScene(scene)

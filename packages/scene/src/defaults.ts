@@ -1,14 +1,19 @@
 import { DEFAULT_MATERIAL_PARAMS, TONE_MAPPINGS } from '@snap3d/shared'
 
+import { migrateScene } from './migrate'
 import {
+  SCENE_RENDERING_VERSION,
   SCENE_SCHEMA_VERSION,
+  createDefaultSceneRendering,
   sceneSchema,
   type CameraSceneNode,
   type Scene,
   type SceneBackground,
   type SceneMaterial,
   type SceneNode,
+  type SceneRendering,
   type SceneTransform,
+  type ShadowMapSize,
 } from './schema'
 
 const ID_ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -128,6 +133,7 @@ export function createDefaultScene(options: CreateSceneOptions): Scene {
       [materialId]: createDefaultMaterial(),
     },
     nodes: [createCameraNode(cameraNodeId, options.camera ?? DEFAULT_CAMERA)],
+    rendering: createDefaultSceneRendering(),
     editor: {
       activeCameraId: cameraId,
       activeTool: 'translate',
@@ -268,9 +274,41 @@ function normalizeNode(value: unknown, fallback: Scene['nodes'][number]): SceneN
   }
 }
 
-/** 读取旧数据 / 缺失字段时补齐默认值；无法修复时回退到完整默认场景。 */
-export function normalizeScene(value: unknown, fallback?: Scene): Scene {
+const VALID_SHADOW_MAP_SIZES: readonly number[] = [512, 1024, 2048, 4096]
+
+function normalizeRendering(value: unknown): SceneRendering {
+  const base = createDefaultSceneRendering()
+  if (!isRecord(value)) return base
+
+  const shadows = isRecord(value.shadows) ? value.shadows : {}
+  const ground = isRecord(value.ground) ? value.ground : {}
+  const mapSize = shadows.mapSize
+  const size = finiteNumber(ground.size, base.ground.size)
+
+  return {
+    version: SCENE_RENDERING_VERSION,
+    shadows: {
+      enabled: typeof shadows.enabled === 'boolean' ? shadows.enabled : base.shadows.enabled,
+      mapSize: VALID_SHADOW_MAP_SIZES.includes(mapSize as number)
+        ? (mapSize as ShadowMapSize)
+        : base.shadows.mapSize,
+    },
+    ground: {
+      enabled: typeof ground.enabled === 'boolean' ? ground.enabled : base.ground.enabled,
+      color: colorOr(ground.color, base.ground.color),
+      size: size > 0 && size <= 10_000 ? size : base.ground.size,
+    },
+  }
+}
+
+/**
+ * 读取旧数据 / 缺失字段时补齐默认值；无法修复时回退到完整默认场景。
+ * 入口先做 v1 → v2 迁移，保证编辑器、分享页拿到的一律是当前版本。
+ */
+export function normalizeScene(input: unknown, fallback?: Scene): Scene {
   const base = fallback ?? createDefaultScene({ projectType: 'generic' })
+  const migration = migrateScene(input)
+  const value = migration.ok ? migration.scene : input
   const parsed = sceneSchema.safeParse(value)
   if (parsed.success) return parsed.data
   if (!isRecord(value)) return base
@@ -350,6 +388,7 @@ export function normalizeScene(value: unknown, fallback?: Scene): Scene {
     },
     materials: mergedMaterials,
     nodes,
+    rendering: normalizeRendering(value.rendering),
     editor: {
       activeCameraId,
       activeTool:

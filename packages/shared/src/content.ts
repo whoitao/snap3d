@@ -169,7 +169,7 @@ export type PrimitiveGeometry = z.infer<typeof primitiveGeometrySchema>
 
 export const DEFAULT_PRIMITIVE_PARAMS: Record<PrimitiveShape, Record<string, number>> = {
   box: { width: 1, height: 1, depth: 1 },
-  wedge: { width: 1, height: 1, depth: 1 },
+  wedge: { width: 1, height: 1, depth: 1, uvRotation: 0 },
   sphere: { radius: 0.5, widthSegments: 32, heightSegments: 16 },
   cylinder: { radiusTop: 0.5, radiusBottom: 0.5, height: 1, radialSegments: 32 },
   cone: { radius: 0.5, height: 1, radialSegments: 32 },
@@ -398,13 +398,17 @@ export const DEFAULT_PROJECT_TYPE_CONFIG: ProjectTypeConfig = {
   sceneLimits: { maxNodes: 500, maxTriangles: 300000, maxShadowLights: 8 },
 }
 
-/** default_scene 在 M6 才冻结完整 Schema；M4 只锁定版本与顶层结构。 */
+/** default_scene 只锁定顶层结构；v1 历史配置与 v2 新配置都允许保存。 */
 export const projectTypeDefaultSceneSchema = z
   .record(z.string(), z.unknown())
-  .refine((scene) => scene.schemaVersion === undefined || scene.schemaVersion === 1, {
-    message: 'defaultScene.schemaVersion 目前仅支持 1',
-    path: ['schemaVersion'],
-  })
+  .refine(
+    (scene) =>
+      scene.schemaVersion === undefined || scene.schemaVersion === 1 || scene.schemaVersion === 2,
+    {
+      message: 'defaultScene.schemaVersion 目前支持 1 或 2',
+      path: ['schemaVersion'],
+    },
+  )
 
 export type ProjectTypeDefaultScene = z.infer<typeof projectTypeDefaultSceneSchema>
 
@@ -498,7 +502,31 @@ export const environmentBackgroundSchema = z.strictObject({
   color: hexColorSchema.default('#0d1420'),
   from: hexColorSchema.default('#0d1420'),
   to: hexColorSchema.default('#1c2a3a'),
+  /** 背景亮度倍率（1 = 原色）。仅渲染端消费，不改变背景色本身。 */
+  intensity: z.number().min(0.1).max(4).optional(),
 })
+
+/** 环境预设的阴影默认值；场景 Scene v2 的 rendering.shadows 优先。 */
+export const environmentShadowConfigSchema = z.strictObject({
+  enabled: z.boolean().default(true),
+  mapSize: z
+    .union([z.literal(512), z.literal(1024), z.literal(2048), z.literal(4096)])
+    .default(1024),
+})
+
+export type EnvironmentShadowConfig = z.infer<typeof environmentShadowConfigSchema>
+
+/** 环境预设的雾；默认关闭，旧数据缺省即无雾。 */
+export const environmentFogConfigSchema = z.strictObject({
+  enabled: z.boolean().default(false),
+  type: z.enum(['linear', 'exponential']).default('linear'),
+  color: hexColorSchema.default('#0d1420'),
+  near: z.number().min(0).default(10),
+  far: z.number().positive().default(100),
+  density: z.number().min(0).max(1).default(0.02),
+})
+
+export type EnvironmentFogConfig = z.infer<typeof environmentFogConfigSchema>
 
 export const environmentConfigSchema = z.strictObject({
   background: environmentBackgroundSchema.default({
@@ -510,6 +538,11 @@ export const environmentConfigSchema = z.strictObject({
   exposure: z.number().min(0.1).max(5).default(1),
   toneMapping: z.enum(TONE_MAPPINGS).default('ACESFilmic'),
   ground: z.boolean().default(true),
+  /** 新增可选字段：渲染扩展位。缺失时由 RenderProfile 解析器补默认值。 */
+  shadows: environmentShadowConfigSchema.optional(),
+  groundSize: z.number().positive().max(10_000).optional(),
+  environmentMap: z.string().trim().min(1).max(500).nullable().optional(),
+  fog: environmentFogConfigSchema.optional(),
   lights: z
     .array(environmentLightSchema)
     .min(1, '至少需要 1 盏灯')

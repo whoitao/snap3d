@@ -1,4 +1,4 @@
-import { getWebMessages, type PublicSharedShowcase } from '@snap3d/shared'
+import { getWebMessages, type PublicEnvironment, type PublicSharedShowcase } from '@snap3d/shared'
 import Link from 'next/link'
 
 import { ShareViewer } from '@/components/share/share-viewer'
@@ -48,5 +48,11 @@ export default async function SharePage({ params }: SharePageProps) {
     )
   }
 
-  return <ShareViewer showcase={result.data} />
+  // 渲染环境与编辑器/导出共用公开环境预设目录；取不到时由解析器回退默认渲染。
+  const environmentsResult = await serverApiFetch<{ items: PublicEnvironment[] }>(
+    `/v1/library/environments?projectTypeId=${encodeURIComponent(result.data.projectType.id)}`,
+  )
+  const environments = environmentsResult.data?.items ?? []
+
+  return <ShareViewer showcase={result.data} environments={environments} />
 }

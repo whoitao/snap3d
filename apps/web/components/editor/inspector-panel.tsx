@@ -1,6 +1,11 @@
 'use client'
 
-import { TONE_MAPPINGS, type PrimitiveGeometry, type PublicMaterial } from '@snap3d/shared'
+import {
+  TONE_MAPPINGS,
+  getGeometryDefinition,
+  type PrimitiveGeometry,
+  type PublicMaterial,
+} from '@snap3d/shared'
 import {
   canReparent,
   createSceneId,
@@ -723,31 +728,60 @@ export function InspectorPanel({
               }
             >
               <div className="param-grid">
-                {Object.entries(node.geometry.params).map(([key, value]) => {
-                  if (key === 'uvRotation') return null
-                  const integer = key.includes('Segments')
-                  return (
-                    <NumberField
-                      key={key}
-                      label={messages[PARAM_LABEL_KEYS[key] ?? 'editorParamWidth'] ?? key}
-                      value={value}
-                      step={integer ? 1 : 0.01}
-                      min={integer ? 1 : 0.001}
-                      integer={integer}
-                      onChange={(next) => {
-                        const params = {
-                          ...(node.geometry as PrimitiveGeometry).params,
-                          [key]: next,
+                {(() => {
+                  const definition = getGeometryDefinition(node.geometry.shape)
+                  const params = node.geometry.params as Record<string, number>
+
+                  const fields = definition
+                    ? definition.params.map((param) => ({
+                        key: param.key,
+                        label: param.label,
+                        value: params[param.key] ?? param.default,
+                        step: param.step,
+                        min: param.min,
+                        max: param.max,
+                        integer: param.integer,
+                      }))
+                    : Object.entries(params).map(([key, value]) => ({
+                        key,
+                        label: key,
+                        value,
+                        step: key.includes('Segments') ? 1 : 0.01,
+                        min: key.includes('Segments') ? 1 : 0.001,
+                        max: undefined,
+                        integer: key.includes('Segments'),
+                      }))
+
+                  return fields.map((field) => {
+                    // 楔形纹理角度作为派生控件单独展示（与高度/顶点角联动）。
+                    if (field.key === 'uvRotation') return null
+                    return (
+                      <NumberField
+                        key={field.key}
+                        label={
+                          messages[PARAM_LABEL_KEYS[field.label] ?? 'editorParamWidth'] ??
+                          field.label
                         }
-                        setGeometry(
-                          node.id,
-                          { ...(node.geometry as PrimitiveGeometry), params } as PrimitiveGeometry,
-                          { record: false },
-                        )
-                      }}
-                    />
-                  )
-                })}
+                        value={field.value}
+                        step={field.step}
+                        min={field.min}
+                        max={field.max}
+                        integer={field.integer}
+                        onChange={(next) => {
+                          const nextParams = { ...params, [field.key]: next }
+                          setGeometry(
+                            node.id,
+                            {
+                              ...(node.geometry as PrimitiveGeometry),
+                              params: nextParams,
+                            } as PrimitiveGeometry,
+                            { record: false },
+                          )
+                        }}
+                      />
+                    )
+                  })
+                })()}
                 {wedgeParams && (
                   <NumberField
                     label={messages.editorParamApexAngle}

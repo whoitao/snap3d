@@ -1,3 +1,5 @@
+import { estimateTriangles, getGeometryDefinition } from '@snap3d/shared'
+
 import { createSceneId } from './defaults'
 import type { Scene, SceneNode } from './schema'
 
@@ -118,41 +120,15 @@ export function cloneSubtree(
   return { nodes, rootId: clonedRoot.id }
 }
 
-/** 依据几何参数估算三角面数量，用于场景预算提示。 */
+/** 依据几何注册表估算三角面数量，用于场景预算提示。 */
 export function estimateTriangleCount(scene: Scene): number {
   return scene.nodes.reduce((total, node) => {
     if (node.type !== 'mesh') return total
-
-    const { geometry } = node
-
-    switch (geometry.shape) {
-      case 'box':
-      case 'roundedBox':
-        return total + 12
-      case 'wedge':
-        return total + 8
-      case 'plane':
-        return total + 2
-      case 'sphere':
-        return (
-          total + Math.max(8, geometry.params.widthSegments * geometry.params.heightSegments * 2)
-        )
-      case 'cylinder':
-        return total + Math.max(8, geometry.params.radialSegments * 4)
-      case 'cone':
-        return total + Math.max(8, geometry.params.radialSegments * 2)
-      case 'torus':
-        return (
-          total + Math.max(8, geometry.params.radialSegments * geometry.params.tubularSegments * 2)
-        )
-      case 'capsule':
-        return (
-          total +
-          Math.max(8, geometry.params.radialSegments * (geometry.params.capSegments + 1) * 2)
-        )
-      default:
-        return total
-    }
+    return (
+      total +
+      estimateTriangles(node.geometry.shape, node.geometry.params as Record<string, unknown>)
+        .triangles
+    )
   }, 0)
 }
 
@@ -160,32 +136,9 @@ export function estimateTriangleCount(scene: Scene): number {
 export function getGroundOffset(node: SceneNode): number {
   if (node.type !== 'mesh') return 0
 
-  const { geometry } = node
-  let offset = 0
+  const definition = getGeometryDefinition(node.geometry.shape)
+  if (!definition) return 0
 
-  switch (geometry.shape) {
-    case 'box':
-    case 'wedge':
-    case 'roundedBox':
-      offset = geometry.params.height / 2
-      break
-    case 'sphere':
-      offset = geometry.params.radius
-      break
-    case 'cylinder':
-    case 'cone':
-      offset = geometry.params.height / 2
-      break
-    case 'capsule':
-      offset = geometry.params.length / 2 + geometry.params.radius
-      break
-    case 'torus':
-      offset = geometry.params.radius + geometry.params.tube
-      break
-    case 'plane':
-      offset = 0
-      break
-  }
-
+  const offset = definition.groundOffset(node.geometry.params as Record<string, number>)
   return offset * node.transform.scale[1]
 }

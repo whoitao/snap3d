@@ -120,22 +120,21 @@ export async function ensureStorageBuckets(prefix?: string): Promise<string[]> {
   return [name]
 }
 
-/** 上传图片到唯一公开桶，返回 `{ bucket, 相对路径 }`（相对路径入库，渲染时再解析 URL）。 */
-export async function uploadPublicImage(
-  bytes: ArrayBuffer,
-  contentType: string,
-  category: StorageCategory = 'thumbnails',
-): Promise<{ bucket: string; path: string }> {
+function extensionFor(contentType: string): string {
   const extension = Object.hasOwn(IMAGE_EXTENSIONS, contentType)
     ? IMAGE_EXTENSIONS[contentType]
     : undefined
   if (!extension) throw new Error(`不支持的图片类型：${contentType}`)
+  return extension
+}
 
-  const config = readStorageConfig()
-  const bucket = config.prefix
-  const day = new Date().toISOString().slice(0, 10)
-  const path = `${category}/uploads/${day}/${randomUUID()}.${extension}`
-
+async function putPublicImage(
+  config: StorageConfig,
+  bucket: string,
+  path: string,
+  bytes: ArrayBuffer,
+  contentType: string,
+): Promise<void> {
   const response = await fetch(
     `${config.url}/storage/v1/object/${encodeURIComponent(bucket)}/${path}`,
     {
@@ -151,9 +150,46 @@ export async function uploadPublicImage(
   )
 
   if (!response.ok) {
-    throw new Error(`上传缩略图失败：${await readError(response)}`)
+    throw new Error(`上传图片失败：${await readError(response)}`)
   }
+}
 
+/** 上传图片到唯一公开桶，返回 `{ bucket, 相对路径 }`（相对路径入库，渲染时再解析 URL）。 */
+export async function uploadPublicImage(
+  bytes: ArrayBuffer,
+  contentType: string,
+  category: StorageCategory = 'thumbnails',
+): Promise<{ bucket: string; path: string }> {
+  const extension = extensionFor(contentType)
+  const config = readStorageConfig()
+  const bucket = config.prefix
+  const day = new Date().toISOString().slice(0, 10)
+  const path = `${category}/uploads/${day}/${randomUUID()}.${extension}`
+
+  await putPublicImage(config, bucket, path, bytes, contentType)
+  return { bucket, path }
+}
+
+const PROJECT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * 项目封面上传到按项目隔离的前缀：`covers/projects/<projectId>/uploads/...`。
+ * 发布失败补偿时可以凭前缀确认文件属于当前项目，避免误删他人封面。
+ */
+export async function uploadProjectCover(
+  projectId: string,
+  bytes: ArrayBuffer,
+  contentType: string,
+): Promise<{ bucket: string; path: string }> {
+  if (!PROJECT_ID_PATTERN.test(projectId)) throw new Error(`非法的项目 ID：${projectId}`)
+
+  const extension = extensionFor(contentType)
+  const config = readStorageConfig()
+  const bucket = config.prefix
+  const day = new Date().toISOString().slice(0, 10)
+  const path = `covers/projects/${projectId}/uploads/${day}/${randomUUID()}.${extension}`
+
+  await putPublicImage(config, bucket, path, bytes, contentType)
   return { bucket, path }
 }
 
@@ -169,6 +205,111 @@ export async function removePublicImage(path: string, category: StorageCategory)
 
   const config = readStorageConfig()
   await removeObject(config.prefix, normalized)
+}
+
+/** Storage 列表接口返回给清理脚本的最小对象信息。 */
+export interface StorageObjectInfo {
+  path: string
+  createdAt: string | null
+  updatedAt: string | null
+  size: number | null
+}
+
+type StorageListEntry = {
+  name?: unknown
+  id?: unknown
+  created_at?: unknown
+  updated_at?: unknown
+  metadata?: { size?: unknown } | null
+}
+
+const LIST_PAGE_SIZE = 100
+const MAX_LIST_FOLDERS = 10_000
+
+async function listFolder(
+  config: StorageConfig,
+  bucket: string,
+  prefix: string,
+): Promise<StorageListEntry[]> {
+  const entries: StorageListEntry[] = []
+  let offset = 0
+
+  for (;;) {
+    const response = await fetch(
+      `${config.url}/storage/v1/object/list/${encodeURIComponent(bucket)}`,
+      {
+        method: 'POST',
+        headers: {
+          ...authHeaders(config),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          prefix,
+          limit: LIST_PAGE_SIZE,
+          offset,
+          sortBy: { column: 'name', order: 'asc' },
+        }),
+      },
+    )
+
+    if (!response.ok) {
+      throw new Error(`读取 Storage 对象列表失败：${await readError(response)}`)
+    }
+
+    const page = (await response.json()) as StorageListEntry[]
+    entries.push(...page)
+    if (page.length < LIST_PAGE_SIZE) break
+    offset += page.length
+  }
+
+  return entries
+}
+
+/**
+ * 列出 `covers/` 下所有文件（递归展开目录），用于孤儿封面清理。
+ * 只读取公开桶内的封面前缀，不暴露其他分类。
+ */
+export async function listCoverObjects(): Promise<StorageObjectInfo[]> {
+  const config = readStorageConfig()
+  const bucket = config.prefix
+  const queue = ['covers']
+  const files: StorageObjectInfo[] = []
+  let visitedFolders = 0
+
+  while (queue.length > 0) {
+    const prefix = queue.shift()
+    if (!prefix) continue
+
+    visitedFolders += 1
+    if (visitedFolders > MAX_LIST_FOLDERS) {
+      throw new Error('Storage 目录层级异常，已停止扫描')
+    }
+
+    const entries = await listFolder(config, bucket, prefix)
+    for (const entry of entries) {
+      const name = typeof entry.name === 'string' ? entry.name.trim() : ''
+      if (!name || name.includes('/') || name === '.' || name === '..') continue
+
+      const path = `${prefix}/${name}`
+      const isFolder = entry.id == null && entry.metadata == null
+      if (isFolder) {
+        queue.push(path)
+        continue
+      }
+
+      files.push({
+        path,
+        createdAt: typeof entry.created_at === 'string' ? entry.created_at : null,
+        updatedAt: typeof entry.updated_at === 'string' ? entry.updated_at : null,
+        size:
+          typeof entry.metadata?.size === 'number' && Number.isFinite(entry.metadata.size)
+            ? entry.metadata.size
+            : null,
+      })
+    }
+  }
+
+  return files
 }
 
 export async function uploadTestObject(): Promise<{ bucket: string; path: string }> {

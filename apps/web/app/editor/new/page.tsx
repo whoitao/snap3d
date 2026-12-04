@@ -62,6 +62,14 @@ export default async function NewEditorPage({ searchParams }: NewEditorPageProps
       : []
 
   const now = new Date().toISOString()
+  const scene =
+    showcase?.scene ??
+    buildStarterScene(projectType.code, {
+      camera: projectType.config.defaultCamera,
+      unitScale: projectType.config.exportDefaults.unitScale,
+      assets,
+    })
+
   const project: ProjectDetail = {
     id: `guest:${projectType.code}`,
     ownerId: session?.user.id ?? EMPTY_UUID,
@@ -75,14 +83,8 @@ export default async function NewEditorPage({ searchParams }: NewEditorPageProps
     visibility: 'private',
     thumbnailUrl: null,
     revision: 0,
-    schemaVersion: 1,
-    scene:
-      showcase?.scene ??
-      buildStarterScene(projectType.code, {
-        camera: projectType.config.defaultCamera,
-        unitScale: projectType.config.exportDefaults.unitScale,
-        assets,
-      }),
+    schemaVersion: typeof scene.schemaVersion === 'number' ? scene.schemaVersion : 2,
+    scene,
     lastSavedAt: null,
     createdAt: now,
     updatedAt: now,

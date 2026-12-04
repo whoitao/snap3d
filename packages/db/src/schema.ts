@@ -184,6 +184,8 @@ export const projectVersions = pgTable(
       .notNull()
       .default(sql`'{}'::jsonb`),
     label: varchar('label', { length: 120 }),
+    /** A7：该快照发布/恢复时的封面，存存储相对路径；历史版本保留自己的图片。 */
+    thumbnailUrl: text('thumbnail_url'),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

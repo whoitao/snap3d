@@ -4,11 +4,14 @@ import type {
   ProjectListQuery,
   ProjectShareView,
   ProjectSummary,
+  ProjectVersionDetail,
+  ProjectVersionSummary,
   UpdateProjectBody,
 } from '@snap3d/shared'
 import { EMPTY_PROJECT_SCENE } from '@snap3d/shared'
 import type { Database } from '@snap3d/db'
-import { projectShares, projectTypes, projectVersions, projects } from '@snap3d/db'
+import { projectShares, projectTypes, projectVersions, projects, users } from '@snap3d/db'
+import { computeSceneBudget, type SceneBudgetScene } from '@snap3d/scene'
 import { and, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm'
 
 import { fillSceneMaterialTextures } from '../lib/scene'
@@ -25,6 +28,21 @@ export type ProjectPublishResult =
 
 export type ProjectShareResult =
   { ok: true; share: ProjectShareView } | { ok: false; reason: 'not_found' | 'quota' }
+
+export type RestoreVersionResult =
+  | { ok: true; project: ProjectDetail; version: ProjectVersionSummary }
+  | {
+      ok: false
+      reason: 'not_found' | 'version_not_found' | 'revision_mismatch'
+    }
+
+export interface RestoreVersionInput {
+  expectedRevision: number
+  /** 已通过 Schema 校验 / v1 迁移、可直接落库的 v2 场景。 */
+  scene: Record<string, unknown>
+  schemaVersion: number
+  authorName: string | null
+}
 
 /** 每个项目最多同时存在的有效分享数（PRD 4.9）。 */
 export const MAX_ACTIVE_SHARES = 5
@@ -46,11 +64,28 @@ export interface ProjectStore {
     id: string,
     ownerId: string,
     visibility: 'unlisted' | 'public',
+    thumbnailUrl?: string | null,
   ): Promise<ProjectPublishResult>
   unpublishProject(id: string, ownerId: string): Promise<ProjectDetail | null>
   listShares(id: string, ownerId: string): Promise<ProjectShareView[] | null>
   createShare(id: string, ownerId: string, expiresAt: string | null): Promise<ProjectShareResult>
   revokeShare(id: string, shareId: string, ownerId: string): Promise<boolean>
+
+  /** 仅判断项目是否存在（不看归属），用于把他人项目区分为 403。 */
+  projectExists(id: string): Promise<boolean>
+  listVersions(
+    id: string,
+    params: { page: number; limit: number },
+  ): Promise<PageResult<ProjectVersionSummary>>
+  findVersion(id: string, versionId: string): Promise<ProjectVersionDetail | null>
+  /** 判断封面路径是否仍被任一项目或版本引用；发布失败补偿前必须确认。 */
+  isThumbnailReferenced(path: string): Promise<boolean>
+  restoreVersion(
+    id: string,
+    ownerId: string,
+    versionId: string,
+    input: RestoreVersionInput,
+  ): Promise<RestoreVersionResult>
 }
 
 /** 项目类型名称取默认语言翻译，缺失时回退类型代码。 */
@@ -89,6 +124,15 @@ type ProjectRow = {
 const iso = (value: unknown) =>
   value instanceof Date ? value.toISOString() : value ? String(value) : null
 
+/**
+ * 存储路径上追加版本/修订号，避免 CDN 或浏览器缓存把旧封面串到新版本；
+ * 绝对地址与已有 query 的路径也能安全处理。
+ */
+function withCacheBust(path: string | null, version: number): string | null {
+  if (!path) return null
+  return `${path}${path.includes('?') ? '&' : '?'}v=${version}`
+}
+
 function toSummary(row: ProjectRow): ProjectSummary {
   return {
     id: row.id as string,
@@ -99,7 +143,7 @@ function toSummary(row: ProjectRow): ProjectSummary {
     projectTypeName: row.projectTypeName as string,
     status: row.status as ProjectSummary['status'],
     visibility: row.visibility as ProjectSummary['visibility'],
-    thumbnailUrl: (row.thumbnailUrl as string | null) ?? null,
+    thumbnailUrl: withCacheBust((row.thumbnailUrl as string | null) ?? null, Number(row.revision)),
     revision: Number(row.revision),
     lastSavedAt: iso(row.lastSavedAt),
     createdAt: (row.createdAt as Date).toISOString(),
@@ -125,6 +169,67 @@ function toShareView(row: typeof projectShares.$inferSelect): ProjectShareView {
     expiresAt: iso(row.expiresAt),
     revokedAt: iso(row.revokedAt),
     createdAt: row.createdAt.toISOString(),
+  }
+}
+
+const versionColumns = {
+  id: projectVersions.id,
+  version: projectVersions.version,
+  label: projectVersions.label,
+  thumbnailUrl: projectVersions.thumbnailUrl,
+  createdBy: projectVersions.createdBy,
+  createdAt: projectVersions.createdAt,
+  scene: projectVersions.scene,
+  authorName: users.displayName,
+}
+
+type VersionRow = {
+  id: string
+  version: number
+  label: string | null
+  thumbnailUrl: string | null
+  createdBy: string | null
+  createdAt: Date
+  scene: unknown
+  authorName: string | null
+}
+
+/** 版本摘要指标按快照现算，避免给历史行补冗余字段。 */
+function versionMetrics(scene: Record<string, unknown>) {
+  const budget = computeSceneBudget(
+    {
+      ...scene,
+      nodes: Array.isArray(scene.nodes) ? scene.nodes : [],
+    } as unknown as SceneBudgetScene,
+    { collectBreakdown: false },
+  )
+  return {
+    nodeCount: budget.totals.nodes,
+    triangleCount: budget.totals.triangles,
+    byteSize: budget.totals.bytes ?? 0,
+  }
+}
+
+function toVersionSummary(row: VersionRow & { authorName: string | null }): ProjectVersionSummary {
+  const scene = (row.scene ?? {}) as Record<string, unknown>
+  return {
+    id: row.id,
+    version: Number(row.version),
+    label: row.label ?? null,
+    createdBy: row.createdBy ?? null,
+    authorName: row.authorName ?? null,
+    createdAt: row.createdAt.toISOString(),
+    ...versionMetrics(scene),
+    thumbnailUrl: withCacheBust(row.thumbnailUrl ?? null, Number(row.version)),
+  }
+}
+
+function toVersionDetail(row: VersionRow & { authorName: string | null }): ProjectVersionDetail {
+  const scene = (row.scene ?? {}) as Record<string, unknown>
+  return {
+    ...toVersionSummary(row),
+    schemaVersion: typeof scene.schemaVersion === 'number' ? scene.schemaVersion : 1,
+    scene,
   }
 }
 
@@ -256,9 +361,12 @@ export function createDrizzleProjectStore(getDb: () => Database): ProjectStore {
       return deleted.length > 0
     },
 
-    async publishProject(id, ownerId, visibility) {
+    async publishProject(id, ownerId, visibility, thumbnailUrl) {
       const existing = await findProjectForOwner(id, ownerId)
       if (!existing) return { ok: false, reason: 'not_found' }
+
+      // 快照只记录本次截图；客户端截图失败时留空，绝不复用旧封面冒充新版本。
+      const versionThumbnail = thumbnailUrl ?? null
 
       const db = getDb()
       const [maxRow] = await db
@@ -274,6 +382,7 @@ export function createDrizzleProjectStore(getDb: () => Database): ProjectStore {
           version: nextVersion,
           scene: existing.scene,
           label: `发布 v${nextVersion}`,
+          thumbnailUrl: versionThumbnail,
           createdBy: ownerId,
         })
         .returning({ id: projectVersions.id })
@@ -301,6 +410,8 @@ export function createDrizzleProjectStore(getDb: () => Database): ProjectStore {
           status: 'published',
           visibility,
           slug,
+          // undefined = 截图失败且未显式清空：保留已有封面，只更新快照。
+          ...(thumbnailUrl !== undefined ? { thumbnailUrl } : {}),
           publishedVersionId: snapshot.id,
           publishedAt: new Date(),
           updatedAt: new Date(),
@@ -421,6 +532,152 @@ export function createDrizzleProjectStore(getDb: () => Database): ProjectStore {
         .returning({ id: projectShares.id })
 
       return updated.length > 0
+    },
+
+    async projectExists(id) {
+      const [row] = await getDb()
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(eq(projects.id, id), isNull(projects.deletedAt)))
+        .limit(1)
+
+      return Boolean(row)
+    },
+
+    async listVersions(id, { page, limit }) {
+      const db = getDb()
+      const where = eq(projectVersions.projectId, id)
+      const [rows, totalRows] = await Promise.all([
+        db
+          .select(versionColumns)
+          .from(projectVersions)
+          .leftJoin(users, eq(projectVersions.createdBy, users.id))
+          .where(where)
+          .orderBy(desc(projectVersions.version))
+          .limit(limit)
+          .offset((page - 1) * limit),
+        db
+          .select({ value: sql<number>`count(*)::int` })
+          .from(projectVersions)
+          .where(where),
+      ])
+
+      return {
+        items: rows.map((row) => toVersionSummary(row as VersionRow)),
+        total: totalRows[0]?.value ?? 0,
+      }
+    },
+
+    async findVersion(id, versionId) {
+      const [row] = await getDb()
+        .select(versionColumns)
+        .from(projectVersions)
+        .leftJoin(users, eq(projectVersions.createdBy, users.id))
+        .where(and(eq(projectVersions.id, versionId), eq(projectVersions.projectId, id)))
+        .limit(1)
+
+      return row ? toVersionDetail(row as VersionRow) : null
+    },
+
+    async isThumbnailReferenced(path) {
+      const normalized = path.trim()
+      if (!normalized) return false
+
+      const db = getDb()
+      const [version, project] = await Promise.all([
+        db
+          .select({ id: projectVersions.id })
+          .from(projectVersions)
+          .where(eq(projectVersions.thumbnailUrl, normalized))
+          .limit(1),
+        db
+          .select({ id: projects.id })
+          .from(projects)
+          .where(eq(projects.thumbnailUrl, normalized))
+          .limit(1),
+      ])
+
+      return version.length > 0 || project.length > 0
+    },
+
+    async restoreVersion(id, ownerId, versionId, input) {
+      const db = getDb()
+      const [owned] = await db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(eq(projects.id, id), eq(projects.ownerId, ownerId), isNull(projects.deletedAt)))
+        .limit(1)
+
+      if (!owned) return { ok: false, reason: 'not_found' }
+
+      const restored = await db.transaction(async (tx) => {
+        const [source] = await tx
+          .select({ version: projectVersions.version, thumbnailUrl: projectVersions.thumbnailUrl })
+          .from(projectVersions)
+          .where(and(eq(projectVersions.id, versionId), eq(projectVersions.projectId, id)))
+          .limit(1)
+
+        if (!source) return { ok: false as const, reason: 'version_not_found' as const }
+
+        // 先按 revision 条件更新拿到行锁：并发恢复后到者在此失败 → 409。
+        // 封面跟随被恢复的历史版本（可能为空），不能用恢复前的当前封面冒充。
+        const updated = await tx
+          .update(projects)
+          .set({
+            scene: input.scene,
+            schemaVersion: input.schemaVersion,
+            thumbnailUrl: source.thumbnailUrl,
+            lastSavedAt: new Date(),
+            updatedAt: new Date(),
+            revision: sql`${projects.revision} + 1` as unknown as number,
+          })
+          .where(
+            and(
+              eq(projects.id, id),
+              eq(projects.ownerId, ownerId),
+              eq(projects.revision, input.expectedRevision),
+              isNull(projects.deletedAt),
+            ),
+          )
+          .returning({ id: projects.id })
+
+        if (updated.length === 0)
+          return { ok: false as const, reason: 'revision_mismatch' as const }
+
+        const [maxRow] = await tx
+          .select({ value: sql<number>`coalesce(max(${projectVersions.version}), 0)::int` })
+          .from(projectVersions)
+          .where(eq(projectVersions.projectId, id))
+
+        const nextVersion = (maxRow?.value ?? 0) + 1
+        const [snapshot] = await tx
+          .insert(projectVersions)
+          .values({
+            projectId: id,
+            version: nextVersion,
+            scene: input.scene,
+            label: `恢复自 v${source.version}`,
+            thumbnailUrl: source.thumbnailUrl,
+            createdBy: ownerId,
+          })
+          .returning()
+
+        if (!snapshot) throw new Error('failed to create restored project version')
+
+        return {
+          ok: true as const,
+          version: toVersionSummary({
+            ...snapshot,
+            authorName: input.authorName,
+          } as VersionRow),
+        }
+      })
+
+      if (restored.ok === false) return restored
+
+      const project = await findProjectForOwner(id, ownerId)
+      if (!project) return { ok: false, reason: 'not_found' }
+      return { ok: true, project, version: restored.version }
     },
   }
 }

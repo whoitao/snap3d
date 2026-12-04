@@ -21,6 +21,7 @@
     "db:seed": "pnpm --filter @snap3d/db seed",
     "db:reset": "pnpm --filter @snap3d/db reset",
     "db:storage": "pnpm --filter @snap3d/db storage",
+    "db:cleanup-covers": "pnpm --filter @snap3d/db cleanup:covers",
     "db:backup": "pnpm --filter @snap3d/db backup",
     "db:bootstrap": "pnpm --filter @snap3d/db bootstrap",
     "prepare": "husky"

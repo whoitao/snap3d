@@ -73,14 +73,19 @@ export const updateProjectBodySchema = z
 
 export type UpdateProjectBody = z.infer<typeof updateProjectBodySchema>
 
-/** 空项目场景占位；M6 冻结 Scene Schema 后由编辑器写入完整结构。 */
-export const EMPTY_PROJECT_SCENE: Record<string, unknown> = { schemaVersion: 1, nodes: [] }
+/** 空项目场景占位；首次进入编辑器后由客户端写入完整 Scene v2 结构。 */
+export const EMPTY_PROJECT_SCENE: Record<string, unknown> = { schemaVersion: 2, nodes: [] }
 
 // —— M7 发布与分享 ——
 
 export const publishProjectBodySchema = z.strictObject({
   /** 发布时默认为未列出，与 PRD 的隐私默认值一致。 */
   visibility: z.enum(['unlisted', 'public']).default('unlisted'),
+  /**
+   * A7：本次发布快照的封面（先经 `/projects/:id/thumbnail` 上传得到的存储相对路径）。
+   * 缺省表示客户端截图失败，服务端不伪造封面；`null` 表示显式清空封面。
+   */
+  thumbnailUrl: z.string().trim().min(1).max(2048).nullable().optional(),
 })
 
 export type PublishProjectBody = z.infer<typeof publishProjectBodySchema>
@@ -117,3 +122,42 @@ export const publishProjectResultSchema = z.strictObject({
 })
 
 export type PublishProjectResult = z.infer<typeof publishProjectResultSchema>
+
+// —— A6 版本历史 ——
+
+export const projectVersionSummarySchema = z.strictObject({
+  id: z.string().uuid(),
+  version: z.number().int(),
+  label: z.string().nullable(),
+  createdBy: z.string().uuid().nullable(),
+  authorName: z.string().nullable(),
+  createdAt: z.string(),
+  nodeCount: z.number().int().nonnegative(),
+  triangleCount: z.number().int().nonnegative(),
+  byteSize: z.number().int().nonnegative(),
+  /** A7：该版本发布的封面（存储路径，带 `?v=<version>` 防缓存串图）；旧版本可能为空。 */
+  thumbnailUrl: z.string().nullable(),
+})
+
+export type ProjectVersionSummary = z.infer<typeof projectVersionSummarySchema>
+
+export const projectVersionDetailSchema = projectVersionSummarySchema.extend({
+  schemaVersion: z.number().int(),
+  scene: z.record(z.string(), z.unknown()),
+})
+
+export type ProjectVersionDetail = z.infer<typeof projectVersionDetailSchema>
+
+export const projectVersionListDataSchema = z.strictObject({
+  items: z.array(projectVersionSummarySchema),
+  pagination: paginationSchema,
+})
+
+export type ProjectVersionListData = z.infer<typeof projectVersionListDataSchema>
+
+export const restoreProjectVersionResultSchema = z.strictObject({
+  project: projectDetailSchema,
+  version: projectVersionSummarySchema,
+})
+
+export type RestoreProjectVersionResult = z.infer<typeof restoreProjectVersionResultSchema>

@@ -25,6 +25,7 @@ import { createAuthRouter } from './routes/auth'
 import { createContentRouter } from './routes/content'
 import { createLanguageRouter } from './routes/languages'
 import { createProjectRouter } from './routes/projects'
+import { createProjectVersionRouter } from './routes/project-versions'
 import { createPublicRouter } from './routes/public'
 import { createDrizzleContentStore, type ContentStore } from './content/store'
 import { createDrizzleProjectStore, type ProjectStore } from './projects/store'
@@ -48,6 +49,8 @@ export interface AppOptions {
   contentStore?: ContentStore
   /** M5 用户项目数据访问；测试可注入内存实现。 */
   projectStore?: ProjectStore
+  /** 测试注入封面删除；默认删除公开桶 `covers/` 文件。 */
+  projectCoverRemover?: (path: string) => Promise<void>
   /** 角色未配置项目配额时的平台默认上限，默认 50（PRD S3D_MAX_PROJECTS）。 */
   maxProjects?: number
   /** 本地 http 调试可关闭 Secure；默认开启。 */
@@ -240,6 +243,16 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
       requireSession: requireUserSession,
       requireCsrf: requireCsrf('web'),
       maxProjects,
+      removeCover: options.projectCoverRemover,
+    }),
+  )
+  app.route(
+    '/v1',
+    createProjectVersionRouter({
+      store: projectStore,
+      contentStore,
+      requireSession: requireUserSession,
+      requireCsrf: requireCsrf('web'),
     }),
   )
   app.route('/v1', createPublicRouter({ store: contentStore, authStore: store }))

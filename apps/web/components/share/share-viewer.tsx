@@ -2,11 +2,15 @@
 
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import type { PublicSharedShowcase } from '@snap3d/shared'
+import type { PublicEnvironment, PublicSharedShowcase } from '@snap3d/shared'
 import {
   createThreeGeometry,
   getNode,
+  normalizeScene,
+  RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
+  resolveRenderProfile,
   type LightSceneNode,
+  type RenderProfileShadows,
   type Scene,
   type SceneNode,
 } from '@snap3d/scene'
@@ -14,7 +18,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 
 import { useWebPreferences } from '@/components/preferences-provider'
-import { SceneBackground } from '@/components/scene-background'
+import { RenderProfileStage } from '@/components/scene/render-profile-stage'
 import { useMaterialTextures } from '../use-material-textures'
 
 type ShareMode = 'orbit' | 'walk' | 'tour'
@@ -24,9 +28,21 @@ interface MoveState {
   right: number
 }
 
-export function ShareViewer({ showcase }: { showcase: PublicSharedShowcase }) {
+export function ShareViewer({
+  showcase,
+  environments,
+}: {
+  showcase: PublicSharedShowcase
+  environments: readonly PublicEnvironment[]
+}) {
   const { messages } = useWebPreferences()
-  const scene = showcase.scene as unknown as Scene
+  // 发布快照可能仍是 v1（历史发布）；读取时透明升级到当前版本，避免两套渲染分支。
+  const scene = useMemo<Scene>(() => normalizeScene(showcase.scene), [showcase.scene])
+  // 与编辑器/GLB 导出共用同一份 RenderProfile：预设灯、背景、曝光、地面、阴影、雾。
+  const profile = useMemo(
+    () => resolveRenderProfile(scene, { environments }),
+    [scene, environments],
+  )
 
   const [mode, setMode] = useState<ShareMode>('orbit')
   const [tourPlaying, setTourPlaying] = useState(true)
@@ -61,36 +77,20 @@ export function ShareViewer({ showcase }: { showcase: PublicSharedShowcase }) {
     <div className="share-viewer">
       <div className="share-canvas">
         <Canvas
-          shadows
+          shadows={profile.shadows.enabled}
           dpr={[1, 1.75]}
           camera={{ position: startPosition, fov, near: 0.1, far: 200 }}
           gl={{ antialias: true, preserveDrawingBuffer: false }}
         >
-          <SceneBackground background={scene.environment.background} />
-          <ambientLight intensity={0.55} />
-          <hemisphereLight intensity={0.6} color="#ffffff" groundColor="#2b333d" />
-          <directionalLight
-            position={[4, 6, 3]}
-            intensity={2}
-            castShadow
-            shadow-mapSize-width={1024}
-            shadow-mapSize-height={1024}
-            shadow-bias={-0.0005}
-            shadow-normalBias={0.02}
-          />
+          <RenderProfileStage profile={profile} />
 
           <group>
             {scene.nodes
               .filter((node) => node.parentId === null)
               .map((node) => (
-                <ViewerNode key={node.id} node={node} scene={scene} />
+                <ViewerNode key={node.id} node={node} scene={scene} shadows={profile.shadows} />
               ))}
           </group>
-
-          <mesh rotation-x={-Math.PI / 2} position={[0, -0.002, 0]} receiveShadow>
-            <planeGeometry args={[200, 200]} />
-            <meshStandardMaterial color="#111a23" roughness={1} metalness={0} />
-          </mesh>
 
           {mode === 'orbit' && <OrbitRig start={startPosition} target={target} />}
           {mode === 'walk' && <WalkRig start={startPosition} target={target} moveRef={moveRef} />}
@@ -204,7 +204,15 @@ export function ShareViewer({ showcase }: { showcase: PublicSharedShowcase }) {
   )
 }
 
-function ViewerNode({ node, scene }: { node: SceneNode; scene: Scene }) {
+function ViewerNode({
+  node,
+  scene,
+  shadows,
+}: {
+  node: SceneNode
+  scene: Scene
+  shadows: RenderProfileShadows
+}) {
   const children = scene.nodes.filter((child) => child.parentId === node.id)
 
   return (
@@ -216,9 +224,9 @@ function ViewerNode({ node, scene }: { node: SceneNode; scene: Scene }) {
       visible={node.visible}
     >
       {node.type === 'mesh' && <ViewerMesh node={node} scene={scene} />}
-      {node.type === 'light' && <ViewerLight node={node} />}
+      {node.type === 'light' && <ViewerLight node={node} shadows={shadows} />}
       {children.map((child) => (
-        <ViewerNode key={child.id} node={child} scene={scene} />
+        <ViewerNode key={child.id} node={child} scene={scene} shadows={shadows} />
       ))}
     </group>
   )
@@ -259,7 +267,7 @@ function ViewerMesh({ node, scene }: { node: Extract<SceneNode, { type: 'mesh' }
   )
 }
 
-function ViewerLight({ node }: { node: LightSceneNode }) {
+function ViewerLight({ node, shadows }: { node: LightSceneNode; shadows: RenderProfileShadows }) {
   const relativeTarget = useMemo<[number, number, number]>(
     () => [
       node.light.target[0] - node.transform.position[0],
@@ -276,21 +284,31 @@ function ViewerLight({ node }: { node: LightSceneNode }) {
   }, [relativeTarget, target])
 
   const light = node.light
+  const castShadow = shadows.enabled && light.castShadow
+  const shadowProps = {
+    'shadow-mapSize-width': shadows.mapSize,
+    'shadow-mapSize-height': shadows.mapSize,
+    'shadow-bias': shadows.bias,
+    'shadow-normalBias': shadows.normalBias,
+  } as const
 
   return (
     <>
       {light.kind === 'ambient' && <ambientLight color={light.color} intensity={light.intensity} />}
       {light.kind === 'hemisphere' && (
-        <hemisphereLight color={light.color} groundColor="#2b333d" intensity={light.intensity} />
+        <hemisphereLight
+          color={light.color}
+          groundColor={RENDER_PROFILE_HEMISPHERE_GROUND_COLOR}
+          intensity={light.intensity}
+        />
       )}
       {light.kind === 'directional' && (
         <directionalLight
           color={light.color}
           intensity={light.intensity}
-          castShadow={light.castShadow}
-          shadow-bias={-0.0005}
-          shadow-normalBias={0.02}
+          castShadow={castShadow}
           target={target}
+          {...shadowProps}
         />
       )}
       {light.kind === 'point' && (
@@ -298,7 +316,8 @@ function ViewerLight({ node }: { node: LightSceneNode }) {
           color={light.color}
           intensity={light.intensity}
           distance={light.distance}
-          castShadow={light.castShadow}
+          castShadow={castShadow}
+          {...shadowProps}
         />
       )}
       {light.kind === 'spot' && (
@@ -308,8 +327,9 @@ function ViewerLight({ node }: { node: LightSceneNode }) {
           angle={light.angle ?? Math.PI / 6}
           penumbra={light.penumbra ?? 0.3}
           distance={light.distance}
-          castShadow={light.castShadow}
+          castShadow={castShadow}
           target={target}
+          {...shadowProps}
         />
       )}
     </>
