@@ -901,8 +901,9 @@ export function InspectorPanel({
 
         {node.type === 'camera' && (
           <div className="inspector-section">
-            <h3>{messages.editorCamera}</h3>
-            <p className="enum-chip">{node.camera.kind}</p>
+            <h3>
+              {messages.editorCamera} (<span className="block-title-code">{node.camera.kind}</span>)
+            </h3>
             <div className="param-grid equal-3">
               <NumberField
                 label={messages.editorCameraFov}

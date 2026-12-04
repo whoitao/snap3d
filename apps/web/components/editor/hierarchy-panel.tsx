@@ -11,7 +11,7 @@ import {
   Box,
   Boxes,
   ChevronDown,
-  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   FolderPlus,
   Lock,
@@ -32,14 +32,14 @@ interface HierarchyRow {
   count: number
 }
 
-function flatten(scene: Scene): HierarchyRow[] {
+function flatten(scene: Scene, collapsed: ReadonlySet<string>): HierarchyRow[] {
   const rows: HierarchyRow[] = []
 
   const walk = (parentId: string | null, depth: number) => {
     const siblings = scene.nodes.filter((node) => node.parentId === parentId)
     siblings.forEach((node, index) => {
       rows.push({ node, depth, index, count: siblings.length })
-      walk(node.id, depth + 1)
+      if (node.type !== 'group' || !collapsed.has(node.id)) walk(node.id, depth + 1)
     })
   }
 
@@ -58,19 +58,20 @@ export function HierarchyPanel({ scene, onCollapse }: { scene: Scene; onCollapse
   const { messages } = useWebPreferences()
   const selectedId = useEditorStore((state) => state.selectedId)
   const select = useEditorStore((state) => state.select)
-  const setName = useEditorStore((state) => state.setName)
   const setParent = useEditorStore((state) => state.setParent)
   const addNodes = useEditorStore((state) => state.addNodes)
   const moveNode = useEditorStore((state) => state.moveNode)
 
-  const [renamingId, setRenamingId] = useState('')
-  const [renameValue, setRenameValue] = useState('')
-  const rows = useMemo(() => flatten(scene), [scene])
+  const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(new Set())
+  const rows = useMemo(() => flatten(scene, collapsedGroups), [scene, collapsedGroups])
 
-  const commitRename = (node: SceneNode) => {
-    const value = renameValue.trim()
-    if (value && value !== node.name) setName(node.id, value)
-    setRenamingId('')
+  const toggleCollapse = (id: string) => {
+    setCollapsedGroups((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
   }
 
   /** 新建空组：选中组时作为子组，选中其他节点时与其同级，否则落在根层级。 */
@@ -115,7 +116,7 @@ export function HierarchyPanel({ scene, onCollapse }: { scene: Scene; onCollapse
               aria-label={messages.editorCollapse}
               onClick={onCollapse}
             >
-              <ChevronLeft size={14} aria-hidden="true" />
+              <ChevronRight size={14} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -148,6 +149,9 @@ export function HierarchyPanel({ scene, onCollapse }: { scene: Scene; onCollapse
                 }
               }}
               onClick={() => select(node.id)}
+              onDoubleClick={() => {
+                if (node.type === 'group') toggleCollapse(node.id)
+              }}
               onKeyDown={(event) => {
                 if (event.target !== event.currentTarget) return
                 if (event.key === 'Enter' || event.key === ' ') {
@@ -160,30 +164,7 @@ export function HierarchyPanel({ scene, onCollapse }: { scene: Scene; onCollapse
                 <NodeIcon type={node.type} />
               </span>
 
-              {renamingId === node.id ? (
-                <input
-                  className="hierarchy-rename"
-                  value={renameValue}
-                  autoFocus
-                  onChange={(event) => setRenameValue(event.target.value)}
-                  onClick={(event) => event.stopPropagation()}
-                  onBlur={() => commitRename(node)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') commitRename(node)
-                    if (event.key === 'Escape') setRenamingId('')
-                  }}
-                />
-              ) : (
-                <TruncatedText
-                  className="hierarchy-name"
-                  text={node.name}
-                  onDoubleClick={(event) => {
-                    event.stopPropagation()
-                    setRenamingId(node.id)
-                    setRenameValue(node.name)
-                  }}
-                />
-              )}
+              <TruncatedText className="hierarchy-name" text={node.name} />
 
               {(!node.visible || node.locked || node.id === scene.editor.activeCameraId) && (
                 <span className="hierarchy-tags">

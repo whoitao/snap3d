@@ -9,6 +9,7 @@ import {
   type PublicMaterial,
 } from '@snap3d/shared'
 import type { Scene, SceneNode } from '@snap3d/scene'
+import { ChevronLeft } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
@@ -32,6 +33,7 @@ export interface LibraryPanelProps {
   onApplyEnvironment: (environment: PublicEnvironment) => void
   onUpdateEnvironment: (patch: { background?: string; exposure?: number }) => void
   onAddLight: (light: PublicLight) => void
+  onCollapse?: () => void
 }
 
 /** 环境是场景级设置，始终显示在当前页签，不依赖是否选中节点。 */
@@ -155,6 +157,12 @@ export function LibraryPanel(props: LibraryPanelProps) {
     )
   }, [props.assets, query])
 
+  const filteredMaterials = useMemo(() => {
+    const keyword = query.trim().toLowerCase()
+    if (!keyword) return props.materials
+    return props.materials.filter((material) => material.name.toLowerCase().includes(keyword))
+  }, [props.materials, query])
+
   const keyword = query.trim().toLowerCase()
   const filteredPrimitives = PRIMITIVE_SHAPES.filter(
     (shape) =>
@@ -187,6 +195,19 @@ export function LibraryPanel(props: LibraryPanelProps) {
     <aside className="editor-library">
       <header className="editor-panel-head">
         <h2>{messages.editorLibrary}</h2>
+        {props.onCollapse && (
+          <div className="panel-head-actions">
+            <button
+              type="button"
+              className="icon-button tiny panel-collapse"
+              title={messages.editorCollapse}
+              aria-label={messages.editorCollapse}
+              onClick={props.onCollapse}
+            >
+              <ChevronLeft size={14} aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </header>
 
       <div className="editor-tabs" role="tablist">
@@ -268,11 +289,11 @@ export function LibraryPanel(props: LibraryPanelProps) {
           ))}
 
         {tab === 'materials' &&
-          (props.materials.length === 0 ? (
+          (filteredMaterials.length === 0 ? (
             <p className="editor-empty">{messages.editorNoMaterials}</p>
           ) : (
             <div className="asset-list">
-              {props.materials.map((material) => {
+              {filteredMaterials.map((material) => {
                 const hasMap = Boolean(material.params.map)
                 const swatchBg = hasMap
                   ? `url(${storageUrl(material.params.map as string)}) center/cover no-repeat, ${material.params.baseColor}`

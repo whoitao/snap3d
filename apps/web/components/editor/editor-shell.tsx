@@ -126,6 +126,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
 
   const [dockOpen, setDockOpen] = useState(true)
+  const [libraryOpen, setLibraryOpen] = useState(true)
   const [hierarchyOpen, setHierarchyOpen] = useState(true)
   const [inspectorOpen, setInspectorOpen] = useState(true)
   const [hierarchyWidth, setHierarchyWidth] = useState(HIERARCHY_DEFAULT_WIDTH)
@@ -856,6 +857,10 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     (inspectorOpen ? INSPECTOR_WIDTH : DOCK_STRIP_WIDTH) +
     (showSplitter ? 4 : 0)
   const dockStyle = { '--dock-width': `${dockWidth}px` } as CSSProperties
+  /* 画布铺满工作区，面板浮在其上；折叠时变量归零，供视口右上角按钮定位。 */
+  const bodyStyle = {
+    '--dock-width': `${dockOpen ? dockWidth : 0}px`,
+  } as CSSProperties
   const hierarchyStyle = { '--hierarchy-width': `${hierarchyWidth}px` } as CSSProperties
 
   const startDockResize = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -1061,7 +1066,10 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         </div>
       )}
 
-      <div className="editor-body">
+      <div
+        className={libraryOpen ? 'editor-body' : 'editor-body is-library-collapsed'}
+        style={bodyStyle}
+      >
         <LibraryPanel
           scene={scene}
           selectedNode={selectedNode}
@@ -1075,7 +1083,20 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           onApplyEnvironment={applyEnvironment}
           onUpdateEnvironment={updateEnvironment}
           onAddLight={(light) => addLight(light, [0, 2, 0])}
+          onCollapse={() => setLibraryOpen(false)}
         />
+
+        {!libraryOpen && (
+          <button
+            type="button"
+            className="editor-library-toggle"
+            title={messages.editorExpand}
+            aria-label={messages.editorExpand}
+            onClick={() => setLibraryOpen(true)}
+          >
+            <ChevronRight size={14} aria-hidden="true" />
+          </button>
+        )}
 
         <section className="editor-viewport">
           <div className="editor-toolbar">
@@ -1221,7 +1242,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
                     aria-label={`${messages.editorExpand} ${messages.editorHierarchy}`}
                     onClick={() => setHierarchyOpen(true)}
                   >
-                    <ChevronRight size={13} aria-hidden="true" />
+                    <ChevronLeft size={13} aria-hidden="true" />
                     <span>{messages.editorHierarchy}</span>
                   </button>
                 </div>

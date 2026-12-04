@@ -894,10 +894,11 @@ html[data-theme='dark'] .button-primary {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 6px 10px;
+  padding: 3px 10px;
   border-radius: var(--s3d-radius-control);
   color: var(--s3d-text-muted);
   font-size: var(--s3d-font-sm);
+  line-height: 1.4;
   text-align: start;
   cursor: pointer;
 }
@@ -1760,31 +1761,80 @@ html[data-theme='dark'] .button-primary {
 }
 
 .editor-body {
+  --library-width: 200px;
+  position: relative;
   display: grid;
   flex: 1;
-  grid-template-columns: 200px minmax(0, 1fr) auto;
+  grid-template-columns: var(--library-width) minmax(0, 1fr) auto;
   min-height: 0;
 }
 
+/* 画布铺满整个工作区，左右面板半透明浮在画布上方。 */
+.editor-viewport {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.editor-body.is-library-collapsed {
+  --library-width: 0px;
+}
+
+.editor-body.is-library-collapsed .editor-library {
+  display: none;
+}
+
+.editor-body.is-library-collapsed .editor-toolbar {
+  inset-inline-start: 46px;
+}
+
 .editor-library {
+  position: relative;
+  isolation: isolate;
+  grid-column: 1;
+  grid-row: 1;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: color-mix(in srgb, var(--s3d-surface) 86%, transparent);
-  backdrop-filter: blur(10px);
+  background: transparent;
   border-inline-end: 1px solid var(--s3d-border);
+}
+
+/* 半透明层放在伪元素上：父级不加 backdrop-filter，避免成为 fixed 下拉菜单的包含块。 */
+.editor-library::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--s3d-surface) 82%, transparent);
+  backdrop-filter: blur(10px);
+  pointer-events: none;
 }
 
 /* 右侧双列停靠区：层级在左、属性在右，宽度由变量控制。 */
 .editor-dock {
+  position: relative;
+  isolation: isolate;
+  grid-column: 3;
+  grid-row: 1;
+  z-index: 2;
   display: flex;
   width: var(--dock-width, 454px);
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: color-mix(in srgb, var(--s3d-surface) 86%, transparent);
-  backdrop-filter: blur(10px);
+  background: transparent;
   border-inline-start: 1px solid var(--s3d-border);
+}
+
+.editor-dock::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--s3d-surface) 82%, transparent);
+  backdrop-filter: blur(10px);
+  pointer-events: none;
 }
 
 .editor-dock.is-collapsed {
@@ -1872,10 +1922,11 @@ html[data-theme='dark'] .button-primary {
   white-space: nowrap;
 }
 
-.editor-dock-toggle {
+.editor-dock-toggle,
+.editor-library-toggle {
   position: absolute;
   top: 10px;
-  inset-inline-end: 10px;
+  inset-inline-end: calc(var(--dock-width, 0px) + 10px);
   z-index: 6;
   display: inline-flex;
   align-items: center;
@@ -1892,12 +1943,19 @@ html[data-theme='dark'] .button-primary {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
 
-.editor-dock-toggle:hover {
+.editor-library-toggle {
+  inset-inline-end: auto;
+  inset-inline-start: 10px;
+}
+
+.editor-dock-toggle:hover,
+.editor-library-toggle:hover {
   background: var(--s3d-elevated);
   color: var(--s3d-text);
 }
 
-.editor-dock-toggle:focus-visible {
+.editor-dock-toggle:focus-visible,
+.editor-library-toggle:focus-visible {
   outline: none;
   box-shadow: var(--s3d-ring);
 }
@@ -1937,7 +1995,7 @@ html[data-theme='dark'] .button-primary {
 }
 
 .editor-tab {
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   padding: 4px 5px;
   border: none;
@@ -1946,6 +2004,7 @@ html[data-theme='dark'] .button-primary {
   color: var(--s3d-text-muted);
   font: inherit;
   font-size: var(--s3d-font-xs);
+  text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1972,6 +2031,10 @@ html[data-theme='dark'] .button-primary {
   margin: 8px 10px 0;
   min-height: var(--s3d-control-sm);
   padding: 4px 8px;
+}
+
+/* 全局 input 选择器特异性为 (0,4,1)，这里提高优先级让搜索框（含占位文字）用 12px。 */
+.editor-shell .editor-library input.editor-search[type='search'] {
   font-size: var(--s3d-font-sm);
 }
 
@@ -2100,9 +2163,9 @@ html[data-theme='dark'] .button-primary {
 }
 
 .material-swatch {
-  width: 26px;
-  height: 26px;
-  flex: 0 0 26px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
   border: 1px solid var(--s3d-border-strong);
   border-radius: var(--s3d-radius-control);
 }
@@ -2136,7 +2199,7 @@ html[data-theme='dark'] .button-primary {
 .editor-toolbar {
   position: absolute;
   top: 10px;
-  inset-inline-start: 10px;
+  inset-inline-start: calc(var(--library-width, 200px) + 10px);
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
@@ -2296,17 +2359,6 @@ html[data-theme='dark'] .button-primary {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* 提高优先级以覆盖全局 input 14px 字号；不参与 flex 增长，右侧按钮簇始终贴右。 */
-.editor-hierarchy .hierarchy-list .hierarchy-row input.hierarchy-rename {
-  flex: 0 1 auto;
-  width: auto;
-  max-width: 180px;
-  min-width: 0;
-  min-height: 20px;
-  padding: 0 4px;
-  font-size: var(--s3d-font-sm);
 }
 
 .hierarchy-tags {
@@ -2572,17 +2624,6 @@ html[data-theme='dark'] .button-primary {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.enum-chip {
-  align-self: flex-start;
-  margin: 0;
-  padding: 1px 6px;
-  border-radius: var(--s3d-radius-xs);
-  background: var(--s3d-elevated);
-  color: var(--s3d-text-muted);
-  font-family: var(--oc-font-mono);
-  font-size: var(--s3d-font-xs);
 }
 
 .vector-field {
@@ -2989,7 +3030,7 @@ html[data-theme='dark'] .button-primary {
 
 @media (max-width: 1180px) {
   .editor-body {
-    grid-template-columns: 224px minmax(0, 1fr) auto;
+    --library-width: 224px;
   }
 
   .editor-dock-col.is-hierarchy {
@@ -2999,12 +3040,20 @@ html[data-theme='dark'] .button-primary {
 
 @media (max-width: 1120px) {
   .editor-body {
-    grid-template-columns: 220px minmax(0, 1fr) 300px;
+    --library-width: 220px;
   }
 
   .editor-dock {
     width: 300px;
     flex-direction: column;
+  }
+
+  .editor-dock-toggle {
+    inset-inline-end: calc(300px + 10px);
+  }
+
+  .editor-body:has(.editor-dock.is-collapsed) .editor-dock-toggle {
+    inset-inline-end: 10px;
   }
 
   .editor-dock-col.is-hierarchy {
@@ -3052,6 +3101,14 @@ html[data-theme='dark'] .button-primary {
   .editor-viewport {
     order: -1;
     height: 56vh;
+  }
+
+  .editor-toolbar {
+    inset-inline-start: 10px;
+  }
+
+  .editor-dock-toggle {
+    inset-inline-end: 10px;
   }
 
   .editor-library {
