@@ -3,6 +3,7 @@ import {
   AUDIT_ACTIONS,
   ERROR_CODES,
   adminProjectListQuerySchema,
+  assetManifestImportBodySchema,
   assetPresetListQuerySchema,
   batchTranslationsBodySchema,
   buildPagination,
@@ -12,6 +13,7 @@ import {
   createMaterialBodySchema,
   createProjectTypeBodySchema,
   environmentListQuerySchema,
+  hasPermission,
   lightListQuerySchema,
   materialListQuerySchema,
   projectTypeListQuerySchema,
@@ -38,7 +40,7 @@ import { z } from 'zod'
 import { recordAudit } from '../audit'
 import { requireAnyPermission, requireCsrf, requirePermission } from '../auth/guards'
 import { resolveContentLocale } from '../content/locale'
-import { fail, readClientIp, readJson, type AppContext } from '../http'
+import { fail, forbidden, readClientIp, readJson, type AppContext } from '../http'
 import type { AppEnv } from '../types'
 import type { ContentStore, TranslationMutationStatus } from '../content/store'
 
@@ -245,7 +247,8 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
 
   router.patch(
     '/library/assets/:id',
-    requirePermission(ADMIN_PERMISSIONS.LIBRARY_WRITE),
+    // 编辑与审核共用 PATCH：先放行任一权限，再按字段做细分校验。
+    requireAnyPermission(ADMIN_PERMISSIONS.LIBRARY_WRITE, ADMIN_PERMISSIONS.LIBRARY_REVIEW),
     async (c) => {
       const id = readId(c)
       if (!id) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, 'id 必须是 UUID')
@@ -257,6 +260,16 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       if (body.ok === false)
         return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
       const patch = body.data
+
+      const permissions = c.get('user').permissions
+      const canWrite = hasPermission(permissions, ADMIN_PERMISSIONS.LIBRARY_WRITE)
+      const canReview = hasPermission(permissions, ADMIN_PERMISSIONS.LIBRARY_REVIEW)
+      const contentKeys = Object.keys(patch).filter(
+        (key) => key !== 'reviewStatus' && key !== 'reviewNote',
+      )
+
+      if (patch.reviewStatus !== undefined && !canReview) return forbidden(c)
+      if (contentKeys.length > 0 && !canWrite) return forbidden(c)
 
       const nextKind = patch.kind ?? existing.kind
       const nextGeometry = patch.geometry ?? existing.geometry
@@ -288,15 +301,29 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       }
 
       try {
-        const updated = await store.updateAsset(id, patch, await readDisplayLocale(c))
+        const updated = await store.updateAsset(
+          id,
+          patch,
+          await readDisplayLocale(c),
+          c.get('user').id,
+        )
         if (!updated) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
         await recordAudit(store, {
           ...auditContext(c),
-          action: AUDIT_ACTIONS.ASSET_UPDATE,
+          action:
+            patch.reviewStatus !== undefined
+              ? AUDIT_ACTIONS.ASSET_REVIEW
+              : AUDIT_ACTIONS.ASSET_UPDATE,
           targetType: 'asset_preset',
           targetId: id,
-          metadata: { key: updated.key, fields: Object.keys(patch) },
+          metadata: {
+            key: updated.key,
+            fields: Object.keys(patch),
+            ...(patch.reviewStatus !== undefined
+              ? { reviewStatus: patch.reviewStatus, reviewNote: patch.reviewNote ?? null }
+              : {}),
+          },
         })
 
         return c.json(successResponse(updated))
@@ -307,6 +334,47 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
         console.error('[snap3d-api] update asset preset failed', error)
         return fail(c, ERROR_CODES.INTERNAL_ERROR, 500)
       }
+    },
+  )
+
+  // —— 内容包批量导入（C4）——
+  router.post(
+    '/library/assets/import-manifests',
+    requirePermission(ADMIN_PERMISSIONS.LIBRARY_WRITE),
+    async (c) => {
+      const body = await readJson(c, assetManifestImportBodySchema)
+      if (body.ok === false)
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+
+      const result = await store.importAssetManifests(
+        body.data.manifests,
+        body.data.dryRun,
+        await readDisplayLocale(c),
+      )
+
+      if (result.applied) {
+        for (const item of result.results) {
+          if (item.action === 'create') {
+            await recordAudit(store, {
+              ...auditContext(c),
+              action: AUDIT_ACTIONS.ASSET_CREATE,
+              targetType: 'asset_preset',
+              targetId: item.id ?? item.key,
+              metadata: { key: item.key, source: 'manifest' },
+            })
+          } else if (item.action === 'update') {
+            await recordAudit(store, {
+              ...auditContext(c),
+              action: AUDIT_ACTIONS.ASSET_UPDATE,
+              targetType: 'asset_preset',
+              targetId: item.id ?? item.key,
+              metadata: { key: item.key, source: 'manifest' },
+            })
+          }
+        }
+      }
+
+      return c.json(successResponse(result))
     },
   )
 

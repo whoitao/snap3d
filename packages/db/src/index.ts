@@ -1,3 +1,4 @@
+export * from './asset-manifest-import'
 export * from './client'
 export * from './env'
 export * from './password'

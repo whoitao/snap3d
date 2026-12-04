@@ -11,6 +11,7 @@ import {
   type SceneMaterial,
 } from '@snap3d/scene'
 import type {
+  AssetPresetView,
   PrimitiveShape,
   ProjectDetail,
   PublicAssetPreset,
@@ -91,6 +92,8 @@ interface EditorShellProps {
 interface LibraryData {
   types: PublicProjectType[]
   assets: PublicAssetPreset[]
+  /** 本人提交的素材（含待审/驳回）；公开目录仍由 assets 提供。 */
+  myAssets: AssetPresetView[]
   materials: PublicMaterial[]
   environments: PublicEnvironment[]
   lights: PublicLight[]
@@ -186,14 +189,28 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     void (async () => {
       try {
         const query = `projectTypeId=${encodeURIComponent(project.projectTypeId)}`
-        const [typesResult, assetsResult, materialsResult, environmentsResult, lightsResult] =
-          await Promise.all([
-            apiFetch<{ items: PublicProjectType[] }>('/v1/project-types'),
-            apiFetch<{ items: PublicAssetPreset[] }>(`/v1/library/assets?${query}&limit=200`),
-            apiFetch<{ items: PublicMaterial[] }>(`/v1/library/materials?${query}`),
-            apiFetch<{ items: PublicEnvironment[] }>(`/v1/library/environments?${query}`),
-            apiFetch<{ items: PublicLight[] }>(`/v1/library/lights?${query}`),
-          ])
+        const [
+          typesResult,
+          assetsResult,
+          myAssetsResult,
+          materialsResult,
+          environmentsResult,
+          lightsResult,
+        ] = await Promise.all([
+          apiFetch<{ items: PublicProjectType[] }>('/v1/project-types'),
+          apiFetch<{ items: PublicAssetPreset[] }>(`/v1/library/assets?${query}&limit=200`),
+          isGuest
+            ? Promise.resolve({ items: [] as AssetPresetView[] })
+            : apiFetch<{ items: AssetPresetView[] }>(
+                `/v1/library/my-assets?${query}&limit=100`,
+              ).catch((caught) => {
+                console.error('[snap3d-web] load own assets failed', caught)
+                return { items: [] as AssetPresetView[] }
+              }),
+          apiFetch<{ items: PublicMaterial[] }>(`/v1/library/materials?${query}`),
+          apiFetch<{ items: PublicEnvironment[] }>(`/v1/library/environments?${query}`),
+          apiFetch<{ items: PublicLight[] }>(`/v1/library/lights?${query}`),
+        ])
 
         if (cancelled) return
 
@@ -241,6 +258,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         setLibrary({
           types: typesResult.items,
           assets: assetsResult.items,
+          myAssets: myAssetsResult.items,
           materials: materialsResult.items,
           environments: environmentsResult.items,
           lights: lightsResult.items,
@@ -702,6 +720,24 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     [library, unitScale],
   )
 
+  /** C1a：保存成功后无需整包重拉目录，直接把待审素材插到「我的素材」顶部。 */
+  const handleAssetCreated = useCallback(
+    (asset: AssetPresetView) => {
+      setLibrary((current) =>
+        current
+          ? {
+              ...current,
+              myAssets: [asset, ...current.myAssets.filter((item) => item.id !== asset.id)],
+            }
+          : current,
+      )
+      setLibraryTab('assets')
+      setLibraryOpen(true)
+      setNotice(messages.editorSaveAsAssetSuccess)
+    },
+    [messages.editorSaveAsAssetSuccess],
+  )
+
   const addLight = useCallback(
     (light: PublicLight, position: [number, number, number] = [0, 2, 0]) => {
       const current = useEditorStore.getState().scene
@@ -791,8 +827,17 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         if (light) addLight(light, position)
       }
       if (payload.kind === 'asset' && library) {
-        const asset = library.assets.find((item) => item.id === payload.assetId)
-        if (asset) addAsset(asset, position)
+        const asset =
+          library.assets.find((item) => item.id === payload.assetId) ??
+          library.myAssets.find((item) => item.id === payload.assetId)
+        if (asset) {
+          addAsset(
+            'description' in asset
+              ? asset
+              : { ...asset, description: null, locale: '', translated: false },
+            position,
+          )
+        }
       }
     },
     [addAsset, addLight, addPrimitive, library],
@@ -1169,6 +1214,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           scene={scene}
           selectedNode={selectedNode}
           assets={library.assets}
+          myAssets={library.myAssets}
           materials={library.materials}
           environments={library.environments}
           lights={library.lights}
@@ -1343,7 +1389,10 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
                       )?.name ?? null
                     }
                     projectId={project.id}
+                    projectType={projectType}
+                    environments={library.environments}
                     isGuest={isGuest}
+                    onAssetCreated={handleAssetCreated}
                     onCollapse={() => setInspectorOpen(false)}
                   />
                 </div>

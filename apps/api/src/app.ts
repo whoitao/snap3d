@@ -24,6 +24,7 @@ import { createApiKeyRouter } from './routes/api-keys'
 import { createAuthRouter } from './routes/auth'
 import { createContentRouter } from './routes/content'
 import { createLanguageRouter } from './routes/languages'
+import { createLibraryUserRouter } from './routes/library-user'
 import { createProjectRouter } from './routes/projects'
 import { createProjectVersionRouter } from './routes/project-versions'
 import { createUploadRouter } from './routes/uploads'
@@ -266,6 +267,15 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
       requireSession: requireUserSession,
       requireCsrf: requireCsrf('web'),
       quota: options.textureQuota,
+    }),
+  )
+  app.route(
+    '/v1',
+    createLibraryUserRouter({
+      contentStore,
+      projectStore,
+      requireSession: requireUserSession,
+      requireCsrf: requireCsrf('web'),
     }),
   )
   app.route('/v1', createPublicRouter({ store: contentStore, authStore: store }))

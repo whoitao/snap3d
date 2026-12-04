@@ -7,9 +7,12 @@ import {
   resolveTextureTransform,
   formatWebMessage,
   getGeometryDefinition,
+  type AssetPresetView,
   type MaterialSide,
   type PrimitiveGeometry,
+  type PublicEnvironment,
   type PublicMaterial,
+  type PublicProjectType,
   type TextureChannel,
   type TextureTransform,
 } from '@snap3d/shared'
@@ -48,6 +51,7 @@ import { TextureUploadValidationError, uploadEditorTexture } from '@/lib/texture
 
 import { buildCompositeAsset, copyToClipboard } from './composite-export'
 import { getSelectedNodes, useEditorStore } from './editor-store'
+import { SaveAsAssetButton } from './save-as-asset'
 
 function formatNumber(value: number): string {
   return Number.isInteger(value)
@@ -1055,16 +1059,24 @@ function EnvironmentForm({ scene }: { scene: Scene }) {
 function MultiNodeInspector({
   scene,
   nodes,
+  primaryId,
   materials,
   projectId,
+  projectType,
+  environments,
   isGuest,
+  onAssetCreated,
   onCollapse,
 }: {
   scene: Scene
   nodes: SceneNode[]
+  primaryId: string | null
   materials: PublicMaterial[]
   projectId?: string | null
+  projectType?: PublicProjectType | null
+  environments?: readonly PublicEnvironment[]
   isGuest?: boolean
+  onAssetCreated?: (asset: AssetPresetView) => void
   onCollapse?: () => void
 }) {
   const { messages } = useWebPreferences()
@@ -1211,6 +1223,15 @@ function MultiNodeInspector({
       <header className="editor-panel-head">
         <h2>{messages.editorInspector}</h2>
         <div className="inspector-actions">
+          <SaveAsAssetButton
+            scene={scene}
+            rootId={primaryId}
+            projectId={projectId}
+            projectType={projectType}
+            environments={environments}
+            isGuest={isGuest}
+            onCreated={onAssetCreated}
+          />
           <button
             type="button"
             className="icon-button tiny danger"
@@ -1552,7 +1573,10 @@ export function InspectorPanel({
   materials,
   environmentPresetName,
   projectId,
+  projectType,
+  environments,
   isGuest,
+  onAssetCreated,
   onCollapse,
 }: {
   scene: Scene
@@ -1560,12 +1584,16 @@ export function InspectorPanel({
   materials: PublicMaterial[]
   environmentPresetName?: string | null
   projectId?: string | null
+  projectType?: PublicProjectType | null
+  environments?: readonly PublicEnvironment[]
   isGuest?: boolean
+  onAssetCreated?: (asset: AssetPresetView) => void
   onCollapse?: () => void
 }) {
   const { messages } = useWebPreferences()
   const environmentSelected = useEditorStore((state) => state.environmentSelected)
   const selectedIds = useEditorStore((state) => state.selectedIds)
+  const primarySelectedId = useEditorStore((state) => state.selectedId)
   const selectedNodes = useMemo(() => getSelectedNodes(scene, selectedIds), [scene, selectedIds])
   const setName = useEditorStore((state) => state.setName)
   const patchNode = useEditorStore((state) => state.patchNode)
@@ -1628,9 +1656,13 @@ export function InspectorPanel({
       <MultiNodeInspector
         scene={scene}
         nodes={selectedNodes}
+        primaryId={primarySelectedId}
         materials={materials}
         projectId={projectId}
+        projectType={projectType}
+        environments={environments}
         isGuest={isGuest}
+        onAssetCreated={onAssetCreated}
         onCollapse={onCollapse}
       />
     )
@@ -1742,6 +1774,17 @@ export function InspectorPanel({
                 <ClipboardCopy size={14} aria-hidden="true" />
               )}
             </button>
+          )}
+          {node.type !== 'light' && node.type !== 'camera' && (
+            <SaveAsAssetButton
+              scene={scene}
+              rootId={node.id}
+              projectId={projectId}
+              projectType={projectType}
+              environments={environments}
+              isGuest={isGuest}
+              onCreated={onAssetCreated}
+            />
           )}
           {node.type === 'group' && (
             <button

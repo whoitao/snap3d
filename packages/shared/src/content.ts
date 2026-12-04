@@ -442,6 +442,56 @@ export const assetGeometrySchema = z.union([primitiveGeometrySchema, compositeGe
 
 export type AssetGeometry = z.infer<typeof assetGeometrySchema>
 
+// —— 素材元数据（C2）：来源、审核状态、包围盒、挂点与自动指标 ——
+/** system：随代码/种子内置；manual：后台手工录入；editor：编辑器「存为素材」。 */
+export const assetSourceSchema = z.enum(['system', 'manual', 'editor'])
+export type AssetSource = z.infer<typeof assetSourceSchema>
+
+/** pending → approved | rejected；rejected 必须带 review_note，审核时写 reviewed_by/at。 */
+export const assetReviewStatusSchema = z.enum(['pending', 'approved', 'rejected'])
+export type AssetReviewStatus = z.infer<typeof assetReviewStatusSchema>
+
+export const assetBboxSchema = z.strictObject({
+  min: vec3Schema,
+  max: vec3Schema,
+  size: vec3Schema,
+  center: vec3Schema,
+})
+export type AssetBbox = z.infer<typeof assetBboxSchema>
+
+/** 挂点：材质/几何无关的局部坐标，值为相对素材原点（根节点已归零）的位置。 */
+export const ASSET_ANCHOR_KEYS = [
+  'center',
+  'ground',
+  'top',
+  'front',
+  'back',
+  'left',
+  'right',
+] as const
+export const assetAnchorKeySchema = z.enum(ASSET_ANCHOR_KEYS)
+export type AssetAnchorKey = z.infer<typeof assetAnchorKeySchema>
+
+export const assetAnchorsSchema = z.record(z.string().trim().min(1).max(40), vec3Schema)
+export type AssetAnchors = z.infer<typeof assetAnchorsSchema>
+
+export const assetMetricsSchema = z.strictObject({
+  nodes: z.number().int().nonnegative(),
+  groups: z.number().int().nonnegative(),
+  meshes: z.number().int().nonnegative(),
+  triangles: z.number().int().nonnegative(),
+  /** 去重后的材质快照数（组合素材内联材质按参数合并）。 */
+  materials: z.number().int().nonnegative(),
+  /** 去重后的非空贴图路径数。 */
+  textures: z.number().int().nonnegative(),
+})
+export type AssetMetrics = z.infer<typeof assetMetricsSchema>
+
+/** 素材缩略图由浏览器侧 WebGL 生成，以 data URL 回传；服务端只做 MIME/大小校验后落对象存储。 */
+export const ASSET_THUMBNAIL_MAX_BYTES = 512 * 1024
+export const ASSET_THUMBNAIL_MAX_DATA_URL_LENGTH =
+  Math.ceil((ASSET_THUMBNAIL_MAX_BYTES * 4) / 3) + 64
+
 // —— 项目类型配置：素材分类、材质白名单、环境、默认相机、导出与上限 ——
 export const projectTypeAssetCategorySchema = z.strictObject({
   key: catalogKeySchema,
@@ -805,6 +855,15 @@ export const assetPresetViewSchema = z.strictObject({
   isSystem: z.boolean(),
   isActive: z.boolean(),
   sortOrder: z.number().int(),
+  source: assetSourceSchema,
+  reviewStatus: assetReviewStatusSchema,
+  createdBy: z.string().uuid().nullable(),
+  reviewNote: z.string().nullable(),
+  reviewedBy: z.string().uuid().nullable(),
+  reviewedAt: z.string().nullable(),
+  bbox: assetBboxSchema.nullable(),
+  anchors: assetAnchorsSchema.nullable(),
+  metrics: assetMetricsSchema.nullable(),
   translations: translationStatsSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -816,6 +875,15 @@ export const publicAssetPresetSchema = assetPresetViewSchema
   .omit({
     isSystem: true,
     isActive: true,
+    source: true,
+    reviewStatus: true,
+    createdBy: true,
+    reviewNote: true,
+    reviewedBy: true,
+    reviewedAt: true,
+    bbox: true,
+    anchors: true,
+    metrics: true,
     translations: true,
     createdAt: true,
     updatedAt: true,
@@ -1092,6 +1160,7 @@ export const assetPresetListQuerySchema = paginationQuerySchema.extend({
   category: z.string().trim().max(40).optional(),
   kind: z.enum(['primitive', 'composite']).optional(),
   status: listStatusSchema,
+  reviewStatus: assetReviewStatusSchema.optional(),
   locale: z.string().trim().max(15).optional(),
 })
 
@@ -1153,10 +1222,67 @@ export const updateAssetPresetBodySchema = z
     tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
     isActive: z.boolean().optional(),
     sortOrder: z.number().int().min(0).max(9999).optional(),
+    /** C1b：审核动作与普通编辑共用 PATCH，但权限不同。 */
+    reviewStatus: z.enum(['approved', 'rejected']).optional(),
+    reviewNote: z.string().trim().max(500).nullable().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个可更新字段' })
+  .superRefine((value, ctx) => {
+    if (value.reviewStatus === 'rejected' && !value.reviewNote) {
+      ctx.addIssue({
+        code: 'custom',
+        message: '驳回必须填写审核备注',
+        path: ['reviewNote'],
+      })
+    }
+    if (value.reviewNote !== undefined && value.reviewStatus === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: '审核备注必须与审核状态一起提交',
+        path: ['reviewNote'],
+      })
+    }
+  })
 
 export type UpdateAssetPresetBody = z.infer<typeof updateAssetPresetBodySchema>
+
+// —— C1a 编辑器「存为素材」：用户侧请求/响应 ——
+export const createUserAssetBodySchema = z.strictObject({
+  /** 来源项目：服务端据此校验归属与项目类型。 */
+  projectId: z.string().uuid(),
+  /** 多选时以主选中节点为根；服务端只校验归属，不反查子树。 */
+  rootId: z.string().trim().min(1).max(40),
+  name: z.string().trim().min(1, '名称不能为空').max(120),
+  description: z.string().trim().max(500).nullable().default(null),
+  category: z.string().trim().min(1, '分类不能为空').max(40),
+  geometry: compositeGeometrySchema,
+  /** 浏览器侧 WebGL 生成的 WebP/PNG data URL；null 表示本轮不生成缩略图。 */
+  thumbnail: z.string().max(ASSET_THUMBNAIL_MAX_DATA_URL_LENGTH).nullable().default(null),
+})
+export type CreateUserAssetBody = z.infer<typeof createUserAssetBodySchema>
+
+export const userAssetListQuerySchema = paginationQuerySchema.extend({
+  projectTypeId: optionalUuid.optional(),
+  reviewStatus: assetReviewStatusSchema.optional(),
+})
+export type UserAssetListQuery = z.infer<typeof userAssetListQuerySchema>
+
+/** C1b 审核动作：只允许通过/驳回，驳回必须填写备注。 */
+export const reviewAssetBodySchema = z
+  .strictObject({
+    reviewStatus: z.enum(['approved', 'rejected']),
+    reviewNote: z.string().trim().max(500).nullable().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.reviewStatus === 'rejected' && !value.reviewNote) {
+      ctx.addIssue({
+        code: 'custom',
+        message: '驳回必须填写审核备注',
+        path: ['reviewNote'],
+      })
+    }
+  })
+export type ReviewAssetBody = z.infer<typeof reviewAssetBodySchema>
 
 export const materialListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(120).optional(),

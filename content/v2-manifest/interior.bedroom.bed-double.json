@@ -1,0 +1,262 @@
+{
+  "schemaVersion": 1,
+  "key": "interior.bedroom.bed-double",
+  "projectType": "interior",
+  "room": "bedroom",
+  "category": "furniture",
+  "sortOrder": 1009,
+  "source": "manual",
+  "isSystem": true,
+  "reviewStatus": "approved",
+  "materialKey": "fabric.linen",
+  "name": {
+    "zh-CN": "双人床",
+    "zh-TW": "雙人床",
+    "en-US": "Double bed",
+    "ja-JP": "ダブルベッド",
+    "ko-KR": "더블 침대",
+    "fr-FR": "Lit double",
+    "de-DE": "Doppelbett",
+    "es-ES": "Cama doble",
+    "pt-BR": "Cama de casal",
+    "ru-RU": "Двуспальная кровать",
+    "ar-SA": "سرير مزدوج",
+    "hi-IN": "डबल बेड",
+    "id-ID": "Tempat tidur double",
+    "vi-VN": "Giường đôi"
+  },
+  "tags": {
+    "zh-CN": ["卧室", "家具"],
+    "zh-TW": ["臥室", "家具"],
+    "en-US": ["Bedroom", "Furniture"],
+    "ja-JP": ["寝室", "家具"],
+    "ko-KR": ["침실", "가구"],
+    "fr-FR": ["Chambre", "Meubles"],
+    "de-DE": ["Schlafzimmer", "Möbel"],
+    "es-ES": ["Dormitorio", "Muebles"],
+    "pt-BR": ["Quarto", "Móveis"],
+    "ru-RU": ["Спальня", "Мебель"],
+    "ar-SA": ["غرفة النوم", "أثاث"],
+    "hi-IN": ["बेडरूम", "फर्नीचर"],
+    "id-ID": ["Kamar tidur", "Furnitur"],
+    "vi-VN": ["Phòng ngủ", "Nội thất"]
+  },
+  "geometry": {
+    "kind": "composite",
+    "nodes": [
+      {
+        "id": "n_root",
+        "name": "Root",
+        "parentId": null,
+        "type": "group",
+        "transform": {
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1]
+        }
+      },
+      {
+        "id": "n_leg1",
+        "name": "Leg 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.04,
+            "radiusBottom": 0.04,
+            "height": 0.15,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [-0.7, 0.075, -0.9]
+        }
+      },
+      {
+        "id": "n_leg2",
+        "name": "Leg 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.04,
+            "radiusBottom": 0.04,
+            "height": 0.15,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [-0.7, 0.075, 0.9]
+        }
+      },
+      {
+        "id": "n_leg3",
+        "name": "Leg 3",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.04,
+            "radiusBottom": 0.04,
+            "height": 0.15,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0.7, 0.075, -0.9]
+        }
+      },
+      {
+        "id": "n_leg4",
+        "name": "Leg 4",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.04,
+            "radiusBottom": 0.04,
+            "height": 0.15,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0.7, 0.075, 0.9]
+        }
+      },
+      {
+        "id": "n_frame",
+        "name": "Frame",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 1.6,
+            "height": 0.18,
+            "depth": 2
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 0.24, 0]
+        }
+      },
+      {
+        "id": "n_mattress",
+        "name": "Mattress",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "roundedBox",
+          "params": {
+            "width": 1.5,
+            "height": 0.25,
+            "depth": 1.9,
+            "radius": 0.06,
+            "segments": 2
+          }
+        },
+        "materialKey": "fabric.linen",
+        "transform": {
+          "position": [0, 0.455, 0]
+        }
+      },
+      {
+        "id": "n_headboard",
+        "name": "Headboard",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "roundedBox",
+          "params": {
+            "width": 1.6,
+            "height": 0.9,
+            "depth": 0.08,
+            "radius": 0.03,
+            "segments": 2
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 0.6, -0.98]
+        }
+      },
+      {
+        "id": "n_blanket",
+        "name": "Blanket",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 1.52,
+            "height": 0.04,
+            "depth": 1.1
+          }
+        },
+        "materialKey": "fabric.gray",
+        "transform": {
+          "position": [0, 0.6, 0.4]
+        }
+      },
+      {
+        "id": "n_pillow1",
+        "name": "Pillow 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "roundedBox",
+          "params": {
+            "width": 0.6,
+            "height": 0.12,
+            "depth": 0.38,
+            "radius": 0.06,
+            "segments": 2
+          }
+        },
+        "materialKey": "fabric.linen",
+        "transform": {
+          "position": [-0.36, 0.64, -0.65]
+        }
+      },
+      {
+        "id": "n_pillow2",
+        "name": "Pillow 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "roundedBox",
+          "params": {
+            "width": 0.6,
+            "height": 0.12,
+            "depth": 0.38,
+            "radius": 0.06,
+            "segments": 2
+          }
+        },
+        "materialKey": "fabric.linen",
+        "transform": {
+          "position": [0.36, 0.64, -0.65]
+        }
+      }
+    ]
+  }
+}

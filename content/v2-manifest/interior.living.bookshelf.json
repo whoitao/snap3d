@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "key": "interior.living.bookshelf",
+  "projectType": "interior",
+  "room": "living",
+  "category": "furniture",
+  "sortOrder": 1006,
+  "source": "manual",
+  "isSystem": true,
+  "reviewStatus": "approved",
+  "materialKey": "wood.oak",
+  "name": {
+    "zh-CN": "书架",
+    "zh-TW": "書架",
+    "en-US": "Bookshelf",
+    "ja-JP": "本棚",
+    "ko-KR": "책장",
+    "fr-FR": "Bibliothèque",
+    "de-DE": "Bücherregal",
+    "es-ES": "Estantería",
+    "pt-BR": "Estante de livros",
+    "ru-RU": "Книжный стеллаж",
+    "ar-SA": "رف كتب",
+    "hi-IN": "किताबों की अलमारी",
+    "id-ID": "Rak buku",
+    "vi-VN": "Giá sách"
+  },
+  "tags": {
+    "zh-CN": ["客厅", "家具"],
+    "zh-TW": ["客廳", "家具"],
+    "en-US": ["Living room", "Furniture"],
+    "ja-JP": ["リビング", "家具"],
+    "ko-KR": ["거실", "가구"],
+    "fr-FR": ["Salon", "Meubles"],
+    "de-DE": ["Wohnzimmer", "Möbel"],
+    "es-ES": ["Salón", "Muebles"],
+    "pt-BR": ["Sala", "Móveis"],
+    "ru-RU": ["Гостиная", "Мебель"],
+    "ar-SA": ["غرفة المعيشة", "أثاث"],
+    "hi-IN": ["लिविंग रूम", "फर्नीचर"],
+    "id-ID": ["Ruang tamu", "Furnitur"],
+    "vi-VN": ["Phòng khách", "Nội thất"]
+  },
+  "geometry": {
+    "kind": "composite",
+    "nodes": [
+      {
+        "id": "n_root",
+        "name": "Root",
+        "parentId": null,
+        "type": "group",
+        "transform": {
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1]
+        }
+      },
+      {
+        "id": "n_side_l",
+        "name": "Left side",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.03,
+            "height": 1.9,
+            "depth": 0.32
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [-0.485, 0.95, 0]
+        }
+      },
+      {
+        "id": "n_side_r",
+        "name": "Right side",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.03,
+            "height": 1.9,
+            "depth": 0.32
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0.485, 0.95, 0]
+        }
+      },
+      {
+        "id": "n_back",
+        "name": "Back panel",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 1,
+            "height": 1.9,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 0.95, -0.15]
+        }
+      },
+      {
+        "id": "n_shelf1",
+        "name": "Shelf 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.94,
+            "height": 0.025,
+            "depth": 0.3
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 0.02, 0]
+        }
+      },
+      {
+        "id": "n_shelf2",
+        "name": "Shelf 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.94,
+            "height": 0.025,
+            "depth": 0.3
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 0.48, 0]
+        }
+      },
+      {
+        "id": "n_shelf3",
+        "name": "Shelf 3",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.94,
+            "height": 0.025,
+            "depth": 0.3
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 0.94, 0]
+        }
+      },
+      {
+        "id": "n_shelf4",
+        "name": "Shelf 4",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.94,
+            "height": 0.025,
+            "depth": 0.3
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 1.4, 0]
+        }
+      },
+      {
+        "id": "n_shelf5",
+        "name": "Shelf 5",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.94,
+            "height": 0.025,
+            "depth": 0.3
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 1.86, 0]
+        }
+      }
+    ]
+  }
+}

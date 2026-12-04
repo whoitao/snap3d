@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "key": "interior.bedroom.desk-chair",
+  "projectType": "interior",
+  "room": "bedroom",
+  "category": "furniture",
+  "sortOrder": 1014,
+  "source": "manual",
+  "isSystem": true,
+  "reviewStatus": "approved",
+  "materialKey": "wood.walnut",
+  "name": {
+    "zh-CN": "书桌椅",
+    "zh-TW": "書桌椅",
+    "en-US": "Desk chair",
+    "ja-JP": "デスクチェア",
+    "ko-KR": "책상 의자",
+    "fr-FR": "Chaise de bureau",
+    "de-DE": "Schreibtischstuhl",
+    "es-ES": "Silla de escritorio",
+    "pt-BR": "Cadeira de escritório",
+    "ru-RU": "Офисный стул",
+    "ar-SA": "كرسي مكتب",
+    "hi-IN": "डेस्क कुर्सी",
+    "id-ID": "Kursi meja tulis",
+    "vi-VN": "Ghế làm việc"
+  },
+  "tags": {
+    "zh-CN": ["卧室", "家具"],
+    "zh-TW": ["臥室", "家具"],
+    "en-US": ["Bedroom", "Furniture"],
+    "ja-JP": ["寝室", "家具"],
+    "ko-KR": ["침실", "가구"],
+    "fr-FR": ["Chambre", "Meubles"],
+    "de-DE": ["Schlafzimmer", "Möbel"],
+    "es-ES": ["Dormitorio", "Muebles"],
+    "pt-BR": ["Quarto", "Móveis"],
+    "ru-RU": ["Спальня", "Мебель"],
+    "ar-SA": ["غرفة النوم", "أثاث"],
+    "hi-IN": ["बेडरूम", "फर्नीचर"],
+    "id-ID": ["Kamar tidur", "Furnitur"],
+    "vi-VN": ["Phòng ngủ", "Nội thất"]
+  },
+  "geometry": {
+    "kind": "composite",
+    "nodes": [
+      {
+        "id": "n_root",
+        "name": "Root",
+        "parentId": null,
+        "type": "group",
+        "transform": {
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1]
+        }
+      },
+      {
+        "id": "n_leg1",
+        "name": "Leg 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.025,
+            "radiusBottom": 0.025,
+            "height": 0.45,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [-0.19, 0.225, -0.18]
+        }
+      },
+      {
+        "id": "n_leg2",
+        "name": "Leg 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.025,
+            "radiusBottom": 0.025,
+            "height": 0.45,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [-0.19, 0.225, 0.18]
+        }
+      },
+      {
+        "id": "n_leg3",
+        "name": "Leg 3",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.025,
+            "radiusBottom": 0.025,
+            "height": 0.45,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [0.19, 0.225, -0.18]
+        }
+      },
+      {
+        "id": "n_leg4",
+        "name": "Leg 4",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.025,
+            "radiusBottom": 0.025,
+            "height": 0.45,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [0.19, 0.225, 0.18]
+        }
+      },
+      {
+        "id": "n_seat",
+        "name": "Seat",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.46,
+            "height": 0.05,
+            "depth": 0.46
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [0, 0.47, 0]
+        }
+      },
+      {
+        "id": "n_back",
+        "name": "Back",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.46,
+            "height": 0.45,
+            "depth": 0.04
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [0, 0.72, -0.23]
+        }
+      },
+      {
+        "id": "n_stile1",
+        "name": "Back stile 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.03,
+            "height": 0.5,
+            "depth": 0.03
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [-0.2, 0.68, -0.23]
+        }
+      },
+      {
+        "id": "n_stile2",
+        "name": "Back stile 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.03,
+            "height": 0.5,
+            "depth": 0.03
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [0.2, 0.68, -0.23]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "key": "interior.living.coffee-table",
+  "projectType": "interior",
+  "room": "living",
+  "category": "furniture",
+  "sortOrder": 1002,
+  "source": "manual",
+  "isSystem": true,
+  "reviewStatus": "approved",
+  "materialKey": "wood.oak",
+  "name": {
+    "zh-CN": "咖啡桌",
+    "zh-TW": "咖啡桌",
+    "en-US": "Coffee table",
+    "ja-JP": "ローテーブル",
+    "ko-KR": "커피 테이블",
+    "fr-FR": "Table basse",
+    "de-DE": "Couchtisch",
+    "es-ES": "Mesa de centro",
+    "pt-BR": "Mesa de centro",
+    "ru-RU": "Журнальный столик",
+    "ar-SA": "طاولة قهوة",
+    "hi-IN": "कॉफ़ी टेबल",
+    "id-ID": "Meja kopi",
+    "vi-VN": "Bàn trà"
+  },
+  "tags": {
+    "zh-CN": ["客厅", "家具"],
+    "zh-TW": ["客廳", "家具"],
+    "en-US": ["Living room", "Furniture"],
+    "ja-JP": ["リビング", "家具"],
+    "ko-KR": ["거실", "가구"],
+    "fr-FR": ["Salon", "Meubles"],
+    "de-DE": ["Wohnzimmer", "Möbel"],
+    "es-ES": ["Salón", "Muebles"],
+    "pt-BR": ["Sala", "Móveis"],
+    "ru-RU": ["Гостиная", "Мебель"],
+    "ar-SA": ["غرفة المعيشة", "أثاث"],
+    "hi-IN": ["लिविंग रूम", "फर्नीचर"],
+    "id-ID": ["Ruang tamu", "Furnitur"],
+    "vi-VN": ["Phòng khách", "Nội thất"]
+  },
+  "geometry": {
+    "kind": "composite",
+    "nodes": [
+      {
+        "id": "n_root",
+        "name": "Root",
+        "parentId": null,
+        "type": "group",
+        "transform": {
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1]
+        }
+      },
+      {
+        "id": "n_leg1",
+        "name": "Leg 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.025,
+            "radiusBottom": 0.025,
+            "height": 0.36,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "metal.polished",
+        "transform": {
+          "position": [-0.52, 0.18, -0.23]
+        }
+      },
+      {
+        "id": "n_leg2",
+        "name": "Leg 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.025,
+            "radiusBottom": 0.025,
+            "height": 0.36,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "metal.polished",
+        "transform": {
+          "position": [-0.52, 0.18, 0.23]
+        }
+      },
+      {
+        "id": "n_leg3",
+        "name": "Leg 3",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.025,
+            "radiusBottom": 0.025,
+            "height": 0.36,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "metal.polished",
+        "transform": {
+          "position": [0.52, 0.18, -0.23]
+        }
+      },
+      {
+        "id": "n_leg4",
+        "name": "Leg 4",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.025,
+            "radiusBottom": 0.025,
+            "height": 0.36,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "metal.polished",
+        "transform": {
+          "position": [0.52, 0.18, 0.23]
+        }
+      },
+      {
+        "id": "n_shelf",
+        "name": "Lower shelf",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 1,
+            "height": 0.03,
+            "depth": 0.45
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 0.12, 0]
+        }
+      },
+      {
+        "id": "n_top",
+        "name": "Top",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "roundedBox",
+          "params": {
+            "width": 1.2,
+            "height": 0.06,
+            "depth": 0.6,
+            "radius": 0.025,
+            "segments": 2
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 0.39, 0]
+        }
+      }
+    ]
+  }
+}

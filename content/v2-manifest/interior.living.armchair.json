@@ -1,0 +1,264 @@
+{
+  "schemaVersion": 1,
+  "key": "interior.living.armchair",
+  "projectType": "interior",
+  "room": "living",
+  "category": "furniture",
+  "sortOrder": 1004,
+  "source": "manual",
+  "isSystem": true,
+  "reviewStatus": "approved",
+  "materialKey": "fabric.gray",
+  "name": {
+    "zh-CN": "单人扶手椅",
+    "zh-TW": "單人扶手椅",
+    "en-US": "Armchair",
+    "ja-JP": "アームチェア",
+    "ko-KR": "1인용 팔걸이 의자",
+    "fr-FR": "Fauteuil",
+    "de-DE": "Sessel",
+    "es-ES": "Sillón",
+    "pt-BR": "Poltrona",
+    "ru-RU": "Кресло",
+    "ar-SA": "كرسي بذراعين",
+    "hi-IN": "आर्मचेयर",
+    "id-ID": "Kursi bersandaran",
+    "vi-VN": "Ghế bành"
+  },
+  "tags": {
+    "zh-CN": ["客厅", "家具"],
+    "zh-TW": ["客廳", "家具"],
+    "en-US": ["Living room", "Furniture"],
+    "ja-JP": ["リビング", "家具"],
+    "ko-KR": ["거실", "가구"],
+    "fr-FR": ["Salon", "Meubles"],
+    "de-DE": ["Wohnzimmer", "Möbel"],
+    "es-ES": ["Salón", "Muebles"],
+    "pt-BR": ["Sala", "Móveis"],
+    "ru-RU": ["Гостиная", "Мебель"],
+    "ar-SA": ["غرفة المعيشة", "أثاث"],
+    "hi-IN": ["लिविंग रूम", "फर्नीचर"],
+    "id-ID": ["Ruang tamu", "Furnitur"],
+    "vi-VN": ["Phòng khách", "Nội thất"]
+  },
+  "geometry": {
+    "kind": "composite",
+    "nodes": [
+      {
+        "id": "n_root",
+        "name": "Root",
+        "parentId": null,
+        "type": "group",
+        "transform": {
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1]
+        }
+      },
+      {
+        "id": "n_leg1",
+        "name": "Leg 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.035,
+            "radiusBottom": 0.035,
+            "height": 0.15,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [-0.3, 0.075, -0.28]
+        }
+      },
+      {
+        "id": "n_leg2",
+        "name": "Leg 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.035,
+            "radiusBottom": 0.035,
+            "height": 0.15,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [-0.3, 0.075, 0.28]
+        }
+      },
+      {
+        "id": "n_leg3",
+        "name": "Leg 3",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.035,
+            "radiusBottom": 0.035,
+            "height": 0.15,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [0.3, 0.075, -0.28]
+        }
+      },
+      {
+        "id": "n_leg4",
+        "name": "Leg 4",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.035,
+            "radiusBottom": 0.035,
+            "height": 0.15,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [0.3, 0.075, 0.28]
+        }
+      },
+      {
+        "id": "n_base",
+        "name": "Seat base",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.58,
+            "height": 0.2,
+            "depth": 0.72
+          }
+        },
+        "materialKey": "fabric.gray",
+        "transform": {
+          "position": [0, 0.25, 0]
+        }
+      },
+      {
+        "id": "n_back",
+        "name": "Back",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "roundedBox",
+          "params": {
+            "width": 0.58,
+            "height": 0.55,
+            "depth": 0.16,
+            "radius": 0.05,
+            "segments": 2
+          }
+        },
+        "materialKey": "fabric.gray",
+        "transform": {
+          "position": [0, 0.62, -0.3]
+        }
+      },
+      {
+        "id": "n_arm_l",
+        "name": "Left arm",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "roundedBox",
+          "params": {
+            "width": 0.12,
+            "height": 0.35,
+            "depth": 0.72,
+            "radius": 0.04,
+            "segments": 2
+          }
+        },
+        "materialKey": "fabric.gray",
+        "transform": {
+          "position": [-0.35, 0.45, 0]
+        }
+      },
+      {
+        "id": "n_arm_r",
+        "name": "Right arm",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "roundedBox",
+          "params": {
+            "width": 0.12,
+            "height": 0.35,
+            "depth": 0.72,
+            "radius": 0.04,
+            "segments": 2
+          }
+        },
+        "materialKey": "fabric.gray",
+        "transform": {
+          "position": [0.35, 0.45, 0]
+        }
+      },
+      {
+        "id": "n_cushion",
+        "name": "Seat cushion",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "roundedBox",
+          "params": {
+            "width": 0.56,
+            "height": 0.12,
+            "depth": 0.55,
+            "radius": 0.04,
+            "segments": 2
+          }
+        },
+        "materialKey": "fabric.gray",
+        "transform": {
+          "position": [0, 0.35, 0.04]
+        }
+      },
+      {
+        "id": "n_backcushion",
+        "name": "Back cushion",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "roundedBox",
+          "params": {
+            "width": 0.52,
+            "height": 0.35,
+            "depth": 0.1,
+            "radius": 0.04,
+            "segments": 2
+          }
+        },
+        "materialKey": "fabric.gray",
+        "transform": {
+          "position": [0, 0.55, -0.19]
+        }
+      }
+    ]
+  }
+}

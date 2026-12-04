@@ -7,6 +7,7 @@ export const ADMIN_PERMISSIONS = {
   PROJECT_TYPES_WRITE: 'project_types:write',
   LIBRARY_READ: 'library:read',
   LIBRARY_WRITE: 'library:write',
+  LIBRARY_REVIEW: 'library:review',
   PROJECTS_READ_ALL: 'projects:read_all',
   PROJECTS_MODERATE: 'projects:moderate',
   USERS_READ: 'users:read',
@@ -141,6 +142,7 @@ export const ADMIN_PERMISSION_GROUPS: AdminPermissionGroup[] = [
     items: [
       { permission: ADMIN_PERMISSIONS.LIBRARY_READ, action: 'read' },
       { permission: ADMIN_PERMISSIONS.LIBRARY_WRITE, action: 'write' },
+      { permission: ADMIN_PERMISSIONS.LIBRARY_REVIEW, action: 'manage' },
     ],
   },
   {

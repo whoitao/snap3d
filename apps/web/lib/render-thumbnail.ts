@@ -1,6 +1,7 @@
 import {
   applyBackgroundIntensity,
   buildSceneGroup,
+  createDefaultScene,
   getNode,
   normalizeSceneBackground,
   resolveRenderProfile,
@@ -9,9 +10,10 @@ import {
   type Scene,
   type SceneBackground,
 } from '@snap3d/scene'
-import type { PublicEnvironment } from '@snap3d/shared'
+import type { AssetGeometry, PublicEnvironment, PublicMaterial } from '@snap3d/shared'
 import * as THREE from 'three'
 
+import { instantiateAsset } from '../components/editor/scene-factory'
 import { resolveSceneTextures } from './storage'
 
 export interface RenderThumbnailOptions {
@@ -19,6 +21,14 @@ export interface RenderThumbnailOptions {
   environments?: readonly PublicEnvironment[]
   width?: number
   height?: number
+}
+
+export interface RenderAssetThumbnailOptions extends RenderThumbnailOptions {
+  /** 目录材质；组合素材通常内联材质，可不传。 */
+  material?: PublicMaterial
+  /** 普通素材几何按项目类型单位保存；组合素材固定为米。 */
+  unitScale?: number
+  name?: string
 }
 
 const DEFAULT_WIDTH = 800
@@ -111,6 +121,64 @@ export async function renderSceneThumbnail(
     renderer.dispose()
     renderer.forceContextLoss()
   }
+}
+
+/**
+ * C2：素材缩略图。与项目封面共用同一离屏管线与 RenderProfile，
+ * 背景/灯光/地面/取景保持视觉一致；Node 环境无法执行 WebGL，只能在浏览器里调用。
+ */
+export async function renderAssetThumbnail(
+  geometry: AssetGeometry,
+  options: RenderAssetThumbnailOptions = {},
+): Promise<Blob> {
+  const base = createDefaultScene({ projectType: 'generic' })
+  const asset = {
+    id: 'asset-preview',
+    key: 'asset.preview',
+    projectTypeId: null,
+    category: '',
+    name: options.name ?? 'Asset',
+    description: null,
+    kind: geometry.kind,
+    geometry,
+    materialId: options.material?.id ?? null,
+    thumbnailUrl: null,
+    triangleCount: null,
+    tags: [],
+    sortOrder: 0,
+    locale: 'en-US',
+    translated: false,
+  }
+  const instantiated = instantiateAsset({
+    asset,
+    material: options.material,
+    drop: [0, 0, 0],
+    unitScale: options.unitScale ?? 1,
+  })
+
+  const scene: Scene = {
+    ...base,
+    nodes: [...instantiated.nodes, ...base.nodes.filter((node) => node.type === 'camera')],
+    materials: { ...base.materials, ...instantiated.materials },
+    // 关闭激活相机，让封面管线按实际几何自动取景。
+    editor: { ...base.editor, activeCameraId: null },
+  }
+
+  return renderSceneThumbnail(scene, options)
+}
+
+/** 把离屏渲染结果转成可用于 JSON 请求的 data URL。 */
+export function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = reader.result
+      if (typeof result === 'string') resolve(result)
+      else reject(new Error('缩略图读取失败'))
+    }
+    reader.onerror = () => reject(reader.error ?? new Error('缩略图读取失败'))
+    reader.readAsDataURL(blob)
+  })
 }
 
 function applyBackground(

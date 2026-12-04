@@ -1,0 +1,254 @@
+{
+  "schemaVersion": 1,
+  "key": "interior.living.tv-stand",
+  "projectType": "interior",
+  "room": "living",
+  "category": "furniture",
+  "sortOrder": 1003,
+  "source": "manual",
+  "isSystem": true,
+  "reviewStatus": "approved",
+  "materialKey": "wood.walnut",
+  "name": {
+    "zh-CN": "电视柜",
+    "zh-TW": "電視櫃",
+    "en-US": "TV stand",
+    "ja-JP": "TVボード",
+    "ko-KR": "TV 장식장",
+    "fr-FR": "Meuble TV",
+    "de-DE": "TV-Schrank",
+    "es-ES": "Mueble de TV",
+    "pt-BR": "Rack de TV",
+    "ru-RU": "Тумба под телевизор",
+    "ar-SA": "حامل تلفاز",
+    "hi-IN": "टीवी स्टैंड",
+    "id-ID": "Meja TV",
+    "vi-VN": "Kệ tivi"
+  },
+  "tags": {
+    "zh-CN": ["客厅", "家具"],
+    "zh-TW": ["客廳", "家具"],
+    "en-US": ["Living room", "Furniture"],
+    "ja-JP": ["リビング", "家具"],
+    "ko-KR": ["거실", "가구"],
+    "fr-FR": ["Salon", "Meubles"],
+    "de-DE": ["Wohnzimmer", "Möbel"],
+    "es-ES": ["Salón", "Muebles"],
+    "pt-BR": ["Sala", "Móveis"],
+    "ru-RU": ["Гостиная", "Мебель"],
+    "ar-SA": ["غرفة المعيشة", "أثاث"],
+    "hi-IN": ["लिविंग रूम", "फर्नीचर"],
+    "id-ID": ["Ruang tamu", "Furnitur"],
+    "vi-VN": ["Phòng khách", "Nội thất"]
+  },
+  "geometry": {
+    "kind": "composite",
+    "nodes": [
+      {
+        "id": "n_root",
+        "name": "Root",
+        "parentId": null,
+        "type": "group",
+        "transform": {
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1]
+        }
+      },
+      {
+        "id": "n_leg1",
+        "name": "Leg 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.025,
+            "radiusBottom": 0.025,
+            "height": 0.1,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "metal.polished",
+        "transform": {
+          "position": [-0.82, 0.05, -0.14]
+        }
+      },
+      {
+        "id": "n_leg2",
+        "name": "Leg 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.025,
+            "radiusBottom": 0.025,
+            "height": 0.1,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "metal.polished",
+        "transform": {
+          "position": [-0.82, 0.05, 0.14]
+        }
+      },
+      {
+        "id": "n_leg3",
+        "name": "Leg 3",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.025,
+            "radiusBottom": 0.025,
+            "height": 0.1,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "metal.polished",
+        "transform": {
+          "position": [0.82, 0.05, -0.14]
+        }
+      },
+      {
+        "id": "n_leg4",
+        "name": "Leg 4",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.025,
+            "radiusBottom": 0.025,
+            "height": 0.1,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "metal.polished",
+        "transform": {
+          "position": [0.82, 0.05, 0.14]
+        }
+      },
+      {
+        "id": "n_body",
+        "name": "Cabinet body",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 1.8,
+            "height": 0.4,
+            "depth": 0.4
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [0, 0.25, 0]
+        }
+      },
+      {
+        "id": "n_top",
+        "name": "Top",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 1.82,
+            "height": 0.03,
+            "depth": 0.42
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [0, 0.465, 0]
+        }
+      },
+      {
+        "id": "n_door1",
+        "name": "Door 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.86,
+            "height": 0.3,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [-0.44, 0.25, 0.201]
+        }
+      },
+      {
+        "id": "n_door2",
+        "name": "Door 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.86,
+            "height": 0.3,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0.44, 0.25, 0.201]
+        }
+      },
+      {
+        "id": "n_handle1",
+        "name": "Handle 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.18,
+            "height": 0.02,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [-0.44, 0.36, 0.22]
+        }
+      },
+      {
+        "id": "n_handle2",
+        "name": "Handle 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.18,
+            "height": 0.02,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [0.44, 0.36, 0.22]
+        }
+      }
+    ]
+  }
+}

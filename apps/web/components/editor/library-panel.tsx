@@ -2,6 +2,8 @@
 
 import {
   PRIMITIVE_SHAPES,
+  formatWebMessage,
+  type AssetPresetView,
   type PrimitiveShape,
   type PublicAssetPreset,
   type PublicEnvironment,
@@ -24,6 +26,8 @@ export interface LibraryPanelProps {
   scene: Scene
   selectedNode: SceneNode | null
   assets: PublicAssetPreset[]
+  /** C1a：本人提交的素材（含待审/驳回），仅在本人的编辑器里出现。 */
+  myAssets: AssetPresetView[]
   materials: PublicMaterial[]
   environments: PublicEnvironment[]
   lights: PublicLight[]
@@ -35,6 +39,15 @@ export interface LibraryPanelProps {
   tab: LibraryTab
   onTabChange: (tab: LibraryTab) => void
   onCollapse?: () => void
+}
+
+/** 搜索统一按 NFKC 归一化，兼容全角字母/数字与大小写。 */
+function normalizeSearch(value: string): string {
+  return value.normalize('NFKC').trim().toLowerCase()
+}
+
+function matchesSearch(value: string | null | undefined, keyword: string): boolean {
+  return Boolean(value) && normalizeSearch(value as string).includes(keyword)
 }
 
 /** 页签本身溢出时截断，悬停仅在文字未完整显示时给出完整标签。 */
@@ -86,37 +99,55 @@ export function LibraryPanel(props: LibraryPanelProps) {
     roundedBox: messages.editorPrimitiveRoundedBox,
   }
 
+  const keyword = normalizeSearch(query)
+
   const filteredLights = useMemo(() => {
-    const keyword = query.trim().toLowerCase()
     if (!keyword) return props.lights
     return props.lights.filter(
-      (light) =>
-        light.name.toLowerCase().includes(keyword) || light.key.toLowerCase().includes(keyword),
+      (light) => matchesSearch(light.name, keyword) || matchesSearch(light.key, keyword),
     )
-  }, [props.lights, query])
+  }, [props.lights, keyword])
+
+  const filteredEnvironments = useMemo(() => {
+    if (!keyword) return props.environments
+    return props.environments.filter(
+      (environment) =>
+        matchesSearch(environment.name, keyword) || matchesSearch(environment.key, keyword),
+    )
+  }, [props.environments, keyword])
 
   const filteredAssets = useMemo(() => {
-    const keyword = query.trim().toLowerCase()
     if (!keyword) return props.assets
     return props.assets.filter(
       (asset) =>
-        asset.name.toLowerCase().includes(keyword) ||
-        asset.tags.some((tag) => tag.toLowerCase().includes(keyword)),
+        matchesSearch(asset.name, keyword) ||
+        matchesSearch(asset.key, keyword) ||
+        matchesSearch(asset.category, keyword) ||
+        asset.tags.some((tag) => matchesSearch(tag, keyword)),
     )
-  }, [props.assets, query])
+  }, [props.assets, keyword])
+
+  const filteredMyAssets = useMemo(() => {
+    if (!keyword) return props.myAssets
+    return props.myAssets.filter(
+      (asset) =>
+        matchesSearch(asset.name, keyword) ||
+        matchesSearch(asset.key, keyword) ||
+        matchesSearch(asset.category, keyword) ||
+        asset.tags.some((tag) => matchesSearch(tag, keyword)),
+    )
+  }, [props.myAssets, keyword])
 
   const filteredMaterials = useMemo(() => {
-    const keyword = query.trim().toLowerCase()
     if (!keyword) return props.materials
-    return props.materials.filter((material) => material.name.toLowerCase().includes(keyword))
-  }, [props.materials, query])
+    return props.materials.filter(
+      (material) => matchesSearch(material.name, keyword) || matchesSearch(material.key, keyword),
+    )
+  }, [props.materials, keyword])
 
-  const keyword = query.trim().toLowerCase()
   const filteredPrimitives = PRIMITIVE_SHAPES.filter(
     (shape) =>
-      !keyword ||
-      shape.toLowerCase().includes(keyword) ||
-      primitiveLabels[shape].toLowerCase().includes(keyword),
+      !keyword || matchesSearch(shape, keyword) || matchesSearch(primitiveLabels[shape], keyword),
   )
 
   const searchPlaceholder =
@@ -124,7 +155,9 @@ export function LibraryPanel(props: LibraryPanelProps) {
       ? messages.editorSearchPrimitives
       : tab === 'materials'
         ? messages.editorSearchMaterials
-        : messages.editorSearchAssets
+        : tab === 'scene'
+          ? messages.editorSearchEnvironments
+          : messages.editorSearchAssets
 
   const selectedMaterialId =
     props.selectedNode?.type === 'mesh' ? props.selectedNode.materialId : null
@@ -170,7 +203,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
       </div>
 
       <div className="editor-library-body">
-        {(tab === 'primitives' || tab === 'assets' || tab === 'materials') && (
+        {(tab === 'primitives' || tab === 'assets' || tab === 'materials' || tab === 'scene') && (
           <input
             type="search"
             className="editor-search"
@@ -182,7 +215,9 @@ export function LibraryPanel(props: LibraryPanelProps) {
 
         {tab === 'primitives' &&
           (filteredPrimitives.length === 0 ? (
-            <p className="editor-empty">{messages.editorNoAssets}</p>
+            <p className="editor-empty">
+              {keyword ? messages.editorNoSearchResults : messages.editorNoAssets}
+            </p>
           ) : (
             <div className="asset-list">
               {filteredPrimitives.map((shape) => (
@@ -206,39 +241,101 @@ export function LibraryPanel(props: LibraryPanelProps) {
           ))}
 
         {tab === 'assets' &&
-          (filteredAssets.length === 0 ? (
-            <p className="editor-empty">{messages.editorNoAssets}</p>
+          (filteredAssets.length === 0 && filteredMyAssets.length === 0 ? (
+            <p className="editor-empty">
+              {keyword ? messages.editorNoSearchResults : messages.editorNoAssets}
+            </p>
           ) : (
-            <div className="asset-list">
-              {filteredAssets.map((asset) => (
-                <button
-                  type="button"
-                  key={asset.id}
-                  draggable
-                  className="asset-card asset-row"
-                  onDragStart={(event) =>
-                    setDragPayload(event, { kind: 'asset', assetId: asset.id })
-                  }
-                  onClick={() => props.onAddAsset(asset)}
-                  title={messages.editorDragHint}
-                >
-                  {asset.thumbnailUrl ? (
-                    <img src={storageUrl(asset.thumbnailUrl) ?? ''} alt="" />
-                  ) : (
-                    <span className="asset-thumb" />
-                  )}
-                  <span className="asset-meta">
-                    <TruncatedText as="strong" text={asset.name} />
-                    <TruncatedText as="small" text={asset.category} />
-                  </span>
-                </button>
-              ))}
+            <div className="asset-groups">
+              {filteredMyAssets.length > 0 && (
+                <section className="asset-group">
+                  <p className="asset-group-head">{messages.editorMyAssets}</p>
+                  <div className="asset-list">
+                    {filteredMyAssets.map((asset) => (
+                      <button
+                        type="button"
+                        key={asset.id}
+                        draggable
+                        className="asset-card asset-row"
+                        onDragStart={(event) =>
+                          setDragPayload(event, { kind: 'asset', assetId: asset.id })
+                        }
+                        onClick={() =>
+                          props.onAddAsset({
+                            ...asset,
+                            description: null,
+                            locale: '',
+                            translated: false,
+                          })
+                        }
+                        title={messages.editorDragHint}
+                      >
+                        {asset.thumbnailUrl ? (
+                          <img src={storageUrl(asset.thumbnailUrl) ?? ''} alt="" />
+                        ) : (
+                          <span className="asset-thumb" />
+                        )}
+                        <span className="asset-meta">
+                          <TruncatedText as="strong" text={asset.name} />
+                          <span className="asset-subline">
+                            <TruncatedText as="small" text={asset.category} />
+                            <span className={`asset-status-badge is-${asset.reviewStatus}`}>
+                              {asset.reviewStatus === 'approved'
+                                ? messages.editorAssetStatusApproved
+                                : asset.reviewStatus === 'rejected'
+                                  ? messages.editorAssetStatusRejected
+                                  : messages.editorAssetStatusPending}
+                            </span>
+                          </span>
+                          {asset.reviewStatus === 'rejected' && asset.reviewNote ? (
+                            <span className="asset-reject-note">
+                              {formatWebMessage(messages.editorAssetRejectReason, {
+                                note: asset.reviewNote,
+                              })}
+                            </span>
+                          ) : null}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {filteredAssets.length > 0 && (
+                <div className="asset-list">
+                  {filteredAssets.map((asset) => (
+                    <button
+                      type="button"
+                      key={asset.id}
+                      draggable
+                      className="asset-card asset-row"
+                      onDragStart={(event) =>
+                        setDragPayload(event, { kind: 'asset', assetId: asset.id })
+                      }
+                      onClick={() => props.onAddAsset(asset)}
+                      title={messages.editorDragHint}
+                    >
+                      {asset.thumbnailUrl ? (
+                        <img src={storageUrl(asset.thumbnailUrl) ?? ''} alt="" />
+                      ) : (
+                        <span className="asset-thumb" />
+                      )}
+                      <span className="asset-meta">
+                        <TruncatedText as="strong" text={asset.name} />
+                        <TruncatedText as="small" text={asset.category} />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
 
         {tab === 'materials' &&
           (filteredMaterials.length === 0 ? (
-            <p className="editor-empty">{messages.editorNoMaterials}</p>
+            <p className="editor-empty">
+              {keyword ? messages.editorNoSearchResults : messages.editorNoMaterials}
+            </p>
           ) : (
             <div className="asset-list">
               {filteredMaterials.map((material) => {
@@ -290,15 +387,17 @@ export function LibraryPanel(props: LibraryPanelProps) {
                 <ChevronDown size={12} aria-hidden="true" />
                 <h3>
                   {messages.editorEnvironment}
-                  <span className="library-section-count"> ({props.environments.length})</span>
+                  <span className="library-section-count"> ({filteredEnvironments.length})</span>
                 </h3>
               </button>
               {!collapsedSections.environments &&
-                (props.environments.length === 0 ? (
-                  <p className="editor-empty">{messages.editorNoEnvironments}</p>
+                (filteredEnvironments.length === 0 ? (
+                  <p className="editor-empty">
+                    {keyword ? messages.editorNoSearchResults : messages.editorNoEnvironments}
+                  </p>
                 ) : (
                   <div className="asset-list environment-list">
-                    {props.environments.map((environment) => (
+                    {filteredEnvironments.map((environment) => (
                       <button
                         type="button"
                         key={environment.id}
@@ -347,12 +446,14 @@ export function LibraryPanel(props: LibraryPanelProps) {
                 <ChevronDown size={12} aria-hidden="true" />
                 <h3>
                   {messages.editorTabLights}
-                  <span className="library-section-count"> ({props.lights.length})</span>
+                  <span className="library-section-count"> ({filteredLights.length})</span>
                 </h3>
               </button>
               {!collapsedSections.lights &&
                 (filteredLights.length === 0 ? (
-                  <p className="editor-empty">{messages.editorNoLights}</p>
+                  <p className="editor-empty">
+                    {keyword ? messages.editorNoSearchResults : messages.editorNoLights}
+                  </p>
                 ) : (
                   <div className="asset-list">
                     {filteredLights.map((light) => (

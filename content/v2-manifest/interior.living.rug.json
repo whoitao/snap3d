@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "key": "interior.living.rug",
+  "projectType": "interior",
+  "room": "living",
+  "category": "floor",
+  "sortOrder": 1007,
+  "source": "manual",
+  "isSystem": true,
+  "reviewStatus": "approved",
+  "materialKey": "fabric.linen",
+  "name": {
+    "zh-CN": "客厅地毯",
+    "zh-TW": "客廳地毯",
+    "en-US": "Living room rug",
+    "ja-JP": "リビングラグ",
+    "ko-KR": "거실 러그",
+    "fr-FR": "Tapis de salon",
+    "de-DE": "Wohnzimmerteppich",
+    "es-ES": "Alfombra de salón",
+    "pt-BR": "Tapete de sala",
+    "ru-RU": "Ковёр для гостиной",
+    "ar-SA": "سجادة غرفة المعيشة",
+    "hi-IN": "लिविंग रूम कालीन",
+    "id-ID": "Karpet ruang tamu",
+    "vi-VN": "Thảm phòng khách"
+  },
+  "tags": {
+    "zh-CN": ["客厅", "地面"],
+    "zh-TW": ["客廳", "地面"],
+    "en-US": ["Living room", "Floor"],
+    "ja-JP": ["リビング", "床"],
+    "ko-KR": ["거실", "바닥"],
+    "fr-FR": ["Salon", "Sol"],
+    "de-DE": ["Wohnzimmer", "Boden"],
+    "es-ES": ["Salón", "Suelo"],
+    "pt-BR": ["Sala", "Piso"],
+    "ru-RU": ["Гостиная", "Пол"],
+    "ar-SA": ["غرفة المعيشة", "أرضية"],
+    "hi-IN": ["लिविंग रूम", "फ़र्श"],
+    "id-ID": ["Ruang tamu", "Lantai"],
+    "vi-VN": ["Phòng khách", "Sàn"]
+  },
+  "geometry": {
+    "kind": "composite",
+    "nodes": [
+      {
+        "id": "n_root",
+        "name": "Root",
+        "parentId": null,
+        "type": "group",
+        "transform": {
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1]
+        }
+      },
+      {
+        "id": "n_base",
+        "name": "Rug base",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 3,
+            "height": 0.012,
+            "depth": 2
+          }
+        },
+        "materialKey": "fabric.linen",
+        "transform": {
+          "position": [0, 0.006, 0]
+        }
+      },
+      {
+        "id": "n_border_n",
+        "name": "Border north",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 3,
+            "height": 0.002,
+            "depth": 0.06
+          }
+        },
+        "materialKey": "fabric.gray",
+        "transform": {
+          "position": [0, 0.013, -0.97]
+        }
+      },
+      {
+        "id": "n_border_s",
+        "name": "Border south",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 3,
+            "height": 0.002,
+            "depth": 0.06
+          }
+        },
+        "materialKey": "fabric.gray",
+        "transform": {
+          "position": [0, 0.013, 0.97]
+        }
+      },
+      {
+        "id": "n_border_w",
+        "name": "Border west",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.06,
+            "height": 0.002,
+            "depth": 2
+          }
+        },
+        "materialKey": "fabric.gray",
+        "transform": {
+          "position": [-1.47, 0.013, 0]
+        }
+      },
+      {
+        "id": "n_border_e",
+        "name": "Border east",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.06,
+            "height": 0.002,
+            "depth": 2
+          }
+        },
+        "materialKey": "fabric.gray",
+        "transform": {
+          "position": [1.47, 0.013, 0]
+        }
+      }
+    ]
+  }
+}

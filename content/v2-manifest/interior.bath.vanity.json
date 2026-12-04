@@ -1,0 +1,273 @@
+{
+  "schemaVersion": 1,
+  "key": "interior.bath.vanity",
+  "projectType": "interior",
+  "room": "bath",
+  "category": "furniture",
+  "sortOrder": 1020,
+  "source": "manual",
+  "isSystem": true,
+  "reviewStatus": "approved",
+  "materialKey": "ceramic.white",
+  "name": {
+    "zh-CN": "浴室柜",
+    "zh-TW": "浴室櫃",
+    "en-US": "Bathroom vanity",
+    "ja-JP": "洗面台",
+    "ko-KR": "욕실 세면대",
+    "fr-FR": "Meuble de salle de bain",
+    "de-DE": "Waschtisch",
+    "es-ES": "Mueble de baño",
+    "pt-BR": "Gabinete de banheiro",
+    "ru-RU": "Тумба для ванной",
+    "ar-SA": "خزانة حمام",
+    "hi-IN": "बाथरूम वैनिटी",
+    "id-ID": "Meja wastafel",
+    "vi-VN": "Tủ lavabo"
+  },
+  "tags": {
+    "zh-CN": ["卫生间", "家具"],
+    "zh-TW": ["衛浴", "家具"],
+    "en-US": ["Bathroom", "Furniture"],
+    "ja-JP": ["バスルーム", "家具"],
+    "ko-KR": ["욕실", "가구"],
+    "fr-FR": ["Salle de bain", "Meubles"],
+    "de-DE": ["Badezimmer", "Möbel"],
+    "es-ES": ["Baño", "Muebles"],
+    "pt-BR": ["Banheiro", "Móveis"],
+    "ru-RU": ["Ванная", "Мебель"],
+    "ar-SA": ["الحمام", "أثاث"],
+    "hi-IN": ["बाथरूम", "फर्नीचर"],
+    "id-ID": ["Kamar mandi", "Furnitur"],
+    "vi-VN": ["Phòng tắm", "Nội thất"]
+  },
+  "geometry": {
+    "kind": "composite",
+    "nodes": [
+      {
+        "id": "n_root",
+        "name": "Root",
+        "parentId": null,
+        "type": "group",
+        "transform": {
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1]
+        }
+      },
+      {
+        "id": "n_plinth",
+        "name": "Plinth",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.86,
+            "height": 0.05,
+            "depth": 0.46
+          }
+        },
+        "materialKey": "plastic.black",
+        "transform": {
+          "position": [0, 0.025, 0]
+        }
+      },
+      {
+        "id": "n_body",
+        "name": "Body",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.9,
+            "height": 0.55,
+            "depth": 0.48
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 0.325, 0]
+        }
+      },
+      {
+        "id": "n_door1",
+        "name": "Door 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.43,
+            "height": 0.45,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [-0.225, 0.32, 0.251]
+        }
+      },
+      {
+        "id": "n_door2",
+        "name": "Door 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.43,
+            "height": 0.45,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0.225, 0.32, 0.251]
+        }
+      },
+      {
+        "id": "n_handle1",
+        "name": "Handle 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.02,
+            "height": 0.12,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [-0.04, 0.38, 0.265]
+        }
+      },
+      {
+        "id": "n_handle2",
+        "name": "Handle 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.02,
+            "height": 0.12,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [0.04, 0.38, 0.265]
+        }
+      },
+      {
+        "id": "n_counter",
+        "name": "Countertop",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.95,
+            "height": 0.05,
+            "depth": 0.52
+          }
+        },
+        "materialKey": "stone.marble",
+        "transform": {
+          "position": [0, 0.625, 0.01]
+        }
+      },
+      {
+        "id": "n_basin",
+        "name": "Basin",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.2,
+            "radiusBottom": 0.16,
+            "height": 0.12,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "ceramic.white",
+        "transform": {
+          "position": [0, 0.71, 0.03]
+        }
+      },
+      {
+        "id": "n_faucet",
+        "name": "Faucet",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.02,
+            "radiusBottom": 0.02,
+            "height": 0.22,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [0, 0.83, -0.18]
+        }
+      },
+      {
+        "id": "n_spout",
+        "name": "Spout",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.015,
+            "radiusBottom": 0.015,
+            "height": 0.18,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [0, 0.93, -0.1],
+          "rotation": [0.7071067811865476, 0, 0, 0.7071067811865476]
+        }
+      },
+      {
+        "id": "n_mirror",
+        "name": "Mirror",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.7,
+            "height": 0.8,
+            "depth": 0.03
+          }
+        },
+        "materialKey": "glass.clear",
+        "transform": {
+          "position": [0, 1.35, -0.22]
+        }
+      }
+    ]
+  }
+}

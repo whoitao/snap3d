@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "key": "interior.living.floor-lamp",
+  "projectType": "interior",
+  "room": "living",
+  "category": "decor",
+  "sortOrder": 1005,
+  "source": "manual",
+  "isSystem": true,
+  "reviewStatus": "approved",
+  "materialKey": "emissive.warm",
+  "name": {
+    "zh-CN": "落地灯",
+    "zh-TW": "落地燈",
+    "en-US": "Floor lamp",
+    "ja-JP": "フロアランプ",
+    "ko-KR": "스탠드 조명",
+    "fr-FR": "Lampadaire",
+    "de-DE": "Stehlampe",
+    "es-ES": "Lámpara de pie",
+    "pt-BR": "Luminária de piso",
+    "ru-RU": "Торшер",
+    "ar-SA": "مصباح أرضي",
+    "hi-IN": "फ़्लोर लैंप",
+    "id-ID": "Lampu berdiri",
+    "vi-VN": "Đèn sàn"
+  },
+  "tags": {
+    "zh-CN": ["客厅", "装饰"],
+    "zh-TW": ["客廳", "裝飾"],
+    "en-US": ["Living room", "Decor"],
+    "ja-JP": ["リビング", "装飾"],
+    "ko-KR": ["거실", "장식"],
+    "fr-FR": ["Salon", "Décoration"],
+    "de-DE": ["Wohnzimmer", "Dekoration"],
+    "es-ES": ["Salón", "Decoración"],
+    "pt-BR": ["Sala", "Decoração"],
+    "ru-RU": ["Гостиная", "Декор"],
+    "ar-SA": ["غرفة المعيشة", "ديكور"],
+    "hi-IN": ["लिविंग रूम", "सजावट"],
+    "id-ID": ["Ruang tamu", "Dekorasi"],
+    "vi-VN": ["Phòng khách", "Trang trí"]
+  },
+  "geometry": {
+    "kind": "composite",
+    "nodes": [
+      {
+        "id": "n_root",
+        "name": "Root",
+        "parentId": null,
+        "type": "group",
+        "transform": {
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1]
+        }
+      },
+      {
+        "id": "n_base",
+        "name": "Base",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.18,
+            "radiusBottom": 0.18,
+            "height": 0.04,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [0, 0.02, 0]
+        }
+      },
+      {
+        "id": "n_pole",
+        "name": "Pole",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.015,
+            "radiusBottom": 0.015,
+            "height": 1.45,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [0, 0.765, 0]
+        }
+      },
+      {
+        "id": "n_shade",
+        "name": "Shade",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.16,
+            "radiusBottom": 0.22,
+            "height": 0.3,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "emissive.warm",
+        "transform": {
+          "position": [0, 1.62, 0]
+        }
+      },
+      {
+        "id": "n_bulb",
+        "name": "Bulb",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "sphere",
+          "params": {
+            "radius": 0.05,
+            "widthSegments": 20,
+            "heightSegments": 12
+          }
+        },
+        "materialKey": "emissive.warm",
+        "transform": {
+          "position": [0, 1.48, 0]
+        }
+      }
+    ]
+  }
+}

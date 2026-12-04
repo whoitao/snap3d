@@ -1,3 +1,4 @@
+import type { AssetAnchors, AssetBbox, AssetMetrics } from '@snap3d/shared'
 import { sql } from 'drizzle-orm'
 import {
   bigint,
@@ -323,6 +324,17 @@ export const assetPresets = pgTable(
     isSystem: boolean('is_system').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
     sortOrder: integer('sort_order').notNull().default(0),
+    /** 素材来源：系统内置 / 后台手工录入 / 编辑器用户保存。 */
+    source: varchar('source', { length: 20 }).notNull().default('system'),
+    reviewStatus: varchar('review_status', { length: 20 }).notNull().default('pending'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    reviewNote: text('review_note'),
+    reviewedBy: uuid('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    /** C2 自动生成的资产元数据；历史数据由回填脚本补写。 */
+    bbox: jsonb('bbox').$type<AssetBbox>(),
+    anchors: jsonb('anchors').$type<AssetAnchors>(),
+    metrics: jsonb('metrics').$type<AssetMetrics>(),
     ...auditColumns,
   },
   (table) => [
@@ -331,7 +343,18 @@ export const assetPresets = pgTable(
     index('asset_presets_category_idx').on(table.category),
     index('asset_presets_material_idx').on(table.materialId),
     index('asset_presets_active_sort_idx').on(table.isActive, table.sortOrder),
+    index('asset_presets_review_status_idx').on(table.reviewStatus),
+    index('asset_presets_created_by_idx').on(table.createdBy),
     check('asset_presets_kind_check', sql`${table.kind} in ('primitive', 'composite')`),
+    check('asset_presets_source_check', sql`${table.source} in ('system', 'manual', 'editor')`),
+    check(
+      'asset_presets_review_status_check',
+      sql`${table.reviewStatus} in ('pending', 'approved', 'rejected')`,
+    ),
+    check(
+      'asset_presets_review_note_check',
+      sql`${table.reviewStatus} <> 'rejected' or (${table.reviewNote} is not null and length(btrim(${table.reviewNote})) > 0)`,
+    ),
   ],
 )
 

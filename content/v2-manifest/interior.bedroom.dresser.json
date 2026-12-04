@@ -1,0 +1,368 @@
+{
+  "schemaVersion": 1,
+  "key": "interior.bedroom.dresser",
+  "projectType": "interior",
+  "room": "bedroom",
+  "category": "furniture",
+  "sortOrder": 1012,
+  "source": "manual",
+  "isSystem": true,
+  "reviewStatus": "approved",
+  "materialKey": "wood.walnut",
+  "name": {
+    "zh-CN": "五斗柜",
+    "zh-TW": "五斗櫃",
+    "en-US": "Chest of drawers",
+    "ja-JP": "チェスト",
+    "ko-KR": "서랍장",
+    "fr-FR": "Commode",
+    "de-DE": "Kommode",
+    "es-ES": "Cómoda",
+    "pt-BR": "Cômoda",
+    "ru-RU": "Комод",
+    "ar-SA": "خزانة أدراج",
+    "hi-IN": "दराज़ों वाली अलमारी",
+    "id-ID": "Lemari laci",
+    "vi-VN": "Tủ ngăn kéo"
+  },
+  "tags": {
+    "zh-CN": ["卧室", "家具"],
+    "zh-TW": ["臥室", "家具"],
+    "en-US": ["Bedroom", "Furniture"],
+    "ja-JP": ["寝室", "家具"],
+    "ko-KR": ["침실", "가구"],
+    "fr-FR": ["Chambre", "Meubles"],
+    "de-DE": ["Schlafzimmer", "Möbel"],
+    "es-ES": ["Dormitorio", "Muebles"],
+    "pt-BR": ["Quarto", "Móveis"],
+    "ru-RU": ["Спальня", "Мебель"],
+    "ar-SA": ["غرفة النوم", "أثاث"],
+    "hi-IN": ["बेडरूम", "फर्नीचर"],
+    "id-ID": ["Kamar tidur", "Furnitur"],
+    "vi-VN": ["Phòng ngủ", "Nội thất"]
+  },
+  "geometry": {
+    "kind": "composite",
+    "nodes": [
+      {
+        "id": "n_root",
+        "name": "Root",
+        "parentId": null,
+        "type": "group",
+        "transform": {
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1]
+        }
+      },
+      {
+        "id": "n_leg1",
+        "name": "Leg 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.025,
+            "radiusBottom": 0.025,
+            "height": 0.1,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [-0.42, 0.05, -0.17]
+        }
+      },
+      {
+        "id": "n_leg2",
+        "name": "Leg 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.025,
+            "radiusBottom": 0.025,
+            "height": 0.1,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [-0.42, 0.05, 0.17]
+        }
+      },
+      {
+        "id": "n_leg3",
+        "name": "Leg 3",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.025,
+            "radiusBottom": 0.025,
+            "height": 0.1,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [0.42, 0.05, -0.17]
+        }
+      },
+      {
+        "id": "n_leg4",
+        "name": "Leg 4",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.025,
+            "radiusBottom": 0.025,
+            "height": 0.1,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [0.42, 0.05, 0.17]
+        }
+      },
+      {
+        "id": "n_body",
+        "name": "Body",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 1,
+            "height": 0.8,
+            "depth": 0.45
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [0, 0.5, 0]
+        }
+      },
+      {
+        "id": "n_drawer1",
+        "name": "Drawer 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.92,
+            "height": 0.13,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 0.17, 0.236]
+        }
+      },
+      {
+        "id": "n_drawer2",
+        "name": "Drawer 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.92,
+            "height": 0.13,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 0.32, 0.236]
+        }
+      },
+      {
+        "id": "n_drawer3",
+        "name": "Drawer 3",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.92,
+            "height": 0.13,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 0.47, 0.236]
+        }
+      },
+      {
+        "id": "n_drawer4",
+        "name": "Drawer 4",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.92,
+            "height": 0.13,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 0.62, 0.236]
+        }
+      },
+      {
+        "id": "n_drawer5",
+        "name": "Drawer 5",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.92,
+            "height": 0.13,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 0.77, 0.236]
+        }
+      },
+      {
+        "id": "n_handle1",
+        "name": "Handle 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.3,
+            "height": 0.02,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [0, 0.17, 0.25]
+        }
+      },
+      {
+        "id": "n_handle2",
+        "name": "Handle 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.3,
+            "height": 0.02,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [0, 0.32, 0.25]
+        }
+      },
+      {
+        "id": "n_handle3",
+        "name": "Handle 3",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.3,
+            "height": 0.02,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [0, 0.47, 0.25]
+        }
+      },
+      {
+        "id": "n_handle4",
+        "name": "Handle 4",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.3,
+            "height": 0.02,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [0, 0.62, 0.25]
+        }
+      },
+      {
+        "id": "n_handle5",
+        "name": "Handle 5",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.3,
+            "height": 0.02,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [0, 0.77, 0.25]
+        }
+      },
+      {
+        "id": "n_top",
+        "name": "Top",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 1.02,
+            "height": 0.03,
+            "depth": 0.47
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [0, 0.915, 0]
+        }
+      }
+    ]
+  }
+}

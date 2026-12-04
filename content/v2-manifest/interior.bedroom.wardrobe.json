@@ -1,0 +1,193 @@
+{
+  "schemaVersion": 1,
+  "key": "interior.bedroom.wardrobe",
+  "projectType": "interior",
+  "room": "bedroom",
+  "category": "furniture",
+  "sortOrder": 1011,
+  "source": "manual",
+  "isSystem": true,
+  "reviewStatus": "approved",
+  "materialKey": "wood.oak",
+  "name": {
+    "zh-CN": "衣柜",
+    "zh-TW": "衣櫃",
+    "en-US": "Wardrobe",
+    "ja-JP": "ワードローブ",
+    "ko-KR": "옷장",
+    "fr-FR": "Armoire",
+    "de-DE": "Kleiderschrank",
+    "es-ES": "Armario",
+    "pt-BR": "Guarda-roupa",
+    "ru-RU": "Шкаф для одежды",
+    "ar-SA": "خزانة ملابس",
+    "hi-IN": "अलमारी",
+    "id-ID": "Lemari pakaian",
+    "vi-VN": "Tủ quần áo"
+  },
+  "tags": {
+    "zh-CN": ["卧室", "家具"],
+    "zh-TW": ["臥室", "家具"],
+    "en-US": ["Bedroom", "Furniture"],
+    "ja-JP": ["寝室", "家具"],
+    "ko-KR": ["침실", "가구"],
+    "fr-FR": ["Chambre", "Meubles"],
+    "de-DE": ["Schlafzimmer", "Möbel"],
+    "es-ES": ["Dormitorio", "Muebles"],
+    "pt-BR": ["Quarto", "Móveis"],
+    "ru-RU": ["Спальня", "Мебель"],
+    "ar-SA": ["غرفة النوم", "أثاث"],
+    "hi-IN": ["बेडरूम", "फर्नीचर"],
+    "id-ID": ["Kamar tidur", "Furnitur"],
+    "vi-VN": ["Phòng ngủ", "Nội thất"]
+  },
+  "geometry": {
+    "kind": "composite",
+    "nodes": [
+      {
+        "id": "n_root",
+        "name": "Root",
+        "parentId": null,
+        "type": "group",
+        "transform": {
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1]
+        }
+      },
+      {
+        "id": "n_plinth",
+        "name": "Plinth",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 1.16,
+            "height": 0.08,
+            "depth": 0.56
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 0.04, 0]
+        }
+      },
+      {
+        "id": "n_body",
+        "name": "Body",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 1.2,
+            "height": 2,
+            "depth": 0.6
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 1.08, 0]
+        }
+      },
+      {
+        "id": "n_top",
+        "name": "Top",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 1.22,
+            "height": 0.03,
+            "depth": 0.62
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 2.095, 0]
+        }
+      },
+      {
+        "id": "n_door1",
+        "name": "Door 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.58,
+            "height": 1.9,
+            "depth": 0.03
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [-0.3, 1.08, 0.315]
+        }
+      },
+      {
+        "id": "n_door2",
+        "name": "Door 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.58,
+            "height": 1.9,
+            "depth": 0.03
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0.3, 1.08, 0.315]
+        }
+      },
+      {
+        "id": "n_handle1",
+        "name": "Handle 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.02,
+            "height": 0.25,
+            "depth": 0.03
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [-0.05, 1.1, 0.34]
+        }
+      },
+      {
+        "id": "n_handle2",
+        "name": "Handle 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.02,
+            "height": 0.25,
+            "depth": 0.03
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [0.05, 1.1, 0.34]
+        }
+      }
+    ]
+  }
+}

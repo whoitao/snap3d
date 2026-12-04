@@ -9,12 +9,14 @@ import type {
   CreateLightBody,
   CreateMaterialBody,
   CreateProjectTypeBody,
+  CompositeGeometry,
   EnvironmentListQuery,
   EnvironmentView,
   LanguageView,
   LightListQuery,
   LightView,
   MaterialListQuery,
+  MaterialParams,
   MaterialView,
   ProjectTypeListQuery,
   ProjectTypeView,
@@ -28,6 +30,7 @@ import type {
   PublicShowcase,
   ShowcaseVisitsStats,
   UpdateAssetPresetBody,
+  AssetManifestImportResult,
   UpdateEnvironmentBody,
   UpdateFeaturedProjectBody,
   UpdateLanguageBody,
@@ -38,8 +41,10 @@ import type {
   UpdateMaterialBody,
   UpdateProjectTypeBody,
   UpsertTranslationBody,
+  UserAssetListQuery,
 } from '@snap3d/shared'
 import {
+  computeAssetMetrics,
   parseAssetGeometry,
   parseEnvironmentConfig,
   parseLightConfig,
@@ -54,6 +59,7 @@ import {
   auditLogs,
   environments,
   environmentTranslations,
+  importAssetManifests,
   languages,
   lightTranslations,
   lights,
@@ -67,13 +73,37 @@ import {
   users,
 } from '@snap3d/db'
 import { and, asc, desc, eq, exists, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
+import { randomUUID } from 'node:crypto'
 
 import type { AuditEntry } from '../auth/store'
 import { fillSceneMaterialTextures } from '../lib/scene'
+import {
+  FULL_WIDTH_ASCII,
+  HALF_WIDTH_ASCII,
+  normalizeCatalogSearch,
+  readCatalogWhitelist,
+} from './catalog-scope'
 
 export interface PageResult<T> {
   items: T[]
   total: number
+}
+
+/** 全角转半角 + 小写后做 LIKE，满足大小写与全半角不敏感。 */
+function catalogSearchPattern(query: string): string {
+  return `%${normalizeCatalogSearch(query)}%`
+}
+
+function normalizedLike(column: SQL, pattern: string): SQL {
+  return sql`lower(translate(${column}, ${FULL_WIDTH_ASCII}, ${HALF_WIDTH_ASCII})) like ${pattern}`
+}
+
+function assetTagsLike(pattern: string): SQL {
+  return sql`exists (
+    select 1 from unnest(${assetPresets.tags}) as tag
+    where lower(translate(tag, ${FULL_WIDTH_ASCII}, ${HALF_WIDTH_ASCII})) like ${pattern}
+  )`
 }
 
 export type PublicShareLookup =
@@ -84,6 +114,17 @@ export interface PublicAssetQuery {
   category?: string
   q?: string
   limit: number
+}
+
+/** C1a：素材数据已通过路由校验后传给 store；key 与审核字段由服务端生成。 */
+export interface UserAssetCreateInput {
+  ownerId: string
+  projectTypeId: string
+  name: string
+  description: string | null
+  category: string
+  geometry: CompositeGeometry
+  thumbnailUrl: string | null
 }
 
 /** 翻译写操作结果：路由按状态映射 HTTP 错误。 */
@@ -113,7 +154,21 @@ export interface ContentStore {
     id: string,
     patch: UpdateAssetPresetBody,
     locale?: string,
+    reviewerId?: string | null,
   ): Promise<AssetPresetView | null>
+  createUserAsset(input: UserAssetCreateInput, locale?: string): Promise<AssetPresetView>
+  /** C4 后台批量导入首期内容包；默认 dry-run，只有 apply 且零错误才写库。 */
+  importAssetManifests(
+    manifests: unknown[],
+    dryRun: boolean,
+    locale?: string,
+  ): Promise<AssetManifestImportResult>
+  /** 仅返回本人提交的素材（含待审/驳回），用于编辑器自己的素材入口。 */
+  listUserAssets(
+    ownerId: string,
+    params: UserAssetListQuery,
+    locale?: string,
+  ): Promise<PageResult<AssetPresetView>>
 
   listMaterials(params: MaterialListQuery, locale?: string): Promise<PageResult<MaterialView>>
   findMaterialById(id: string, locale?: string): Promise<MaterialView | null>
@@ -159,12 +214,21 @@ export interface ContentStore {
 
   listPublicProjectTypes(locale: string): Promise<PublicProjectType[]>
   listPublicAssets(query: PublicAssetQuery, locale: string): Promise<PublicAssetPreset[]>
-  listPublicMaterials(projectTypeId: string | undefined, locale: string): Promise<PublicMaterial[]>
+  listPublicMaterials(
+    projectTypeId: string | undefined,
+    locale: string,
+    q?: string,
+  ): Promise<PublicMaterial[]>
   listPublicEnvironments(
     projectTypeId: string | undefined,
     locale: string,
+    q?: string,
   ): Promise<PublicEnvironment[]>
-  listPublicLights(projectTypeId: string | undefined, locale: string): Promise<PublicLight[]>
+  listPublicLights(
+    projectTypeId: string | undefined,
+    locale: string,
+    q?: string,
+  ): Promise<PublicLight[]>
   findPublicProjectBySlug(slug: string, locale: string): Promise<PublicShowcase | null>
   findPublicProjectByShareToken(token: string, locale: string): Promise<PublicShareLookup>
 
@@ -239,6 +303,31 @@ function parseDefaultScene(value: unknown): Record<string, unknown> {
   return {}
 }
 
+/** 素材引用目录材质时，把材质参数带入 C2 指标（材质数/贴图数）。坏数据按无材质处理。 */
+async function readAssetMaterialParams(
+  db: Database,
+  id: string | null | undefined,
+): Promise<MaterialParams | null> {
+  if (!id) return null
+  const [row] = await db
+    .select({ params: materials.params })
+    .from(materials)
+    .where(eq(materials.id, id))
+    .limit(1)
+  return row ? parseMaterialParams(row.params) : null
+}
+
+/** 用户素材 key：名称可读前缀 + 完整 128 位随机后缀，不依赖撞库重试。 */
+function createUserAssetKey(name: string): string {
+  const slug = name
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 24)
+  return `user.${slug || 'asset'}.${randomUUID().replace(/-/g, '')}`
+}
+
 function toProjectTypeView(
   row: ProjectTypeRow,
   translations: TranslationStats = EMPTY_TRANSLATION_STATS,
@@ -301,6 +390,18 @@ function toAssetPresetView(
     isSystem: row.isSystem,
     isActive: row.isActive,
     sortOrder: row.sortOrder,
+    source: row.source === 'manual' || row.source === 'editor' ? row.source : 'system',
+    reviewStatus:
+      row.reviewStatus === 'approved' || row.reviewStatus === 'rejected'
+        ? row.reviewStatus
+        : 'pending',
+    createdBy: row.createdBy,
+    reviewNote: row.reviewNote,
+    reviewedBy: row.reviewedBy,
+    reviewedAt: iso(row.reviewedAt),
+    bbox: row.bbox ?? null,
+    anchors: row.anchors ?? null,
+    metrics: row.metrics ?? null,
     translations,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -556,6 +657,16 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       .where(eq(languages.isDefault, true))
       .limit(1)
     return row?.code ?? null
+  }
+
+  /** 读取原始 config；白名单语义依赖“字段缺失/null”与“空数组”的差异。 */
+  async function readProjectTypeConfig(projectTypeId: string): Promise<unknown> {
+    const [row] = await getDb()
+      .select({ config: projectTypes.config })
+      .from(projectTypes)
+      .where(eq(projectTypes.id, projectTypeId))
+      .limit(1)
+    return row?.config
   }
 
   async function entityExists(entity: TranslationEntityType, id: string): Promise<boolean> {
@@ -1057,7 +1168,10 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       return findProjectTypeById(id, locale)
     },
 
-    async listAssets({ page, limit, q, projectTypeId, category, kind, status }, locale) {
+    async listAssets(
+      { page, limit, q, projectTypeId, category, kind, status, reviewStatus },
+      locale,
+    ) {
       const conditions = []
       if (q) {
         const pattern = `%${q}%`
@@ -1083,6 +1197,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       if (kind) conditions.push(eq(assetPresets.kind, kind))
       if (status === 'active') conditions.push(eq(assetPresets.isActive, true))
       if (status === 'inactive') conditions.push(eq(assetPresets.isActive, false))
+      if (reviewStatus) conditions.push(eq(assetPresets.reviewStatus, reviewStatus))
 
       const where = conditions.length > 0 ? and(...conditions) : undefined
       const db = getDb()
@@ -1125,6 +1240,9 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
     },
 
     async createAsset(input, locale) {
+      const materialParams = await readAssetMaterialParams(getDb(), input.materialId)
+      const meta = computeAssetMetrics(input.geometry, materialParams)
+
       const [inserted] = await getDb()
         .insert(assetPresets)
         .values({
@@ -1135,11 +1253,16 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           geometry: input.geometry,
           materialId: input.materialId,
           thumbnailUrl: input.thumbnailUrl,
-          triangleCount: input.triangleCount,
+          triangleCount: input.triangleCount ?? meta.metrics.triangles,
           tags: input.tags,
           isSystem: true,
           isActive: input.isActive,
           sortOrder: input.sortOrder,
+          source: 'manual',
+          reviewStatus: 'approved',
+          bbox: meta.bbox,
+          anchors: meta.anchors,
+          metrics: meta.metrics,
         })
         .returning({ id: assetPresets.id })
 
@@ -1150,7 +1273,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       return created
     },
 
-    async updateAsset(id, patch, locale) {
+    async updateAsset(id, patch, locale, reviewerId) {
       const set: Partial<typeof assetPresets.$inferInsert> = { updatedAt: new Date() }
       if (patch.key !== undefined) set.key = patch.key
       if (patch.projectTypeId !== undefined) set.projectTypeId = patch.projectTypeId
@@ -1163,12 +1286,121 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       if (patch.tags !== undefined) set.tags = patch.tags
       if (patch.isActive !== undefined) set.isActive = patch.isActive
       if (patch.sortOrder !== undefined) set.sortOrder = patch.sortOrder
+      if (patch.reviewStatus !== undefined) {
+        set.reviewStatus = patch.reviewStatus
+        // 通过后清空历史驳回理由；驳回理由由 schema 保证非空。
+        set.reviewNote =
+          patch.reviewStatus === 'rejected' ? (patch.reviewNote?.trim() ?? null) : null
+        set.reviewedBy = reviewerId ?? null
+        set.reviewedAt = new Date()
+      }
+
+      // 几何或材质变化时重算 C2 指标；仅改名/分类时不覆盖已有的手工三角面。
+      if (patch.geometry !== undefined || patch.materialId !== undefined) {
+        const [existing] = await getDb()
+          .select({ geometry: assetPresets.geometry, materialId: assetPresets.materialId })
+          .from(assetPresets)
+          .where(eq(assetPresets.id, id))
+          .limit(1)
+        if (!existing) return null
+
+        const geometry = patch.geometry ?? parseAssetGeometry(existing.geometry)
+        const materialId = patch.materialId !== undefined ? patch.materialId : existing.materialId
+        const meta = computeAssetMetrics(
+          geometry,
+          await readAssetMaterialParams(getDb(), materialId),
+        )
+        set.bbox = meta.bbox
+        set.anchors = meta.anchors
+        set.metrics = meta.metrics
+        if (patch.triangleCount === undefined) set.triangleCount = meta.metrics.triangles
+      }
 
       await getDb().update(assetPresets).set(set).where(eq(assetPresets.id, id))
       if (patch.name !== undefined) {
         await syncDefaultTranslation('asset_preset', id, patch.name)
       }
       return findAssetById(id, locale)
+    },
+
+    async importAssetManifests(manifests, dryRun, locale) {
+      const result = await importAssetManifests(getDb(), manifests, !dryRun)
+      if (dryRun || !result.applied) return result
+
+      const assets = (
+        await Promise.all(
+          result.results.map((item) => (item.id ? findAssetById(item.id, locale) : null)),
+        )
+      ).filter((item): item is AssetPresetView => item !== null)
+
+      return { ...result, assets }
+    },
+
+    async createUserAsset(input, locale) {
+      const meta = computeAssetMetrics(input.geometry)
+
+      const [inserted] = await getDb()
+        .insert(assetPresets)
+        .values({
+          key: createUserAssetKey(input.name),
+          projectTypeId: input.projectTypeId,
+          category: input.category,
+          kind: 'composite',
+          geometry: input.geometry,
+          materialId: null,
+          thumbnailUrl: input.thumbnailUrl,
+          triangleCount: meta.metrics.triangles,
+          tags: [],
+          isSystem: false,
+          isActive: true,
+          sortOrder: 0,
+          source: 'editor',
+          reviewStatus: 'pending',
+          createdBy: input.ownerId,
+          bbox: meta.bbox,
+          anchors: meta.anchors,
+          metrics: meta.metrics,
+        })
+        .returning({ id: assetPresets.id })
+
+      if (!inserted) throw new Error('failed to create user asset')
+      await syncDefaultTranslation('asset_preset', inserted.id, input.name, input.description)
+      const created = await findAssetById(inserted.id, locale)
+      if (!created) throw new Error('created user asset not found')
+      return created
+    },
+
+    async listUserAssets(ownerId, { page, limit, projectTypeId, reviewStatus }, locale) {
+      const conditions = [eq(assetPresets.createdBy, ownerId)]
+      if (projectTypeId) conditions.push(eq(assetPresets.projectTypeId, projectTypeId))
+      if (reviewStatus) conditions.push(eq(assetPresets.reviewStatus, reviewStatus))
+      const where = and(...conditions)
+
+      const db = getDb()
+      const [rows, totalRows] = await Promise.all([
+        db
+          .select()
+          .from(assetPresets)
+          .where(where)
+          .orderBy(desc(assetPresets.createdAt))
+          .limit(limit)
+          .offset((page - 1) * limit),
+        db
+          .select({ value: sql<number>`count(*)::int` })
+          .from(assetPresets)
+          .where(where),
+      ])
+
+      const ids = rows.map((row) => row.id)
+      const [stats, display] = await Promise.all([
+        loadTranslationStats('asset_preset', ids),
+        loadDisplayTranslations('asset_preset', ids, locale),
+      ])
+
+      return {
+        items: rows.map((row) => toAssetPresetView(row, stats.get(row.id), display.get(row.id))),
+        total: totalRows[0]?.value ?? 0,
+      }
     },
 
     async listMaterials({ page, limit, q, projectTypeId, status }, locale) {
@@ -1645,19 +1877,36 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
     },
 
     async listPublicAssets({ projectTypeId, category, q, limit }, locale) {
-      const conditions = [eq(assetPresets.isSystem, true), eq(assetPresets.isActive, true)]
+      // C1b：系统素材直接可见；用户投稿必须审核通过。
+      const published = or(
+        eq(assetPresets.isSystem, true),
+        and(eq(assetPresets.isSystem, false), eq(assetPresets.reviewStatus, 'approved')),
+      )
+      const conditions = [eq(assetPresets.isActive, true)]
+      if (published) conditions.push(published)
+      let categoryWhitelist: string[] | null = null
       if (projectTypeId) {
         const scope = or(
           isNull(assetPresets.projectTypeId),
           eq(assetPresets.projectTypeId, projectTypeId),
         )
         if (scope) conditions.push(scope)
+
+        categoryWhitelist = readCatalogWhitelist(
+          await readProjectTypeConfig(projectTypeId),
+          'assetCategories',
+        )
+        // 空数组表示该项目类型不开放任何素材分类。
+        if (categoryWhitelist?.length === 0) return []
+        if (categoryWhitelist) conditions.push(inArray(assetPresets.category, categoryWhitelist))
       }
       if (category) conditions.push(eq(assetPresets.category, category))
       if (q) {
-        const pattern = `%${q}%`
+        const pattern = catalogSearchPattern(q)
         const search = or(
-          ilike(assetPresets.key, pattern),
+          normalizedLike(sql`${assetPresets.key}`, pattern),
+          normalizedLike(sql`${assetPresets.category}`, pattern),
+          assetTagsLike(pattern),
           exists(
             getDb()
               .select({ value: sql`1` })
@@ -1665,7 +1914,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
               .where(
                 and(
                   eq(assetPresetTranslations.assetPresetId, assetPresets.id),
-                  ilike(assetPresetTranslations.name, pattern),
+                  normalizedLike(sql`${assetPresetTranslations.name}`, pattern),
                 ),
               ),
           ),
@@ -1692,7 +1941,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       )
     },
 
-    async listPublicMaterials(projectTypeId, locale) {
+    async listPublicMaterials(projectTypeId, locale, q) {
       const conditions = [eq(materials.isSystem, true), eq(materials.isActive, true)]
       if (projectTypeId) {
         const scope = or(
@@ -1700,6 +1949,31 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           eq(materials.projectTypeId, projectTypeId),
         )
         if (scope) conditions.push(scope)
+
+        const whitelist = readCatalogWhitelist(
+          await readProjectTypeConfig(projectTypeId),
+          'materialKeys',
+        )
+        if (whitelist?.length === 0) return []
+        if (whitelist) conditions.push(inArray(materials.key, whitelist))
+      }
+      if (q) {
+        const pattern = catalogSearchPattern(q)
+        const search = or(
+          normalizedLike(sql`${materials.key}`, pattern),
+          exists(
+            getDb()
+              .select({ value: sql`1` })
+              .from(materialTranslations)
+              .where(
+                and(
+                  eq(materialTranslations.materialId, materials.id),
+                  normalizedLike(sql`${materialTranslations.name}`, pattern),
+                ),
+              ),
+          ),
+        )
+        if (search) conditions.push(search)
       }
 
       const rows = await getDb()
@@ -1720,7 +1994,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       )
     },
 
-    async listPublicEnvironments(projectTypeId, locale) {
+    async listPublicEnvironments(projectTypeId, locale, q) {
       const conditions = [eq(environments.isSystem, true), eq(environments.isActive, true)]
       if (projectTypeId) {
         const scope = or(
@@ -1728,6 +2002,31 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           eq(environments.projectTypeId, projectTypeId),
         )
         if (scope) conditions.push(scope)
+
+        const whitelist = readCatalogWhitelist(
+          await readProjectTypeConfig(projectTypeId),
+          'environmentKeys',
+        )
+        if (whitelist?.length === 0) return []
+        if (whitelist) conditions.push(inArray(environments.key, whitelist))
+      }
+      if (q) {
+        const pattern = catalogSearchPattern(q)
+        const search = or(
+          normalizedLike(sql`${environments.key}`, pattern),
+          exists(
+            getDb()
+              .select({ value: sql`1` })
+              .from(environmentTranslations)
+              .where(
+                and(
+                  eq(environmentTranslations.environmentId, environments.id),
+                  normalizedLike(sql`${environmentTranslations.name}`, pattern),
+                ),
+              ),
+          ),
+        )
+        if (search) conditions.push(search)
       }
 
       const rows = await getDb()
@@ -1748,11 +2047,31 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       )
     },
 
-    async listPublicLights(projectTypeId, locale) {
+    async listPublicLights(projectTypeId, locale, q) {
       const conditions = [eq(lights.isSystem, true), eq(lights.isActive, true)]
       if (projectTypeId) {
         const scope = or(isNull(lights.projectTypeId), eq(lights.projectTypeId, projectTypeId))
         if (scope) conditions.push(scope)
+      }
+      // 项目类型配置目前没有 lightKeys；environmentKeys 是环境预设 key，
+      // 不能复用作灯光白名单，否则会把所有灯光过滤为空。
+      if (q) {
+        const pattern = catalogSearchPattern(q)
+        const search = or(
+          normalizedLike(sql`${lights.key}`, pattern),
+          exists(
+            getDb()
+              .select({ value: sql`1` })
+              .from(lightTranslations)
+              .where(
+                and(
+                  eq(lightTranslations.lightId, lights.id),
+                  normalizedLike(sql`${lightTranslations.name}`, pattern),
+                ),
+              ),
+          ),
+        )
+        if (search) conditions.push(search)
       }
 
       const rows = await getDb()

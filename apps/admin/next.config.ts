@@ -31,7 +31,7 @@ if (existsSync(ROOT_ENV)) {
 const hasPublicApiUrl = Boolean(process.env.NEXT_PUBLIC_S3D_CLIENT_API_BASE_URL)
 
 const nextConfig: NextConfig = {
-  transpilePackages: ['@snap3d/shared', '@snap3d/ui'],
+  transpilePackages: ['@snap3d/shared', '@snap3d/ui', '@snap3d/scene'],
   async rewrites() {
     if (hasPublicApiUrl) {
       return [{ source: '/favicon.ico', destination: '/favicon.svg' }]

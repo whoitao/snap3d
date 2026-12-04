@@ -74,7 +74,7 @@ export function createPublicRouter(options: PublicRouteOptions): Hono<AppEnv> {
     const { locale } = await readLocale(c, parsed.data.locale)
     return c.json(
       successResponse({
-        items: await store.listPublicMaterials(parsed.data.projectTypeId, locale),
+        items: await store.listPublicMaterials(parsed.data.projectTypeId, locale, parsed.data.q),
         locale,
       }),
     )
@@ -90,7 +90,7 @@ export function createPublicRouter(options: PublicRouteOptions): Hono<AppEnv> {
     const { locale } = await readLocale(c, parsed.data.locale)
     return c.json(
       successResponse({
-        items: await store.listPublicEnvironments(parsed.data.projectTypeId, locale),
+        items: await store.listPublicEnvironments(parsed.data.projectTypeId, locale, parsed.data.q),
         locale,
       }),
     )
@@ -106,7 +106,7 @@ export function createPublicRouter(options: PublicRouteOptions): Hono<AppEnv> {
     const { locale } = await readLocale(c, parsed.data.locale)
     return c.json(
       successResponse({
-        items: await store.listPublicLights(parsed.data.projectTypeId, locale),
+        items: await store.listPublicLights(parsed.data.projectTypeId, locale, parsed.data.q),
         locale,
       }),
     )

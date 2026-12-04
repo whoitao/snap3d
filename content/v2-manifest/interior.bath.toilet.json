@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "key": "interior.bath.toilet",
+  "projectType": "interior",
+  "room": "bath",
+  "category": "furniture",
+  "sortOrder": 1019,
+  "source": "manual",
+  "isSystem": true,
+  "reviewStatus": "approved",
+  "materialKey": "ceramic.white",
+  "name": {
+    "zh-CN": "马桶",
+    "zh-TW": "馬桶",
+    "en-US": "Toilet",
+    "ja-JP": "トイレ",
+    "ko-KR": "변기",
+    "fr-FR": "Toilettes",
+    "de-DE": "Toilette",
+    "es-ES": "Inodoro",
+    "pt-BR": "Vaso sanitário",
+    "ru-RU": "Унитаз",
+    "ar-SA": "مرحاض",
+    "hi-IN": "शौचालय",
+    "id-ID": "Toilet",
+    "vi-VN": "Bồn cầu"
+  },
+  "tags": {
+    "zh-CN": ["卫生间", "家具"],
+    "zh-TW": ["衛浴", "家具"],
+    "en-US": ["Bathroom", "Furniture"],
+    "ja-JP": ["バスルーム", "家具"],
+    "ko-KR": ["욕실", "가구"],
+    "fr-FR": ["Salle de bain", "Meubles"],
+    "de-DE": ["Badezimmer", "Möbel"],
+    "es-ES": ["Baño", "Muebles"],
+    "pt-BR": ["Banheiro", "Móveis"],
+    "ru-RU": ["Ванная", "Мебель"],
+    "ar-SA": ["الحمام", "أثاث"],
+    "hi-IN": ["बाथरूम", "फर्नीचर"],
+    "id-ID": ["Kamar mandi", "Furnitur"],
+    "vi-VN": ["Phòng tắm", "Nội thất"]
+  },
+  "geometry": {
+    "kind": "composite",
+    "nodes": [
+      {
+        "id": "n_root",
+        "name": "Root",
+        "parentId": null,
+        "type": "group",
+        "transform": {
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1]
+        }
+      },
+      {
+        "id": "n_pedestal",
+        "name": "Pedestal",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.13,
+            "radiusBottom": 0.17,
+            "height": 0.35,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "ceramic.white",
+        "transform": {
+          "position": [0, 0.175, 0.05]
+        }
+      },
+      {
+        "id": "n_bowl",
+        "name": "Bowl",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "roundedBox",
+          "params": {
+            "width": 0.38,
+            "height": 0.2,
+            "depth": 0.5,
+            "radius": 0.08,
+            "segments": 2
+          }
+        },
+        "materialKey": "ceramic.white",
+        "transform": {
+          "position": [0, 0.38, 0.05]
+        }
+      },
+      {
+        "id": "n_seat",
+        "name": "Seat",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "torus",
+          "params": {
+            "radius": 0.16,
+            "tube": 0.03,
+            "radialSegments": 24,
+            "tubularSegments": 48
+          }
+        },
+        "materialKey": "plastic.white",
+        "transform": {
+          "position": [0, 0.48, 0.05],
+          "rotation": [0.7071067811865476, 0, 0, 0.7071067811865476]
+        }
+      },
+      {
+        "id": "n_tank",
+        "name": "Tank",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "roundedBox",
+          "params": {
+            "width": 0.4,
+            "height": 0.35,
+            "depth": 0.18,
+            "radius": 0.03,
+            "segments": 2
+          }
+        },
+        "materialKey": "ceramic.white",
+        "transform": {
+          "position": [0, 0.5, -0.22]
+        }
+      },
+      {
+        "id": "n_lid",
+        "name": "Tank lid",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.42,
+            "height": 0.03,
+            "depth": 0.2
+          }
+        },
+        "materialKey": "ceramic.white",
+        "transform": {
+          "position": [0, 0.69, -0.22]
+        }
+      }
+    ]
+  }
+}

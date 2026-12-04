@@ -27,6 +27,7 @@ import {
   Form,
   Input,
   InputNumber,
+  Modal,
   Select,
   Space,
   Switch,
@@ -34,10 +35,12 @@ import {
   Tag,
   Typography,
 } from 'antd'
+import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useAdminProfile } from '@/components/admin-profile'
 import { AdminTable } from '@/components/admin-table'
+import { AssetImportModal } from '@/components/asset-import-modal'
 import { applyFieldErrors, parseJsonText } from '@/components/content-form-utils'
 import { TranslationMatrixEditor } from '@/components/content-translation-drawer'
 import { useAdminPreferences } from '@/components/preferences-provider'
@@ -45,6 +48,13 @@ import { FIXED_ACTIONS_COLUMN } from '@/components/table-actions'
 import { useTabAction, type TabActionRegister } from '@/components/tab-action'
 import { ThumbnailUpload } from '@/components/thumbnail-upload'
 import { ApiError, apiFetch } from '@/lib/api'
+import { storageUrl } from '@/lib/storage'
+
+// three + @snap3d/scene 体积较大，且只读预览无需 SSR；打开弹层时才加载。
+const AssetPreviewModal = dynamic(
+  () => import('@/components/asset-preview').then((module) => module.AssetPreviewModal),
+  { ssr: false, loading: () => null },
+)
 
 const PARAM_LABEL_KEYS: Record<string, AdminMessageKey> = {
   width: 'paramWidth',
@@ -119,10 +129,11 @@ const COMPOSITE_TEMPLATE = JSON.stringify(
 )
 
 export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
   const { messages: t, locale } = useAdminPreferences()
   const admin = useAdminProfile()
   const canWrite = hasPermission(admin.permissions, ADMIN_PERMISSIONS.LIBRARY_WRITE)
+  const canReview = hasPermission(admin.permissions, ADMIN_PERMISSIONS.LIBRARY_REVIEW)
 
   const [form] = Form.useForm<AssetFormValues>()
   const kind = Form.useWatch('kind', form) ?? 'primitive'
@@ -138,8 +149,16 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
   const [activeTab, setActiveTab] = useState<'basic' | 'translations'>('basic')
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('all')
+  const [reviewStatus, setReviewStatus] = useState<'all' | 'pending' | 'approved' | 'rejected'>(
+    'all',
+  )
   const [typeFilter, setTypeFilter] = useState('')
   const [query, setQuery] = useState('')
+  const [previewAsset, setPreviewAsset] = useState<AssetPresetView | null>(null)
+  const [rejecting, setRejecting] = useState<AssetPresetView | null>(null)
+  const [rejectNote, setRejectNote] = useState('')
+  const [reviewing, setReviewing] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
 
   const createAction = useMemo(
     () =>
@@ -163,6 +182,7 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
       })
       if (query.trim()) params.set('q', query.trim())
       if (typeFilter) params.set('projectTypeId', typeFilter)
+      if (reviewStatus !== 'all') params.set('reviewStatus', reviewStatus)
       params.set('locale', locale)
 
       setResult(
@@ -173,7 +193,7 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
     } finally {
       setLoading(false)
     }
-  }, [page, status, typeFilter, query, message, locale, t.loadAssetsFailed])
+  }, [page, status, reviewStatus, typeFilter, query, message, locale, t.loadAssetsFailed])
 
   useEffect(() => {
     void load()
@@ -246,6 +266,16 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
   const materialMap = useMemo(
     () => new Map(materials.map((material) => [material.id, material.name])),
     [materials],
+  )
+
+  const materialById = useMemo(
+    () => new Map(materials.map((material) => [material.id, material])),
+    [materials],
+  )
+
+  const previewMaterial = useMemo(
+    () => (previewAsset?.materialId ? materialById.get(previewAsset.materialId) : undefined),
+    [previewAsset, materialById],
   )
 
   const categoryOptions = useMemo(() => {
@@ -340,6 +370,46 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
     }
   }
 
+  const applyReview = async (
+    record: AssetPresetView,
+    next: 'approved' | 'rejected',
+    note?: string,
+  ) => {
+    if (next === 'rejected' && !note?.trim()) {
+      message.error(t.assetReviewNoteRequired)
+      return
+    }
+
+    setReviewing(true)
+    try {
+      await apiFetch(`/v1/admin/library/assets/${record.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          reviewStatus: next,
+          ...(next === 'rejected' ? { reviewNote: note?.trim() } : {}),
+        }),
+      })
+      message.success(next === 'approved' ? t.assetApprovedMessage : t.assetRejectedMessage)
+      setRejecting(null)
+      setRejectNote('')
+      await load()
+    } catch (caught) {
+      message.error(caught instanceof ApiError ? caught.message : t.requestFailed)
+    } finally {
+      setReviewing(false)
+    }
+  }
+
+  const approve = (record: AssetPresetView) => {
+    modal.confirm({
+      title: t.assetApproveAction,
+      content: t.assetReviewApproveConfirm,
+      okText: t.assetApproveAction,
+      cancelText: t.cancel,
+      onOk: () => applyReview(record, 'approved'),
+    })
+  }
+
   return (
     <div>
       <div className="oc-list-toolbar">
@@ -374,6 +444,22 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
             { value: 'inactive', label: t.disabled },
           ]}
         />
+        <Select
+          value={reviewStatus}
+          onChange={(value) => {
+            setReviewStatus(value)
+            setPage(1)
+          }}
+          options={[
+            { value: 'all', label: `${t.assetReviewStatusLabel}: ${t.all}` },
+            { value: 'pending', label: t.assetReviewPending },
+            { value: 'approved', label: t.assetReviewApproved },
+            { value: 'rejected', label: t.assetReviewRejected },
+          ]}
+        />
+        {canWrite ? (
+          <Button onClick={() => setImportOpen(true)}>{t.assetImportAction}</Button>
+        ) : null}
       </div>
 
       <AdminTable<AssetPresetView>
@@ -393,12 +479,28 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
             dataIndex: 'name',
             width: 200,
             render: (name: string, record) => (
-              <Space orientation="vertical" size={0}>
-                <Typography.Text strong>{name}</Typography.Text>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {record.key}
-                </Typography.Text>
-              </Space>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                {record.thumbnailUrl ? (
+                  <img
+                    src={storageUrl(record.thumbnailUrl) ?? ''}
+                    alt=""
+                    style={{
+                      width: 44,
+                      height: 34,
+                      objectFit: 'contain',
+                      borderRadius: 4,
+                      background: 'rgba(127,127,127,0.08)',
+                      flex: 'none',
+                    }}
+                  />
+                ) : null}
+                <Space orientation="vertical" size={0}>
+                  <Typography.Text strong>{name}</Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {record.key}
+                  </Typography.Text>
+                </Space>
+              </div>
             ),
           },
           {
@@ -409,6 +511,30 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
               value ? (projectTypeMap.get(value) ?? value) : t.globalScope,
           },
           { title: t.assetCategoryLabel, dataIndex: 'category', width: 120 },
+          {
+            title: t.assetSourceLabel,
+            dataIndex: 'isSystem',
+            width: 100,
+            render: (isSystem: boolean) => (
+              <Tag color={isSystem ? 'default' : 'geekblue'}>
+                {isSystem ? t.assetSourceSystem : t.assetSourceUser}
+              </Tag>
+            ),
+          },
+          {
+            title: t.assetReviewStatusLabel,
+            dataIndex: 'reviewStatus',
+            width: 110,
+            render: (value: AssetPresetView['reviewStatus']) => {
+              const map = {
+                pending: { color: 'warning', label: t.assetReviewPending },
+                approved: { color: 'success', label: t.assetReviewApproved },
+                rejected: { color: 'error', label: t.assetReviewRejected },
+              } as const
+              const item = map[value]
+              return <Tag color={item.color}>{item.label}</Tag>
+            },
+          },
           {
             title: t.assetKindLabel,
             dataIndex: 'kind',
@@ -426,17 +552,35 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
             render: (value: string | null) => (value ? (materialMap.get(value) ?? value) : '—'),
           },
           {
-            title: t.assetTriangleLabel,
-            dataIndex: 'triangleCount',
-            width: 110,
-            render: (value: number | null) => value ?? '—',
+            title: t.assetMetricsLabel,
+            key: 'metrics',
+            width: 150,
+            render: (_, record) => (
+              <div style={{ fontSize: 12, lineHeight: 1.5 }}>
+                <div>
+                  {t.assetMetricNodes.replace('{count}', String(record.metrics?.nodes ?? '—'))}
+                </div>
+                <div>
+                  {t.assetMetricTriangles.replace(
+                    '{count}',
+                    String(record.metrics?.triangles ?? record.triangleCount ?? '—'),
+                  )}
+                </div>
+                <div>
+                  {t.assetMetricMaterials.replace(
+                    '{count}',
+                    String(record.metrics?.materials ?? '—'),
+                  )}
+                </div>
+              </div>
+            ),
           },
           {
             title: t.status,
             dataIndex: 'isActive',
             width: 90,
             render: (isActive: boolean) => (
-              <Tag color={isActive ? 'success' : 'default'}>
+              <Tag color={isActive ? 'success' : 'default'} title={t.assetUnpublishHint}>
                 {isActive ? t.enabled : t.disabled}
               </Tag>
             ),
@@ -464,24 +608,45 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
             width: 180,
             render: (value: string) => new Date(value).toLocaleString(locale),
           },
-          ...(canWrite
-            ? [
-                {
-                  title: t.actions,
-                  key: 'actions',
-                  ...FIXED_ACTIONS_COLUMN,
-                  render: (_: unknown, record: AssetPresetView) => (
-                    <Button
-                      type="link"
-                      size="small"
-                      onClick={() => setEditor({ mode: 'edit', record })}
-                    >
-                      {t.edit}
-                    </Button>
-                  ),
-                },
-              ]
-            : []),
+          {
+            title: t.actions,
+            key: 'actions',
+            ...FIXED_ACTIONS_COLUMN,
+            render: (_: unknown, record: AssetPresetView) => (
+              <Space size={0}>
+                <Button type="link" size="small" onClick={() => setPreviewAsset(record)}>
+                  {t.assetPreviewAction}
+                </Button>
+                {canWrite ? (
+                  <Button
+                    type="link"
+                    size="small"
+                    onClick={() => setEditor({ mode: 'edit', record })}
+                  >
+                    {t.edit}
+                  </Button>
+                ) : null}
+                {canReview && !record.isSystem && record.reviewStatus !== 'approved' ? (
+                  <Button type="link" size="small" onClick={() => approve(record)}>
+                    {t.assetApproveAction}
+                  </Button>
+                ) : null}
+                {canReview && !record.isSystem && record.reviewStatus !== 'rejected' ? (
+                  <Button
+                    type="link"
+                    size="small"
+                    danger
+                    onClick={() => {
+                      setRejectNote('')
+                      setRejecting(record)
+                    }}
+                  >
+                    {t.assetRejectAction}
+                  </Button>
+                ) : null}
+              </Space>
+            ),
+          },
         ]}
       />
 
@@ -512,6 +677,46 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
               label: t.basicContentTab,
               children: (
                 <Form<AssetFormValues> form={form} layout="vertical" requiredMark={false}>
+                  {editor?.mode === 'edit' ? (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        margin: '12px 0',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <Space wrap size={[4, 4]}>
+                        <Tag>
+                          {t.assetMetricNodes.replace(
+                            '{count}',
+                            String(editor.record.metrics?.nodes ?? '—'),
+                          )}
+                        </Tag>
+                        <Tag>
+                          {t.assetMetricTriangles.replace(
+                            '{count}',
+                            String(
+                              editor.record.metrics?.triangles ??
+                                editor.record.triangleCount ??
+                                '—',
+                            ),
+                          )}
+                        </Tag>
+                        <Tag>
+                          {t.assetMetricMaterials.replace(
+                            '{count}',
+                            String(editor.record.metrics?.materials ?? '—'),
+                          )}
+                        </Tag>
+                      </Space>
+                      <Button size="small" onClick={() => setPreviewAsset(editor.record)}>
+                        {t.assetPreviewAction}
+                      </Button>
+                    </div>
+                  ) : null}
                   <div className="oc-user-editor__grid" style={{ marginBottom: 12 }}>
                     <Form.Item
                       name="thumbnailUrl"
@@ -648,6 +853,54 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
           ]}
         />
       </Drawer>
+
+      {previewAsset ? (
+        <AssetPreviewModal
+          asset={previewAsset}
+          material={previewMaterial}
+          onClose={() => setPreviewAsset(null)}
+        />
+      ) : null}
+
+      <AssetImportModal
+        open={importOpen}
+        materials={materials}
+        onClose={() => setImportOpen(false)}
+        onImported={() => void load()}
+      />
+
+      <Modal
+        open={rejecting !== null}
+        title={t.assetReviewRejectTitle}
+        okText={t.assetRejectAction}
+        cancelText={t.cancel}
+        okButtonProps={{ danger: true, disabled: !rejectNote.trim() }}
+        confirmLoading={reviewing}
+        onCancel={() => setRejecting(null)}
+        onOk={() => {
+          if (!rejecting) return
+          void applyReview(rejecting, 'rejected', rejectNote)
+        }}
+        destroyOnHidden
+      >
+        <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
+          {t.assetReviewNotePlaceholder}
+        </Typography.Paragraph>
+        <Input.TextArea
+          rows={4}
+          maxLength={500}
+          showCount
+          value={rejectNote}
+          status={rejectNote.trim() ? undefined : 'error'}
+          placeholder={t.assetReviewNoteLabel}
+          onChange={(event) => setRejectNote(event.target.value)}
+        />
+        {!rejectNote.trim() ? (
+          <Typography.Text type="danger" style={{ fontSize: 12 }}>
+            {t.assetReviewNoteRequired}
+          </Typography.Text>
+        ) : null}
+      </Modal>
     </div>
   )
 }

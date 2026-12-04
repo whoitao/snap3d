@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "key": "interior.living.side-table",
+  "projectType": "interior",
+  "room": "living",
+  "category": "furniture",
+  "sortOrder": 1008,
+  "source": "manual",
+  "isSystem": true,
+  "reviewStatus": "approved",
+  "materialKey": "wood.walnut",
+  "name": {
+    "zh-CN": "边几",
+    "zh-TW": "邊几",
+    "en-US": "Side table",
+    "ja-JP": "サイドテーブル",
+    "ko-KR": "사이드 테이블",
+    "fr-FR": "Table d’appoint",
+    "de-DE": "Beistelltisch",
+    "es-ES": "Mesa auxiliar",
+    "pt-BR": "Mesinha lateral",
+    "ru-RU": "Приставной столик",
+    "ar-SA": "طاولة جانبية",
+    "hi-IN": "साइड टेबल",
+    "id-ID": "Meja samping",
+    "vi-VN": "Bàn cạnh"
+  },
+  "tags": {
+    "zh-CN": ["客厅", "家具"],
+    "zh-TW": ["客廳", "家具"],
+    "en-US": ["Living room", "Furniture"],
+    "ja-JP": ["リビング", "家具"],
+    "ko-KR": ["거실", "가구"],
+    "fr-FR": ["Salon", "Meubles"],
+    "de-DE": ["Wohnzimmer", "Möbel"],
+    "es-ES": ["Salón", "Muebles"],
+    "pt-BR": ["Sala", "Móveis"],
+    "ru-RU": ["Гостиная", "Мебель"],
+    "ar-SA": ["غرفة المعيشة", "أثاث"],
+    "hi-IN": ["लिविंग रूम", "फर्नीचर"],
+    "id-ID": ["Ruang tamu", "Furnitur"],
+    "vi-VN": ["Phòng khách", "Nội thất"]
+  },
+  "geometry": {
+    "kind": "composite",
+    "nodes": [
+      {
+        "id": "n_root",
+        "name": "Root",
+        "parentId": null,
+        "type": "group",
+        "transform": {
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1]
+        }
+      },
+      {
+        "id": "n_base",
+        "name": "Base",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.18,
+            "radiusBottom": 0.18,
+            "height": 0.03,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [0, 0.015, 0]
+        }
+      },
+      {
+        "id": "n_pole",
+        "name": "Pole",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.03,
+            "radiusBottom": 0.03,
+            "height": 0.48,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [0, 0.28, 0]
+        }
+      },
+      {
+        "id": "n_top",
+        "name": "Top",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "cylinder",
+          "params": {
+            "radiusTop": 0.25,
+            "radiusBottom": 0.25,
+            "height": 0.04,
+            "radialSegments": 24
+          }
+        },
+        "materialKey": "wood.walnut",
+        "transform": {
+          "position": [0, 0.52, 0]
+        }
+      }
+    ]
+  }
+}

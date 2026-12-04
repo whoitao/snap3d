@@ -1,0 +1,193 @@
+{
+  "schemaVersion": 1,
+  "key": "interior.kitchen.base-cabinet",
+  "projectType": "interior",
+  "room": "kitchen",
+  "category": "furniture",
+  "sortOrder": 1015,
+  "source": "manual",
+  "isSystem": true,
+  "reviewStatus": "approved",
+  "materialKey": "stone.marble",
+  "name": {
+    "zh-CN": "橱柜地柜",
+    "zh-TW": "櫥櫃地櫃",
+    "en-US": "Base cabinet",
+    "ja-JP": "ベースキャビネット",
+    "ko-KR": "하부장",
+    "fr-FR": "Meuble bas",
+    "de-DE": "Unterschrank",
+    "es-ES": "Mueble bajo",
+    "pt-BR": "Armário inferior",
+    "ru-RU": "Нижний кухонный шкаф",
+    "ar-SA": "خزانة سفلية",
+    "hi-IN": "बेस कैबिनेट",
+    "id-ID": "Kabinet bawah",
+    "vi-VN": "Tủ bếp dưới"
+  },
+  "tags": {
+    "zh-CN": ["厨房", "家具"],
+    "zh-TW": ["廚房", "家具"],
+    "en-US": ["Kitchen", "Furniture"],
+    "ja-JP": ["キッチン", "家具"],
+    "ko-KR": ["주방", "가구"],
+    "fr-FR": ["Cuisine", "Meubles"],
+    "de-DE": ["Küche", "Möbel"],
+    "es-ES": ["Cocina", "Muebles"],
+    "pt-BR": ["Cozinha", "Móveis"],
+    "ru-RU": ["Кухня", "Мебель"],
+    "ar-SA": ["المطبخ", "أثاث"],
+    "hi-IN": ["रसोई", "फर्नीचर"],
+    "id-ID": ["Dapur", "Furnitur"],
+    "vi-VN": ["Nhà bếp", "Nội thất"]
+  },
+  "geometry": {
+    "kind": "composite",
+    "nodes": [
+      {
+        "id": "n_root",
+        "name": "Root",
+        "parentId": null,
+        "type": "group",
+        "transform": {
+          "position": [0, 0, 0],
+          "rotation": [0, 0, 0, 1],
+          "scale": [1, 1, 1]
+        }
+      },
+      {
+        "id": "n_plinth",
+        "name": "Plinth",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 1.16,
+            "height": 0.1,
+            "depth": 0.52
+          }
+        },
+        "materialKey": "plastic.black",
+        "transform": {
+          "position": [0, 0.05, 0]
+        }
+      },
+      {
+        "id": "n_body",
+        "name": "Body",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 1.2,
+            "height": 0.8,
+            "depth": 0.55
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0, 0.5, 0]
+        }
+      },
+      {
+        "id": "n_counter",
+        "name": "Countertop",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 1.24,
+            "height": 0.04,
+            "depth": 0.62
+          }
+        },
+        "materialKey": "stone.marble",
+        "transform": {
+          "position": [0, 0.92, 0.01]
+        }
+      },
+      {
+        "id": "n_door1",
+        "name": "Door 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.56,
+            "height": 0.65,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [-0.3, 0.45, 0.286]
+        }
+      },
+      {
+        "id": "n_door2",
+        "name": "Door 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.56,
+            "height": 0.65,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "wood.oak",
+        "transform": {
+          "position": [0.3, 0.45, 0.286]
+        }
+      },
+      {
+        "id": "n_handle1",
+        "name": "Handle 1",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.25,
+            "height": 0.02,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [-0.3, 0.78, 0.305]
+        }
+      },
+      {
+        "id": "n_handle2",
+        "name": "Handle 2",
+        "parentId": "n_root",
+        "type": "mesh",
+        "geometry": {
+          "kind": "primitive",
+          "shape": "box",
+          "params": {
+            "width": 0.25,
+            "height": 0.02,
+            "depth": 0.02
+          }
+        },
+        "materialKey": "metal.brushed",
+        "transform": {
+          "position": [0.3, 0.78, 0.305]
+        }
+      }
+    ]
+  }
+}

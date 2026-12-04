@@ -7,7 +7,12 @@ import type {
   PrimitiveShape,
   ProjectTypeConfig,
 } from '@snap3d/shared'
-import { assetGeometrySchema, DEFAULT_LIGHT_CONFIGS, DEFAULT_MATERIAL_PARAMS } from '@snap3d/shared'
+import {
+  assetGeometrySchema,
+  computeAssetMetrics,
+  DEFAULT_LIGHT_CONFIGS,
+  DEFAULT_MATERIAL_PARAMS,
+} from '@snap3d/shared'
 import { eq } from 'drizzle-orm'
 
 import type { Database } from './client'
@@ -1042,22 +1047,24 @@ export async function seedContent(db: Database): Promise<void> {
   }
 
   const materialIds = new Map<string, string>()
+  const materialParamsByKey = new Map<string, MaterialParams>()
 
   for (const seed of MATERIAL_SEEDS) {
+    const params = { ...DEFAULT_MATERIAL_PARAMS, ...seed.params }
     const [row] = await db
       .insert(materials)
       .values({
         key: seed.key,
         ownerId: null,
         projectTypeId: null,
-        params: { ...DEFAULT_MATERIAL_PARAMS, ...seed.params },
+        params,
         isSystem: true,
         isActive: true,
       })
       .onConflictDoUpdate({
         target: materials.key,
         set: {
-          params: { ...DEFAULT_MATERIAL_PARAMS, ...seed.params },
+          params,
           isSystem: true,
           isActive: true,
           updatedAt: now,
@@ -1067,6 +1074,7 @@ export async function seedContent(db: Database): Promise<void> {
 
     if (!row) throw new Error(`failed to seed material ${seed.key}`)
     materialIds.set(seed.key, row.id)
+    materialParamsByKey.set(seed.key, params)
 
     if (defaultLocale) {
       await db
@@ -1197,6 +1205,7 @@ export async function seedContent(db: Database): Promise<void> {
             shape: seed.shape,
             params: seed.params,
           })
+    const meta = computeAssetMetrics(geometry, materialParamsByKey.get(seed.materialKey) ?? null)
 
     const [row] = await db
       .insert(assetPresets)
@@ -1212,6 +1221,11 @@ export async function seedContent(db: Database): Promise<void> {
         isSystem: true,
         isActive: true,
         sortOrder: index,
+        source: 'system',
+        reviewStatus: 'approved',
+        bbox: meta.bbox,
+        anchors: meta.anchors,
+        metrics: meta.metrics,
       })
       .onConflictDoUpdate({
         target: assetPresets.key,
@@ -1226,6 +1240,11 @@ export async function seedContent(db: Database): Promise<void> {
           isSystem: true,
           isActive: true,
           sortOrder: index,
+          source: 'system',
+          reviewStatus: 'approved',
+          bbox: meta.bbox,
+          anchors: meta.anchors,
+          metrics: meta.metrics,
           updatedAt: now,
         },
       })

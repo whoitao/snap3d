@@ -18,7 +18,9 @@
     "bootstrap": "pnpm migrate && pnpm seed && pnpm storage",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "backfill:assets": "tsx scripts/backfill-assets.ts",
+    "import:manifest": "tsx scripts/import-manifest.ts"
   },
   "dependencies": {
     "@snap3d/shared": "workspace:*",
