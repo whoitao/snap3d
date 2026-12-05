@@ -30,9 +30,11 @@ import { createLanguageRouter } from './routes/languages'
 import { createLibraryUserRouter } from './routes/library-user'
 import { createProjectRouter } from './routes/projects'
 import { createProjectVersionRouter } from './routes/project-versions'
+import { createModelRouter } from './routes/models'
 import { createUploadRouter } from './routes/uploads'
 import { createPublicRouter } from './routes/public'
 import { createDrizzleContentStore, type ContentStore } from './content/store'
+import { createDrizzleModelStore, type ModelStore } from './models/store'
 import { createDrizzleProjectStore, type ProjectStore } from './projects/store'
 import type { TextureUsageCounter } from './uploads/quota'
 import type { AppEnv } from './types'
@@ -59,6 +61,8 @@ export interface AppOptions {
   projectCoverRemover?: (path: string) => Promise<void>
   /** 测试注入贴图配额台账；默认按 `project_textures` 统计。 */
   textureQuota?: TextureUsageCounter
+  /** D12 导入模型台账；默认按 `project_models` 统计。 */
+  modelStore?: ModelStore
   /** 角色未配置项目配额时的平台默认上限，默认 50（PRD S3D_MAX_PROJECTS）。 */
   maxProjects?: number
   /** V2.1 能力开关；未提供时读取 SNAP3D_FEATURE_* 环境变量（默认全部关闭）。 */
@@ -115,6 +119,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
   const store = options.store ?? createDrizzleAuthStore(getDatabase)
   const contentStore = options.contentStore ?? createDrizzleContentStore(getDatabase)
   const projectStore = options.projectStore ?? createDrizzleProjectStore(getDatabase)
+  const modelStore = options.modelStore ?? createDrizzleModelStore(getDatabase)
   const loginLimiter = createLoginRateLimiter(options.now)
   const apiLimiter = createApiRateLimiter(options.now)
 
@@ -276,8 +281,10 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
       requireSession: requireUserSession,
       requireCsrf: requireCsrf('web'),
       quota: options.textureQuota,
+      modelStore,
     }),
   )
+  app.route('/v1', createModelRouter({ store: modelStore }))
   app.route(
     '/v1',
     createLibraryUserRouter({

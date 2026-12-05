@@ -5,6 +5,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   createThreeGeometry,
   getNode,
+  isModelGeometry,
   resolveRenderProfile,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
   type RenderProfileEnvironmentPreset,
@@ -24,6 +25,7 @@ import { topLevelSelectionIds } from './align-distribute'
 import { writeEditorView } from './editor-view'
 import { getSelectedNodes, useEditorStore } from './editor-store'
 import { useEditorPreviewStore } from './preview-settings'
+import { useModelMesh } from '../scene/use-model-mesh'
 import { useEditorRenderSettings } from './render-settings'
 import { readDragPayload, type DragPayload } from './scene-factory'
 import { ViewportOverlay } from './viewport-overlay'
@@ -354,12 +356,20 @@ function MeshNode({
   selected: boolean
 }) {
   const fullPrecision = useEditorPreviewStore((state) => state.fullPrecision)
+  const modelGeometry = isModelGeometry(node.geometry) ? node.geometry : null
+  const modelMesh = useModelMesh(modelGeometry?.modelId ?? '', modelGeometry?.meshKey ?? '')
   // 只有 procedural builder 消费 preview；primitive 结果不受影响。
   const geometry = useMemo(
-    () => createThreeGeometry(node.geometry, { preview: !fullPrecision }),
+    () =>
+      isModelGeometry(node.geometry)
+        ? null
+        : createThreeGeometry(node.geometry, { preview: !fullPrecision }),
     [node.geometry, fullPrecision],
   )
-  useEffect(() => () => geometry.dispose(), [geometry])
+  useEffect(() => {
+    if (!geometry) return
+    return () => geometry.dispose()
+  }, [geometry])
 
   const material = node.materialId ? scene.materials[node.materialId] : undefined
   const textures = useMaterialTextures(material)
@@ -367,7 +377,10 @@ function MeshNode({
   const envMapIntensity = useEditorRenderSettings((state) =>
     node.materialId ? (state.materialEnvMapIntensity[node.materialId] ?? 1) : 1,
   )
-  const edgeHighlight = useMemo(() => usesEdgeHighlight(node.geometry), [node.geometry])
+  const edgeHighlight = useMemo(
+    () => (isModelGeometry(node.geometry) ? false : usesEdgeHighlight(node.geometry)),
+    [node.geometry],
+  )
   const materialRef = useRef<THREE.MeshStandardMaterial>(null)
   const flatShading = material?.flatShading ?? false
   const previousFlatShading = useRef(flatShading)
@@ -383,6 +396,20 @@ function MeshNode({
     previousFlatShading.current = flatShading
     if (materialRef.current) materialRef.current.needsUpdate = true
   }, [flatShading])
+
+  if (modelGeometry && modelMesh.status === 'missing') {
+    return (
+      <mesh
+        castShadow={node.castShadow}
+        receiveShadow={node.receiveShadow}
+        userData={{ snapSurface: true, nodeId: node.id }}
+      >
+        <boxGeometry args={[0.4, 0.4, 0.4]} />
+        <meshBasicMaterial color="#ef4444" wireframe />
+      </mesh>
+    )
+  }
+  if (!geometry) return null
 
   return (
     <mesh

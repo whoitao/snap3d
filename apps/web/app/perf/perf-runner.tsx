@@ -4,6 +4,7 @@ import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   createThreeGeometry,
+  isModelGeometry,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
   resolveRenderProfile,
   type LightSceneNode,
@@ -240,7 +241,13 @@ function PerfNode({
 }
 
 function PerfMesh({ node, scene }: { node: Extract<SceneNode, { type: 'mesh' }>; scene: Scene }) {
-  const geometry = useMemo(() => createThreeGeometry(node.geometry), [node.geometry])
+  const geometry = useMemo(
+    () =>
+      isModelGeometry(node.geometry)
+        ? new THREE.BufferGeometry()
+        : createThreeGeometry(node.geometry),
+    [node.geometry],
+  )
   useEffect(() => () => geometry.dispose(), [geometry])
 
   const material = node.materialId ? scene.materials[node.materialId] : undefined

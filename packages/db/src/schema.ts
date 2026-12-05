@@ -219,6 +219,38 @@ export const projectTextures = pgTable(
   ],
 )
 
+/** 导入模型台账：文件在独立公开桶，数据库只保存路径与校验后的统计。 */
+export const projectModels = pgTable(
+  'project_models',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    name: varchar('name', { length: 160 }).notNull(),
+    format: varchar('format', { length: 10 }).notNull(),
+    path: text('path').notNull(),
+    bytes: integer('bytes').notNull(),
+    triangleCount: integer('triangle_count').notNull(),
+    vertexCount: integer('vertex_count').notNull(),
+    meshCount: integer('mesh_count').notNull().default(0),
+    status: varchar('status', { length: 20 }).notNull().default('ready'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('project_models_project_idx').on(table.projectId),
+    index('project_models_owner_idx').on(table.ownerId),
+    check('project_models_format_check', sql`${table.format} in ('glb', 'gltf', 'obj', 'stl')`),
+    check('project_models_status_check', sql`${table.status} in ('ready', 'missing', 'failed')`),
+    check('project_models_bytes_check', sql`${table.bytes} > 0`),
+    check('project_models_triangle_count_check', sql`${table.triangleCount} >= 0`),
+    check('project_models_vertex_count_check', sql`${table.vertexCount} >= 0`),
+  ],
+)
+
 /** 材质模板：系统材质与用户材质共用一张表。 */
 export const materials = pgTable(
   'materials',

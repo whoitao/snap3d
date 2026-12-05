@@ -1,6 +1,7 @@
 import {
   createThreeGeometry,
   getNode,
+  isModelGeometry,
   type Scene,
   type SceneNode,
   type SceneTransform,
@@ -146,6 +147,7 @@ export function buildWorldMatrices(scene: Scene): Map<string, THREE.Matrix4> {
 
 function ownLocalBox(node: SceneNode): THREE.Box3 {
   if (node.type === 'mesh') {
+    if (isModelGeometry(node.geometry)) return new THREE.Box3()
     const geometry = createThreeGeometry(node.geometry)
     geometry.computeBoundingBox()
     const box = geometry.boundingBox?.clone() ?? new THREE.Box3()

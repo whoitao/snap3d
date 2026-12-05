@@ -2,6 +2,7 @@ import { estimateTriangles, getGeometryDefinition } from '@snap3d/shared'
 
 import { createSceneId } from './defaults'
 import type { Scene, SceneNode } from './schema'
+import { isModelGeometry } from './schema-v3'
 
 export function getNode(scene: Scene, id: string | null): SceneNode | null {
   if (!id) return null
@@ -124,6 +125,7 @@ export function cloneSubtree(
 export function estimateTriangleCount(scene: Scene): number {
   return scene.nodes.reduce((total, node) => {
     if (node.type !== 'mesh') return total
+    if (isModelGeometry(node.geometry)) return total
     return (
       total +
       estimateTriangles(node.geometry.shape, node.geometry.params as Record<string, unknown>)
@@ -135,6 +137,7 @@ export function estimateTriangleCount(scene: Scene): number {
 /** 网格几何落地时沿 Y 轴的抬升量，避免物体一半埋入地面。 */
 export function getGroundOffset(node: SceneNode): number {
   if (node.type !== 'mesh') return 0
+  if (isModelGeometry(node.geometry)) return 0
 
   const definition = getGeometryDefinition(node.geometry.shape)
   if (!definition) return 0

@@ -126,7 +126,14 @@ describe('editor store 组/解组', () => {
 
 describe('V2.1.2 程序化曲面编辑', () => {
   function turnsOf(node: SceneNode | null): number | undefined {
-    if (!node || node.type !== 'mesh' || node.geometry.shape !== 'helicoid') return undefined
+    if (
+      !node ||
+      node.type !== 'mesh' ||
+      node.geometry.kind !== 'procedural' ||
+      node.geometry.shape !== 'helicoid'
+    ) {
+      return undefined
+    }
     return node.geometry.params.turns
   }
 

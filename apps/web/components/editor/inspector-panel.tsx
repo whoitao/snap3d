@@ -21,7 +21,9 @@ import {
 import {
   canReparent,
   createSceneId,
+  isModelGeometry,
   RENDER_POST_EFFECT_ORDER,
+  type ModelGeometry,
   type RenderProfilePostEffect,
   type Scene,
   type SceneBackground,
@@ -61,6 +63,7 @@ import { buildSceneMaterialOptionSet, pinSceneMaterialOptions } from './material
 import { useEditorRenderSettings } from './render-settings'
 import { resetGeometryToDefaults } from './scene-factory'
 import { SaveAsAssetButton } from './save-as-asset'
+import { useModelManifest } from '@/components/scene/use-model-mesh'
 
 function formatNumber(value: number): string {
   return Number.isInteger(value)
@@ -1150,14 +1153,16 @@ function rotationDegrees(rotation: [number, number, number, number]): [number, n
   ]
 }
 
-function hasGeometryParams(geometry: EditableGeometry): boolean {
+function hasGeometryParams(geometry: EditableGeometry | ModelGeometry): boolean {
+  if (isModelGeometry(geometry)) return false
   return (
     (getGeometryDefinition(geometry.shape)?.params.length ?? 0) > 0 ||
     Object.keys(geometry.params).length > 0
   )
 }
 
-function geometryDiffersFromDefaults(geometry: EditableGeometry): boolean {
+function geometryDiffersFromDefaults(geometry: EditableGeometry | ModelGeometry): boolean {
+  if (isModelGeometry(geometry)) return false
   const defaults = resetGeometryToDefaults(geometry)
   const currentParams = geometry.params as Record<string, number>
   const defaultParams = defaults.params as Record<string, number>
@@ -1169,8 +1174,42 @@ function geometryDiffersFromDefaults(geometry: EditableGeometry): boolean {
     : false
 }
 
-function isGeometryResettable(geometry: EditableGeometry): boolean {
+function isGeometryResettable(geometry: EditableGeometry | ModelGeometry): boolean {
   return hasGeometryParams(geometry) && geometryDiffersFromDefaults(geometry)
+}
+
+function ModelGeometryInfo({ geometry }: { geometry: ModelGeometry }) {
+  const { messages } = useWebPreferences()
+  const { status, manifest } = useModelManifest(geometry.modelId)
+  const triangleCount =
+    manifest?.triangleCount === undefined
+      ? '—'
+      : new Intl.NumberFormat().format(manifest.triangleCount)
+
+  return (
+    <div className="model-geometry-info">
+      <dl className="model-meta">
+        <div>
+          <dt>{messages.editorModelSource}</dt>
+          <dd title={manifest?.name ?? geometry.modelId}>{manifest?.name ?? geometry.modelId}</dd>
+        </div>
+        <div>
+          <dt>{messages.editorModelFormat}</dt>
+          <dd>{manifest?.format ? manifest.format.toUpperCase() : '—'}</dd>
+        </div>
+        <div>
+          <dt>{messages.editorModelMesh}</dt>
+          <dd title={geometry.meshKey}>{geometry.meshKey}</dd>
+        </div>
+        <div>
+          <dt>{messages.editorModelTriangles}</dt>
+          <dd>{triangleCount}</dd>
+        </div>
+      </dl>
+      {status === 'loading' && <p className="muted small">{messages.editorModelLoading}</p>}
+      {status === 'missing' && <p className="alert alert-error">{messages.editorModelMissing}</p>}
+    </div>
+  )
 }
 
 function InspectorBlock({
@@ -1737,8 +1776,15 @@ function MultiNodeInspector({
   )
   const allMeshes = meshNodes.length === nodes.length
   const sameMeshShape =
-    allMeshes && new Set(meshNodes.map((node) => node.geometry.shape)).size === 1
-  const shape = sameMeshShape ? meshNodes[0].geometry.shape : null
+    allMeshes &&
+    meshNodes.every((node) => !isModelGeometry(node.geometry)) &&
+    new Set(meshNodes.map((node) => ('shape' in node.geometry ? node.geometry.shape : null)))
+      .size === 1
+  const firstMeshGeometry = meshNodes[0]?.geometry
+  const shape =
+    sameMeshShape && firstMeshGeometry && !isModelGeometry(firstMeshGeometry)
+      ? firstMeshGeometry.shape
+      : null
   const sameLightKind =
     lightNodes.length === nodes.length &&
     new Set(lightNodes.map((node) => node.light.kind)).size === 1
@@ -1862,12 +1908,15 @@ function MultiNodeInspector({
   }
 
   const geometryParams =
-    sameMeshShape && shape ? (meshNodes[0].geometry.params as Record<string, number>) : null
+    sameMeshShape && shape && firstMeshGeometry && !isModelGeometry(firstMeshGeometry)
+      ? (firstMeshGeometry.params as Record<string, number>)
+      : null
   const geometryFields =
     shape && geometryParams
       ? (getGeometryDefinition(shape)?.params ?? []).map((param) => {
           const aggregate = aggregateNumber(
             meshNodes.map((node) => {
+              if (isModelGeometry(node.geometry)) return param.default
               const params = node.geometry.params as Record<string, number>
               return params[param.key] ?? param.default
             }),
@@ -1875,12 +1924,16 @@ function MultiNodeInspector({
           return { ...param, ...aggregate }
         })
       : []
-  const geometryResetEnabled = meshNodes.some((node) => isGeometryResettable(node.geometry))
+  const geometryResetEnabled = meshNodes.some(
+    (node) => !isModelGeometry(node.geometry) && isGeometryResettable(node.geometry),
+  )
 
   const revolutionProfiles =
     shape === 'surfaceOfRevolution'
       ? meshNodes.map((node) =>
-          node.geometry.shape === 'surfaceOfRevolution' ? node.geometry.profile : null,
+          !isModelGeometry(node.geometry) && node.geometry.shape === 'surfaceOfRevolution'
+            ? node.geometry.profile
+            : null,
         )
       : []
   const commonRevolutionProfile =
@@ -2021,7 +2074,13 @@ function MultiNodeInspector({
                 disabled={!geometryResetEnabled}
                 onClick={() =>
                   patchNodes(ids, (node) => {
-                    if (node.type !== 'mesh' || node.geometry.shape !== shape) return null
+                    if (
+                      node.type !== 'mesh' ||
+                      isModelGeometry(node.geometry) ||
+                      node.geometry.shape !== shape
+                    ) {
+                      return null
+                    }
                     return { ...node, geometry: resetGeometryToDefaults(node.geometry) }
                   })
                 }
@@ -2048,7 +2107,13 @@ function MultiNodeInspector({
                     patchNodes(
                       ids,
                       (node) => {
-                        if (node.type !== 'mesh' || node.geometry.shape !== shape) return null
+                        if (
+                          node.type !== 'mesh' ||
+                          isModelGeometry(node.geometry) ||
+                          node.geometry.shape !== shape
+                        ) {
+                          return null
+                        }
                         const params = node.geometry.params as Record<string, number>
                         return {
                           ...node,
@@ -2075,7 +2140,11 @@ function MultiNodeInspector({
                     }))}
                     onChange={(value) => {
                       patchNodes(ids, (node) => {
-                        if (node.type !== 'mesh' || node.geometry.shape !== 'surfaceOfRevolution') {
+                        if (
+                          node.type !== 'mesh' ||
+                          isModelGeometry(node.geometry) ||
+                          node.geometry.shape !== 'surfaceOfRevolution'
+                        ) {
                           return null
                         }
                         return {
@@ -2516,7 +2585,9 @@ export function InspectorPanel({
     )?.[0] ?? null
   const currentMaterial = materialId ? (scene.materials[materialId] ?? null) : null
   const wedgeParams =
-    node.type === 'mesh' && node.geometry.shape === 'wedge' ? node.geometry.params : null
+    node.type === 'mesh' && !isModelGeometry(node.geometry) && node.geometry.shape === 'wedge'
+      ? node.geometry.params
+      : null
 
   // 素材库中所有可用贴图（七个通道去重），供 Inspector 贴图槽选择。
   const textureOptions: TextureOption[] = []
@@ -2747,148 +2818,171 @@ export function InspectorPanel({
           <>
             <InspectorBlock
               title={
-                <>
-                  {messages.editorGeometry} (
-                  <span className="block-title-code">{node.geometry.shape}</span>)
-                </>
+                isModelGeometry(node.geometry) ? (
+                  <>
+                    {messages.editorModel} (
+                    <span className="block-title-code">{node.geometry.meshKey}</span>)
+                  </>
+                ) : (
+                  <>
+                    {messages.editorGeometry} (
+                    <span className="block-title-code">{node.geometry.shape}</span>)
+                  </>
+                )
               }
               action={
-                <button
-                  type="button"
-                  className="icon-button tiny"
-                  title={messages.editorRestoreDefaults}
-                  aria-label={messages.editorRestoreDefaults}
-                  disabled={!isGeometryResettable(node.geometry)}
-                  onClick={() => setGeometry(node.id, resetGeometryToDefaults(node.geometry))}
-                >
-                  <RotateCcw size={12} aria-hidden="true" />
-                </button>
+                isModelGeometry(node.geometry) ? undefined : (
+                  <button
+                    type="button"
+                    className="icon-button tiny"
+                    title={messages.editorRestoreDefaults}
+                    aria-label={messages.editorRestoreDefaults}
+                    disabled={!isGeometryResettable(node.geometry)}
+                    onClick={() => {
+                      if (!isModelGeometry(node.geometry)) {
+                        setGeometry(node.id, resetGeometryToDefaults(node.geometry))
+                      }
+                    }}
+                  >
+                    <RotateCcw size={12} aria-hidden="true" />
+                  </button>
+                )
               }
             >
-              <div className="param-grid">
-                {(() => {
-                  const definition = getGeometryDefinition(node.geometry.shape)
-                  const params = node.geometry.params as Record<string, number>
+              {isModelGeometry(node.geometry) ? (
+                <ModelGeometryInfo geometry={node.geometry} />
+              ) : (
+                <div className="param-grid">
+                  {(() => {
+                    const definition = getGeometryDefinition(node.geometry.shape)
+                    const params = node.geometry.params as Record<string, number>
 
-                  const fields = definition
-                    ? definition.params.map((param) => ({
-                        key: param.key,
-                        label: param.label,
-                        value: params[param.key] ?? param.default,
-                        step: param.step,
-                        min: param.min,
-                        max: param.max,
-                        integer: param.integer,
-                        slider: SLIDER_PARAM_KEYS.has(param.key),
-                      }))
-                    : Object.entries(params).map(([key, value]) => ({
-                        key,
-                        label: key,
-                        value,
-                        step: key.includes('Segments') ? 1 : 0.01,
-                        min: key.includes('Segments') ? 1 : 0.001,
-                        max: undefined,
-                        integer: key.includes('Segments'),
-                        slider: false,
-                      }))
+                    const fields = definition
+                      ? definition.params.map((param) => ({
+                          key: param.key,
+                          label: param.label,
+                          value: params[param.key] ?? param.default,
+                          step: param.step,
+                          min: param.min,
+                          max: param.max,
+                          integer: param.integer,
+                          slider: SLIDER_PARAM_KEYS.has(param.key),
+                        }))
+                      : Object.entries(params).map(([key, value]) => ({
+                          key,
+                          label: key,
+                          value,
+                          step: key.includes('Segments') ? 1 : 0.01,
+                          min: key.includes('Segments') ? 1 : 0.001,
+                          max: undefined,
+                          integer: key.includes('Segments'),
+                          slider: false,
+                        }))
 
-                  return fields.map((field) => {
-                    // 楔形纹理角度作为派生控件单独展示（与高度/顶点角联动）。
-                    if (field.key === 'uvRotation') return null
-                    return (
-                      <NumberField
-                        key={field.key}
-                        label={
-                          messages[PARAM_LABEL_KEYS[field.label] ?? 'editorParamWidth'] ??
-                          field.label
-                        }
-                        value={field.value}
-                        step={field.step}
-                        min={field.min}
-                        max={field.max}
-                        integer={field.integer}
-                        slider={field.slider}
-                        onChange={(next) => {
-                          const nextParams = { ...params, [field.key]: next }
-                          setGeometry(
-                            node.id,
-                            {
-                              ...(node.geometry as EditableGeometry),
-                              params: nextParams,
-                            } as EditableGeometry,
-                            { record: false },
-                          )
-                        }}
-                      />
-                    )
-                  })
-                })()}
-                {wedgeParams && (
-                  <NumberField
-                    label={messages.editorParamApexAngle}
-                    value={Number(
-                      (
-                        2 *
-                        Math.atan(wedgeParams.width / 2 / wedgeParams.height) *
-                        (180 / Math.PI)
-                      ).toFixed(1),
-                    )}
-                    step={1}
-                    min={5}
-                    max={175}
-                    onChange={(next) => {
-                      const height = wedgeParams.width / 2 / Math.tan((next * Math.PI) / 360)
-                      setGeometry(
-                        node.id,
-                        {
-                          ...(node.geometry as EditableGeometry),
-                          params: { ...wedgeParams, height },
-                        } as EditableGeometry,
-                        { record: false },
+                    return fields.map((field) => {
+                      // 楔形纹理角度作为派生控件单独展示（与高度/顶点角联动）。
+                      if (field.key === 'uvRotation') return null
+                      return (
+                        <NumberField
+                          key={field.key}
+                          label={
+                            messages[PARAM_LABEL_KEYS[field.label] ?? 'editorParamWidth'] ??
+                            field.label
+                          }
+                          value={field.value}
+                          step={field.step}
+                          min={field.min}
+                          max={field.max}
+                          integer={field.integer}
+                          slider={field.slider}
+                          onChange={(next) => {
+                            const nextParams = { ...params, [field.key]: next }
+                            setGeometry(
+                              node.id,
+                              {
+                                ...(node.geometry as EditableGeometry),
+                                params: nextParams,
+                              } as EditableGeometry,
+                              { record: false },
+                            )
+                          }}
+                        />
                       )
-                    }}
-                  />
-                )}
-                {wedgeParams && (
-                  <NumberField
-                    label={messages.editorParamTextureAngle}
-                    value={wedgeParams.uvRotation ?? 0}
-                    step={1}
-                    min={-180}
-                    max={180}
-                    onChange={(next) => {
-                      setGeometry(
-                        node.id,
-                        {
-                          ...(node.geometry as EditableGeometry),
-                          params: { ...wedgeParams, uvRotation: next },
-                        } as EditableGeometry,
-                        { record: false },
-                      )
-                    }}
-                  />
-                )}
-                {node.geometry.shape === 'surfaceOfRevolution' && (
-                  <label className="field geometry-profile-field">
-                    <TruncatedText text={messages.editorParamProfile} />
-                    <SelectField
-                      value={node.geometry.profile}
-                      ariaLabel={messages.editorParamProfile}
-                      options={REVOLUTION_PROFILES.map((profile) => ({
-                        value: profile,
-                        label: messages[PROFILE_LABEL_KEYS[profile]] ?? messages.editorParamProfile,
-                      }))}
-                      onChange={(value) => {
-                        if (node.geometry.shape !== 'surfaceOfRevolution') return
-                        setGeometry(node.id, {
-                          ...node.geometry,
-                          profile: value as RevolutionProfile,
-                        })
+                    })
+                  })()}
+                  {wedgeParams && (
+                    <NumberField
+                      label={messages.editorParamApexAngle}
+                      value={Number(
+                        (
+                          2 *
+                          Math.atan(wedgeParams.width / 2 / wedgeParams.height) *
+                          (180 / Math.PI)
+                        ).toFixed(1),
+                      )}
+                      step={1}
+                      min={5}
+                      max={175}
+                      onChange={(next) => {
+                        const height = wedgeParams.width / 2 / Math.tan((next * Math.PI) / 360)
+                        setGeometry(
+                          node.id,
+                          {
+                            ...(node.geometry as EditableGeometry),
+                            params: { ...wedgeParams, height },
+                          } as EditableGeometry,
+                          { record: false },
+                        )
                       }}
                     />
-                  </label>
-                )}
-              </div>
+                  )}
+                  {wedgeParams && (
+                    <NumberField
+                      label={messages.editorParamTextureAngle}
+                      value={wedgeParams.uvRotation ?? 0}
+                      step={1}
+                      min={-180}
+                      max={180}
+                      onChange={(next) => {
+                        setGeometry(
+                          node.id,
+                          {
+                            ...(node.geometry as EditableGeometry),
+                            params: { ...wedgeParams, uvRotation: next },
+                          } as EditableGeometry,
+                          { record: false },
+                        )
+                      }}
+                    />
+                  )}
+                  {node.geometry.shape === 'surfaceOfRevolution' && (
+                    <label className="field geometry-profile-field">
+                      <TruncatedText text={messages.editorParamProfile} />
+                      <SelectField
+                        value={node.geometry.profile}
+                        ariaLabel={messages.editorParamProfile}
+                        options={REVOLUTION_PROFILES.map((profile) => ({
+                          value: profile,
+                          label:
+                            messages[PROFILE_LABEL_KEYS[profile]] ?? messages.editorParamProfile,
+                        }))}
+                        onChange={(value) => {
+                          if (
+                            isModelGeometry(node.geometry) ||
+                            node.geometry.shape !== 'surfaceOfRevolution'
+                          ) {
+                            return
+                          }
+                          setGeometry(node.id, {
+                            ...node.geometry,
+                            profile: value as RevolutionProfile,
+                          })
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
             </InspectorBlock>
 
             <InspectorBlock title={messages.editorMaterial}>

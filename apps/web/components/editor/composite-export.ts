@@ -87,7 +87,7 @@ export function buildCompositeAsset(scene: Scene, rootId: string): CompositeExpo
       visible: node.visible,
     }
 
-    if (node.type === 'mesh') {
+    if (node.type === 'mesh' && node.geometry.kind === 'primitive') {
       const params = Object.fromEntries(
         Object.entries(node.geometry.params).map(([key, value]) => [key, round(value)]),
       ) as PrimitiveGeometry['params']

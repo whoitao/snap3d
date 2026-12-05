@@ -18,6 +18,7 @@ import {
   createIdentityTransform,
   createSceneId,
   getGroundOffset,
+  type ImportedModelTemplate,
   type LightNodeConfig,
   type Scene,
   type SceneMaterial,
@@ -468,4 +469,107 @@ export function ensureDefaultMaterial(scene: Scene): {
     },
     materialId: id,
   }
+}
+
+export type ImportedMaterialStrategy = 'preserve' | 'replace'
+
+export interface CreateImportedModelOptions {
+  template: ImportedModelTemplate
+  modelId: string
+  name: string
+  drop: [number, number, number]
+  materialStrategy: ImportedMaterialStrategy
+  /** replace 或模型没有材质时使用的场景默认材质；缺省时自动生成。 */
+  fallbackMaterialId?: string
+}
+
+export interface ImportedModelInstantiation {
+  nodes: SceneNode[]
+  rootId: string
+  materials: Record<string, SceneMaterial>
+}
+
+/**
+ * D12.4：把解析后的模型展开为 group + 子 mesh。
+ * 子 mesh 通过 `{kind:'model', modelId, meshKey}` 引用不可变文件；变换在导入时
+ * 固化为相对根组的本地矩阵，重新导入会得到新的 modelId。
+ */
+export function createImportedModelNodes(
+  options: CreateImportedModelOptions,
+): ImportedModelInstantiation {
+  const rootId = createSceneId('n')
+  const materials: Record<string, SceneMaterial> = {}
+  const materialIds = new Map<string, string>()
+  let fallbackMaterialId = options.fallbackMaterialId
+  if (!fallbackMaterialId) {
+    fallbackMaterialId = createSceneId('mat')
+    materials[fallbackMaterialId] = {
+      name: '默认灰',
+      sourceMaterialId: null,
+      ...DEFAULT_MATERIAL_PARAMS,
+    }
+  }
+  const resolveMaterial = (materialKey: string | null): string => {
+    if (!materialKey || options.materialStrategy === 'replace') {
+      return fallbackMaterialId as string
+    }
+    const existing = materialIds.get(materialKey)
+    if (existing) return existing
+    const summary = options.template.materials.find((item) => item.key === materialKey)
+    const id = createSceneId('mat')
+    materials[id] = summary
+      ? {
+          name: summary.name.slice(0, 80),
+          sourceMaterialId: null,
+          ...DEFAULT_MATERIAL_PARAMS,
+          baseColor: summary.baseColor,
+          metalness: summary.metalness,
+          roughness: summary.roughness,
+          opacity: summary.opacity,
+          emissive: summary.emissive,
+          emissiveIntensity: summary.emissiveIntensity,
+          side: summary.side,
+        }
+      : {
+          name: '导入材质',
+          sourceMaterialId: null,
+          ...DEFAULT_MATERIAL_PARAMS,
+        }
+    materialIds.set(materialKey, id)
+    return id
+  }
+
+  const root: SceneNode = {
+    id: rootId,
+    type: 'group',
+    name: options.name.slice(0, 120),
+    parentId: null,
+    transform: createIdentityTransform(options.drop),
+    visible: true,
+    locked: false,
+  }
+
+  const children: SceneNode[] = options.template.meshes.map((mesh, index) => ({
+    id: createSceneId('n'),
+    type: 'mesh',
+    name: (mesh.name || `mesh_${index + 1}`).slice(0, 120),
+    parentId: rootId,
+    transform: {
+      position: mesh.position,
+      rotation: mesh.rotation,
+      scale: mesh.scale,
+    },
+    geometry: {
+      kind: 'model',
+      modelId: options.modelId,
+      meshKey: mesh.key,
+    },
+    materialId: resolveMaterial(mesh.materialKey),
+    visible: true,
+    locked: false,
+    castShadow: true,
+    receiveShadow: true,
+  }))
+
+  return { nodes: [root, ...children], rootId, materials }
 }

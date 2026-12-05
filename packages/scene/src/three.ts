@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { GLTFExporter } from 'three-stdlib'
+import { GLTFExporter, OBJExporter, STLExporter } from 'three-stdlib'
+import { strToU8, zipSync } from 'fflate'
 
 import { resolveTextureTransform, type EditableGeometry, type TextureChannel } from '@snap3d/shared'
 
@@ -8,6 +9,7 @@ import { createGeometryObject } from './geometry'
 import type { ProceduralGeometryOptions } from './procedural'
 import { createStandardMaterial } from './material'
 import { mapRenderProfileToGltf, type GltfLightExport, type RenderProfile } from './render-profile'
+import { isModelGeometry, type ModelGeometry } from './schema-v3'
 import type { Scene, SceneMaterial, SceneNode } from './schema'
 
 export interface BuildSceneOptions {
@@ -15,6 +17,15 @@ export interface BuildSceneOptions {
   includeCameras?: boolean
   /** 材质 id → 环境反射强度（v3 `envMapIntensity` 的渲染态）。 */
   materialEnvMapIntensity?: Record<string, number>
+  /**
+   * D12：模型几何解析器。编辑器/分享页/缩略图/GLB 共用同一个缓存实现，
+   * 保证四端对同一 modelId + meshKey 得到相同几何；缺失时返回 null。
+   */
+  resolveModel?: (geometry: ModelGeometry) => Promise<THREE.BufferGeometry | null>
+  /** 仅导出/渲染这些节点；祖先会自动补入以保留层级变换。undefined 表示全部。 */
+  includeNodeIds?: ReadonlySet<string>
+  /** 导出单位缩放：只作用于导出根 group，不改写 Scene。 */
+  unitScale?: number
 }
 
 export interface BuiltScene {
@@ -176,7 +187,10 @@ export async function buildSceneGroup(
     materials.set(materialId, material)
   }
 
+  const includeNodeIds = options.includeNodeIds
+
   for (const node of scene.nodes) {
+    if (includeNodeIds && !includeNodeIds.has(node.id)) continue
     if (node.type === 'light' && !includeLights) continue
     if (node.type === 'camera' && !includeCameras) continue
 
@@ -185,7 +199,20 @@ export async function buildSceneGroup(
     if (node.type === 'group') {
       object = new THREE.Group()
     } else if (node.type === 'mesh') {
-      const geometry = createGeometryObject(node.geometry)
+      const geometry = isModelGeometry(node.geometry)
+        ? await options.resolveModel?.(node.geometry)
+        : createGeometryObject(node.geometry)
+      if (!geometry) {
+        // 模型缺失/404 不应白屏或中断整次导出：用空几何占位，节点仍保留层级。
+        object = new THREE.Object3D()
+        object.name = node.name
+        object.position.fromArray(node.transform.position as number[])
+        object.quaternion.fromArray(node.transform.rotation as number[])
+        object.scale.fromArray(node.transform.scale as number[])
+        object.visible = false
+        objects.set(node.id, object)
+        continue
+      }
       geometries.push(geometry)
       const material = node.materialId ? materials.get(node.materialId) : undefined
       if (!material) {
@@ -244,6 +271,11 @@ export async function buildSceneGroup(
     else root.add(object)
   }
 
+  if (options.unitScale && Number.isFinite(options.unitScale) && options.unitScale > 0) {
+    root.scale.setScalar(options.unitScale)
+  }
+  root.updateMatrixWorld(true)
+
   return {
     group: root,
     dispose: () => {
@@ -255,6 +287,8 @@ export async function buildSceneGroup(
 
 export interface ExportSceneOptions extends BuildSceneOptions {
   binary?: boolean
+  /** 仅导出选中节点；空数组等同全部。 */
+  selectedIds?: readonly string[]
   /**
    * 单一灯光来源：传入 RenderProfile 时按 profile 导出灯光，场景灯节点不再单独导出，
    * 避免与预设灯/场景灯合并后的结果重复。profile 已包含环境预设灯 + 场景灯。
@@ -262,11 +296,61 @@ export interface ExportSceneOptions extends BuildSceneOptions {
   profile?: RenderProfile
 }
 
-/** 浏览器与 Node 均可运行的最小 GLB 导出。 */
-export async function exportSceneToGlb(
+export type SceneExportFormat = 'glb' | 'gltf' | 'obj' | 'stl'
+
+export type SceneExportWarning =
+  'obj_mtl_textures_missing' | 'obj_pbr_approximated' | 'stl_no_materials'
+
+export interface SceneExportOptions extends ExportSceneOptions {
+  format: SceneExportFormat
+  /** STL 输出二进制（默认 true）还是 ASCII。 */
+  stlBinary?: boolean
+}
+
+export interface SceneExportResult {
+  data: Uint8Array
+  mimeType: string
+  extension: SceneExportFormat
+  warnings: SceneExportWarning[]
+}
+
+function selectedNodeIds(
   scene: Scene,
-  options: ExportSceneOptions = {},
-): Promise<Uint8Array> {
+  ids: readonly string[] | undefined,
+): Set<string> | undefined {
+  if (!ids || ids.length === 0) return undefined
+  const byId = new Map(scene.nodes.map((node) => [node.id, node]))
+  const selected = new Set(ids.filter((id) => byId.has(id)))
+  if (selected.size === 0) return undefined
+
+  const result = new Set<string>(selected)
+  // 祖先：保留选中节点的世界变换。
+  for (const id of selected) {
+    let current = byId.get(id)?.parentId
+    while (current) {
+      result.add(current)
+      current = byId.get(current)?.parentId
+    }
+  }
+  // 后代：选中组时导出整棵子树。
+  for (const node of scene.nodes) {
+    let current: SceneNode | undefined = node
+    while (current) {
+      if (selected.has(current.id)) {
+        result.add(node.id)
+        break
+      }
+      current = current.parentId ? byId.get(current.parentId) : undefined
+    }
+  }
+  return result
+}
+
+/**
+ * 导出根 group：与 GLB 共用灯光合并规则与单位缩放。
+ * 调用方负责 dispose。
+ */
+async function createExportGroup(scene: Scene, options: ExportSceneOptions): Promise<BuiltScene> {
   const includeLights = options.includeLights ?? true
   const profile = options.profile
   const useProfileLights = profile !== undefined && includeLights
@@ -276,6 +360,9 @@ export async function exportSceneToGlb(
     includeLights: useProfileLights ? false : includeLights,
     includeCameras: options.includeCameras,
     materialEnvMapIntensity: options.materialEnvMapIntensity,
+    includeNodeIds: selectedNodeIds(scene, options.selectedIds),
+    unitScale: options.unitScale,
+    resolveModel: options.resolveModel,
   })
 
   if (useProfileLights && profile) {
@@ -303,6 +390,16 @@ export async function exportSceneToGlb(
     }
   }
 
+  built.group.updateMatrixWorld(true)
+  return built
+}
+
+/** 浏览器与 Node 均可运行的最小 GLB 导出。 */
+export async function exportSceneToGlb(
+  scene: Scene,
+  options: ExportSceneOptions = {},
+): Promise<Uint8Array> {
+  const built = await createExportGroup(scene, options)
   const exporter = new GLTFExporter()
 
   try {
@@ -324,5 +421,225 @@ export async function exportSceneToGlb(
     return new Uint8Array(result)
   } finally {
     built.dispose()
+  }
+}
+
+async function exportSceneToGltf(scene: Scene, options: ExportSceneOptions): Promise<Uint8Array> {
+  const built = await createExportGroup(scene, options)
+  const exporter = new GLTFExporter()
+  try {
+    const json = await new Promise<Record<string, unknown>>((resolve, reject) => {
+      exporter.parse(
+        built.group,
+        (output) => {
+          if (output instanceof ArrayBuffer) {
+            reject(new Error('GLTFExporter 意外返回了二进制结果'))
+            return
+          }
+          resolve(output as Record<string, unknown>)
+        },
+        (error) => reject(error instanceof Error ? error : new Error(String(error))),
+        { binary: false, onlyVisible: false, includeCustomExtensions: false, embedImages: true },
+      )
+    })
+    return strToU8(JSON.stringify(json))
+  } finally {
+    built.dispose()
+  }
+}
+
+function hexFractions(color: THREE.Color): string {
+  return `${color.r.toFixed(4)} ${color.g.toFixed(4)} ${color.b.toFixed(4)}`
+}
+
+function sanitizeMaterialName(value: string, index: number): string {
+  const normalized = value
+    .trim()
+    .replace(/\s+/g, '_')
+    .replace(/[^\w\u4e00-\u9fa5.-]/g, '')
+    .slice(0, 60)
+  return normalized || `material_${index + 1}`
+}
+
+function imageSource(texture: THREE.Texture | null): string | null {
+  const image = texture?.image as { src?: unknown; currentSrc?: unknown } | undefined
+  const value = image?.currentSrc ?? image?.src
+  return typeof value === 'string' && /^https?:\/\//i.test(value) ? value : null
+}
+
+function textureExtension(url: string, contentType: string | null): string {
+  if (contentType?.includes('png')) return 'png'
+  if (contentType?.includes('jpeg')) return 'jpg'
+  if (contentType?.includes('webp')) return 'webp'
+  const match = /\.([a-z0-9]{2,5})(?:[?#]|$)/i.exec(url)
+  return match?.[1]?.toLowerCase() ?? 'png'
+}
+
+interface ObjMaterialEntry {
+  id: string
+  material: THREE.MeshStandardMaterial
+  textures: Array<{ channel: string; url: string; file: string }>
+}
+
+async function buildObjBundle(group: THREE.Group): Promise<{
+  obj: string
+  mtl: string
+  textures: Record<string, Uint8Array>
+  warnings: SceneExportWarning[]
+}> {
+  const materials = new Map<string, ObjMaterialEntry>()
+  const usedNames = new Set<string>()
+  let materialIndex = 0
+
+  group.traverse((object) => {
+    const mesh = object as THREE.Mesh
+    if (!mesh.isMesh) return
+    const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+    for (const material of list) {
+      if (!(material instanceof THREE.MeshStandardMaterial)) continue
+      if (materials.has(material.uuid)) continue
+      let name = sanitizeMaterialName(material.name, materialIndex)
+      while (usedNames.has(name)) name = `${name}_${++materialIndex}`
+      usedNames.add(name)
+      materialIndex += 1
+      material.name = name
+      materials.set(material.uuid, { id: name, material, textures: [] })
+    }
+  })
+
+  const textureFiles = new Map<string, string>()
+  const textureBytes: Record<string, Uint8Array> = {}
+  const warnings = new Set<SceneExportWarning>()
+  const channels: Array<[string, THREE.Texture | null, string]> = []
+  let textureIndex = 0
+
+  for (const entry of materials.values()) {
+    channels.length = 0
+    channels.push(
+      ['map_Kd', entry.material.map, 'base'],
+      ['map_Bump', entry.material.normalMap, 'normal'],
+      ['map_Ks', entry.material.metalnessMap, 'metalness'],
+      ['map_Ns', entry.material.roughnessMap, 'roughness'],
+      ['map_Ke', entry.material.emissiveMap, 'emissive'],
+      ['map_d', entry.material.alphaMap, 'alpha'],
+    )
+    for (const [channel, texture, label] of channels) {
+      const url = imageSource(texture)
+      if (!texture || !url) continue
+      let file = textureFiles.get(url)
+      if (!file) {
+        try {
+          const response = await fetch(url)
+          if (!response.ok) throw new Error(String(response.status))
+          const bytes = new Uint8Array(await response.arrayBuffer())
+          const extension = textureExtension(url, response.headers.get('content-type'))
+          file = `textures/${label}_${++textureIndex}.${extension}`
+          textureFiles.set(url, file)
+          textureBytes[file] = bytes
+        } catch {
+          warnings.add('obj_mtl_textures_missing')
+          continue
+        }
+      }
+      entry.textures.push({ channel, url, file })
+    }
+  }
+
+  const objText = new OBJExporter().parse(group)
+  const obj = `mtllib model.mtl\n${objText}`
+
+  const lines: string[] = []
+  for (const entry of materials.values()) {
+    const material = entry.material
+    lines.push(`newmtl ${entry.id}`)
+    lines.push(`Kd ${hexFractions(material.color)}`)
+    lines.push(`Ks ${hexFractions(material.metalness ? material.color : new THREE.Color(0, 0, 0))}`)
+    lines.push(`Ns ${Math.max(1, (1 - material.roughness) * 1000).toFixed(2)}`)
+    lines.push(`d ${material.opacity.toFixed(4)}`)
+    if (material.emissiveIntensity > 0) {
+      lines.push(`Ke ${hexFractions(material.emissive)}`)
+    }
+    for (const texture of entry.textures) {
+      lines.push(`${texture.channel} ${texture.file}`)
+    }
+    // OBJ/MTL 没有 metalness/roughness 的完整语义，明确提示用户。
+    if (material.metalness > 0 || material.roughness < 1) warnings.add('obj_pbr_approximated')
+    lines.push('')
+  }
+
+  return { obj, mtl: lines.join('\n'), textures: textureBytes, warnings: [...warnings] }
+}
+
+async function exportSceneToObjZip(
+  scene: Scene,
+  options: ExportSceneOptions,
+): Promise<{ data: Uint8Array; warnings: SceneExportWarning[] }> {
+  const built = await createExportGroup(scene, options)
+  try {
+    const bundle = await buildObjBundle(built.group)
+    const entries: Record<string, Uint8Array> = {
+      'model.obj': strToU8(bundle.obj),
+      'model.mtl': strToU8(bundle.mtl),
+      ...bundle.textures,
+    }
+    return { data: zipSync(entries), warnings: bundle.warnings }
+  } finally {
+    built.dispose()
+  }
+}
+
+async function exportSceneToStl(
+  scene: Scene,
+  options: ExportSceneOptions,
+  binary: boolean,
+): Promise<Uint8Array> {
+  const built = await createExportGroup(scene, options)
+  try {
+    const output = binary
+      ? new STLExporter().parse(built.group, { binary: true })
+      : new STLExporter().parse(built.group, { binary: false })
+    if (typeof output === 'string') return strToU8(output)
+    return new Uint8Array(output.buffer, output.byteOffset, output.byteLength)
+  } finally {
+    built.dispose()
+  }
+}
+
+/** D12.7–D12.9：按格式生成下载数据；编辑器/测试共用同一入口。 */
+export async function exportSceneFile(
+  scene: Scene,
+  options: SceneExportOptions,
+): Promise<SceneExportResult> {
+  if (options.format === 'glb') {
+    return {
+      data: await exportSceneToGlb(scene, options),
+      mimeType: 'model/gltf-binary',
+      extension: 'glb',
+      warnings: [],
+    }
+  }
+  if (options.format === 'gltf') {
+    return {
+      data: await exportSceneToGltf(scene, options),
+      mimeType: 'model/gltf+json',
+      extension: 'gltf',
+      warnings: [],
+    }
+  }
+  if (options.format === 'obj') {
+    const result = await exportSceneToObjZip(scene, options)
+    return {
+      data: result.data,
+      mimeType: 'application/zip',
+      extension: 'obj',
+      warnings: result.warnings,
+    }
+  }
+  const data = await exportSceneToStl(scene, options, options.stlBinary ?? true)
+  return {
+    data,
+    mimeType: 'model/stl',
+    extension: 'stl',
+    warnings: ['stl_no_materials'],
   }
 }

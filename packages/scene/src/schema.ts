@@ -9,6 +9,8 @@ import {
 } from '@snap3d/shared'
 import { z } from 'zod'
 
+import type { ModelGeometry } from './schema-v3'
+
 /**
  * Scene Schema v2：A1 起为当前版本。v2 相对 v1 只做加法——
  * 新增 `rendering` 渲染配置扩展位（A2 才实现解析），其余结构与语义保持不变。
@@ -232,7 +234,7 @@ export type CameraSceneNode = z.infer<typeof cameraNodeSchema>
  * - 保存/发布由 `parseSceneV3` 做最终结构校验。
  */
 export type MeshSceneNode = Omit<ParsedMeshSceneNode, 'geometry'> & {
-  geometry: EditableGeometry
+  geometry: EditableGeometry | ModelGeometry
 }
 
 export type SceneNode = GroupSceneNode | MeshSceneNode | LightSceneNode | CameraSceneNode

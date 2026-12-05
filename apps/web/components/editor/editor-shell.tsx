@@ -4,13 +4,10 @@ import {
   composeSceneV3,
   computeSceneBudget,
   detectSceneVersionGate,
-  exportSceneToGlb,
   createDefaultScene,
   getNode,
   normalizeSceneForRuntime,
-  resolveRenderProfile,
   SCENE_V3_SCHEMA_VERSION,
-  sceneV3RenderOverrides,
   type Scene,
   type SceneMaterial,
   type SceneVersionGate as SceneVersionGateInfo,
@@ -71,7 +68,6 @@ import {
   saveLocalDraft,
   savePendingGuestProject,
 } from '@/lib/editor-storage'
-import { resolveSceneTextures } from '@/lib/storage'
 
 import { captureEditorCanvas, EditorCanvas } from './editor-canvas'
 import { createCameraFromCurrentView } from './camera-actions'
@@ -88,7 +84,10 @@ import {
   useEditorRenderSettings,
 } from './render-settings'
 import { useEditorPreviewStore } from './preview-settings'
+import { ExportDialog } from './export-dialog'
+import { ImportModelDialog } from './import-model-dialog'
 import {
+  createImportedModelNodes,
   createLightNode,
   createPrimitiveNode,
   createProceduralNode,
@@ -178,6 +177,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
   const scene = useEditorStore((state) => state.scene)
   const selectedId = useEditorStore((state) => state.selectedId)
+  const selectedIds = useEditorStore((state) => state.selectedIds)
   const tool = useEditorStore((state) => state.tool)
   const space = useEditorStore((state) => state.space)
   const snapEnabled = useEditorStore((state) => state.snapEnabled)
@@ -197,8 +197,9 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [actionError, setActionError] = useState('')
   const [conflict, setConflict] = useState(false)
   const [serverRevision, setServerRevision] = useState<number | null>(null)
-  const [exporting, setExporting] = useState(false)
   const [exportingPng, setExportingPng] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [guestSaving, setGuestSaving] = useState(false)
   const [publishOpen, setPublishOpen] = useState(false)
   const [versionsOpen, setVersionsOpen] = useState(false)
@@ -629,55 +630,6 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     scene,
   ])
 
-  const handleExport = useCallback(async () => {
-    if (!scene || exporting || !projectType) return
-
-    setExporting(true)
-    setActionError('')
-
-    try {
-      // 导出与编辑器/分享页共用 RenderProfile：profile 已合并预设灯与场景灯，
-      // 作为唯一灯光来源，避免场景灯节点重复导出（背景/雾/曝光/地面按契约不导出）。
-      const presentation = presentationFromEditorRenderSettings(useEditorRenderSettings.getState())
-      const profile = resolveRenderProfile(
-        scene,
-        { environments: library?.environments ?? [] },
-        sceneV3RenderOverrides(presentation),
-      )
-      const glb = await exportSceneToGlb(resolveSceneTextures(scene), {
-        includeLights: projectType.config.exportDefaults.includeLights,
-        includeCameras: projectType.config.exportDefaults.includeCameras,
-        profile,
-        materialEnvMapIntensity: presentation.materialEnvMapIntensity,
-      })
-
-      const buffer = new ArrayBuffer(glb.byteLength)
-      new Uint8Array(buffer).set(glb)
-      const blob = new Blob([buffer], { type: 'model/gltf-binary' })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      const filename = `${(projectName.trim() || 'snap3d').replace(/[^\w\u4e00-\u9fa5-]+/g, '-')}.glb`
-      link.href = url
-      link.download = filename
-      link.click()
-      URL.revokeObjectURL(url)
-      setNotice(`${messages.editorExportGlb} · ${messages.editorExportGlbHint}`)
-    } catch {
-      setActionError(messages.editorExportFailed)
-    } finally {
-      setExporting(false)
-    }
-  }, [
-    exporting,
-    library,
-    messages.editorExportFailed,
-    messages.editorExportGlb,
-    messages.editorExportGlbHint,
-    projectName,
-    projectType,
-    scene,
-  ])
-
   const handleExportPng = useCallback(async () => {
     if (!scene || exportingPng) return
 
@@ -752,6 +704,35 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       setActionError(messages.editorExportJsonFailed)
     }
   }, [messages.editorExportJson, messages.editorExportJsonFailed, projectName, scene])
+
+  const handleImportedModel = useCallback(
+    (payload: {
+      model: { id: string }
+      template: Parameters<typeof createImportedModelNodes>[0]['template']
+      name: string
+      materialStrategy: Parameters<typeof createImportedModelNodes>[0]['materialStrategy']
+    }) => {
+      const current = useEditorStore.getState().scene
+      if (!current) return
+      const fallbackMaterialId = Object.entries(current.materials).find(
+        ([, material]) => material.sourceMaterialId === null,
+      )?.[0]
+      const instantiation = createImportedModelNodes({
+        template: payload.template,
+        modelId: payload.model.id,
+        name: payload.name,
+        drop: [0, 0, 0],
+        materialStrategy: payload.materialStrategy,
+        fallbackMaterialId,
+      })
+      useEditorStore
+        .getState()
+        .insertNodes(instantiation.nodes, instantiation.materials, [instantiation.rootId])
+      setNotice(messages.editorImportDone.replace('{name}', payload.name))
+      setImportOpen(false)
+    },
+    [messages.editorImportDone],
+  )
 
   const handleGuestSave = useCallback(async () => {
     if (!isGuest || !scene || guestSavingRef.current) return
@@ -1470,10 +1451,13 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
               <button
                 type="button"
                 role="menuitem"
-                disabled={exporting}
-                onClick={() => runExport(() => void handleExport())}
+                onClick={() =>
+                  runExport(() => {
+                    setExportOpen(true)
+                  })
+                }
               >
-                {exporting ? messages.editorExporting : messages.editorExportGlb}
+                {messages.editorExportDialogTitle}
               </button>
               <button
                 type="button"
@@ -1571,6 +1555,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           onApplyMaterial={applyMaterial}
           onApplyEnvironment={applyEnvironment}
           onAddLight={(light) => addLight(light, [0, 2, 0])}
+          onImportModel={() => setImportOpen(true)}
           tab={libraryTab}
           onTabChange={setLibraryTab}
           onCollapse={() => setLibraryOpen(false)}
@@ -1755,6 +1740,27 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           revision={revisionRef.current}
           onClose={() => setVersionsOpen(false)}
           onRestored={handleVersionRestored}
+        />
+      )}
+
+      {importOpen && (
+        <ImportModelDialog
+          projectId={isGuest ? null : project.id}
+          onImported={handleImportedModel}
+          onClose={() => setImportOpen(false)}
+        />
+      )}
+
+      {exportOpen && scene && projectType && (
+        <ExportDialog
+          scene={scene}
+          environments={library?.environments ?? []}
+          projectName={projectName}
+          defaults={projectType.config.exportDefaults}
+          selectedIds={[...selectedIds]}
+          onClose={() => setExportOpen(false)}
+          onExported={(notice) => setNotice(notice)}
+          onError={(message) => setActionError(message)}
         />
       )}
 

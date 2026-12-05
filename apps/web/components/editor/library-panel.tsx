@@ -13,7 +13,7 @@ import {
   type PublicMaterial,
 } from '@snap3d/shared'
 import type { Scene, SceneNode } from '@snap3d/scene'
-import { ChevronDown, ChevronLeft, HelpCircle } from 'lucide-react'
+import { ChevronDown, ChevronLeft, HelpCircle, Upload } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
@@ -40,6 +40,7 @@ export interface LibraryPanelProps {
   onApplyMaterial: (material: PublicMaterial) => void
   onApplyEnvironment: (environment: PublicEnvironment) => void
   onAddLight: (light: PublicLight) => void
+  onImportModel: () => void
   tab: LibraryTab
   onTabChange: (tab: LibraryTab) => void
   onCollapse?: () => void
@@ -206,8 +207,17 @@ export function LibraryPanel(props: LibraryPanelProps) {
     <aside className="editor-library">
       <header className="editor-panel-head">
         <h2>{messages.editorLibrary}</h2>
-        {props.onCollapse && (
-          <div className="panel-head-actions">
+        <div className="panel-head-actions">
+          <button
+            type="button"
+            className="icon-button tiny"
+            title={messages.editorImportTitle}
+            aria-label={messages.editorImportTitle}
+            onClick={props.onImportModel}
+          >
+            <Upload size={13} aria-hidden="true" />
+          </button>
+          {props.onCollapse && (
             <button
               type="button"
               className="icon-button tiny panel-collapse"
@@ -217,8 +227,8 @@ export function LibraryPanel(props: LibraryPanelProps) {
             >
               <ChevronLeft size={14} aria-hidden="true" />
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </header>
 
       <div className="editor-tabs" role="tablist">

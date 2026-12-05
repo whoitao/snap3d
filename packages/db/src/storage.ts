@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto'
 
+import {
+  MODEL_EXTENSIONS,
+  MODEL_MIME_TYPES,
+  MODEL_STORAGE_BUCKET,
+  type ModelFormat,
+} from '@snap3d/shared'
+
 import { loadEnv } from './env'
 
 /** 唯一公开桶下的路径分类前缀，用于区分封面 / 缩略图 / 纹理。 */
@@ -152,6 +159,96 @@ async function putPublicImage(
   if (!response.ok) {
     throw new Error(`上传图片失败：${await readError(response)}`)
   }
+}
+
+/** 模型桶与图片桶分离：MIME、单文件上限和生命周期都不同。 */
+function readModelStorageConfig(): StorageConfig & { bucket: string } {
+  const config = readStorageConfig()
+  return {
+    ...config,
+    bucket: process.env.MODEL_STORAGE_BUCKET?.trim() || MODEL_STORAGE_BUCKET,
+  }
+}
+
+const MODEL_ALLOWED_MIME_TYPES = Object.values(MODEL_MIME_TYPES)
+
+async function ensureBucket(
+  config: StorageConfig,
+  name: string,
+  fileSizeLimit: number,
+  allowedMimeTypes: string[],
+): Promise<void> {
+  const existing = await listBuckets(config)
+  const bucket = existing.find((item) => item.name === name)
+  if (!bucket) {
+    const response = await fetch(`${config.url}/storage/v1/bucket`, {
+      method: 'POST',
+      headers: {
+        ...authHeaders(config),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        id: name,
+        name,
+        public: true,
+        file_size_limit: fileSizeLimit,
+        allowed_mime_types: allowedMimeTypes,
+      }),
+    })
+    if (!response.ok) {
+      throw new Error(`创建 bucket ${name} 失败：${await readError(response)}`)
+    }
+    return
+  }
+  if (!bucket.public) {
+    await makeBucketPublic(config, name)
+  }
+}
+
+/** 确保模型公开桶存在；上传前由 API 调用，失败不阻塞旧图片桶。 */
+export async function ensureModelStorageBucket(): Promise<string> {
+  const config = readModelStorageConfig()
+  await ensureBucket(config, config.bucket, 25 * 1024 * 1024, MODEL_ALLOWED_MIME_TYPES)
+  return config.bucket
+}
+
+/** 上传导入模型到按项目隔离的路径：`models/projects/<projectId>/<uuid>.<ext>`。 */
+export async function uploadProjectModel(
+  projectId: string,
+  bytes: ArrayBuffer,
+  format: ModelFormat,
+): Promise<{ bucket: string; path: string }> {
+  if (!PROJECT_ID_PATTERN.test(projectId)) throw new Error(`非法的项目 ID：${projectId}`)
+  const config = readModelStorageConfig()
+  await ensureBucket(config, config.bucket, 25 * 1024 * 1024, MODEL_ALLOWED_MIME_TYPES)
+  const path = `models/projects/${projectId}/${randomUUID()}.${MODEL_EXTENSIONS[format]}`
+  const response = await fetch(
+    `${config.url}/storage/v1/object/${encodeURIComponent(config.bucket)}/${path}`,
+    {
+      method: 'POST',
+      headers: {
+        ...authHeaders(config),
+        'Content-Type': MODEL_MIME_TYPES[format],
+        'Cache-Control': 'max-age=31536000',
+        'x-upsert': 'true',
+      },
+      body: bytes,
+    },
+  )
+  if (!response.ok) {
+    throw new Error(`上传模型失败：${await readError(response)}`)
+  }
+  return { bucket: config.bucket, path }
+}
+
+/** 删除模型对象；只允许 `models/` 前缀，用于上传落库失败时回滚。 */
+export async function removeProjectModel(path: string): Promise<void> {
+  const normalized = path.trim()
+  if (!normalized.startsWith('models/') || normalized.includes('..')) {
+    throw new Error(`非法的模型路径：${path}`)
+  }
+  const config = readModelStorageConfig()
+  await removeObject(config.bucket, normalized)
 }
 
 /** 上传图片到唯一公开桶，返回 `{ bucket, 相对路径 }`（相对路径入库，渲染时再解析 URL）。 */

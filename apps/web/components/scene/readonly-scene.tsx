@@ -2,6 +2,7 @@
 
 import {
   createThreeGeometry,
+  isModelGeometry,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
   type LightSceneNode,
   type RenderProfileShadows,
@@ -13,6 +14,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 
 import { useMaterialTextures } from '@/components/use-material-textures'
+import { useModelMesh } from '@/components/scene/use-model-mesh'
 
 import { materialSide, materialTransparent } from './material-appearance'
 
@@ -111,8 +113,14 @@ export function ReadonlyMesh({
   material: SceneMaterial | undefined
   envMapIntensity?: number
 }) {
-  const geometry = useMemo(() => createThreeGeometry(node.geometry), [node.geometry])
-  useEffect(() => () => geometry.dispose(), [geometry])
+  const modelGeometry = isModelGeometry(node.geometry) ? node.geometry : null
+  const modelMesh = useModelMesh(modelGeometry?.modelId ?? '', modelGeometry?.meshKey ?? '')
+  const geometry = useMemo(
+    () => (isModelGeometry(node.geometry) ? null : createThreeGeometry(node.geometry)),
+    [node.geometry],
+  )
+  useEffect(() => () => geometry?.dispose(), [geometry])
+  const resolvedGeometry = modelGeometry ? modelMesh.geometry : geometry
 
   const textures = useMaterialTextures(material)
   const transparent = materialTransparent(material, textures)
@@ -130,9 +138,19 @@ export function ReadonlyMesh({
     if (materialRef.current) materialRef.current.needsUpdate = true
   }, [flatShading])
 
+  if (modelGeometry && modelMesh.status === 'missing') {
+    return (
+      <mesh castShadow={node.castShadow} receiveShadow={node.receiveShadow}>
+        <boxGeometry args={[0.4, 0.4, 0.4]} />
+        <meshBasicMaterial color="#ef4444" wireframe />
+      </mesh>
+    )
+  }
+  if (!resolvedGeometry) return null
+
   return (
     <mesh castShadow={node.castShadow} receiveShadow={node.receiveShadow}>
-      <primitive object={geometry} attach="geometry" />
+      <primitive object={resolvedGeometry} attach="geometry" />
       <meshStandardMaterial
         ref={materialRef}
         color={material?.baseColor ?? '#c9ced6'}

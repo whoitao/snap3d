@@ -31,6 +31,7 @@ import {
 
 import { instantiateAsset } from '../components/editor/scene-factory'
 import { ExposureEffect, TONE_MAPPING_MODES } from './post-fx'
+import { resolveModelGeometry } from './model-loader'
 import { resolveSceneTextures } from './storage'
 
 export interface RenderThumbnailOptions {
@@ -87,6 +88,7 @@ export async function renderSceneThumbnail(
     includeLights: false,
     includeCameras: false,
     materialEnvMapIntensity: presentation?.materialEnvMapIntensity,
+    resolveModel: resolveModelGeometry,
   })
 
   const canvas = document.createElement('canvas')

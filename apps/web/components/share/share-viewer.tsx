@@ -7,6 +7,7 @@ import {
   createThreeGeometry,
   detectSceneVersionGate,
   getNode,
+  isModelGeometry,
   normalizeSceneForRuntime,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
   resolveRenderProfile,
@@ -25,6 +26,7 @@ import { materialSide, materialTransparent } from '@/components/scene/material-a
 import { RenderProfileStage } from '@/components/scene/render-profile-stage'
 import { SceneVersionGate } from '@/components/scene-version-gate'
 import { useMaterialTextures } from '../use-material-textures'
+import { useModelMesh } from '../scene/use-model-mesh'
 
 type ShareMode = 'orbit' | 'walk' | 'tour'
 
@@ -339,8 +341,16 @@ function ViewerMesh({
   scene: Scene
   envMapIntensity: number
 }) {
-  const geometry = useMemo(() => createThreeGeometry(node.geometry), [node.geometry])
-  useEffect(() => () => geometry.dispose(), [geometry])
+  const modelGeometry = isModelGeometry(node.geometry) ? node.geometry : null
+  const modelMesh = useModelMesh(modelGeometry?.modelId ?? '', modelGeometry?.meshKey ?? '')
+  const geometry = useMemo(
+    () => (isModelGeometry(node.geometry) ? null : createThreeGeometry(node.geometry)),
+    [node.geometry],
+  )
+  useEffect(() => {
+    if (!geometry) return
+    return () => geometry.dispose()
+  }, [geometry])
 
   const material = node.materialId ? scene.materials[node.materialId] : undefined
   const textures = useMaterialTextures(material)
@@ -360,6 +370,16 @@ function ViewerMesh({
     previousFlatShading.current = flatShading
     if (materialRef.current) materialRef.current.needsUpdate = true
   }, [flatShading])
+
+  if (modelGeometry && modelMesh.status === 'missing') {
+    return (
+      <mesh castShadow={node.castShadow} receiveShadow={node.receiveShadow}>
+        <boxGeometry args={[0.4, 0.4, 0.4]} />
+        <meshBasicMaterial color="#ef4444" wireframe />
+      </mesh>
+    )
+  }
+  if (!geometry) return null
 
   return (
     <mesh castShadow={node.castShadow} receiveShadow={node.receiveShadow}>

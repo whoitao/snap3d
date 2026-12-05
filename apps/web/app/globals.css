@@ -4330,6 +4330,38 @@ html[data-theme='dark'] .button-primary {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.model-geometry-info {
+  display: grid;
+  gap: 8px;
+}
+
+.model-meta {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.model-meta > div {
+  display: grid;
+  grid-template-columns: minmax(0, 88px) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+}
+
+.model-meta dt {
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+}
+
+.model-meta dd {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--s3d-font-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .field-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5128,6 +5160,198 @@ html[data-theme='dark'] .button-primary {
 .publish-modal {
   width: min(640px, 92vw);
   max-width: 640px;
+}
+
+.import-modal,
+.export-modal {
+  width: min(560px, 92vw);
+  max-width: 560px;
+}
+
+.import-hint {
+  margin: 0 0 12px;
+}
+
+.import-drop {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 18px 12px;
+  border: 1px dashed var(--s3d-border-strong);
+  border-radius: var(--s3d-radius-card);
+  background: var(--s3d-bg-inset);
+  color: var(--s3d-text);
+  cursor: pointer;
+  text-align: center;
+}
+
+.import-drop:hover:not(:disabled) {
+  border-color: var(--s3d-brand);
+  background: var(--s3d-brand-soft);
+}
+
+.import-drop:focus-visible {
+  outline: 2px solid var(--s3d-ring);
+  outline-offset: 2px;
+}
+
+.import-drop:disabled {
+  cursor: progress;
+}
+
+.import-drop-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--s3d-elevated);
+  color: var(--s3d-brand);
+}
+
+.import-drop-icon.is-busy {
+  animation: import-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes import-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.import-drop-title {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: var(--s3d-font-sm);
+  font-weight: 500;
+}
+
+.import-drop-sub {
+  font-size: var(--s3d-font-xs);
+}
+
+.import-progress {
+  height: 6px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--s3d-bg-inset);
+}
+
+.import-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--s3d-brand);
+  transition: width 0.2s ease;
+}
+
+.import-summary {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-card);
+  background: var(--s3d-elevated);
+}
+
+.import-summary p {
+  margin: 0;
+}
+
+.import-strategy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.import-strategy legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+}
+
+.import-strategy label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--s3d-font-sm);
+}
+
+.export-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.export-grid > label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--s3d-font-sm);
+}
+
+.export-grid > label > span {
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+}
+
+.export-field-wide {
+  grid-column: 1 / -1;
+}
+
+.export-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 12px;
+}
+
+.export-options label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--s3d-font-sm);
+}
+
+.export-loss {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-card);
+  background: var(--s3d-elevated);
+  font-size: var(--s3d-font-sm);
+}
+
+.export-loss p {
+  margin: 0;
+}
+
+.export-loss ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--s3d-text-muted);
+}
+
+.export-loss li + li {
+  margin-top: 2px;
+}
+
+.export-loss .small {
+  margin-top: 8px;
+}
+
+@media (max-width: 520px) {
+  .export-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .publish-result {
