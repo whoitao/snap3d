@@ -430,6 +430,7 @@ const ruRU: WebMessages = {
   editorMaterialNew: 'Новый материал',
   editorMaterialDuplicateCurrent: 'Дублировать текущий',
   editorMaterialCurrent: 'Текущий материал',
+  editorMaterialUsageCount: '{count} мест',
   editorMaterialCreateHint:
     'Если существующие материалы не подходят, можно создать новый. Новый материал появится в списке «Текущий материал».',
   editorTexturePick: 'Выбрать текстуру',

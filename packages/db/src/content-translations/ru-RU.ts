@@ -72,7 +72,6 @@ export const ruRU: ContentTranslations = {
     'generic.decor.vase': { name: 'Напольная ваза' },
     'generic.furniture.cabinet': { name: 'Шкаф для хранения' },
     'generic.furniture.chair': { name: 'Обеденный стул' },
-    'generic.furniture.sofa': { name: 'Двухместный диван' },
     'generic.furniture.table': { name: 'Обеденный стол' },
     'interior.decor.lamp': { name: 'Торшер' },
     'interior.decor.painting': { name: 'Картина' },

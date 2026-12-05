@@ -71,7 +71,6 @@ export const arSA: ContentTranslations = {
     'generic.decor.vase': { name: 'مزهرية أرضية' },
     'generic.furniture.cabinet': { name: 'خزانة تخزين' },
     'generic.furniture.chair': { name: 'كرسي طعام' },
-    'generic.furniture.sofa': { name: 'أريكة لشخصين' },
     'generic.furniture.table': { name: 'طاولة طعام' },
     'interior.decor.lamp': { name: 'مصباح أرضي' },
     'interior.decor.painting': { name: 'لوحة معلقة' },

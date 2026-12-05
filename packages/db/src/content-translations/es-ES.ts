@@ -73,7 +73,6 @@ export const esES: ContentTranslations = {
     'generic.decor.vase': { name: 'Jarrón de suelo' },
     'generic.furniture.cabinet': { name: 'Armario de almacenamiento' },
     'generic.furniture.chair': { name: 'Silla de comedor' },
-    'generic.furniture.sofa': { name: 'Sofá de dos plazas' },
     'generic.furniture.table': { name: 'Mesa de comedor' },
     'interior.decor.lamp': { name: 'Lámpara de pie' },
     'interior.decor.painting': { name: 'Cuadro' },

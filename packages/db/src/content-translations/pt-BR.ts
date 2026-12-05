@@ -73,7 +73,6 @@ export const ptBR: ContentTranslations = {
     'generic.decor.vase': { name: 'Vaso de chão' },
     'generic.furniture.cabinet': { name: 'Armário de armazenamento' },
     'generic.furniture.chair': { name: 'Cadeira de jantar' },
-    'generic.furniture.sofa': { name: 'Sofá de dois lugares' },
     'generic.furniture.table': { name: 'Mesa de jantar' },
     'interior.decor.lamp': { name: 'Luminária de piso' },
     'interior.decor.painting': { name: 'Quadro de parede' },

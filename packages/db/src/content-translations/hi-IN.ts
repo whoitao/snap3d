@@ -71,7 +71,6 @@ export const hiIN: ContentTranslations = {
     'generic.decor.vase': { name: 'फ़्लोर वेज़' },
     'generic.furniture.cabinet': { name: 'स्टोरेज कैबिनेट' },
     'generic.furniture.chair': { name: 'डाइनिंग चेयर' },
-    'generic.furniture.sofa': { name: 'टू-सीटर सोफ़ा' },
     'generic.furniture.table': { name: 'डाइनिंग टेबल' },
     'interior.decor.lamp': { name: 'फ़्लोर लैंप' },
     'interior.decor.painting': { name: 'दीवार पर टँगी पेंटिंग' },

@@ -424,6 +424,7 @@ const koKR: WebMessages = {
   editorMaterialNew: '새 머티리얼',
   editorMaterialDuplicateCurrent: '현재 머티리얼 복제',
   editorMaterialCurrent: '현재 머티리얼',
+  editorMaterialUsageCount: '{count}곳',
   editorMaterialCreateHint:
     '기존 머티리얼이 요구 사항을 충족하지 못하면 새 머티리얼을 만들 수 있습니다. 그러면 새 머티리얼이 현재 머티리얼에 표시됩니다.',
   editorTexturePick: '텍스처 선택',

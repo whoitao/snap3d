@@ -70,7 +70,6 @@ export const jaJP: ContentTranslations = {
     'generic.decor.vase': { name: 'フロアベース' },
     'generic.furniture.cabinet': { name: '収納キャビネット' },
     'generic.furniture.chair': { name: 'ダイニングチェア' },
-    'generic.furniture.sofa': { name: '2人掛けソファ' },
     'generic.furniture.table': { name: 'ダイニングテーブル' },
     'interior.decor.lamp': { name: 'フロアランプ' },
     'interior.decor.painting': { name: 'ウォールアート' },

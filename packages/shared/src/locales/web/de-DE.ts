@@ -434,6 +434,7 @@ const deDE: WebMessages = {
   editorMaterialNew: 'Neues Material',
   editorMaterialDuplicateCurrent: 'Aktuelles duplizieren',
   editorMaterialCurrent: 'Aktuelles Material',
+  editorMaterialUsageCount: '{count} Verwendungen',
   editorMaterialCreateHint:
     'Wenn die vorhandenen Materialien nicht ausreichen, kannst du ein neues Material erstellen. Das neue Material erscheint dann unter „Aktuelles Material“.',
   editorTexturePick: 'Textur wählen',

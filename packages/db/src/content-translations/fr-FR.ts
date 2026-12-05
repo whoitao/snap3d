@@ -72,7 +72,6 @@ export const frFR: ContentTranslations = {
     'generic.decor.vase': { name: 'Vase haut' },
     'generic.furniture.cabinet': { name: 'Armoire de rangement' },
     'generic.furniture.chair': { name: 'Chaise de salle à manger' },
-    'generic.furniture.sofa': { name: 'Canapé deux places' },
     'generic.furniture.table': { name: 'Table à manger' },
     'interior.decor.lamp': { name: 'Lampadaire' },
     'interior.decor.painting': { name: 'Tableau mural' },

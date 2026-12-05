@@ -31,9 +31,7 @@ import {
   Download,
   Focus,
   Globe,
-  Grid3x3,
   History,
-  Magnet,
   Move,
   Redo2,
   RotateCw,
@@ -72,7 +70,6 @@ import { useEditorStore } from './editor-store'
 import { HierarchyPanel } from './hierarchy-panel'
 import { InspectorPanel } from './inspector-panel'
 import { LibraryPanel, type LibraryTab } from './library-panel'
-import { PublishDialog } from './publish-dialog'
 import {
   createLightNode,
   createPrimitiveNode,
@@ -105,18 +102,16 @@ const HIERARCHY_MIN_WIDTH = 176
 const HIERARCHY_MAX_WIDTH = 320
 const INSPECTOR_WIDTH = 270
 const DOCK_STRIP_WIDTH = 40
+const AUTO_CLOUD_INTERVAL_MS = 10_000
 
 export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps) {
   const { messages } = useWebPreferences()
   const isGuest = mode === 'guest'
-  const AUTO_CLOUD_INTERVAL_MS = 3000
 
   const scene = useEditorStore((state) => state.scene)
   const selectedId = useEditorStore((state) => state.selectedId)
   const tool = useEditorStore((state) => state.tool)
   const space = useEditorStore((state) => state.space)
-  const snapEnabled = useEditorStore((state) => state.snapEnabled)
-  const gridVisible = useEditorStore((state) => state.gridVisible)
   const saveStatus = useEditorStore((state) => state.saveStatus)
   const dirty = useEditorStore((state) => state.dirty)
   const pastLength = useEditorStore((state) => state.past.length)
@@ -133,7 +128,6 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [exporting, setExporting] = useState(false)
   const [exportingPng, setExportingPng] = useState(false)
   const [guestSaving, setGuestSaving] = useState(false)
-  const [publishOpen, setPublishOpen] = useState(false)
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
 
@@ -182,7 +176,6 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   }, [deferredScene, sceneLimits])
 
   const setSaveStatus = useEditorStore((state) => state.setSaveStatus)
-  const selectNode = useEditorStore((state) => state.select)
 
   useEffect(() => {
     let cancelled = false
@@ -385,7 +378,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     saveCloudRef.current = saveCloud
   }, [saveCloud])
 
-  // 云端自动保存：每 3s 检查一次未保存修改并静默同步，打通多浏览器一致。
+  // 云端自动保存：每 10s 检查一次未保存修改并静默同步，打通多浏览器一致。
   // 冲突期间暂停，避免反复 409；等用户点三个选项之一后 conflict=false 再恢复。
   useEffect(() => {
     if (isGuest || conflict) return
@@ -1076,10 +1069,13 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
             <button
               type="button"
               className="button button-primary button-sm"
+              title={guestSaving ? messages.editorGuestSaving : messages.editorGuestSave}
               disabled={guestSaving}
               onClick={() => void handleGuestSave()}
             >
-              {guestSaving ? messages.editorGuestSaving : messages.editorGuestSave}
+              <span className="button-label">
+                {guestSaving ? messages.editorGuestSaving : messages.editorGuestSave}
+              </span>
             </button>
           ) : (
             <>
@@ -1090,7 +1086,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
                 onClick={() => setVersionsOpen(true)}
               >
                 <History size={14} aria-hidden="true" />
-                {messages.editorVersions}
+                <span className="button-label">{messages.editorVersions}</span>
               </button>
               <button
                 type="button"
@@ -1099,18 +1095,13 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
                 onClick={() => void saveCloud(conflict)}
                 title={conflict ? messages.editorConflictOverwrite : messages.editorSave}
               >
-                {saveStatus === 'saving'
-                  ? messages.editorSaving
-                  : conflict
-                    ? messages.editorConflictOverwrite
-                    : messages.editorSave}
-              </button>
-              <button
-                type="button"
-                className="button button-primary button-sm"
-                onClick={() => setPublishOpen(true)}
-              >
-                {messages.editorPublish}
+                <span className="button-label">
+                  {saveStatus === 'saving'
+                    ? messages.editorSaving
+                    : conflict
+                      ? messages.editorConflictOverwrite
+                      : messages.editorSave}
+                </span>
               </button>
             </>
           )}
@@ -1118,7 +1109,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           <details className="editor-menu" ref={exportMenuRef}>
             <summary className="button button-ghost button-sm">
               <Download size={14} aria-hidden="true" />
-              {messages.editorExport}
+              <span className="button-label">{messages.editorExport}</span>
               <ChevronDown size={14} className="editor-menu-chevron" aria-hidden="true" />
             </summary>
             <div className="editor-menu-list" role="menu">
@@ -1283,24 +1274,6 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
               >
                 <Globe size={15} aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                className={snapEnabled ? 'tool-button is-icon is-active' : 'tool-button is-icon'}
-                onClick={() => useEditorStore.getState().toggleSnap()}
-                title={messages.editorSnap}
-                aria-label={messages.editorSnap}
-              >
-                <Magnet size={15} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={gridVisible ? 'tool-button is-icon is-active' : 'tool-button is-icon'}
-                onClick={() => useEditorStore.getState().toggleGrid()}
-                title={messages.editorGrid}
-                aria-label={messages.editorGrid}
-              >
-                <Grid3x3 size={15} aria-hidden="true" />
-              </button>
             </div>
 
             <button
@@ -1451,23 +1424,6 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           </details>
         </div>
       </footer>
-
-      {publishOpen && !isGuest && scene && (
-        <PublishDialog
-          project={project}
-          scene={scene}
-          environments={library?.environments ?? []}
-          limits={sceneLimits}
-          onLocateNode={(id) => {
-            selectNode(id)
-            setPublishOpen(false)
-            // 场景状态是同步写入 store 的，定位事件可以在关闭弹窗后立即触发。
-            window.dispatchEvent(new Event('s3d:focus-selected'))
-          }}
-          onClose={() => setPublishOpen(false)}
-          onPublished={() => setNotice(messages.editorPublished)}
-        />
-      )}
 
       {versionsOpen && !isGuest && (
         <VersionDrawer

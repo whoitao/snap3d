@@ -434,6 +434,7 @@ const frFR: WebMessages = {
   editorMaterialNew: 'Nouveau matériau',
   editorMaterialDuplicateCurrent: 'Dupliquer l’actuel',
   editorMaterialCurrent: 'Matériau actuel',
+  editorMaterialUsageCount: '{count} emplacements',
   editorMaterialCreateHint:
     'Si les matériaux existants ne répondent pas à vos besoins, vous pouvez en créer un nouveau. Le nouveau matériau apparaîtra ensuite dans Matériau actuel.',
   editorTexturePick: 'Choisir une texture',

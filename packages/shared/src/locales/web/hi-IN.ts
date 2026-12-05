@@ -429,6 +429,7 @@ const hiIN: WebMessages = {
   editorMaterialNew: 'नया मटेरियल',
   editorMaterialDuplicateCurrent: 'वर्तमान की प्रतिलिपि',
   editorMaterialCurrent: 'वर्तमान मटेरियल',
+  editorMaterialUsageCount: '{count} स्थान',
   editorMaterialCreateHint:
     'यदि मौजूदा मटेरियल आपकी ज़रूरतें पूरी नहीं करते, तो आप नया मटेरियल बना सकते हैं। नया मटेरियल फिर वर्तमान मटेरियल में दिखाई देगा।',
   editorTexturePick: 'बनावट चुनें',

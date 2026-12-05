@@ -432,6 +432,7 @@ const esES: WebMessages = {
   editorMaterialNew: 'Nuevo material',
   editorMaterialDuplicateCurrent: 'Duplicar actual',
   editorMaterialCurrent: 'Material actual',
+  editorMaterialUsageCount: '{count} usos',
   editorMaterialCreateHint:
     'Si los materiales existentes no cubren tus necesidades, puedes crear uno nuevo. El nuevo material aparecerá entonces en Material actual.',
   editorTexturePick: 'Elegir textura',

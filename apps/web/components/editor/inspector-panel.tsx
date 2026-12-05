@@ -52,6 +52,7 @@ import { TextureUploadValidationError, uploadEditorTexture } from '@/lib/texture
 
 import { buildCompositeAsset, copyToClipboard } from './composite-export'
 import { getSelectedNodes, useEditorStore } from './editor-store'
+import { buildSceneMaterialOptionSet, pinSceneMaterialOptions } from './material-options'
 import { SaveAsAssetButton } from './save-as-asset'
 
 function formatNumber(value: number): string {
@@ -1331,6 +1332,30 @@ function MultiNodeInspector({
   const materialMixed = selectedMaterialIds.length > 1
   const defaultMaterialId =
     Object.entries(scene.materials).find(([, item]) => item.sourceMaterialId === null)?.[0] ?? null
+  const selectedMaterialKey = selectedMaterialIds.join('|')
+  const sceneMaterialOptionSet = useMemo(
+    () => buildSceneMaterialOptionSet(scene, messages.editorMaterialUsageCount),
+    [scene, messages.editorMaterialUsageCount],
+  )
+  const materialOptions = useMemo(
+    () =>
+      pinSceneMaterialOptions(
+        scene,
+        sceneMaterialOptionSet,
+        selectedMaterialKey ? selectedMaterialKey.split('|') : [],
+        materialMixed ? messages.editorMixedValue : messages.editorDefaultMaterial,
+        messages.editorMaterialUsageCount,
+      ),
+    [
+      scene,
+      sceneMaterialOptionSet,
+      selectedMaterialKey,
+      materialMixed,
+      messages.editorMixedValue,
+      messages.editorDefaultMaterial,
+      messages.editorMaterialUsageCount,
+    ],
+  )
 
   const textureOptions: TextureOption[] = []
   const seenPaths = new Set<string>()
@@ -1614,18 +1639,7 @@ function MultiNodeInspector({
                     node.type === 'mesh' ? { ...node, materialId: targetId } : null,
                   )
                 }}
-                options={[
-                  {
-                    value: '',
-                    label: materialMixed
-                      ? messages.editorMixedValue
-                      : messages.editorDefaultMaterial,
-                  },
-                  ...Object.entries(scene.materials).map(([id, item]) => ({
-                    value: id,
-                    label: item.name,
-                  })),
-                ]}
+                options={materialOptions}
               />
             </MaterialFieldRow>
             <MaterialCreatePicker
@@ -1888,6 +1902,28 @@ export function InspectorPanel({
   const selectedIds = useEditorStore((state) => state.selectedIds)
   const primarySelectedId = useEditorStore((state) => state.selectedId)
   const selectedNodes = useMemo(() => getSelectedNodes(scene, selectedIds), [scene, selectedIds])
+  const singleMaterialId = node?.type === 'mesh' ? node.materialId : null
+  const sceneMaterialOptionSet = useMemo(
+    () => buildSceneMaterialOptionSet(scene, messages.editorMaterialUsageCount),
+    [scene, messages.editorMaterialUsageCount],
+  )
+  const singleMaterialOptions = useMemo(
+    () =>
+      pinSceneMaterialOptions(
+        scene,
+        sceneMaterialOptionSet,
+        singleMaterialId ? [singleMaterialId] : [],
+        messages.editorDefaultMaterial,
+        messages.editorMaterialUsageCount,
+      ),
+    [
+      scene,
+      sceneMaterialOptionSet,
+      singleMaterialId,
+      messages.editorDefaultMaterial,
+      messages.editorMaterialUsageCount,
+    ],
+  )
   const setName = useEditorStore((state) => state.setName)
   const patchNode = useEditorStore((state) => state.patchNode)
   const setTransform = useEditorStore((state) => state.setTransform)
@@ -2347,13 +2383,7 @@ export function InspectorPanel({
                   ariaLabel={messages.editorMaterialCurrent}
                   value={node.materialId ?? ''}
                   onChange={(next) => setMaterialRef(node.id, next || defaultMaterialId || null)}
-                  options={[
-                    { value: '', label: messages.editorDefaultMaterial },
-                    ...Object.entries(scene.materials).map(([id, material]) => ({
-                      value: id,
-                      label: material.name,
-                    })),
-                  ]}
+                  options={singleMaterialOptions}
                 />
               </MaterialFieldRow>
 

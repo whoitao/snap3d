@@ -468,7 +468,7 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
     </div>
     <div class="card">
       <h4>保存与冲突</h4>
-      <p>本地草稿 700 ms、云端自动保存 3 s；用 <code>If-Match: revision</code> 做乐观锁，409 时提供覆盖/另存副本/丢弃本地三选一；<code>pagehide</code> 走 keepalive。保存链路不是瓶颈，<strong>保存的内容不足以表达渲染</strong>才是。</p>
+      <p>本地草稿 700 ms、云端自动保存 10 s；用 <code>If-Match: revision</code> 做乐观锁，409 时提供覆盖/另存副本/丢弃本地三选一；<code>pagehide</code> 走 keepalive。保存链路不是瓶颈，<strong>保存的内容不足以表达渲染</strong>才是。</p>
     </div>
   </div>
   <div class="callout ok">

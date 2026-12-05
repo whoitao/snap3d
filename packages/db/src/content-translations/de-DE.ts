@@ -73,7 +73,6 @@ export const deDE: ContentTranslations = {
     'generic.decor.vase': { name: 'Bodenvase' },
     'generic.furniture.cabinet': { name: 'Aufbewahrungsschrank' },
     'generic.furniture.chair': { name: 'Esszimmerstuhl' },
-    'generic.furniture.sofa': { name: 'Zweisitzer-Sofa' },
     'generic.furniture.table': { name: 'Esstisch' },
     'interior.decor.lamp': { name: 'Stehlampe' },
     'interior.decor.painting': { name: 'Wandbild' },

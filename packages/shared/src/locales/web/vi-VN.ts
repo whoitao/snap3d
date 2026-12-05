@@ -428,6 +428,7 @@ const viVN: WebMessages = {
   editorMaterialNew: 'Vật liệu mới',
   editorMaterialDuplicateCurrent: 'Nhân bản vật liệu hiện tại',
   editorMaterialCurrent: 'Vật liệu hiện tại',
+  editorMaterialUsageCount: '{count} vị trí',
   editorMaterialCreateHint:
     'Nếu vật liệu hiện có không đáp ứng nhu cầu, bạn có thể tạo vật liệu mới. Vật liệu mới sau đó sẽ xuất hiện trong Vật liệu hiện tại.',
   editorTexturePick: 'Chọn hoạ tiết',

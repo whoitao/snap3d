@@ -624,17 +624,6 @@ const ASSET_SEEDS: AssetSeed[] = [
   },
   {
     typeCode: 'generic',
-    key: 'generic.furniture.sofa',
-    category: 'furniture',
-    name: '双人沙发',
-    shape: 'box',
-    params: { width: 1.8, height: 0.8, depth: 0.9 },
-    materialKey: 'fabric.gray',
-    triangleCount: 12,
-    tags: ['家具', '沙发'],
-  },
-  {
-    typeCode: 'generic',
     key: 'generic.furniture.table',
     category: 'furniture',
     name: '餐桌',

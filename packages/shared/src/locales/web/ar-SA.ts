@@ -430,6 +430,7 @@ const arSA: WebMessages = {
   editorMaterialNew: 'مادة جديدة',
   editorMaterialDuplicateCurrent: 'تكرار المادة الحالية',
   editorMaterialCurrent: 'المادة الحالية',
+  editorMaterialUsageCount: '{count} مواضع',
   editorMaterialCreateHint:
     'إذا لم تلبي المواد الحالية احتياجاتك، يمكنك إنشاء مادة جديدة. ستظهر المادة الجديدة بعد ذلك في المادة الحالية.',
   editorTexturePick: 'اختيار نسيج',

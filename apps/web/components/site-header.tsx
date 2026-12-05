@@ -10,6 +10,7 @@ import { AppearanceControls } from '@/components/appearance-controls'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { TruncatedText } from '@/components/truncated-text'
 import { apiFetch } from '@/lib/api'
+import { getDocsMessages } from '@/lib/docs'
 
 interface SiteHeaderProps {
   user: SessionUser | null
@@ -36,7 +37,8 @@ const ACCOUNT_MENU_SECTIONS = (
 ]
 
 export function SiteHeader({ user }: SiteHeaderProps) {
-  const { messages } = useWebPreferences()
+  const { locale, messages } = useWebPreferences()
+  const docsMessages = getDocsMessages(locale)
   const pathname = usePathname()
   const [signingOut, setSigningOut] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -118,7 +120,10 @@ export function SiteHeader({ user }: SiteHeaderProps) {
           <span>{messages.appName}</span>
         </Link>
 
-        {user && <nav className="site-nav">{navLink('/workspace', messages.navWorkspace)}</nav>}
+        <nav className="site-nav">
+          {user && navLink('/workspace', messages.navWorkspace)}
+          {navLink('/docs', docsMessages.navDocs)}
+        </nav>
 
         <div className="header-actions">
           <AppearanceControls />
@@ -142,7 +147,6 @@ export function SiteHeader({ user }: SiteHeaderProps) {
                 <span className="account-avatar" aria-hidden="true">
                   {user.displayName.slice(0, 1).toUpperCase()}
                 </span>
-                <TruncatedText className="account-display" text={user.displayName} />
                 <ChevronDown size={14} className="account-caret" aria-hidden="true" />
               </button>
 

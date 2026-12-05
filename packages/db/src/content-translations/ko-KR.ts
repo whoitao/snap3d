@@ -70,7 +70,6 @@ export const koKR: ContentTranslations = {
     'generic.decor.vase': { name: '플로어 베이스' },
     'generic.furniture.cabinet': { name: '수납 캐비닛' },
     'generic.furniture.chair': { name: '다이닝 체어' },
-    'generic.furniture.sofa': { name: '2인용 소파' },
     'generic.furniture.table': { name: '다이닝 테이블' },
     'interior.decor.lamp': { name: '플로어 램프' },
     'interior.decor.painting': { name: '월 아트' },

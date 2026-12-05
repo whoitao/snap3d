@@ -429,6 +429,7 @@ const jaJP: WebMessages = {
   editorMaterialNew: '新しいマテリアル',
   editorMaterialDuplicateCurrent: '現在のマテリアルを複製',
   editorMaterialCurrent: '現在のマテリアル',
+  editorMaterialUsageCount: '{count} 箇所',
   editorMaterialCreateHint:
     '既存のマテリアルで要件を満たせない場合は、新しいマテリアルを作成できます。作成したマテリアルは「現在のマテリアル」に表示されます。',
   editorTexturePick: 'テクスチャを選択',

@@ -418,6 +418,7 @@ const zhTW: WebMessages = {
   editorMaterialNew: '新建材質',
   editorMaterialDuplicateCurrent: '複製目前材質',
   editorMaterialCurrent: '目前材質',
+  editorMaterialUsageCount: '{count} 處',
   editorMaterialCreateHint:
     '如果現有材質不能滿足需求，你可以新建材質。然後，新建的材質就會出現在目前材質中',
   editorTexturePick: '選擇貼圖',

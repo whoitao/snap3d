@@ -429,6 +429,7 @@ const idID: WebMessages = {
   editorMaterialNew: 'Material baru',
   editorMaterialDuplicateCurrent: 'Duplikat material saat ini',
   editorMaterialCurrent: 'Material saat ini',
+  editorMaterialUsageCount: '{count} penggunaan',
   editorMaterialCreateHint:
     'Jika material yang ada tidak memenuhi kebutuhan, Anda dapat membuat material baru. Material baru akan muncul di Material saat ini.',
   editorTexturePick: 'Pilih tekstur',

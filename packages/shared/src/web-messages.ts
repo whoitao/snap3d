@@ -439,6 +439,7 @@ const zhCN = {
   editorMaterialNew: '新建材质',
   editorMaterialDuplicateCurrent: '复制当前',
   editorMaterialCurrent: '当前材质',
+  editorMaterialUsageCount: '{count} 处',
   editorMaterialCreateHint:
     '如果现有材质不能满足需求，你可以新建材质。然后，新建的材质就会出现在当前材质中',
   editorTexturePick: '选择贴图',
@@ -911,6 +912,7 @@ const enUS: WebMessages = {
   editorMaterialNew: 'New material',
   editorMaterialDuplicateCurrent: 'Duplicate current',
   editorMaterialCurrent: 'Current material',
+  editorMaterialUsageCount: '{count} uses',
   editorMaterialCreateHint:
     'If the existing materials don’t meet your needs, you can create a new material. The new material will then appear in Current material.',
   editorTexturePick: 'Choose texture',

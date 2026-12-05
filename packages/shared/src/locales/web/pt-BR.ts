@@ -429,6 +429,7 @@ const ptBR: WebMessages = {
   editorMaterialNew: 'Novo material',
   editorMaterialDuplicateCurrent: 'Duplicar atual',
   editorMaterialCurrent: 'Material atual',
+  editorMaterialUsageCount: '{count} usos',
   editorMaterialCreateHint:
     'Se os materiais existentes não atenderem às suas necessidades, você pode criar um novo. O novo material aparecerá então em Material atual.',
   editorTexturePick: 'Escolher textura',

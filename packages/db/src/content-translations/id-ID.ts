@@ -72,7 +72,6 @@ export const idID: ContentTranslations = {
     'generic.decor.vase': { name: 'Vas Lantai' },
     'generic.furniture.cabinet': { name: 'Lemari Penyimpanan' },
     'generic.furniture.chair': { name: 'Kursi Makan' },
-    'generic.furniture.sofa': { name: 'Sofa Dua Dudukan' },
     'generic.furniture.table': { name: 'Meja Makan' },
     'interior.decor.lamp': { name: 'Lampu Lantai' },
     'interior.decor.painting': { name: 'Lukisan Dinding' },

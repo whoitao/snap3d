@@ -32,6 +32,10 @@ const hasPublicApiUrl = Boolean(process.env.NEXT_PUBLIC_S3D_CLIENT_API_BASE_URL)
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@snap3d/shared', '@snap3d/scene', '@snap3d/ui'],
+  // /docs 在服务端读取 Markdown，部署时需把 docs 目录一并打进产物。
+  outputFileTracingIncludes: {
+    '/docs': ['./docs/**/*.md'],
+  },
   async rewrites() {
     if (hasPublicApiUrl) {
       return [{ source: '/favicon.ico', destination: '/favicon.svg' }]

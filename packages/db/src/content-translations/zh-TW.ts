@@ -70,7 +70,6 @@ export const zhTW: ContentTranslations = {
     'generic.decor.vase': { name: '落地花瓶' },
     'generic.furniture.cabinet': { name: '收納櫃' },
     'generic.furniture.chair': { name: '餐椅' },
-    'generic.furniture.sofa': { name: '雙人沙發' },
     'generic.furniture.table': { name: '餐桌' },
     'interior.decor.lamp': { name: '落地燈' },
     'interior.decor.painting': { name: '掛畫' },

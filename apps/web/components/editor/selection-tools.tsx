@@ -1,7 +1,6 @@
 'use client'
 
 import type { Scene } from '@snap3d/scene'
-import { getNode } from '@snap3d/scene'
 import {
   AlignHorizontalDistributeCenter,
   AlignVerticalDistributeCenter,
@@ -10,9 +9,7 @@ import {
   ArrowRightToLine,
   ArrowUpToLine,
   BringToFront,
-  Group,
   SendToBack,
-  Ungroup,
 } from 'lucide-react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
@@ -29,10 +26,7 @@ import { getSelectedNodes, useEditorStore } from './editor-store'
 export function SelectionTools({ scene }: { scene: Scene }) {
   const { messages } = useWebPreferences()
   const selectedIds = useEditorStore((state) => state.selectedIds)
-  const selectedId = useEditorStore((state) => state.selectedId)
   const setTransforms = useEditorStore((state) => state.setTransforms)
-  const groupNodes = useEditorStore((state) => state.groupNodes)
-  const ungroupNode = useEditorStore((state) => state.ungroupNode)
 
   const unlockedIds = getSelectedNodes(scene, selectedIds)
     .filter((node) => !node.locked)
@@ -40,9 +34,6 @@ export function SelectionTools({ scene }: { scene: Scene }) {
   const alignIds = topLevelSelectionIds(scene, unlockedIds)
   const canAlign = alignIds.length >= 2
   const canDistribute = alignIds.length >= 3
-  const canGroup = getSelectedNodes(scene, selectedIds).length >= 2
-  const primary = getNode(scene, selectedId)
-  const canUngroup = primary?.type === 'group' && !primary.locked
 
   const applyAlign = (axis: AlignAxis, edge: AlignEdge) => {
     const transforms = alignSelectionTransforms(scene, alignIds, axis, edge)
@@ -116,22 +107,6 @@ export function SelectionTools({ scene }: { scene: Scene }) {
       Icon: AlignVerticalDistributeCenter,
       disabled: !canDistribute,
       run: () => applyDistribute('y'),
-    },
-    {
-      key: 'group',
-      label: messages.editorGroupSelection,
-      Icon: Group,
-      disabled: !canGroup,
-      run: () => groupNodes([...selectedIds], messages.editorNewGroup),
-    },
-    {
-      key: 'ungroup',
-      label: messages.editorUngroupSelection,
-      Icon: Ungroup,
-      disabled: !canUngroup,
-      run: () => {
-        if (selectedId) ungroupNode(selectedId)
-      },
     },
   ]
 

@@ -71,7 +71,6 @@ export const viVN: ContentTranslations = {
     'generic.decor.vase': { name: 'Bình hoa đặt sàn' },
     'generic.furniture.cabinet': { name: 'Tủ lưu trữ' },
     'generic.furniture.chair': { name: 'Ghế ăn' },
-    'generic.furniture.sofa': { name: 'Sofa hai chỗ' },
     'generic.furniture.table': { name: 'Bàn ăn' },
     'interior.decor.lamp': { name: 'Đèn sàn' },
     'interior.decor.painting': { name: 'Tranh treo tường' },
