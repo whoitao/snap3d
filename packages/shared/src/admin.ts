@@ -80,6 +80,14 @@ export const ADMIN_PAGES: AdminPageDefinition[] = [
     permission: ADMIN_PERMISSIONS.PROJECTS_READ_ALL,
   },
   {
+    key: 'models',
+    route: '/models',
+    titleKey: 'navModels',
+    descriptionKey: 'pageModelsDesc',
+    icon: 'package',
+    permission: ADMIN_PERMISSIONS.PROJECTS_READ_ALL,
+  },
+  {
     key: 'users',
     route: '/users',
     titleKey: 'navUsers',

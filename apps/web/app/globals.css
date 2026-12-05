@@ -3753,15 +3753,17 @@ html[data-theme='dark'] .button-primary {
 }
 
 .inspector-post-effects {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+  align-items: start;
 }
 
 .inspector-post-effect {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
   padding: 6px;
   border: 1px solid var(--s3d-border);
   border-radius: var(--s3d-radius-control);
@@ -3873,6 +3875,60 @@ html[data-theme='dark'] .button-primary {
 
 .environment-grid > * {
   min-width: 0;
+}
+
+/* 环境面板字段标签与「阴影」开关等小号标签保持同一套字号/字重/颜色。 */
+.editor-inspector.is-environment .field > span {
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  font-weight: 400;
+}
+
+/* 环境面板：名称行作为首行，三个分组直接使用通用折叠卡片样式。 */
+.environment-name-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding-inline: 2px;
+  font-size: var(--s3d-font-xs);
+  line-height: 1.4;
+}
+
+.environment-name-label,
+.environment-name-sep {
+  flex: none;
+  color: var(--s3d-text-muted);
+}
+
+.environment-name-value {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--s3d-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 分组内被禁用时整体变淡，子控件自身的禁用透明度不再叠加。 */
+.environment-subfields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.environment-subfields[disabled] {
+  opacity: 0.55;
+}
+
+.environment-subfields[disabled] .select-trigger:disabled,
+.environment-subfields[disabled] .button:disabled {
+  opacity: 1;
 }
 
 .environment-options {
@@ -3991,6 +4047,17 @@ html[data-theme='dark'] .button-primary {
   line-height: 1.45;
 }
 
+.editor-experimental-tag {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--s3d-warning, #b45309);
+  border-radius: 999px;
+  color: var(--s3d-warning, #b45309);
+  font-size: 9px;
+  line-height: 14px;
+  vertical-align: 1px;
+}
+
 /* 底栏提示：当前曲面使用简化预览。 */
 .editor-preview-badge {
   flex: 0 0 auto;
@@ -4098,7 +4165,7 @@ html[data-theme='dark'] .button-primary {
   margin-inline-start: auto;
 }
 
-/* 吸附开关：22px 标题行内使用的紧凑 switch，沿用编辑器控件色彩与焦点环。 */
+/* 标题行开关：22px 标题行内使用的紧凑 switch，吸附/阴影/后处理共用。 */
 .snap-switch {
   position: relative;
   display: inline-flex;
@@ -5551,6 +5618,33 @@ html[data-theme='dark'] .button-primary {
   background: var(--s3d-brand);
   color: var(--share-on-accent);
   font-weight: 600;
+}
+
+.share-lod-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--share-line);
+  border-radius: 999px;
+  background: var(--share-panel);
+  color: var(--share-muted);
+  font-size: var(--s3d-font-xs);
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+}
+
+.share-lod-toggle input {
+  accent-color: var(--s3d-brand);
+}
+
+.share-experimental-tag {
+  padding: 0 5px;
+  border: 1px solid var(--s3d-warning, #b45309);
+  border-radius: 999px;
+  color: var(--s3d-warning, #b45309);
+  font-size: 9px;
+  line-height: 14px;
 }
 
 .share-mode:focus-visible,

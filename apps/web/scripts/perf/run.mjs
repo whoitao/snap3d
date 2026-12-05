@@ -40,6 +40,7 @@ function parseArgs(argv) {
     warmup: 2,
     out: 'docs/perf/baseline-v2.0.json',
     hdri: null,
+    label: null,
     baseUrl: process.env.PERF_BASE_URL ?? 'http://localhost:3002',
     chrome: process.env.CHROME_PATH ?? DEFAULT_CHROME,
     keepOpen: false,
@@ -67,6 +68,9 @@ function parseArgs(argv) {
         break
       case 'out':
         options.out = value
+        break
+      case 'label':
+        options.label = value || null
         break
       case 'hdri':
         if (!value || !/^[a-z0-9-]+$/.test(value)) {
@@ -135,6 +139,8 @@ async function launchChrome(executable) {
     '--headless=new',
     `--remote-debugging-port=${port}`,
     `--user-data-dir=${userDataDir}`,
+    '--no-sandbox',
+    '--disable-dev-shm-usage',
     '--no-first-run',
     '--no-default-browser-check',
     '--disable-background-networking',
@@ -515,7 +521,10 @@ async function main() {
     const report = {
       schema: 'snap3d.perf-baseline',
       version: 1,
-      label: options.hdri ? `D10.8 IBL (${options.hdri})` : 'V2.0 baseline (V2.1.0 T0.3)',
+      label:
+        options.label ??
+        (options.hdri ? `D10.8 IBL (${options.hdri})` : 'V2.0 baseline (V2.1.0 T0.3)'),
+      sceneVersion: first?.fixture?.schemaVersion ?? null,
       hdri: options.hdri,
       generatedAt: new Date().toISOString(),
       method: {

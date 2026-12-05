@@ -292,6 +292,8 @@ const ptBR: WebMessages = {
   editorRenderPost: 'Pós-processamento',
   editorRenderPostEnabled: 'Ativar pós-processamento',
   editorRenderPostQuality: 'Qualidade',
+  editorRenderPostScopeHint:
+    'Qualidade e pós-processamento são configurações de renderização do projeto e não mudam com a predefinição de ambiente.',
   editorRenderPostBloom: 'Bloom',
   editorRenderPostSsao: 'Oclusão ambiente (SSAO)',
   editorRenderPostDof: 'Profundidade de campo',
@@ -412,6 +414,12 @@ const ptBR: WebMessages = {
   editorParamTurns: 'Voltas',
   editorRestoreDefaults: 'Restaurar padrões',
   editorFullPrecisionPreview: 'Pré-visualização em precisão total',
+  editorExperimentalLod: 'LOD por distância',
+  editorExperimentalLodHint:
+    'Alterna entre pré-visualização e precisão total conforme a distância da câmera; a exportação sempre usa precisão total.',
+  editorExperimentalBadge: 'Experimental',
+  shareExperimentalLod: 'LOD por distância',
+  editorPublishModelStats: 'Arquivos de modelo: {files} · {size} · {triangles} triângulos',
   editorFullPrecisionHint:
     'Desativado, as superfícies são pré-visualizadas com metade dos segmentos; exportação, compartilhamento e miniaturas sempre usam precisão total.',
   editorPreviewSimplified: 'Pré-visualização simplificada',

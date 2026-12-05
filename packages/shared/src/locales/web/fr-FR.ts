@@ -295,6 +295,8 @@ const frFR: WebMessages = {
   editorRenderPost: 'Post-traitement',
   editorRenderPostEnabled: 'Activer le post-traitement',
   editorRenderPostQuality: 'Qualité',
+  editorRenderPostScopeHint:
+    "La qualité et le post-traitement sont des réglages de rendu au niveau du projet et ne changent pas avec le préréglage d'environnement.",
   editorRenderPostBloom: 'Bloom',
   editorRenderPostSsao: 'Occlusion ambiante (SSAO)',
   editorRenderPostDof: 'Profondeur de champ',
@@ -416,6 +418,12 @@ const frFR: WebMessages = {
   editorParamTurns: 'Spires',
   editorRestoreDefaults: 'Rétablir les valeurs par défaut',
   editorFullPrecisionPreview: 'Aperçu en pleine précision',
+  editorExperimentalLod: 'LOD de distance',
+  editorExperimentalLodHint:
+    'Bascule entre aperçu et pleine précision selon la distance de la caméra ; les exports restent toujours en pleine précision.',
+  editorExperimentalBadge: 'Expérimental',
+  shareExperimentalLod: 'LOD de distance',
+  editorPublishModelStats: 'Fichiers de modèle : {files} · {size} · {triangles} triangles',
   editorFullPrecisionHint:
     "Désactivé, les surfaces s'affichent avec moitié moins de segments ; l'export, le partage et les vignettes utilisent toujours la pleine précision.",
   editorPreviewSimplified: 'Aperçu simplifié',

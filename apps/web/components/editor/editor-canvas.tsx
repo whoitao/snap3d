@@ -3,8 +3,8 @@
 import { Edges, OrbitControls, Outlines, TransformControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
-  createThreeGeometry,
   getNode,
+  isLodEligible,
   isModelGeometry,
   resolveRenderProfile,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
@@ -20,6 +20,8 @@ import * as THREE from 'three'
 
 import { materialSide, materialTransparent } from '../scene/material-appearance'
 import { RenderProfileStage } from '../scene/render-profile-stage'
+import { useDistanceLod } from '../scene/use-distance-lod'
+import { useSharedGeometry } from '../scene/use-shared-geometry'
 import { useMaterialTextures } from '../use-material-textures'
 import { topLevelSelectionIds } from './align-distribute'
 import { writeEditorView } from './editor-view'
@@ -40,9 +42,24 @@ const ObjectRegistryContext = createContext<ObjectRegistry | null>(null)
 
 /** 编辑器画布截图入口：由 Canvas 内组件注册，供 PNG 导出读取。 */
 let captureHandler: (() => HTMLCanvasElement) | null = null
+let invalidateHandler: (() => void) | null = null
 
 export function captureEditorCanvas(): HTMLCanvasElement | null {
   return captureHandler ? captureHandler() : null
+}
+
+/**
+ * D13.6：按需渲染下截图前强制重绘一帧（等待两个 rAF 确保 preserveDrawingBuffer 内容新）。
+ */
+export async function renderEditorFrame(): Promise<void> {
+  invalidateHandler?.()
+  await new Promise<void>((resolve) => {
+    if (typeof requestAnimationFrame !== 'function') {
+      resolve()
+      return
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+  })
 }
 
 function useObjectRegistry(): ObjectRegistry {
@@ -116,6 +133,7 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
       <Canvas
         shadows={profile.shadows.enabled}
         dpr={[1, 1.75]}
+        frameloop="demand"
         camera={{
           position: cameraPosition,
           fov: cameraConfig?.fov ?? 35,
@@ -129,6 +147,7 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
         onPointerMissed={() => useEditorStore.getState().select(null)}
       >
         <SnapshotBridge />
+        <DemandInvalidator />
         <FrameRateProbe />
         <ProjectionSync scene={scene} />
         <RenderProfileStage
@@ -242,13 +261,51 @@ function ProjectionSync({ scene }: { scene: Scene }) {
 
 function SnapshotBridge() {
   const gl = useThree((state) => state.gl)
+  const invalidate = useThree((state) => state.invalidate)
 
   useEffect(() => {
     captureHandler = () => gl.domElement
+    invalidateHandler = invalidate
     return () => {
       captureHandler = null
+      invalidateHandler = null
     }
-  }, [gl])
+  }, [gl, invalidate])
+
+  return null
+}
+
+/**
+ * D13.6：frameloop="demand" 下的重绘触发。
+ * React 场景/选中变化、指针交互、滚轮与 OrbitControls 阻尼都由这里补 invalidate。
+ */
+function DemandInvalidator() {
+  const invalidate = useThree((state) => state.invalidate)
+  const gl = useThree((state) => state.gl)
+  const scene = useEditorStore((state) => state.scene)
+  const selectedIds = useEditorStore((state) => state.selectedIds)
+  const lookThroughId = useEditorStore((state) => state.lookThroughId)
+  const previewSignature = useEditorPreviewStore(
+    (state) => `${state.fullPrecision}:${state.lodEnabled}`,
+  )
+  const renderSettings = useEditorRenderSettings()
+
+  useEffect(() => {
+    invalidate()
+  }, [invalidate, scene, selectedIds, lookThroughId, previewSignature, renderSettings])
+
+  useEffect(() => {
+    const element = gl.domElement
+    const redraw = () => invalidate()
+    element.addEventListener('pointerdown', redraw)
+    element.addEventListener('pointermove', redraw)
+    element.addEventListener('wheel', redraw, { passive: true })
+    return () => {
+      element.removeEventListener('pointerdown', redraw)
+      element.removeEventListener('pointermove', redraw)
+      element.removeEventListener('wheel', redraw)
+    }
+  }, [gl, invalidate])
 
   return null
 }
@@ -356,23 +413,24 @@ function MeshNode({
   selected: boolean
 }) {
   const fullPrecision = useEditorPreviewStore((state) => state.fullPrecision)
+  const lodEnabled = useEditorPreviewStore((state) => state.lodEnabled)
   const modelGeometry = isModelGeometry(node.geometry) ? node.geometry : null
   const modelMesh = useModelMesh(modelGeometry?.modelId ?? '', modelGeometry?.meshKey ?? '')
-  // 只有 procedural builder 消费 preview；primitive 结果不受影响。
-  const geometry = useMemo(
-    () =>
-      isModelGeometry(node.geometry)
-        ? null
-        : createThreeGeometry(node.geometry, { preview: !fullPrecision }),
-    [node.geometry, fullPrecision],
-  )
-  useEffect(() => {
-    if (!geometry) return
-    return () => geometry.dispose()
-  }, [geometry])
+  const meshRef = useRef<THREE.Mesh>(null)
+  const lodEligible = !modelGeometry && isLodEligible(node.geometry)
+  const lodTier = useDistanceLod(meshRef, lodEnabled && lodEligible, 'preview')
+  const preview = !fullPrecision && (!lodEnabled || !lodEligible || lodTier === 'preview')
+  // D13.2：与分享页/缩略图/导出共用引用计数几何缓存。
+  const geometry = useSharedGeometry(modelGeometry ? null : node.geometry, { preview })
 
   const material = node.materialId ? scene.materials[node.materialId] : undefined
   const textures = useMaterialTextures(material)
+  const invalidate = useThree((state) => state.invalidate)
+
+  // D13.6：贴图/模型几何异步就绪后按需渲染不会自动出帧，需要补一次 invalidate。
+  useEffect(() => {
+    invalidate()
+  }, [invalidate, geometry, modelMesh.geometry, textures])
   const transparent = materialTransparent(material, textures)
   const envMapIntensity = useEditorRenderSettings((state) =>
     node.materialId ? (state.materialEnvMapIntensity[node.materialId] ?? 1) : 1,
@@ -413,6 +471,7 @@ function MeshNode({
 
   return (
     <mesh
+      ref={meshRef}
       castShadow={node.castShadow}
       receiveShadow={node.receiveShadow}
       userData={{ snapSurface: true, nodeId: node.id }}
@@ -822,6 +881,7 @@ function boundsOfNodes(registry: ObjectRegistry, nodes: SceneNode[]): THREE.Box3
 function CameraRig({ scene }: { scene: Scene }) {
   const camera = useThree((state) => state.camera)
   const gl = useThree((state) => state.gl)
+  const invalidate = useThree((state) => state.invalidate)
   const size = useThree((state) => state.size)
   const controls = useThree((state) => state.controls) as
     (THREE.EventDispatcher & { target: THREE.Vector3; update: () => void }) | null
@@ -1056,10 +1116,12 @@ function CameraRig({ scene }: { scene: Scene }) {
         dampingFactor={0.08}
         maxPolarAngle={Math.PI / 2 + 0.01}
         onChange={() => {
+          invalidate()
           if (!controls) return
           recordView(camera, controls.target)
         }}
         onEnd={() => {
+          invalidate()
           if (isLookThrough) return
           const current = useEditorStore.getState()
           if (current.viewPinned) return

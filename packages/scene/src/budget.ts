@@ -4,6 +4,7 @@ import {
   type SceneBudgetAdvice,
   type SceneBudgetFailureDetail,
   type SceneBudgetLimits,
+  type SceneBudgetModelStats,
   type SceneBudgetNodeUsage,
   type SceneBudgetTotals,
   type SceneBudgetViolation,
@@ -29,6 +30,21 @@ export interface SceneBudgetCatalogs {
   texturePaths?: ReadonlySet<string> | readonly string[]
 }
 
+/** D13.7：项目模型台账（由 API 按 projectId 查询后传入）。 */
+export interface SceneBudgetModelInfo {
+  triangleCount: number
+  bytes?: number
+  meshCount?: number
+}
+
+export interface SceneBudgetModelCatalog {
+  /** modelId → 台账统计；缺失表示数据库未找到该模型。 */
+  models?: Readonly<Record<string, SceneBudgetModelInfo>>
+  /** 项目模型总文件数/字节数（含未被场景引用的文件）。 */
+  files?: number
+  bytes?: number
+}
+
 export interface SceneBudgetOptions {
   limits?: SceneBudgetLimits
   /** 默认 true；编辑器实时提示可关掉，避免每次变更都 JSON.stringify 大场景。 */
@@ -36,6 +52,8 @@ export interface SceneBudgetOptions {
   /** 默认 true；只需要总量时关掉，跳过逐节点明细分配。 */
   collectBreakdown?: boolean
   catalogs?: SceneBudgetCatalogs
+  /** D13.7：导入模型的三角面与项目模型卷宗统计。 */
+  modelCatalog?: SceneBudgetModelCatalog
 }
 
 export interface SceneBudgetResult {
@@ -47,7 +65,15 @@ export interface SceneBudgetResult {
   missingTextures: string[]
 }
 
-const TEXTURE_KEYS = ['map', 'normalMap', 'roughnessMap'] as const
+const TEXTURE_KEYS = [
+  'map',
+  'normalMap',
+  'roughnessMap',
+  'aoMap',
+  'metalnessMap',
+  'emissiveMap',
+  'alphaMap',
+] as const
 
 /** 422 响应里的节点明细上限。 */
 export const SCENE_BUDGET_DETAIL_NODE_LIMIT = 20
@@ -126,24 +152,28 @@ export function findUnknownGeometryNodes(scene: unknown): Array<{
  * - triangles：每个 mesh 按 A4 注册表估算；未知形状按保守上界计并单独阻断
  * - shadowLights：light.castShadow === true 的节点（含隐藏节点，与 Schema 校验一致）
  * - bytes：measureBytes 时按 UTF-8 实际字节
- * - textures：材质中非空 map / normalMap / roughnessMap 的唯一路径数
+ * - textures：材质中 7 个纹理通道出现的唯一路径数
  */
 export function computeSceneBudget(
   scene: SceneBudgetScene,
   options: SceneBudgetOptions = {},
 ): SceneBudgetResult {
   const { limits = {}, measureBytes = true, collectBreakdown = true, catalogs } = options
-  const materials = scene.materials ?? {}
+  const materialMap = scene.materials ?? {}
+  const modelInfos = options.modelCatalog?.models ?? {}
 
   let meshes = 0
   let triangles = 0
   let lights = 0
   let shadowLights = 0
+  let modelTriangles = 0
 
   const breakdown: SceneBudgetNodeUsage[] = []
   const missingMaterialNodeIds: string[] = []
   const unknownNodeIds: string[] = []
   const shadowLightIds: string[] = []
+  const countedModels = new Set<string>()
+  const referencedModels = new Set<string>()
 
   for (const node of scene.nodes) {
     if (!node || typeof node !== 'object') continue
@@ -160,7 +190,37 @@ export function computeSceneBudget(
     if (node.type !== 'mesh') continue
     meshes += 1
 
-    const geometry = node.geometry as { shape?: unknown; params?: unknown } | null | undefined
+    const materialMissing = node.materialId !== null && !(node.materialId in materialMap)
+    if (materialMissing) missingMaterialNodeIds.push(node.id)
+
+    const geometry = node.geometry as
+      { kind?: unknown; shape?: unknown; params?: unknown; modelId?: unknown } | null | undefined
+
+    // D13.7：导入模型按项目台账里的三角面计入；同一个模型只计一次，
+    // 避免多 mesh 引用同一文件时重复累加文件总量。
+    if (geometry?.kind === 'model') {
+      const modelId = typeof geometry.modelId === 'string' ? geometry.modelId : ''
+      const info = modelId ? modelInfos[modelId] : undefined
+      if (modelId) referencedModels.add(modelId)
+      let nodeTriangles = 0
+      if (info && !countedModels.has(modelId)) {
+        countedModels.add(modelId)
+        nodeTriangles = Math.max(0, Math.round(info.triangleCount))
+        modelTriangles += nodeTriangles
+        triangles += nodeTriangles
+      }
+      if (collectBreakdown) {
+        breakdown.push({
+          id: node.id,
+          name: node.name,
+          shape: 'model',
+          triangles: nodeTriangles,
+          source: info ? 'exact' : 'unknown',
+        })
+      }
+      continue
+    }
+
     const shape = geometry?.shape
     // 结构损坏的节点交给 Schema 校验报 400，这里不猜几何类型。
     if (typeof shape !== 'string') continue
@@ -174,10 +234,6 @@ export function computeSceneBudget(
 
     if (estimate.source === 'unknown') unknownNodeIds.push(node.id)
 
-    if (node.materialId !== null && !(node.materialId in materials)) {
-      missingMaterialNodeIds.push(node.id)
-    }
-
     if (collectBreakdown) {
       breakdown.push({
         id: node.id,
@@ -190,7 +246,7 @@ export function computeSceneBudget(
   }
 
   const texturePaths = new Set<string>()
-  for (const material of Object.values(materials)) {
+  for (const material of Object.values(materialMap)) {
     if (!material) continue
     for (const key of TEXTURE_KEYS) {
       const value = material[key]
@@ -206,6 +262,14 @@ export function computeSceneBudget(
     : []
 
   const bytes = measureBytes ? sceneByteLength(scene) : null
+  const modelBytes =
+    options.modelCatalog?.bytes ??
+    [...countedModels].reduce((sum, id) => sum + (modelInfos[id]?.bytes ?? 0), 0)
+  const models: SceneBudgetModelStats = {
+    files: options.modelCatalog?.files ?? referencedModels.size,
+    bytes: Math.max(0, Math.round(modelBytes)),
+    triangles: modelTriangles,
+  }
 
   const violations: SceneBudgetViolation[] = []
 
@@ -274,6 +338,7 @@ export function computeSceneBudget(
       shadowLights,
       bytes,
       textures: texturePaths.size,
+      models,
     },
     breakdown,
     violations,

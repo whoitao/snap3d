@@ -27,7 +27,7 @@ html[data-theme='light'] {
 }
 
 html[data-theme='dark'] {
-  /* 暗色皮肤：中性石墨底 + 薄荷绿强调（参考 freelancer 作品集主题），不再带蓝色倾向。 */
+  /* 暗色皮肤：中性石墨底 + 天蓝强调。 */
   --oc-page-bg: #161719;
   --oc-card-bg: #1e1f22;
   --oc-card-border: #313338;
@@ -35,10 +35,10 @@ html[data-theme='dark'] {
   --oc-tag-bg: #26272b;
   --oc-elevated-bg: #232427;
   /* 行悬停色必须不透明：固定列是 sticky 的，半透明色会让下方横向滚动的单元格透出来。
-     这里是薄荷绿 6% 叠在 --oc-card-bg 上的等值实色。 */
-  --oc-row-hover-bg: #232b29;
-  --oc-menu-selected-bg: rgba(109, 237, 157, 0.12);
-  --oc-menu-selected-color: #6ded9d;
+     这里是天蓝 6% 叠在 --oc-card-bg 上的等值实色。 */
+  --oc-row-hover-bg: #20272f;
+  --oc-menu-selected-bg: rgba(56, 189, 248, 0.12);
+  --oc-menu-selected-color: #38bdf8;
   --oc-scrollbar: rgba(163, 165, 171, 0.45);
   --oc-text-secondary: #a3a5aa;
   --oc-text-tertiary: rgba(255, 255, 255, 0.45);
@@ -110,7 +110,7 @@ body {
   white-space: nowrap;
 }
 
-/* 列表页搜索/筛选工具条：搜索框与各筛选控件统一等宽，窄屏自动换行。 */
+/* 列表页搜索/筛选工具条：搜索框与筛选控件统一 148px，窄屏自动换行。 */
 .oc-list-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -123,7 +123,7 @@ body {
 .oc-list-toolbar > .ant-select,
 .oc-list-toolbar > .ant-input-number,
 .oc-list-toolbar > .ant-picker {
-  width: 200px;
+  width: 148px;
 }
 
 /* 素材库页签上提到顶部页头：占满 56px 栏高，选中项用主题强调色加下划线。 */
@@ -651,8 +651,8 @@ body {
   overflow: hidden;
   isolation: isolate;
   background:
-    radial-gradient(1100px 620px at 18% 12%, rgba(109, 237, 157, 0.12), transparent 62%),
-    radial-gradient(900px 540px at 82% 88%, rgba(109, 237, 157, 0.07), transparent 60%),
+    radial-gradient(1100px 620px at 18% 12%, rgba(56, 189, 248, 0.12), transparent 62%),
+    radial-gradient(900px 540px at 82% 88%, rgba(56, 189, 248, 0.07), transparent 60%),
     linear-gradient(160deg, #121315 0%, #17181b 52%, #1e2023 100%);
 }
 

@@ -27,3 +27,37 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  # D13.8：性能回归告警。非阻断（continue-on-error）；共享 runner 无真实 GPU，
+  # 阈值只作数量级冒烟，报告作为 artifact 供人工对比。
+  perf-regression:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.21.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: chrome
+        uses: browser-actions/setup-chrome@v1
+      - name: 采集当前性能
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          node apps/web/scripts/perf/run.mjs             --nodes=50,200 --reps=1 --duration=6 --warmup=1             --label="CI ${GITHUB_SHA::7}"             --out=perf-current.json
+      - name: 与基线对比
+        run: |
+          node apps/web/scripts/perf/compare.mjs             --baseline=docs/perf/baseline-v2.0.json             --current=perf-current.json             --threshold=150             --out=perf-report.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-report
+          path: |
+            perf-current.json
+            perf-report.md
+          if-no-files-found: warn

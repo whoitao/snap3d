@@ -121,6 +121,14 @@ export const publishProjectResultSchema = z.strictObject({
   project: projectDetailSchema,
   share: projectShareViewSchema,
   showcaseUrl: z.string(),
+  /** D13.7：本次发布计入的模型卷宗统计。 */
+  modelStats: z
+    .object({
+      files: z.number(),
+      bytes: z.number(),
+      triangles: z.number(),
+    })
+    .optional(),
 })
 
 export type PublishProjectResult = z.infer<typeof publishProjectResultSchema>

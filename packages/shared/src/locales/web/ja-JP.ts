@@ -291,6 +291,8 @@ const jaJP: WebMessages = {
   editorRenderPost: 'ポストプロセス',
   editorRenderPostEnabled: 'ポストプロセスを有効化',
   editorRenderPostQuality: '品質',
+  editorRenderPostScopeHint:
+    '品質とポストプロセスはプロジェクト単位のレンダリング設定で、環境プリセットに連動しません。',
   editorRenderPostBloom: 'ブルーム',
   editorRenderPostSsao: '環境光遮蔽 (SSAO)',
   editorRenderPostDof: '被写界深度',
@@ -408,6 +410,12 @@ const jaJP: WebMessages = {
   editorParamTurns: '回転数',
   editorRestoreDefaults: '既定値に戻す',
   editorFullPrecisionPreview: 'フル精度プレビュー',
+  editorExperimentalLod: '距離 LOD',
+  editorExperimentalLodHint:
+    'カメラ距離に応じてプレビューと全精度を切り替えます。書き出しは常に全精度です。',
+  editorExperimentalBadge: '実験的',
+  shareExperimentalLod: '距離 LOD',
+  editorPublishModelStats: 'モデルファイル: {files} · {size} · {triangles} 三角形',
   editorFullPrecisionHint:
     'オフのとき曲面は半分の分割でプレビューされます。書き出し、共有、サムネイルは常にフル精度を使用します。',
   editorPreviewSimplified: '簡易プレビュー',

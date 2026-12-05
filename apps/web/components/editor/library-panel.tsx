@@ -86,6 +86,8 @@ export function LibraryPanel(props: LibraryPanelProps) {
   const { messages } = useWebPreferences()
   const fullPrecision = useEditorPreviewStore((state) => state.fullPrecision)
   const setFullPrecision = useEditorPreviewStore((state) => state.setFullPrecision)
+  const lodEnabled = useEditorPreviewStore((state) => state.lodEnabled)
+  const setLodEnabled = useEditorPreviewStore((state) => state.setLodEnabled)
   const [query, setQuery] = useState('')
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({})
   const tab = props.tab
@@ -573,6 +575,23 @@ export function LibraryPanel(props: LibraryPanelProps) {
                 />
               </label>
               <p className="editor-preview-hint">{messages.editorFullPrecisionHint}</p>
+            </div>
+
+            <div className="inspector-section is-separated">
+              <label className="editor-preview-row">
+                <span>
+                  {messages.editorExperimentalLod}{' '}
+                  <span className="editor-experimental-tag">
+                    {messages.editorExperimentalBadge}
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={lodEnabled}
+                  onChange={(event) => setLodEnabled(event.target.checked)}
+                />
+              </label>
+              <p className="editor-preview-hint">{messages.editorExperimentalLodHint}</p>
             </div>
           </>
         )}

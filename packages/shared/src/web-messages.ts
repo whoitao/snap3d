@@ -303,6 +303,7 @@ const zhCN = {
   editorRenderPost: '后处理',
   editorRenderPostEnabled: '启用后处理',
   editorRenderPostQuality: '质量档位',
+  editorRenderPostScopeHint: '质量档位与后处理属于项目级渲染设置，不随环境预设切换。',
   editorRenderPostBloom: '泛光 Bloom',
   editorRenderPostSsao: '环境光遮蔽 SSAO',
   editorRenderPostDof: '景深',
@@ -417,6 +418,11 @@ const zhCN = {
   editorParamTurns: '圈数',
   editorRestoreDefaults: '恢复默认参数',
   editorFullPrecisionPreview: '全精度预览',
+  editorExperimentalLod: '距离 LOD',
+  editorExperimentalLodHint: '按相机距离在预览/全精度之间切换，导出始终全精度。',
+  editorExperimentalBadge: '实验',
+  shareExperimentalLod: '距离 LOD',
+  editorPublishModelStats: '模型文件 {files} 个 · {size} · {triangles} 三角面',
   editorFullPrecisionHint: '关闭时曲面按一半分段预览；导出、分享与缩略图始终使用完整精度。',
   editorPreviewSimplified: '简化预览',
 
@@ -907,6 +913,8 @@ const enUS: WebMessages = {
   editorRenderPost: 'Post-processing',
   editorRenderPostEnabled: 'Enable post-processing',
   editorRenderPostQuality: 'Quality',
+  editorRenderPostScopeHint:
+    'Quality and post-processing are project-level render settings and do not change with the environment preset.',
   editorRenderPostBloom: 'Bloom',
   editorRenderPostSsao: 'Ambient occlusion (SSAO)',
   editorRenderPostDof: 'Depth of field',
@@ -1026,6 +1034,12 @@ const enUS: WebMessages = {
   editorParamTurns: 'Turns',
   editorRestoreDefaults: 'Restore defaults',
   editorFullPrecisionPreview: 'Full-precision preview',
+  editorExperimentalLod: 'Distance LOD',
+  editorExperimentalLodHint:
+    'Switches between preview and full precision by camera distance; exports always use full precision.',
+  editorExperimentalBadge: 'Experimental',
+  shareExperimentalLod: 'Distance LOD',
+  editorPublishModelStats: 'Model files: {files} · {size} · {triangles} triangles',
   editorFullPrecisionHint:
     'When off, curved surfaces preview at half segments; export, share and thumbnails always use full precision.',
   editorPreviewSimplified: 'Simplified preview',

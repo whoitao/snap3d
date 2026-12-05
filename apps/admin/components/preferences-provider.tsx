@@ -109,8 +109,8 @@ export function PreferencesProvider({
       // 让 cssVar key 跟随主题，切换时整体重建变量作用域。
       cssVar: { key: `s3d-${resolvedTheme}` },
       token: {
-        colorPrimary: isDark ? '#6DED9D' : '#0EA5E9',
-        colorInfo: isDark ? '#6DED9D' : '#0EA5E9',
+        colorPrimary: isDark ? '#38BDF8' : '#0EA5E9',
+        colorInfo: isDark ? '#38BDF8' : '#0EA5E9',
         colorBgLayout: 'var(--oc-page-bg)',
         colorBgContainer: 'var(--oc-card-bg)',
         colorBgElevated: 'var(--oc-elevated-bg)',
@@ -130,8 +130,8 @@ export function PreferencesProvider({
         },
         Button: isDark
           ? {
-              primaryColor: '#0A1F14',
-              primaryShadow: '0 8px 20px rgba(109, 237, 157, 0.24)',
+              primaryColor: '#082F49',
+              primaryShadow: '0 8px 20px rgba(56, 189, 248, 0.24)',
             }
           : {
               primaryShadow: '0 8px 20px rgba(14, 165, 233, 0.28)',

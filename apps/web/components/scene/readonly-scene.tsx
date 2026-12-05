@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  createThreeGeometry,
   isModelGeometry,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
   type LightSceneNode,
@@ -10,13 +9,13 @@ import {
   type SceneMaterial,
   type SceneNode,
 } from '@snap3d/scene'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 
-import { useMaterialTextures } from '@/components/use-material-textures'
 import { useModelMesh } from '@/components/scene/use-model-mesh'
 
-import { materialSide, materialTransparent } from './material-appearance'
+import { MeshMaterialView } from './mesh-material'
+import { useSharedGeometry } from './use-shared-geometry'
 
 /**
  * 只读场景渲染：分享页、编辑器画中画共用。
@@ -115,28 +114,8 @@ export function ReadonlyMesh({
 }) {
   const modelGeometry = isModelGeometry(node.geometry) ? node.geometry : null
   const modelMesh = useModelMesh(modelGeometry?.modelId ?? '', modelGeometry?.meshKey ?? '')
-  const geometry = useMemo(
-    () => (isModelGeometry(node.geometry) ? null : createThreeGeometry(node.geometry)),
-    [node.geometry],
-  )
-  useEffect(() => () => geometry?.dispose(), [geometry])
+  const geometry = useSharedGeometry(modelGeometry ? null : node.geometry, { preview: false })
   const resolvedGeometry = modelGeometry ? modelMesh.geometry : geometry
-
-  const textures = useMaterialTextures(material)
-  const transparent = materialTransparent(material, textures)
-  const materialRef = useRef<THREE.MeshStandardMaterial>(null)
-  const flatShading = material?.flatShading ?? false
-  const previousFlatShading = useRef(flatShading)
-
-  useEffect(() => {
-    if (materialRef.current) materialRef.current.needsUpdate = true
-  }, [textures])
-
-  useEffect(() => {
-    if (previousFlatShading.current === flatShading) return
-    previousFlatShading.current = flatShading
-    if (materialRef.current) materialRef.current.needsUpdate = true
-  }, [flatShading])
 
   if (modelGeometry && modelMesh.status === 'missing') {
     return (
@@ -151,29 +130,7 @@ export function ReadonlyMesh({
   return (
     <mesh castShadow={node.castShadow} receiveShadow={node.receiveShadow}>
       <primitive object={resolvedGeometry} attach="geometry" />
-      <meshStandardMaterial
-        ref={materialRef}
-        color={material?.baseColor ?? '#c9ced6'}
-        map={textures.map}
-        normalMap={textures.normalMap}
-        normalScale={material?.normalScale ?? ([1, 1] as [number, number])}
-        roughnessMap={textures.roughnessMap}
-        aoMap={textures.aoMap}
-        metalnessMap={textures.metalnessMap}
-        emissiveMap={textures.emissiveMap}
-        alphaMap={textures.alphaMap}
-        metalness={material?.metalness ?? 0.1}
-        roughness={material?.roughness ?? 0.6}
-        opacity={material?.opacity ?? 1}
-        transparent={transparent}
-        emissive={material?.emissive ?? '#000000'}
-        emissiveIntensity={material?.emissiveIntensity ?? 0}
-        flatShading={material?.flatShading ?? false}
-        alphaTest={material?.alphaTest ?? 0}
-        side={materialSide(material)}
-        depthWrite={!transparent}
-        envMapIntensity={envMapIntensity ?? 1}
-      />
+      <MeshMaterialView material={material} envMapIntensity={envMapIntensity} />
     </mesh>
   )
 }

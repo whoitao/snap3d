@@ -3,6 +3,7 @@ import {
   AUDIT_ACTIONS,
   ERROR_CODES,
   SUPER_ADMIN_PERMISSIONS,
+  adminModelListQuerySchema,
   adminProjectListQuerySchema,
   adminUserListQuerySchema,
   auditLogListQuerySchema,
@@ -24,6 +25,7 @@ import type { AuthStore } from '../auth/store'
 import { resolveContentLocale } from '../content/locale'
 import type { ContentStore } from '../content/store'
 import { fail, readClientIp, readJson, type AppContext } from '../http'
+import type { ModelStore } from '../models/store'
 import type { AppEnv } from '../types'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -31,6 +33,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 export interface AdminRouteOptions {
   store: AuthStore
   contentStore: ContentStore
+  modelStore: ModelStore
   requireSession: MiddlewareHandler<AppEnv>
 }
 
@@ -55,7 +58,7 @@ function pgErrorCode(error: unknown): string | undefined {
 }
 
 export function createAdminRouter(options: AdminRouteOptions): Hono<AppEnv> {
-  const { store, contentStore } = options
+  const { store, contentStore, modelStore } = options
   const router = new Hono<AppEnv>()
 
   router.use('*', options.requireSession, requireCsrf())
@@ -269,6 +272,22 @@ export function createAdminRouter(options: AdminRouteOptions): Hono<AppEnv> {
 
     const { page, limit } = query.data
     const { items, total } = await store.listAuditLogs(query.data)
+
+    return c.json(
+      successResponse({
+        items,
+        pagination: buildPagination(page, limit, total),
+      }),
+    )
+  })
+
+  // —— 导入模型台账（只读） ——
+  router.get('/models', requirePermission(ADMIN_PERMISSIONS.PROJECTS_READ_ALL), async (c) => {
+    const query = readQuery(c, adminModelListQuerySchema)
+    if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
+
+    const { page, limit } = query.data
+    const { items, total } = await modelStore.listAdminModels(query.data)
 
     return c.json(
       successResponse({

@@ -291,6 +291,8 @@ const viVN: WebMessages = {
   editorRenderPost: 'Hậu kỳ',
   editorRenderPostEnabled: 'Bật hậu kỳ',
   editorRenderPostQuality: 'Chất lượng',
+  editorRenderPostScopeHint:
+    'Chất lượng và hậu xử lý là cài đặt kết xuất cấp dự án và không thay đổi theo preset môi trường.',
   editorRenderPostBloom: 'Bloom',
   editorRenderPostSsao: 'Che khuất môi trường (SSAO)',
   editorRenderPostDof: 'Độ sâu trường ảnh',
@@ -408,6 +410,12 @@ const viVN: WebMessages = {
   editorParamTurns: 'Số vòng',
   editorRestoreDefaults: 'Khôi phục mặc định',
   editorFullPrecisionPreview: 'Xem trước độ chính xác đầy đủ',
+  editorExperimentalLod: 'LOD theo khoảng cách',
+  editorExperimentalLodHint:
+    'Chuyển giữa bản xem trước và độ chính xác đầy đủ theo khoảng cách camera; xuất luôn dùng độ chính xác đầy đủ.',
+  editorExperimentalBadge: 'Thử nghiệm',
+  shareExperimentalLod: 'LOD theo khoảng cách',
+  editorPublishModelStats: 'Tệp mô hình: {files} · {size} · {triangles} hình tam giác',
   editorFullPrecisionHint:
     'Khi tắt, mặt cong xem trước với một nửa số phân đoạn; xuất, chia sẻ và ảnh thu nhỏ luôn dùng độ chính xác đầy đủ.',
   editorPreviewSimplified: 'Xem trước rút gọn',

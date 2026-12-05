@@ -292,6 +292,8 @@ const idID: WebMessages = {
   editorRenderPost: 'Pascaproses',
   editorRenderPostEnabled: 'Aktifkan pascaproses',
   editorRenderPostQuality: 'Kualitas',
+  editorRenderPostScopeHint:
+    'Kualitas dan pascapemrosesan adalah pengaturan render tingkat proyek dan tidak berubah mengikuti preset lingkungan.',
   editorRenderPostBloom: 'Bloom',
   editorRenderPostSsao: 'Oklusi ambien (SSAO)',
   editorRenderPostDof: 'Kedalaman bidang',
@@ -412,6 +414,12 @@ const idID: WebMessages = {
   editorParamTurns: 'Putaran',
   editorRestoreDefaults: 'Pulihkan default',
   editorFullPrecisionPreview: 'Pratinjau presisi penuh',
+  editorExperimentalLod: 'LOD jarak',
+  editorExperimentalLodHint:
+    'Beralih antara pratinjau dan presisi penuh berdasarkan jarak kamera; ekspor selalu memakai presisi penuh.',
+  editorExperimentalBadge: 'Eksperimental',
+  shareExperimentalLod: 'LOD jarak',
+  editorPublishModelStats: 'File model: {files} · {size} · {triangles} segitiga',
   editorFullPrecisionHint:
     'Saat nonaktif, permukaan dipratinjau dengan separuh segmen; ekspor, bagikan, dan thumbnail selalu memakai presisi penuh.',
   editorPreviewSimplified: 'Pratinjau disederhanakan',

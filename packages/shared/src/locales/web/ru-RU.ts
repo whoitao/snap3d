@@ -292,6 +292,8 @@ const ruRU: WebMessages = {
   editorRenderPost: 'Постобработка',
   editorRenderPostEnabled: 'Включить постобработку',
   editorRenderPostQuality: 'Качество',
+  editorRenderPostScopeHint:
+    'Качество и постобработка относятся к настройкам рендеринга проекта и не меняются вместе с пресетом окружения.',
   editorRenderPostBloom: 'Свечение (Bloom)',
   editorRenderPostSsao: 'Затенение окружения (SSAO)',
   editorRenderPostDof: 'Глубина резкости',
@@ -413,6 +415,12 @@ const ruRU: WebMessages = {
   editorParamTurns: 'Витки',
   editorRestoreDefaults: 'Сбросить настройки',
   editorFullPrecisionPreview: 'Предпросмотр в полной точности',
+  editorExperimentalLod: 'LOD по расстоянию',
+  editorExperimentalLodHint:
+    'Переключает предпросмотр и полную точность в зависимости от расстояния камеры; экспорт всегда выполняется в полной точности.',
+  editorExperimentalBadge: 'Эксперимент',
+  shareExperimentalLod: 'LOD по расстоянию',
+  editorPublishModelStats: 'Файлы моделей: {files} · {size} · {triangles} треугольников',
   editorFullPrecisionHint:
     'Если выключено, поверхности отображаются с половинным числом сегментов; экспорт, публикация и миниатюры всегда используют полную точность.',
   editorPreviewSimplified: 'Упрощённый предпросмотр',

@@ -14,6 +14,7 @@ import { X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { useSceneModelCatalog } from '@/components/scene/use-scene-model-catalog'
 import { SelectField } from '@/components/select-field'
 import { Toast } from '@/components/toast'
 import { ApiError, apiFetch } from '@/lib/api'
@@ -38,6 +39,14 @@ interface PublishDialogProps {
 
 type BusyState = '' | 'publish' | 'share' | 'revoke' | 'unpublish'
 
+function formatByteSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB']
+  const index = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)))
+  const value = bytes / 1024 ** index
+  return `${value >= 10 || index === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[index]}`
+}
+
 /** M7 发布弹窗：生成发布快照、管理分享链接与下架。 */
 export function PublishDialog({
   project,
@@ -51,10 +60,11 @@ export function PublishDialog({
   onPublished,
 }: PublishDialogProps) {
   const { messages, locale } = useWebPreferences()
+  const modelCatalog = useSceneModelCatalog(scene)
 
   const check = useMemo(
-    () => (scene ? computeSceneBudget(scene, { limits }) : null),
-    [scene, limits],
+    () => (scene ? computeSceneBudget(scene, { limits, modelCatalog }) : null),
+    [scene, limits, modelCatalog],
   )
   const blocked = check ? !check.ok : false
 
@@ -315,6 +325,15 @@ export function PublishDialog({
                 {messages.editorOpenShare}
               </a>
             </div>
+            {result.modelStats && (
+              <p className="muted">
+                {formatWebMessage(messages.editorPublishModelStats, {
+                  files: result.modelStats.files,
+                  size: formatByteSize(result.modelStats.bytes),
+                  triangles: result.modelStats.triangles,
+                })}
+              </p>
+            )}
           </div>
         )}
 

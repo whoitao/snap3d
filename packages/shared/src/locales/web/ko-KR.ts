@@ -288,6 +288,8 @@ const koKR: WebMessages = {
   editorRenderPost: '후처리',
   editorRenderPostEnabled: '후처리 사용',
   editorRenderPostQuality: '품질',
+  editorRenderPostScopeHint:
+    '품질과 후처리는 프로젝트 수준 렌더링 설정이며 환경 프리셋에 따라 바뀌지 않습니다.',
   editorRenderPostBloom: '블룸',
   editorRenderPostSsao: '환경 광 차폐 (SSAO)',
   editorRenderPostDof: '피사계 심도',
@@ -405,6 +407,12 @@ const koKR: WebMessages = {
   editorParamTurns: '회전 수',
   editorRestoreDefaults: '기본값 복원',
   editorFullPrecisionPreview: '전체 정밀도 미리보기',
+  editorExperimentalLod: '거리 LOD',
+  editorExperimentalLodHint:
+    '카메라 거리에 따라 미리보기와 전체 정밀도를 전환합니다. 내보내기는 항상 전체 정밀도입니다.',
+  editorExperimentalBadge: '실험적',
+  shareExperimentalLod: '거리 LOD',
+  editorPublishModelStats: '모델 파일: {files} · {size} · {triangles} 삼각형',
   editorFullPrecisionHint:
     '끄면 곡면이 절반 분할로 미리보기됩니다. 내보내기, 공유, 썸네일은 항상 전체 정밀도를 사용합니다.',
   editorPreviewSimplified: '간략 미리보기',

@@ -8,10 +8,15 @@ import { create } from 'zustand'
  */
 interface EditorPreviewState {
   fullPrecision: boolean
+  /** D13.5 实验：按相机距离切换程序化曲面精度；默认关。 */
+  lodEnabled: boolean
   setFullPrecision: (value: boolean) => void
+  setLodEnabled: (value: boolean) => void
 }
 
 export const useEditorPreviewStore = create<EditorPreviewState>((set) => ({
   fullPrecision: false,
+  lodEnabled: false,
   setFullPrecision: (value) => set({ fullPrecision: value }),
+  setLodEnabled: (value) => set({ lodEnabled: value }),
 }))

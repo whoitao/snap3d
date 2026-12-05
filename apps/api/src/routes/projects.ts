@@ -23,6 +23,7 @@ import { Hono, type MiddlewareHandler } from 'hono'
 
 import type { ContentStore } from '../content/store'
 import { fail, readJson, type AppContext } from '../http'
+import type { ModelStore } from '../models/store'
 import { guardSceneForProjectType, validateSceneForType } from '../projects/scene-guard'
 import type { ProjectStore } from '../projects/store'
 import type { AppEnv } from '../types'
@@ -45,6 +46,8 @@ export interface ProjectRouteOptions {
   maxProjects: number
   /** Q1：保存/发布共用同一份能力开关。 */
   featureFlags: FeatureFlagState
+  /** D13.7：发布预算需要的项目模型台账（测试可省略）。 */
+  modelStore?: Pick<ModelStore, 'projectModelCatalog'>
   /** 测试注入；默认删除公开桶 `covers/` 下的文件。 */
   removeCover?: (path: string) => Promise<void>
 }
@@ -353,12 +356,16 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
       }
 
       const locale = resolveLocale(c.req.header('accept-language'))
+      const modelCatalog = options.modelStore?.projectModelCatalog
+        ? await options.modelStore.projectModelCatalog(project.id)
+        : undefined
       const result = guardSceneForProjectType(
         project.scene,
         projectType,
         locale,
         'publish',
         writePolicy.publishVersion,
+        modelCatalog,
       )
       if (result.ok === false) {
         await compensateUploadedCover(id, thumbnailUrl)
@@ -389,7 +396,14 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
         return fail(c, ERROR_CODES.QUOTA_EXCEEDED, 422, '无法创建分享链接')
       }
 
-      return c.json(successResponse({ project: published.project, share, showcaseUrl: share.url }))
+      return c.json(
+        successResponse({
+          project: published.project,
+          share,
+          showcaseUrl: share.url,
+          modelStats: result.budget.totals.models,
+        }),
+      )
     } catch (error) {
       await compensateUploadedCover(id, thumbnailUrl)
       throw error

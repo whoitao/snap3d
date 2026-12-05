@@ -1217,13 +1217,15 @@ function InspectorBlock({
   hint,
   action,
   children,
+  defaultOpen = true,
 }: {
   title: ReactNode
   hint?: string
   action?: ReactNode
   children: ReactNode
+  defaultOpen?: boolean
 }) {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(defaultOpen)
 
   return (
     <section className={open ? 'inspector-block is-open' : 'inspector-block'}>
@@ -1281,8 +1283,15 @@ const PROFILE_LABEL_KEYS: Record<
   bowl: 'editorSurfaceProfileBowl',
 }
 
-function EnvironmentForm({ scene }: { scene: Scene }) {
-  const { messages } = useWebPreferences()
+function EnvironmentForm({
+  scene,
+  environmentName,
+}: {
+  scene: Scene
+  environmentName: string | null
+}) {
+  const { messages, locale } = useWebPreferences()
+  const nameSeparator = /^(zh|ja)/.test(locale) ? '：' : ':'
   const setEnvironment = useEditorStore((state) => state.setEnvironment)
   const setRendering = useEditorStore((state) => state.setRendering)
   const postProcessing = useEditorRenderSettings((state) => state.postProcessing)
@@ -1328,242 +1337,272 @@ function EnvironmentForm({ scene }: { scene: Scene }) {
 
   return (
     <>
-      <div className="field">
-        <TruncatedText text={messages.editorEnvironmentBackgroundType} />
-        <div className="environment-options">
-          <button
-            type="button"
-            aria-pressed={background.type === 'color'}
-            className={
-              background.type === 'color'
-                ? 'button button-sm environment-type-option is-active'
-                : 'button button-sm environment-type-option'
-            }
-            onClick={() => patchBackground({ type: 'color' }, true)}
-          >
-            {messages.editorEnvironmentSolid}
-          </button>
-          <button
-            type="button"
-            aria-pressed={background.type === 'gradient'}
-            className={
-              background.type === 'gradient'
-                ? 'button button-sm environment-type-option is-active'
-                : 'button button-sm environment-type-option'
-            }
-            onClick={() => patchBackground({ type: 'gradient' }, true)}
-          >
-            {messages.editorEnvironmentGradient}
-          </button>
-        </div>
+      <div className="environment-name-row">
+        <span className="environment-name-label">{messages.editorNodeName}</span>
+        <span className="environment-name-sep">{nameSeparator}</span>
+        <TruncatedText className="environment-name-value" text={environmentName ?? '—'} />
       </div>
 
-      {background.type === 'gradient' ? (
-        <div className="environment-grid">
-          <label className="field">
-            <TruncatedText text={messages.editorEnvironmentGradientFrom} />
-            <input
-              type="color"
-              value={background.from}
-              onChange={(event) => patchBackground({ from: event.target.value })}
-            />
-          </label>
-          <label className="field">
-            <TruncatedText text={messages.editorEnvironmentGradientTo} />
-            <input
-              type="color"
-              value={background.to}
-              onChange={(event) => patchBackground({ to: event.target.value })}
-            />
-          </label>
-          <span
-            className="environment-gradient-preview"
-            style={{ background: `linear-gradient(${background.from}, ${background.to})` }}
-            aria-hidden="true"
-          />
-        </div>
-      ) : (
-        <div className="environment-grid">
-          <label className="field environment-color-field">
-            <TruncatedText text={messages.editorEnvironmentBackground} />
-            <input
-              type="color"
-              value={background.color}
-              onChange={(event) => patchBackground({ color: event.target.value })}
-            />
-          </label>
-        </div>
-      )}
+      <section className="inspector-block is-open environment-background-block">
+        <div className="inspector-block-body">
+          <div className="field">
+            <TruncatedText text={messages.editorEnvironmentBackgroundType} />
+            <div className="environment-options">
+              <button
+                type="button"
+                aria-pressed={background.type === 'color'}
+                className={
+                  background.type === 'color'
+                    ? 'button button-sm environment-type-option is-active'
+                    : 'button button-sm environment-type-option'
+                }
+                onClick={() => patchBackground({ type: 'color' }, true)}
+              >
+                {messages.editorEnvironmentSolid}
+              </button>
+              <button
+                type="button"
+                aria-pressed={background.type === 'gradient'}
+                className={
+                  background.type === 'gradient'
+                    ? 'button button-sm environment-type-option is-active'
+                    : 'button button-sm environment-type-option'
+                }
+                onClick={() => patchBackground({ type: 'gradient' }, true)}
+              >
+                {messages.editorEnvironmentGradient}
+              </button>
+            </div>
+          </div>
 
-      <div className="environment-grid">
-        <NumberField
-          label={messages.editorEnvironmentExposure}
-          value={environment.exposure}
-          step={0.05}
-          min={0.1}
-          max={5}
-          onChange={(exposure) => setEnvironment({ ...environment, exposure }, { record: false })}
-        />
-        <div className="field">
-          <TruncatedText text={messages.editorEnvironmentToneMapping} />
-          <SelectField
-            ariaLabel={messages.editorEnvironmentToneMapping}
-            value={environment.toneMapping}
-            options={TONE_MAPPINGS.map((value) => ({ value, label: value }))}
-            onChange={(value) =>
-              setEnvironment(
-                { ...environment, toneMapping: value as Scene['environment']['toneMapping'] },
+          {background.type === 'gradient' ? (
+            <div className="environment-grid">
+              <label className="field">
+                <TruncatedText text={messages.editorEnvironmentGradientFrom} />
+                <input
+                  type="color"
+                  value={background.from}
+                  onChange={(event) => patchBackground({ from: event.target.value })}
+                />
+              </label>
+              <label className="field">
+                <TruncatedText text={messages.editorEnvironmentGradientTo} />
+                <input
+                  type="color"
+                  value={background.to}
+                  onChange={(event) => patchBackground({ to: event.target.value })}
+                />
+              </label>
+              <span
+                className="environment-gradient-preview"
+                style={{ background: `linear-gradient(${background.from}, ${background.to})` }}
+                aria-hidden="true"
+              />
+            </div>
+          ) : (
+            <div className="environment-grid">
+              <label className="field environment-color-field">
+                <TruncatedText text={messages.editorEnvironmentBackground} />
+                <input
+                  type="color"
+                  value={background.color}
+                  onChange={(event) => patchBackground({ color: event.target.value })}
+                />
+              </label>
+            </div>
+          )}
+
+          <div className="environment-grid">
+            <NumberField
+              label={messages.editorEnvironmentExposure}
+              value={environment.exposure}
+              step={0.05}
+              min={0.1}
+              max={5}
+              onChange={(exposure) =>
+                setEnvironment({ ...environment, exposure }, { record: false })
+              }
+            />
+            <div className="field">
+              <TruncatedText text={messages.editorEnvironmentToneMapping} />
+              <SelectField
+                ariaLabel={messages.editorEnvironmentToneMapping}
+                value={environment.toneMapping}
+                options={TONE_MAPPINGS.map((value) => ({ value, label: value }))}
+                onChange={(value) =>
+                  setEnvironment(
+                    { ...environment, toneMapping: value as Scene['environment']['toneMapping'] },
+                    { record: true },
+                  )
+                }
+              />
+            </div>
+          </div>
+
+          <div className="environment-grid">
+            <NumberField
+              label={messages.editorRenderEnvironmentIntensity}
+              value={environmentIntensityOverride ?? 1}
+              step={0.05}
+              min={0}
+              max={4}
+              onChange={(value) => setEnvironmentIntensity(value)}
+            />
+            <button
+              type="button"
+              className="button button-ghost button-sm"
+              disabled={environmentIntensityOverride === null}
+              onClick={() => setEnvironmentIntensity(null)}
+            >
+              {messages.editorRenderEnvironmentFollow}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <InspectorBlock
+        title={messages.editorRenderShadows}
+        action={
+          <button
+            type="button"
+            role="switch"
+            aria-checked={shadowSettings.enabled}
+            aria-label={messages.editorRenderShadows}
+            title={messages.editorRenderShadows}
+            className="snap-switch"
+            onClick={() =>
+              setRendering(
+                {
+                  ...scene.rendering,
+                  shadows: { ...shadowSettings, enabled: !shadowSettings.enabled },
+                },
                 { record: true },
               )
             }
-          />
-        </div>
-      </div>
-
-      <div className="inspector-render-section">
-        <h4>{messages.editorRenderShadows}</h4>
-        <div className="environment-grid">
-          <label className="check-field">
-            <input
-              type="checkbox"
-              checked={shadowSettings.enabled}
-              onChange={(event) =>
-                setRendering(
-                  {
-                    ...scene.rendering,
-                    shadows: { ...shadowSettings, enabled: event.target.checked },
-                  },
-                  { record: true },
-                )
-              }
-            />
-            <TruncatedText text={messages.editorRenderShadows} />
-          </label>
-          <div className="field">
-            <TruncatedText text={messages.editorRenderShadowMapSize} />
-            <SelectField
-              ariaLabel={messages.editorRenderShadowMapSize}
-              value={String(shadowSettings.mapSize)}
-              options={(['1024', '2048', '4096'] as const).map((value) => ({
-                value,
-                label: value,
-              }))}
-              onChange={(value) =>
-                setRendering(
-                  {
-                    ...scene.rendering,
-                    shadows: {
-                      ...shadowSettings,
-                      mapSize: Number(value) as typeof shadowSettings.mapSize,
+          >
+            <span className="snap-switch-knob" aria-hidden="true" />
+          </button>
+        }
+      >
+        <fieldset className="environment-subfields" disabled={!shadowSettings.enabled}>
+          <div className="environment-grid">
+            <div className="field">
+              <TruncatedText text={messages.editorRenderShadowMapSize} />
+              <SelectField
+                ariaLabel={messages.editorRenderShadowMapSize}
+                value={String(shadowSettings.mapSize)}
+                options={(['1024', '2048', '4096'] as const).map((value) => ({
+                  value,
+                  label: value,
+                }))}
+                onChange={(value) =>
+                  setRendering(
+                    {
+                      ...scene.rendering,
+                      shadows: {
+                        ...shadowSettings,
+                        mapSize: Number(value) as typeof shadowSettings.mapSize,
+                      },
                     },
-                  },
-                  { record: true },
-                )
-              }
+                    { record: true },
+                  )
+                }
+              />
+            </div>
+            <div className="field">
+              <TruncatedText text={messages.editorRenderShadowType} />
+              <SelectField
+                ariaLabel={messages.editorRenderShadowType}
+                value={shadowType}
+                options={[
+                  { value: 'pcfsoft', label: 'PCFSoft' },
+                  { value: 'vsm', label: 'VSM' },
+                ]}
+                onChange={(value) => setShadow(value === 'vsm' ? 'vsm' : 'pcfsoft', shadowRadius)}
+              />
+            </div>
+            <NumberField
+              label={messages.editorRenderShadowRadius}
+              value={shadowRadius}
+              step={0.5}
+              min={0}
+              max={50}
+              onChange={(value) => setShadow(shadowType, value)}
             />
           </div>
-          <div className="field">
-            <TruncatedText text={messages.editorRenderShadowType} />
-            <SelectField
-              ariaLabel={messages.editorRenderShadowType}
-              value={shadowType}
-              options={[
-                { value: 'pcfsoft', label: 'PCFSoft' },
-                { value: 'vsm', label: 'VSM' },
-              ]}
-              onChange={(value) => setShadow(value === 'vsm' ? 'vsm' : 'pcfsoft', shadowRadius)}
-            />
-          </div>
-          <NumberField
-            label={messages.editorRenderShadowRadius}
-            value={shadowRadius}
-            step={0.5}
-            min={0}
-            max={50}
-            onChange={(value) => setShadow(shadowType, value)}
-          />
-        </div>
-        {shadowType === 'vsm' && (
-          <p className="inspector-render-hint">{messages.editorRenderShadowVsmHint}</p>
-        )}
+          {shadowType === 'vsm' && (
+            <p className="inspector-render-hint">{messages.editorRenderShadowVsmHint}</p>
+          )}
+        </fieldset>
+      </InspectorBlock>
 
-        <h4>{messages.editorRenderEnvironmentIntensity}</h4>
-        <div className="environment-grid">
-          <NumberField
-            label={messages.editorRenderEnvironmentIntensity}
-            value={environmentIntensityOverride ?? 1}
-            step={0.05}
-            min={0}
-            max={4}
-            onChange={(value) => setEnvironmentIntensity(value)}
-          />
+      <InspectorBlock
+        title={messages.editorRenderPost}
+        defaultOpen={false}
+        action={
           <button
             type="button"
-            className="button button-ghost button-sm"
-            disabled={environmentIntensityOverride === null}
-            onClick={() => setEnvironmentIntensity(null)}
+            role="switch"
+            aria-checked={postProcessing.enabled}
+            aria-label={messages.editorRenderPostEnabled}
+            title={messages.editorRenderPostEnabled}
+            className="snap-switch"
+            onClick={() =>
+              setPostProcessing({ ...postProcessing, enabled: !postProcessing.enabled })
+            }
           >
-            {messages.editorRenderEnvironmentFollow}
+            <span className="snap-switch-knob" aria-hidden="true" />
           </button>
+        }
+      >
+        <p className="inspector-render-hint">{messages.editorRenderPostScopeHint}</p>
+        <div className="field">
+          <TruncatedText text={messages.editorRenderPostQuality} />
+          <SelectField
+            ariaLabel={messages.editorRenderPostQuality}
+            disabled={!postProcessing.enabled}
+            value={postProcessing.quality}
+            options={[
+              { value: 'low', label: messages.editorRenderQualityLow },
+              { value: 'medium', label: messages.editorRenderQualityMedium },
+              { value: 'high', label: messages.editorRenderQualityHigh },
+            ]}
+            onChange={(value) =>
+              setPostProcessing({
+                ...postProcessing,
+                quality: value as typeof postProcessing.quality,
+              })
+            }
+          />
         </div>
 
-        <h4>{messages.editorRenderPost}</h4>
-        <div className="environment-grid">
-          <label className="check-field">
-            <input
-              type="checkbox"
-              checked={postProcessing.enabled}
-              onChange={(event) =>
-                setPostProcessing({ ...postProcessing, enabled: event.target.checked })
-              }
-            />
-            <TruncatedText text={messages.editorRenderPostEnabled} />
-          </label>
-          <div className="field">
-            <TruncatedText text={messages.editorRenderPostQuality} />
-            <SelectField
-              ariaLabel={messages.editorRenderPostQuality}
-              value={postProcessing.quality}
-              options={[
-                { value: 'low', label: messages.editorRenderQualityLow },
-                { value: 'medium', label: messages.editorRenderQualityMedium },
-                { value: 'high', label: messages.editorRenderQualityHigh },
-              ]}
-              onChange={(value) =>
-                setPostProcessing({
-                  ...postProcessing,
-                  quality: value as typeof postProcessing.quality,
-                })
-              }
-            />
+        <fieldset className="environment-subfields" disabled={!postProcessing.enabled}>
+          <div className="inspector-post-effects">
+            {POST_EFFECTS.map(({ type, labelKey }) => {
+              const effect = effectFor(type)
+              return (
+                <div className="inspector-post-effect" key={type}>
+                  <label className="check-field">
+                    <input
+                      type="checkbox"
+                      checked={effect?.enabled === true}
+                      onChange={() => toggleEffect(type)}
+                    />
+                    <TruncatedText text={messages[labelKey]} />
+                  </label>
+                  {effect?.enabled && (
+                    <EffectParams
+                      effect={effect}
+                      onPatch={(patch) => patchEffect(type, patch)}
+                      messages={messages}
+                    />
+                  )}
+                </div>
+              )
+            })}
           </div>
-        </div>
-
-        <div className="inspector-post-effects">
-          {POST_EFFECTS.map(({ type, labelKey }) => {
-            const effect = effectFor(type)
-            return (
-              <div className="inspector-post-effect" key={type}>
-                <label className="check-field">
-                  <input
-                    type="checkbox"
-                    checked={effect?.enabled === true}
-                    onChange={() => toggleEffect(type)}
-                  />
-                  <TruncatedText text={messages[labelKey]} />
-                </label>
-                {effect?.enabled && (
-                  <EffectParams
-                    effect={effect}
-                    onPatch={(patch) => patchEffect(type, patch)}
-                    messages={messages}
-                  />
-                )}
-              </div>
-            )
-          })}
-        </div>
-      </div>
+        </fieldset>
+      </InspectorBlock>
     </>
   )
 }
@@ -2525,21 +2564,13 @@ export function InspectorPanel({
 
   if (environmentSelected) {
     return (
-      <section className="editor-inspector">
+      <section className="editor-inspector is-environment">
         <header className="editor-panel-head">
           <h2>{messages.editorInspector}</h2>
           <div className="inspector-actions">{collapseButton}</div>
         </header>
         <div className="inspector-body">
-          <InspectorBlock
-            title={
-              environmentPresetName
-                ? `${messages.editorEnvironment}（${environmentPresetName}）`
-                : messages.editorEnvironment
-            }
-          >
-            <EnvironmentForm scene={scene} />
-          </InspectorBlock>
+          <EnvironmentForm scene={scene} environmentName={environmentPresetName ?? null} />
         </div>
       </section>
     )

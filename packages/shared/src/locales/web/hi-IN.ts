@@ -292,6 +292,8 @@ const hiIN: WebMessages = {
   editorRenderPost: 'पोस्ट-प्रोसेसिंग',
   editorRenderPostEnabled: 'पोस्ट-प्रोसेसिंग सक्षम करें',
   editorRenderPostQuality: 'गुणवत्ता',
+  editorRenderPostScopeHint:
+    'गुणवत्ता और पोस्ट-प्रोसेसिंग प्रोजेक्ट-स्तरीय रेंडर सेटिंग्स हैं और एनवायरनमेंट प्रीसेट के साथ नहीं बदलतीं।',
   editorRenderPostBloom: 'ब्लूम',
   editorRenderPostSsao: 'परिवेश प्रकाश अवरोधन (SSAO)',
   editorRenderPostDof: 'गहराई क्षेत्र',
@@ -408,6 +410,12 @@ const hiIN: WebMessages = {
   editorParamTurns: 'घुमाव',
   editorRestoreDefaults: 'डिफ़ॉल्ट पुनर्स्थापित करें',
   editorFullPrecisionPreview: 'पूर्ण-सटीकता पूर्वावलोकन',
+  editorExperimentalLod: 'दूरी LOD',
+  editorExperimentalLodHint:
+    'कैमरा दूरी के अनुसार पूर्वावलोकन और पूर्ण सटीकता के बीच बदलता है; निर्यात हमेशा पूर्ण सटीकता में रहता है।',
+  editorExperimentalBadge: 'प्रयोगात्मक',
+  shareExperimentalLod: 'दूरी LOD',
+  editorPublishModelStats: 'मॉडल फ़ाइलें: {files} · {size} · {triangles} त्रिभुज',
   editorFullPrecisionHint:
     'बंद होने पर सतहें आधे खंडों में दिखती हैं; निर्यात, साझा करना और थंबनेल हमेशा पूर्ण सटीकता उपयोग करते हैं।',
   editorPreviewSimplified: 'सरलीकृत पूर्वावलोकन',

@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { paginationQuerySchema } from './pagination'
+
 /**
  * D12 导入模型：格式、配额与服务端元数据。
  *
@@ -9,6 +11,9 @@ import { z } from 'zod'
 
 export const MODEL_FORMATS = ['glb', 'gltf', 'obj', 'stl'] as const
 export type ModelFormat = (typeof MODEL_FORMATS)[number]
+
+export const MODEL_STATUSES = ['ready', 'missing', 'failed'] as const
+export type ModelStatus = (typeof MODEL_STATUSES)[number]
 
 export const MODEL_UPLOAD_MAX_BYTES = 25 * 1024 * 1024
 export const MODEL_QUOTA_MAX_FILES = 50
@@ -94,6 +99,37 @@ export const modelUploadResultSchema = z.strictObject({
 })
 
 export type ModelUploadResult = z.infer<typeof modelUploadResultSchema>
+
+/** 后台模型台账查询：`q` 同时匹配项目名、项目 ID、上传者邮箱与文件名。 */
+export const adminModelListQuerySchema = paginationQuerySchema.extend({
+  q: z.string().trim().max(120).optional(),
+  projectId: z.string().uuid().optional(),
+  format: z.enum(['all', ...MODEL_FORMATS]).default('all'),
+  status: z.enum(['all', ...MODEL_STATUSES]).default('all'),
+})
+
+export type AdminModelListQuery = z.infer<typeof adminModelListQuerySchema>
+
+export const adminModelViewSchema = z.strictObject({
+  id: z.string().uuid(),
+  projectId: z.string().uuid(),
+  projectName: z.string(),
+  /** 项目未被删除时可打开后台项目详情；否则只展示历史名称。 */
+  projectLocatable: z.boolean(),
+  ownerId: z.string().uuid(),
+  ownerEmail: z.string(),
+  name: z.string(),
+  format: modelFormatSchema,
+  status: z.enum(MODEL_STATUSES),
+  bytes: z.number().int().nonnegative(),
+  triangleCount: z.number().int().nonnegative(),
+  vertexCount: z.number().int().nonnegative(),
+  meshCount: z.number().int().nonnegative(),
+  storagePath: z.string(),
+  createdAt: z.string().nullable(),
+})
+
+export type AdminModelView = z.infer<typeof adminModelViewSchema>
 
 const EXTENSION_TO_FORMAT: Record<string, ModelFormat> = {
   glb: 'glb',

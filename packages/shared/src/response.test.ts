@@ -13,6 +13,7 @@ const BUDGET: SceneBudgetFailureDetail = {
     shadowLights: 0,
     bytes: 2048,
     textures: 0,
+    models: { files: 0, bytes: 0, triangles: 0 },
   },
   violations: [
     {

@@ -59,6 +59,10 @@ class MemoryModelStore implements ModelStore {
     }
   }
 
+  async listAdminModels() {
+    return { items: [], total: 0 }
+  }
+
   async record(input: {
     projectId: string
     name: string

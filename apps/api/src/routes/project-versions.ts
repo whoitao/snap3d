@@ -11,6 +11,7 @@ import { Hono, type MiddlewareHandler } from 'hono'
 
 import type { ContentStore } from '../content/store'
 import { fail, type AppContext } from '../http'
+import type { ModelStore } from '../models/store'
 import { guardSceneForProjectType } from '../projects/scene-guard'
 import type { ProjectStore } from '../projects/store'
 import type { AppEnv } from '../types'
@@ -26,6 +27,8 @@ export interface ProjectVersionRouteOptions {
   requireCsrf: MiddlewareHandler<AppEnv>
   /** Q1：恢复写入与保存共用同一版本策略。 */
   featureFlags: FeatureFlagState
+  /** D13.7：恢复预算需要的项目模型台账（测试可省略）。 */
+  modelStore?: Pick<ModelStore, 'projectModelCatalog'>
 }
 
 function readVersionId(c: AppContext): string | null {
@@ -132,6 +135,9 @@ export function createProjectVersionRouter(options: ProjectVersionRouteOptions):
       locale,
       'restore',
       writePolicy.saveVersion,
+      options.modelStore?.projectModelCatalog
+        ? await options.modelStore.projectModelCatalog(access.id)
+        : undefined,
     )
     if (scene.ok === false) {
       return fail(c, scene.code, scene.status, scene.message, scene.fields, scene.budget)

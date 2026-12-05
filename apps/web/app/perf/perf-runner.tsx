@@ -31,6 +31,8 @@ declare global {
 interface PerfMetrics {
   ok: true
   fixture: {
+    /** Scene 契约版本（v3 起由 schemaVersion 标明）。 */
+    schemaVersion: number
     requestedNodes: number
     nodeCount: number
     meshCount: number
@@ -403,6 +405,7 @@ function PerfRecorder({
       const result: PerfMetrics = {
         ok: true,
         fixture: {
+          schemaVersion: fixture.scene.schemaVersion,
           requestedNodes: fixture.requestedNodes,
           nodeCount: fixture.nodeCount,
           meshCount: fixture.meshCount,

@@ -293,6 +293,8 @@ const arSA: WebMessages = {
   editorRenderPost: 'المعالجة اللاحقة',
   editorRenderPostEnabled: 'تفعيل المعالجة اللاحقة',
   editorRenderPostQuality: 'الجودة',
+  editorRenderPostScopeHint:
+    'الجودة والمعالجة اللاحقة إعدادان على مستوى المشروع ولا يتغيران مع إعداد البيئة المسبق.',
   editorRenderPostBloom: 'توهج Bloom',
   editorRenderPostSsao: 'انسداد الإضاءة المحيطة (SSAO)',
   editorRenderPostDof: 'عمق الميدان',
@@ -410,6 +412,12 @@ const arSA: WebMessages = {
   editorParamTurns: 'اللفات',
   editorRestoreDefaults: 'استعادة الإعدادات الافتراضية',
   editorFullPrecisionPreview: 'معاينة بدقة كاملة',
+  editorExperimentalLod: 'LOD حسب المسافة',
+  editorExperimentalLodHint:
+    'يبدّل بين المعاينة والدقة الكاملة حسب مسافة الكاميرا؛ التصدير يبقى دائمًا بالدقة الكاملة.',
+  editorExperimentalBadge: 'تجريبي',
+  shareExperimentalLod: 'LOD حسب المسافة',
+  editorPublishModelStats: 'ملفات النموذج: {files} · {size} · {triangles} مثلث',
   editorFullPrecisionHint:
     'عند الإيقاف تُعاين الأسطح بنصف المقاطع؛ التصدير والمشاركة والصور المصغرة تستخدم الدقة الكاملة دائمًا.',
   editorPreviewSimplified: 'معاينة مبسطة',

@@ -174,8 +174,8 @@ export function AccountMenu({ admin, collapsed }: { admin: SessionUser; collapse
           size={28}
           style={{
             backgroundColor: colorPrimary,
-            // 暗色主题强调色是亮薄荷，白字对比不足，改用深色字。
-            color: resolvedTheme === 'dark' ? '#0A1F14' : '#fff',
+            // 暗色主题强调色是亮天蓝，白字对比不足，改用深色字。
+            color: resolvedTheme === 'dark' ? '#082F49' : '#fff',
             fontSize: 12,
             flex: '0 0 auto',
           }}

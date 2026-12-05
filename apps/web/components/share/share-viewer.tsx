@@ -4,10 +4,8 @@ import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import type { PublicEnvironment, PublicSharedShowcase } from '@snap3d/shared'
 import {
-  createThreeGeometry,
   detectSceneVersionGate,
   getNode,
-  isModelGeometry,
   normalizeSceneForRuntime,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
   resolveRenderProfile,
@@ -22,11 +20,10 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 
 import { useWebPreferences } from '@/components/preferences-provider'
-import { materialSide, materialTransparent } from '@/components/scene/material-appearance'
 import { RenderProfileStage } from '@/components/scene/render-profile-stage'
 import { SceneVersionGate } from '@/components/scene-version-gate'
-import { useMaterialTextures } from '../use-material-textures'
-import { useModelMesh } from '../scene/use-model-mesh'
+import { OptimizedMeshLayer } from './optimized-mesh-layer'
+import { ViewerMesh } from './share-mesh'
 
 type ShareMode = 'orbit' | 'walk' | 'tour'
 
@@ -68,7 +65,12 @@ function ShareSceneViewer({
 
   const [mode, setMode] = useState<ShareMode>('orbit')
   const [tourPlaying, setTourPlaying] = useState(true)
+  const [lodEnabled, setLodEnabled] = useState(false)
   const moveRef = useRef<MoveState>({ forward: 0, right: 0 })
+  const hasProcedural = useMemo(
+    () => scene.nodes.some((node) => node.type === 'mesh' && node.geometry.kind === 'procedural'),
+    [scene.nodes],
+  )
 
   const cameras = useMemo(() => scene.nodes.filter((node) => node.type === 'camera'), [scene.nodes])
   const [cameraId, setCameraId] = useState<string | null>(
@@ -140,8 +142,14 @@ function ShareSceneViewer({
                   shadows={profile.shadows}
                   materialEnvMapIntensity={presentation.materialEnvMapIntensity}
                   hemisphereGroundColors={presentation.hemisphereGroundColors}
+                  skipMeshes
                 />
               ))}
+            <OptimizedMeshLayer
+              scene={scene}
+              lodEnabled={lodEnabled}
+              materialEnvMapIntensity={presentation.materialEnvMapIntensity}
+            />
           </group>
 
           {mode === 'orbit' && (
@@ -186,6 +194,18 @@ function ShareSceneViewer({
             </button>
           ))}
         </div>
+
+        {hasProcedural && (
+          <label className="share-lod-toggle">
+            <input
+              type="checkbox"
+              checked={lodEnabled}
+              onChange={(event) => setLodEnabled(event.target.checked)}
+            />
+            <span>{messages.shareExperimentalLod}</span>
+            <span className="share-experimental-tag">{messages.editorExperimentalBadge}</span>
+          </label>
+        )}
 
         {cameras.length > 1 && (
           <label className="share-camera-select">
@@ -291,12 +311,14 @@ function ViewerNode({
   shadows,
   materialEnvMapIntensity,
   hemisphereGroundColors,
+  skipMeshes = false,
 }: {
   node: SceneNode
   scene: Scene
   shadows: RenderProfileShadows
   materialEnvMapIntensity: Record<string, number>
   hemisphereGroundColors: Record<string, string>
+  skipMeshes?: boolean
 }) {
   const children = scene.nodes.filter((child) => child.parentId === node.id)
 
@@ -308,11 +330,12 @@ function ViewerNode({
       scale={node.transform.scale}
       visible={node.visible}
     >
-      {node.type === 'mesh' && (
+      {!skipMeshes && node.type === 'mesh' && (
         <ViewerMesh
           node={node}
           scene={scene}
           envMapIntensity={node.materialId ? (materialEnvMapIntensity[node.materialId] ?? 1) : 1}
+          lodEnabled={false}
         />
       )}
       {node.type === 'light' && (
@@ -326,88 +349,10 @@ function ViewerNode({
           shadows={shadows}
           materialEnvMapIntensity={materialEnvMapIntensity}
           hemisphereGroundColors={hemisphereGroundColors}
+          skipMeshes={skipMeshes}
         />
       ))}
     </group>
-  )
-}
-
-function ViewerMesh({
-  node,
-  scene,
-  envMapIntensity,
-}: {
-  node: Extract<SceneNode, { type: 'mesh' }>
-  scene: Scene
-  envMapIntensity: number
-}) {
-  const modelGeometry = isModelGeometry(node.geometry) ? node.geometry : null
-  const modelMesh = useModelMesh(modelGeometry?.modelId ?? '', modelGeometry?.meshKey ?? '')
-  const geometry = useMemo(
-    () => (isModelGeometry(node.geometry) ? null : createThreeGeometry(node.geometry)),
-    [node.geometry],
-  )
-  useEffect(() => {
-    if (!geometry) return
-    return () => geometry.dispose()
-  }, [geometry])
-
-  const material = node.materialId ? scene.materials[node.materialId] : undefined
-  const textures = useMaterialTextures(material)
-  const transparent = materialTransparent(material, textures)
-  const materialRef = useRef<THREE.MeshStandardMaterial>(null)
-  const flatShading = material?.flatShading ?? false
-  const previousFlatShading = useRef(flatShading)
-
-  // 贴图异步加载完成或移除后，着色器需要重新编译。
-  useEffect(() => {
-    if (materialRef.current) materialRef.current.needsUpdate = true
-  }, [textures])
-
-  // flatShading 是着色器宏，切换后必须重新编译；只在值变化时触发。
-  useEffect(() => {
-    if (previousFlatShading.current === flatShading) return
-    previousFlatShading.current = flatShading
-    if (materialRef.current) materialRef.current.needsUpdate = true
-  }, [flatShading])
-
-  if (modelGeometry && modelMesh.status === 'missing') {
-    return (
-      <mesh castShadow={node.castShadow} receiveShadow={node.receiveShadow}>
-        <boxGeometry args={[0.4, 0.4, 0.4]} />
-        <meshBasicMaterial color="#ef4444" wireframe />
-      </mesh>
-    )
-  }
-  if (!geometry) return null
-
-  return (
-    <mesh castShadow={node.castShadow} receiveShadow={node.receiveShadow}>
-      <primitive object={geometry} attach="geometry" />
-      <meshStandardMaterial
-        ref={materialRef}
-        color={material?.baseColor ?? '#c9ced6'}
-        map={textures.map}
-        normalMap={textures.normalMap}
-        normalScale={material?.normalScale ?? ([1, 1] as [number, number])}
-        roughnessMap={textures.roughnessMap}
-        aoMap={textures.aoMap}
-        metalnessMap={textures.metalnessMap}
-        emissiveMap={textures.emissiveMap}
-        alphaMap={textures.alphaMap}
-        metalness={material?.metalness ?? 0.1}
-        roughness={material?.roughness ?? 0.6}
-        opacity={material?.opacity ?? 1}
-        transparent={transparent}
-        emissive={material?.emissive ?? '#000000'}
-        emissiveIntensity={material?.emissiveIntensity ?? 0}
-        flatShading={material?.flatShading ?? false}
-        alphaTest={material?.alphaTest ?? 0}
-        side={materialSide(material)}
-        depthWrite={!transparent}
-        envMapIntensity={envMapIntensity}
-      />
-    </mesh>
   )
 }
 

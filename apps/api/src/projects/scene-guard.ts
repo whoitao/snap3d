@@ -12,6 +12,7 @@ import {
   parseScene,
   parseSceneV3,
   toSceneBudgetFailureDetail,
+  type SceneBudgetModelCatalog,
   type SceneBudgetResult,
   type SceneBudgetScene,
 } from '@snap3d/scene'
@@ -199,10 +200,14 @@ export function guardSceneForProjectType(
   locale: string,
   action: SceneGuardAction = 'publish',
   targetVersion: number = SCENE_SCHEMA_VERSION,
+  modelCatalog?: SceneBudgetModelCatalog,
 ): SceneGuardResult {
   const limits = budgetLimits(projectType)
 
-  const rawBudget = computeSceneBudget(rawScene as unknown as SceneBudgetScene, { limits })
+  const rawBudget = computeSceneBudget(rawScene as unknown as SceneBudgetScene, {
+    limits,
+    modelCatalog,
+  })
   if (!rawBudget.ok) {
     const failure = budgetFailure(rawBudget, locale, action)
     return {
@@ -224,7 +229,10 @@ export function guardSceneForProjectType(
     }
   }
 
-  const budget = computeSceneBudget(parsed.scene as unknown as SceneBudgetScene, { limits })
+  const budget = computeSceneBudget(parsed.scene as unknown as SceneBudgetScene, {
+    limits,
+    modelCatalog,
+  })
   if (!budget.ok) {
     const failure = budgetFailure(budget, locale, action)
     return {

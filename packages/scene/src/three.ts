@@ -6,6 +6,11 @@ import { resolveTextureTransform, type EditableGeometry, type TextureChannel } f
 
 import { createDefaultMaterial } from './defaults'
 import { createGeometryObject } from './geometry'
+import {
+  acquireCachedGeometry,
+  releaseCachedGeometry,
+  type CachedGeometryEntry,
+} from './geometry-cache'
 import type { ProceduralGeometryOptions } from './procedural'
 import { createStandardMaterial } from './material'
 import { mapRenderProfileToGltf, type GltfLightExport, type RenderProfile } from './render-profile'
@@ -172,6 +177,7 @@ export async function buildSceneGroup(
   const objects = new Map<string, THREE.Object3D>()
   const materials = new Map<string, THREE.MeshStandardMaterial>()
   const geometries: THREE.BufferGeometry[] = []
+  const cachedGeometries: CachedGeometryEntry[] = []
 
   const builtMaterials = await Promise.all(
     Object.entries(scene.materials).map(async ([materialId, material]) => {
@@ -199,9 +205,20 @@ export async function buildSceneGroup(
     if (node.type === 'group') {
       object = new THREE.Group()
     } else if (node.type === 'mesh') {
-      const geometry = isModelGeometry(node.geometry)
-        ? await options.resolveModel?.(node.geometry)
-        : createGeometryObject(node.geometry)
+      let geometry: THREE.BufferGeometry | null
+      if (isModelGeometry(node.geometry)) {
+        geometry = (await options.resolveModel?.(node.geometry)) ?? null
+        if (geometry) geometries.push(geometry)
+      } else {
+        // D13.2：缩略图/导出与编辑器/分享页共用几何缓存；group 存活期间持有引用。
+        const cached = acquireCachedGeometry(
+          node.geometry,
+          { preview: false },
+          createGeometryObject,
+        )
+        cachedGeometries.push(cached)
+        geometry = cached.geometry
+      }
       if (!geometry) {
         // 模型缺失/404 不应白屏或中断整次导出：用空几何占位，节点仍保留层级。
         object = new THREE.Object3D()
@@ -213,7 +230,6 @@ export async function buildSceneGroup(
         objects.set(node.id, object)
         continue
       }
-      geometries.push(geometry)
       const material = node.materialId ? materials.get(node.materialId) : undefined
       if (!material) {
         const defaultMaterial = await buildMaterial(createDefaultMaterial())
@@ -279,6 +295,7 @@ export async function buildSceneGroup(
   return {
     group: root,
     dispose: () => {
+      for (const entry of cachedGeometries) releaseCachedGeometry(entry)
       for (const geometry of geometries) geometry.dispose()
       for (const material of materials.values()) material.dispose()
     },

@@ -105,10 +105,10 @@ export default function LoginPage() {
           theme={{
             algorithm: antdTheme.darkAlgorithm,
             token: {
-              colorPrimary: '#6DED9D',
-              colorPrimaryHover: '#8BF0B6',
-              colorPrimaryActive: '#4FD888',
-              colorTextLightSolid: '#0A1F14',
+              colorPrimary: '#38BDF8',
+              colorPrimaryHover: '#7DD3FC',
+              colorPrimaryActive: '#0EA5E9',
+              colorTextLightSolid: '#082F49',
               colorText: '#ECEEF0',
               colorTextPlaceholder: 'rgba(236, 238, 240, 0.5)',
               colorIcon: 'rgba(236, 238, 240, 0.6)',
@@ -122,12 +122,12 @@ export default function LoginPage() {
               Input: {
                 activeBg: 'rgba(255, 255, 255, 0.1)',
                 hoverBg: 'rgba(255, 255, 255, 0.08)',
-                activeBorderColor: 'rgba(109, 237, 157, 0.8)',
+                activeBorderColor: 'rgba(56, 189, 248, 0.8)',
                 hoverBorderColor: 'rgba(255, 255, 255, 0.38)',
-                activeShadow: '0 0 0 3px rgba(109, 237, 157, 0.16)',
+                activeShadow: '0 0 0 3px rgba(56, 189, 248, 0.16)',
               },
               Button: {
-                primaryShadow: '0 10px 26px rgba(109, 237, 157, 0.2)',
+                primaryShadow: '0 10px 26px rgba(56, 189, 248, 0.2)',
               },
             },
           }}

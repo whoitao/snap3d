@@ -58,6 +58,7 @@ import {
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useWebPreferences } from '@/components/preferences-provider'
+import { useSceneModelCatalog } from '@/components/scene/use-scene-model-catalog'
 import { SceneVersionGate } from '@/components/scene-version-gate'
 import { Toast } from '@/components/toast'
 import { TruncatedText } from '@/components/truncated-text'
@@ -69,7 +70,7 @@ import {
   savePendingGuestProject,
 } from '@/lib/editor-storage'
 
-import { captureEditorCanvas, EditorCanvas } from './editor-canvas'
+import { captureEditorCanvas, EditorCanvas, renderEditorFrame } from './editor-canvas'
 import { createCameraFromCurrentView } from './camera-actions'
 import { EditorLoadingLogo } from './editor-loading-logo'
 import { copySelectionToClipboard, readClipboardPaste } from './clipboard'
@@ -77,6 +78,7 @@ import { useEditorStore } from './editor-store'
 import { HierarchyPanel } from './hierarchy-panel'
 import { InspectorPanel } from './inspector-panel'
 import { LibraryPanel, type LibraryTab } from './library-panel'
+import { normalizeDraftForRuntime } from './normalize-draft'
 import { PublishDialog } from './publish-dialog'
 import {
   editorRenderSettingsFromPresentation,
@@ -138,37 +140,6 @@ function composeSceneForWrite(scene: Scene) {
     )
   }
   return composed.data
-}
-
-/** v2 编辑底稿里可能带 v3 增量几何（程序化曲面），v2 schema 不再接受。 */
-function hasProceduralGeometry(value: unknown): boolean {
-  if (!value || typeof value !== 'object') return false
-  const nodes = (value as { nodes?: unknown }).nodes
-  if (!Array.isArray(nodes)) return false
-  return nodes.some((node) => {
-    if (!node || typeof node !== 'object') return false
-    const geometry = (node as { geometry?: unknown }).geometry
-    return (
-      !!geometry &&
-      typeof geometry === 'object' &&
-      (geometry as { kind?: unknown }).kind === 'procedural'
-    )
-  })
-}
-
-/**
- * 本地草稿按 v2 底稿存储；含程序化曲面时先用 v3 入口校验并转回编辑底稿，
- * 否则 normalizeSceneForRuntime 会按 v2 内置几何校验失败并整体回落到默认场景。
- */
-function normalizeDraftForRuntime(
-  value: Scene,
-  fallback: Scene,
-  presentation: ReturnType<typeof normalizeSceneForRuntime>['presentation'],
-) {
-  const normalized = normalizeSceneForRuntime(value, fallback)
-  if (normalized.v3 || !hasProceduralGeometry(value)) return normalized
-  const composed = composeSceneV3(value, presentation)
-  return composed.success ? normalizeSceneForRuntime(composed.data, fallback) : normalized
 }
 
 export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps) {
@@ -234,6 +205,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
   const sceneLimits = projectType?.config.sceneLimits
   const deferredScene = useDeferredValue(scene)
+  const modelCatalog = useSceneModelCatalog(deferredScene)
 
   /**
    * 编辑器只做轻量提示：不测字节、不生成逐节点明细，
@@ -251,8 +223,9 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         : undefined,
       measureBytes: false,
       collectBreakdown: false,
+      modelCatalog,
     })
-  }, [deferredScene, sceneLimits])
+  }, [deferredScene, sceneLimits, modelCatalog])
 
   const setSaveStatus = useEditorStore((state) => state.setSaveStatus)
   const selectNode = useEditorStore((state) => state.select)
@@ -637,6 +610,8 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     setActionError('')
 
     try {
+      // D13.6：按需渲染下先用最新场景强制重绘，再读取画布。
+      await renderEditorFrame()
       const source = captureEditorCanvas()
       if (!source) throw new Error('canvas unavailable')
 

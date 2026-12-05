@@ -249,7 +249,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
     }),
   )
 
-  app.route('/v1/admin', createAdminRouter({ store, contentStore, requireSession }))
+  app.route('/v1/admin', createAdminRouter({ store, contentStore, modelStore, requireSession }))
   app.route('/v1/admin', createContentRouter({ store: contentStore, requireSession }))
   app.route('/v1/admin', createLanguageRouter({ store: contentStore, requireSession }))
   app.route(
@@ -262,6 +262,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
       maxProjects,
       featureFlags,
       removeCover: options.projectCoverRemover,
+      modelStore,
     }),
   )
   app.route(
@@ -272,6 +273,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
       requireSession: requireUserSession,
       requireCsrf: requireCsrf('web'),
       featureFlags,
+      modelStore,
     }),
   )
   app.route(

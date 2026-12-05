@@ -118,3 +118,67 @@ ANGLE Metal Renderer（硬件 GPU，非 SwiftShader）。仓库 `efb6b69`（工�
 后续批次对比建议：重跑 `pnpm perf:baseline --out=docs/perf/baseline-v2.1.x.json`，
 对比同规模 `aggregate` 的 `fpsP1Low`、`frameTimeP99Ms`、`glbMs`、`pngMs`；
 超过 10% 的退化先排查是否为机器负载/散热差异，再看代码。
+
+## V2.1.4 性能对比与回归阈值（D13.8）
+
+```bash
+# 1) 采集当前版本（同一机器、同一命令）
+pnpm perf:baseline -- --label="V2.1.4 perf-I" \
+  --out=docs/perf/v2.1.4-2026-12-05.json
+
+# 2) 与改动前基线对比，生成 Markdown 报告
+pnpm perf:compare -- \
+  --baseline=docs/perf/v3-write-2026-12-05.json \
+  --current=docs/perf/v2.1.4-2026-12-05.json \
+  --out=docs/perf/v2.1.4-2026-12-05.md
+```
+
+对比脚本按 `requestedNodes` 对齐两份 JSON，输出：
+
+- 环境与版本：两侧 label、生成时间、git commit/dirty、**Scene 版本**
+  （`sceneVersion`，取自 fixture 的 `schemaVersion`）、OS/CPU/Node/浏览器/GPU；
+- 每个规模的指标表：基线、本次、变化、阈值、判定；
+- 本次重复采样的最大偏差，核心指标（`fpsAvg`/`fpsP1Low`）超过 10% 会单独提示；
+- 超阈值项汇总。默认只打印 `::warning::` 且退出码 0（非阻断），本地要阻断时加 `--fail`。
+
+默认阈值（可用 `--threshold` 全局覆盖）：
+
+| 指标 | 方向 | 默认阈值 |
+| --- | --- | ---: |
+| 平均 FPS / 1% low | 越大越好 | 10% |
+| P99 帧时间 | 越小越好 | 15% |
+| 首帧 | 越小越好 | 25% |
+| GLB / PNG 导出 | 越小越好 | 20% |
+| Draw calls | 越小越好 | 10% |
+
+CI 的 `perf-regression` job 为非阻断（`continue-on-error: true`）：在共享 runner 上
+启动 `next dev`，以 `--nodes=50,200 --reps=1` 冒烟采集并上传
+`perf-current.json` / `perf-report.md` artifact。共享 runner 通常没有真实 GPU，
+因此该 job 使用宽松阈值（150%）只作数量级冒烟；正式回归应以同一台机器上的
+before/after 报告为准。
+
+## V2.1.4 实测对比（2026-12-05）
+
+采集命令与报告：
+
+```bash
+node apps/web/scripts/perf/run.mjs --label="V2.1.4 perf-I" \
+  --out=docs/perf/v2.1.4-2026-12-05.json
+node apps/web/scripts/perf/compare.mjs \
+  --baseline=docs/perf/v3-write-2026-12-05.json \
+  --current=docs/perf/v2.1.4-2026-12-05.json \
+  --baseline-label="V2.1.3（D13 前）" --current-label="V2.1.4 perf-I" \
+  --out=docs/perf/v2.1.4-2026-12-05.md
+```
+
+- 原始数据：[`v2.1.4-2026-12-05.json`](./v2.1.4-2026-12-05.json)
+- 对比报告：[`v2.1.4-2026-12-05.md`](./v2.1.4-2026-12-05.md)
+
+结论：50/200/500 三档平均 FPS 均维持 60，1% low 均为 56.8 FPS（500 节点
+相对基线 -4.0%，在 10% 阈值内）；GLB 导出耗时下降 75%–93%（几何缓存避免每次
+重建），PNG 与首帧在噪声范围内。所有指标未触发阈值告警。GLB/PNG 绝对值较小，
+单次 JIT/GC 抖动会放大 50 节点与 500 节点的极差，核心指标仍以 `fpsAvg`/`fpsP1Low`
+为准。
+
+报告中的「Scene 版本（fixture schemaVersion）」为 `/perf` fixture 自身的场景版本；
+该 fixture 是 v2 底稿的只读查看器路径，不覆盖 v3 写入/迁移逻辑。

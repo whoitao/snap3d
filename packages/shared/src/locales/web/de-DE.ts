@@ -291,6 +291,8 @@ const deDE: WebMessages = {
   editorRenderPost: 'Nachbearbeitung',
   editorRenderPostEnabled: 'Nachbearbeitung aktivieren',
   editorRenderPostQuality: 'Qualität',
+  editorRenderPostScopeHint:
+    'Qualität und Nachbearbeitung sind projektweite Rendering-Einstellungen und ändern sich nicht mit der Umgebungsvoreinstellung.',
   editorRenderPostBloom: 'Bloom',
   editorRenderPostSsao: 'Umgebungsverdeckung (SSAO)',
   editorRenderPostDof: 'Tiefenschärfe',
@@ -414,6 +416,12 @@ const deDE: WebMessages = {
   editorParamTurns: 'Windungen',
   editorRestoreDefaults: 'Standardwerte wiederherstellen',
   editorFullPrecisionPreview: 'Vorschau in voller Auflösung',
+  editorExperimentalLod: 'Distanz-LOD',
+  editorExperimentalLodHint:
+    'Wechselt je nach Kameradistanz zwischen Vorschau und voller Präzision; Exporte bleiben immer voll präzise.',
+  editorExperimentalBadge: 'Experimentell',
+  shareExperimentalLod: 'Distanz-LOD',
+  editorPublishModelStats: 'Modelldateien: {files} · {size} · {triangles} Dreiecke',
   editorFullPrecisionHint:
     'Ist dies aus, werden Flächen mit halber Segmentzahl angezeigt; Export, Freigabe und Vorschaubilder nutzen immer die volle Auflösung.',
   editorPreviewSimplified: 'Vereinfachte Vorschau',

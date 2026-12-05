@@ -28,6 +28,7 @@ import { randomUUID } from 'node:crypto'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { ContentStore } from '../content/store'
+import type { ModelStore } from '../models/store'
 import type { ProjectStore } from '../projects/store'
 import { createApp } from '../app'
 import { createSessionToken } from './session'
@@ -302,6 +303,11 @@ class MemoryAuthStore implements AuthStore {
 }
 
 type TestApp = ReturnType<typeof createApp>
+
+/** D13.7：发布读取项目模型台账；测试注入空台账，避免走真实数据库。 */
+const EMPTY_MODEL_STORE = {
+  projectModelCatalog: async () => ({ models: {}, files: 0, bytes: 0 }),
+} as unknown as ModelStore
 
 function readCookie(response: Response, name: string): string | undefined {
   const header = response.headers.getSetCookie().find((value) => value.startsWith(`${name}=`))
@@ -586,6 +592,7 @@ describe('认证与管理接口', () => {
       store: new MemoryAuthStore(),
       sessionSecret: SECRET,
       secureCookies: false,
+      modelStore: EMPTY_MODEL_STORE,
     })
 
     for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -910,6 +917,7 @@ describe('M5 注册与项目接口', () => {
       store: new MemoryAuthStore(),
       sessionSecret: SECRET,
       secureCookies: false,
+      modelStore: EMPTY_MODEL_STORE,
       projectStore: new MemoryProjectStore(),
       contentStore,
       maxProjects: 2,
@@ -1140,6 +1148,7 @@ describe('A5 发布前场景预算体检', () => {
   function buildBudgetApp(
     projectType: ProjectTypeView,
     featureFlags?: NonNullable<Parameters<typeof createApp>[0]>['featureFlags'],
+    modelStore: ModelStore = EMPTY_MODEL_STORE,
   ): {
     app: TestApp
     projectStore: MemoryProjectStore
@@ -1154,6 +1163,7 @@ describe('A5 发布前场景预算体检', () => {
       store: new MemoryAuthStore(),
       sessionSecret: SECRET,
       secureCookies: false,
+      modelStore,
       projectStore,
       contentStore,
       maxProjects: 5,
@@ -1250,6 +1260,107 @@ describe('A5 发布前场景预算体检', () => {
 
     expect(response.status).toBe(200)
     expect((body.data as { showcaseUrl: string }).showcaseUrl).toContain('/share/')
+  })
+
+  it('导入模型三角面计入发布预算并返回 modelStats 明细', async () => {
+    const modelStore = {
+      projectModelCatalog: async () => ({
+        models: {
+          '11111111-1111-4111-8111-111111111111': { triangleCount: 500, bytes: 2048, meshCount: 1 },
+        },
+        files: 1,
+        bytes: 2048,
+      }),
+    } as unknown as ModelStore
+    const { app } = buildBudgetApp(LIMITED_PROJECT_TYPE, { sceneV3: true }, modelStore)
+    const auth = await registerUser(app, 'budget-model@snap3d.local')
+    const scene = createDefaultScene({ projectType: PROJECT_TYPE.code })
+    const projectId = await createProject(app, auth, {
+      ...scene,
+      nodes: [
+        ...scene.nodes,
+        {
+          id: createSceneId('n'),
+          type: 'mesh',
+          name: '导入模型',
+          parentId: null,
+          transform: { position: [0, 0.5, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
+          geometry: {
+            kind: 'model',
+            modelId: '11111111-1111-4111-8111-111111111111',
+            meshKey: 'mesh_0',
+          },
+          materialId: null,
+          visible: true,
+          locked: false,
+          castShadow: true,
+          receiveShadow: true,
+        },
+      ],
+    })
+
+    const response = await publish(app, auth, projectId)
+    const body = await readBody(response)
+
+    expect(response.status).toBe(200)
+    expect((body.data as { modelStats: unknown }).modelStats).toEqual({
+      files: 1,
+      bytes: 2048,
+      triangles: 500,
+    })
+  })
+
+  it('模型三角面超限时 422 明细包含模型节点', async () => {
+    const modelStore = {
+      projectModelCatalog: async () => ({
+        models: { '11111111-1111-4111-8111-111111111111': { triangleCount: 5000 } },
+        files: 1,
+        bytes: 4096,
+      }),
+    } as unknown as ModelStore
+    const { app } = buildBudgetApp(LIMITED_PROJECT_TYPE, { sceneV3: true }, modelStore)
+    const auth = await registerUser(app, 'budget-model-over@snap3d.local')
+    const scene = createDefaultScene({ projectType: PROJECT_TYPE.code })
+    const projectId = await createProject(app, auth, {
+      ...scene,
+      nodes: [
+        ...scene.nodes,
+        {
+          id: createSceneId('n'),
+          type: 'mesh',
+          name: '高面数模型',
+          parentId: null,
+          transform: { position: [0, 0.5, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
+          geometry: {
+            kind: 'model',
+            modelId: '11111111-1111-4111-8111-111111111111',
+            meshKey: 'mesh_0',
+          },
+          materialId: null,
+          visible: true,
+          locked: false,
+          castShadow: true,
+          receiveShadow: true,
+        },
+      ],
+    })
+
+    const response = await publish(app, auth, projectId)
+    const body = await readBody(response)
+
+    expect(response.status).toBe(422)
+    const budget = (
+      body.data as {
+        budget: {
+          totals: { models: unknown }
+          nodes: Array<{ shape: string; source: string; triangles: number }>
+        }
+      }
+    ).budget
+    expect(budget.totals.models).toEqual({ files: 1, bytes: 4096, triangles: 5000 })
+    expect(budget.nodes).toContainEqual(
+      expect.objectContaining({ shape: 'model', source: 'exact', triangles: 5000 }),
+    )
   })
 
   it('超限返回 422 与结构化预算明细', async () => {
@@ -1654,6 +1765,7 @@ describe('A6 版本列表与恢复', () => {
       store: new MemoryAuthStore(),
       sessionSecret: SECRET,
       secureCookies: false,
+      modelStore: EMPTY_MODEL_STORE,
       projectStore,
       contentStore,
       maxProjects: 5,

@@ -39,6 +39,16 @@ export interface SceneBudgetLimits {
   maxBytes?: number | null
 }
 
+/** D13.7：项目模型台账的卷宗统计（与场景内实际引用分开）。 */
+export interface SceneBudgetModelStats {
+  /** 项目内模型文件数。 */
+  files: number
+  /** 项目内模型文件总字节数。 */
+  bytes: number
+  /** 场景实际引用到的模型三角面（已计入 totals.triangles）。 */
+  triangles: number
+}
+
 export interface SceneBudgetTotals {
   nodes: number
   meshes: number
@@ -47,8 +57,10 @@ export interface SceneBudgetTotals {
   shadowLights: number
   /** 未测量时为 null（编辑器实时提示跳过字节统计）。 */
   bytes: number | null
-  /** 材质里出现的唯一贴图路径数量（map / normalMap / roughnessMap）。 */
+  /** 材质里出现的唯一贴图路径数量（7 个纹理通道去重）。 */
   textures: number
+  /** D13.7：模型文件引用统计；旧场景为 0。 */
+  models: SceneBudgetModelStats
 }
 
 export interface SceneBudgetNodeUsage {
@@ -106,6 +118,11 @@ export const sceneBudgetFailureDetailSchema = z.object({
     shadowLights: z.number(),
     bytes: z.number().nullable(),
     textures: z.number(),
+    models: z.object({
+      files: z.number(),
+      bytes: z.number(),
+      triangles: z.number(),
+    }),
   }),
   violations: z.array(sceneBudgetViolationSchema),
   nodes: z.array(sceneBudgetNodeUsageSchema),
