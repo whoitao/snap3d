@@ -98,6 +98,7 @@ const esES: WebMessages = {
   renameProjectTitle: 'Renombrar proyecto',
   deleteProject: 'Eliminar',
   deleteProjectConfirm: 'El proyecto se moverá a la papelera. ¿Continuar?',
+  previewProject: 'Vista previa',
   openEditor: 'Editar',
   editorPending: 'El editor llegará en M6',
   emptyProjectsTitle: 'Aún no hay proyectos',

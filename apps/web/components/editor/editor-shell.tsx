@@ -31,7 +31,9 @@ import {
   Download,
   Focus,
   Globe,
+  Grid3x3,
   History,
+  Magnet,
   Move,
   Redo2,
   RotateCw,
@@ -70,6 +72,7 @@ import { useEditorStore } from './editor-store'
 import { HierarchyPanel } from './hierarchy-panel'
 import { InspectorPanel } from './inspector-panel'
 import { LibraryPanel, type LibraryTab } from './library-panel'
+import { PublishDialog } from './publish-dialog'
 import {
   createLightNode,
   createPrimitiveNode,
@@ -112,6 +115,8 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const selectedId = useEditorStore((state) => state.selectedId)
   const tool = useEditorStore((state) => state.tool)
   const space = useEditorStore((state) => state.space)
+  const snapEnabled = useEditorStore((state) => state.snapEnabled)
+  const gridVisible = useEditorStore((state) => state.gridVisible)
   const saveStatus = useEditorStore((state) => state.saveStatus)
   const dirty = useEditorStore((state) => state.dirty)
   const pastLength = useEditorStore((state) => state.past.length)
@@ -128,6 +133,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [exporting, setExporting] = useState(false)
   const [exportingPng, setExportingPng] = useState(false)
   const [guestSaving, setGuestSaving] = useState(false)
+  const [publishOpen, setPublishOpen] = useState(false)
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
 
@@ -176,6 +182,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   }, [deferredScene, sceneLimits])
 
   const setSaveStatus = useEditorStore((state) => state.setSaveStatus)
+  const selectNode = useEditorStore((state) => state.select)
 
   useEffect(() => {
     let cancelled = false
@@ -1103,6 +1110,14 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
                       : messages.editorSave}
                 </span>
               </button>
+              <button
+                type="button"
+                className="button button-primary button-sm"
+                title={messages.editorPublish}
+                onClick={() => setPublishOpen(true)}
+              >
+                <span className="button-label">{messages.editorPublish}</span>
+              </button>
             </>
           )}
 
@@ -1274,6 +1289,24 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
               >
                 <Globe size={15} aria-hidden="true" />
               </button>
+              <button
+                type="button"
+                className={snapEnabled ? 'tool-button is-icon is-active' : 'tool-button is-icon'}
+                onClick={() => useEditorStore.getState().toggleSnap()}
+                title={messages.editorSnap}
+                aria-label={messages.editorSnap}
+              >
+                <Magnet size={15} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={gridVisible ? 'tool-button is-icon is-active' : 'tool-button is-icon'}
+                onClick={() => useEditorStore.getState().toggleGrid()}
+                title={messages.editorGrid}
+                aria-label={messages.editorGrid}
+              >
+                <Grid3x3 size={15} aria-hidden="true" />
+              </button>
             </div>
 
             <button
@@ -1424,6 +1457,23 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           </details>
         </div>
       </footer>
+
+      {publishOpen && !isGuest && scene && (
+        <PublishDialog
+          project={project}
+          scene={scene}
+          environments={library?.environments ?? []}
+          limits={sceneLimits}
+          onLocateNode={(id) => {
+            selectNode(id)
+            setPublishOpen(false)
+            // 场景状态是同步写入 store 的，定位事件可以在关闭弹窗后立即触发。
+            window.dispatchEvent(new Event('s3d:focus-selected'))
+          }}
+          onClose={() => setPublishOpen(false)}
+          onPublished={() => setNotice(messages.editorPublished)}
+        />
+      )}
 
       {versionsOpen && !isGuest && (
         <VersionDrawer

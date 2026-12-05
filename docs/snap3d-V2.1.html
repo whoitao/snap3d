@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light" />
+<title>Snap3D V2.1 开发计划</title>
+<style>
+:root{
+  --bg:#f3f6fb; --panel:#ffffff; --panel2:#f8fafd; --ink:#0b1526; --muted:#5d6f85;
+  --line:#dde6f0; --line2:#eaf0f7; --accent:#4f46e5; --accent2:#0891b2;
+  --ok:#0f766e; --warn:#b45309; --danger:#b42318; --soft:#eef2ff; --soft2:#ecfeff;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --radius:16px; --shadow:0 14px 40px rgba(15,23,42,.06);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{
+  margin:0;color:var(--ink);background:var(--bg);overflow-x:hidden;
+  font:15px/1.78 var(--sans);-webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(900px 520px at 4% -4%,rgba(79,70,229,.075),transparent 62%),
+    radial-gradient(860px 540px at 98% 6%,rgba(8,145,178,.07),transparent 62%);
+}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,h3,h4,h5{color:var(--ink);line-height:1.3;margin:0}
+h1{font-size:54px;line-height:1.02;letter-spacing:-2px;color:#fff;margin:16px 0 14px}
+h1 span{background:linear-gradient(118deg,#7dd3fc 8%,#a5b4fc 92%);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:30px;letter-spacing:-.7px;margin:0 0 6px}
+h3{font-size:19px;letter-spacing:-.2px;margin:34px 0 10px}
+h4{font-size:14px;margin:16px 0 4px;color:var(--ink)}
+h5{font-size:12.5px;margin:0 0 4px;color:var(--ink)}
+p{margin:10px 0}
+ul,ol{padding-left:22px}
+li{margin:5px 0}
+p,li,td,th{overflow-wrap:anywhere}
+strong{color:var(--ink);font-weight:700}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+.nowrap{white-space:nowrap}
+mark.key{background:none;color:var(--accent);font-weight:600}
+code{
+  font-family:var(--mono);font-size:.87em;background:#eef3fa;color:#1e4f8a;
+  padding:1px 5px;border-radius:5px;word-break:break-word;overflow-wrap:anywhere;
+}
+pre{
+  background:#0b1424;color:#d6e6f7;border:1px solid #1e2f49;border-radius:14px;
+  padding:16px 18px;overflow:auto;font:12.5px/1.72 var(--mono);margin:14px 0;
+  box-shadow:0 12px 30px rgba(2,8,23,.18);
+}
+pre code{background:none;color:inherit;padding:0;font:inherit;overflow-wrap:normal;word-break:normal}
+.hero{position:relative;overflow:hidden;color:#dbeaf8;background:linear-gradient(135deg,#060b18 0%,#0d1830 54%,#092a40 100%)}
+.hero::before{
+  content:"";position:absolute;inset:0;opacity:.5;
+  background-image:linear-gradient(rgba(125,211,252,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(125,211,252,.07) 1px,transparent 1px);
+  background-size:52px 52px;
+  mask-image:radial-gradient(ellipse at 68% 42%,#000 18%,transparent 76%);
+}
+.hero-inner{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:54px 32px 38px;display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:40px;align-items:start}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:9px;padding:5px 12px;border-radius:99px;
+  border:1px solid rgba(125,211,252,.28);background:rgba(8,30,52,.62);
+  font:11px/1.4 var(--mono);letter-spacing:.13em;text-transform:uppercase;color:#9fd8ef;
+}
+.eyebrow i{width:6px;height:6px;border-radius:50%;background:#5eead4;box-shadow:0 0 12px #5eead4}
+.lede{max-width:720px;color:#b9d2e5;font-size:16px;line-height:1.8;margin:0}
+.lede b,.lede strong{color:#e9f5ff}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chip{padding:4px 11px;border-radius:99px;border:1px solid rgba(157,216,239,.22);font:11px/1.6 var(--mono);color:#9fd8ef;background:rgba(10,26,44,.5)}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:20px;color:#7f9bb5;font-size:12px}
+.hero-meta b{color:#c9ddee;font-weight:500}
+.hero-meta span{min-width:0;overflow-wrap:anywhere}
+.snapshot{border:1px solid rgba(125,211,252,.22);background:rgba(7,20,35,.72);border-radius:18px;padding:18px 20px;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+.snap-kicker{margin:0 0 4px;font:10.5px/1.5 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#61d4ec}
+.snapshot h3{color:#eef8ff;font-size:16px;margin:0 0 12px;letter-spacing:0}
+.snap-row{display:grid;grid-template-columns:62px 1fr;gap:10px;padding:9px 0;border-top:1px solid rgba(125,211,252,.12);font-size:12px;line-height:1.65}
+.snap-row span{font-family:var(--mono);color:#7dd3fc;font-size:10.5px;padding-top:1px}
+.snap-row b{color:#c6d9e9;font-weight:400}
+.snap-note{margin:12px 0 0;padding-top:11px;border-top:1px dashed rgba(125,211,252,.18);color:#8ca9c2;font-size:11.5px;line-height:1.7}
+.hero-stats{position:relative;z-index:1;border-top:1px solid rgba(157,216,239,.16);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:1280px;margin:0 auto;padding:0 32px}
+.hero-stat{padding:16px 22px 18px;border-right:1px solid rgba(157,216,239,.12)}
+.hero-stat:last-child{border-right:none}
+.hero-stat b{display:block;font-size:27px;line-height:1.1;letter-spacing:-.5px;color:#fff}
+.hero-stat b em{font-style:normal;font-size:12px;color:#7dd3fc;margin-left:4px;letter-spacing:0}
+.hero-stat span{display:block;margin-top:4px;color:#809cb6;font-size:11.5px}
+.layout{max-width:1280px;margin:0 auto;padding:30px 32px 80px;display:grid;grid-template-columns:232px minmax(0,1fr);gap:30px;align-items:start}
+.layout > main{min-width:0}
+.toc{position:sticky;top:20px;border-left:1px solid var(--line);padding-left:18px;min-width:0}
+.toc-title{margin:0 0 8px;font:10.5px/1.5 var(--mono);letter-spacing:.15em;text-transform:uppercase;color:#94a3b8}
+.toc a{display:flex;gap:10px;padding:6px 0;color:var(--muted);font-size:12.5px;line-height:1.5;border-radius:6px}
+.toc a i{font-style:normal;font-family:var(--mono);font-size:10px;color:#9aaabc;padding-top:2px;flex:none}
+.toc a:hover{text-decoration:none;color:var(--accent)}
+.toc a.active{color:var(--accent);font-weight:600}
+.toc a.active i{color:var(--accent)}
+.section{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:34px 36px;margin-bottom:24px;box-shadow:var(--shadow);scroll-margin-top:20px;min-width:0}
+.section-head{display:flex;align-items:center;gap:9px}
+.section-num{font:10.5px/1.4 var(--mono);letter-spacing:.13em;color:var(--accent);text-transform:uppercase}
+.section-rule{height:2px;width:86px;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--accent2),transparent);margin:12px 0 20px}
+.lead{font-size:16px;color:#40536a;line-height:1.82;margin:0 0 12px}
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;min-width:0}
+.grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;min-width:0}
+.grid-2 > *,.grid-3 > *,.grid-4 > *{min-width:0}
+.card{background:var(--panel2);border:1px solid var(--line2);border-radius:14px;padding:16px 18px;min-width:0}
+.card h4{margin:0 0 6px;font-size:14px}
+.card p{margin:0;color:var(--muted);font-size:13.2px;line-height:1.75}
+.card .metric{font-size:28px;line-height:1.15;letter-spacing:-.6px;color:var(--accent);font-weight:750;margin:2px 0 4px}
+.card .metric span{font-size:12px;color:var(--muted);font-weight:400;letter-spacing:0;margin-left:3px}
+.callout{border-left:3px solid var(--accent);background:#f5f7ff;border-radius:0 12px 12px 0;padding:12px 16px;margin:16px 0;font-size:13.8px;line-height:1.8}
+.callout b{display:block;margin-bottom:2px;color:var(--ink)}
+.callout.warn{border-left-color:var(--warn);background:#fffbeb}
+.callout.ok{border-left-color:var(--ok);background:#f0fdfa}
+.callout.danger{border-left-color:var(--danger);background:#fef2f2}
+.callout p{margin:3px 0 0}
+pre{max-width:100%}
+.table-wrap{overflow-x:auto;margin:14px 0;border:1px solid var(--line);border-radius:12px;background:#fff;max-width:100%}
+table{width:100%;border-collapse:collapse;font-size:12.8px;line-height:1.7;min-width:760px}
+th{background:#f7f9fd;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-size:11.5px;color:#52677e;font-weight:650;white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid var(--line2);vertical-align:top;overflow-wrap:anywhere}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#fbfcff}
+td code{white-space:normal}
+.tag{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font:10px/1.65 var(--mono);white-space:nowrap;border:1px solid transparent}
+.p0{background:#eef2ff;color:#4338ca;border-color:#c7d2fe}
+.p1{background:#ecfeff;color:#0e7490;border-color:#a5f3fc}
+.p2{background:#f8fafc;color:#475569;border-color:#e2e8f0}
+.ok{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
+.half{background:#fffbeb;color:#b45309;border-color:#fde68a}
+.gap{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
+.s{background:#f0fdf4;color:#15803d;border-color:#bbf7d0}
+.m{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+.l{background:#fdf4ff;color:#a21caf;border-color:#f5d0fe}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0;min-width:0}
+.flow > *{min-width:0}
+.flow-top{grid-column:1/-1;border:1px solid #c7d2fe;background:#eef2ff;border-radius:12px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.flow-top b{font-size:13px}
+.flow-top span{font:10.5px/1.5 var(--mono);color:#6366f1}
+.flow-node{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel2);font-size:12.2px;line-height:1.7}
+.flow-node h5{font-size:12px;margin:0 0 5px;display:flex;align-items:center;gap:6px}
+.flow-node p{margin:0;color:var(--muted)}
+.flow-node.bad{border-color:#fecaca;background:#fff7f7}
+.flow-node.bad h5{color:#b42318}
+.flow-node.warn{border-color:#fde68a;background:#fffdf5}
+.flow-node.warn h5{color:#b45309}
+.flow-node.ok{border-color:#a7f3d0;background:#f7fffc}
+.flow-node.ok h5{color:#047857}
+.stack{display:grid;gap:8px;margin:14px 0}
+.layer{display:grid;grid-template-columns:148px minmax(0,1fr);gap:12px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--panel2);font-size:12.5px}
+.layer b{font-family:var(--mono);font-size:11px;color:var(--accent);padding-top:2px}
+.layer span{color:var(--muted)}
+ol.recs{counter-reset:rec;list-style:none;padding:0;margin:12px 0}
+ol.recs li{counter-increment:rec;position:relative;padding:10px 0 10px 44px;border-bottom:1px dashed var(--line)}
+ol.recs li:last-child{border-bottom:none}
+ol.recs li::before{content:counter(rec);position:absolute;left:0;top:11px;display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--soft);color:var(--accent);font:700 11px/1 var(--mono)}
+ol.recs b{display:block;font-size:14px;margin-bottom:1px}
+ol.recs span{display:block;color:var(--muted);font-size:13px;line-height:1.7}
+ol.steps{counter-reset:step;list-style:none;padding:0;margin:12px 0}
+ol.steps li{counter-increment:step;position:relative;padding:9px 0 9px 42px;border-bottom:1px dashed var(--line);font-size:13.2px}
+ol.steps li:last-child{border-bottom:none}
+ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:#e2e8f0;color:#334155;font:700 10.5px/1 var(--mono)}
+.tasks td:first-child{font-family:var(--mono);font-size:11px;color:var(--accent);white-space:nowrap}
+.tasks td:nth-child(2){min-width:150px}
+.tasks td:nth-child(3){min-width:190px}
+.tasks td:nth-child(4){min-width:220px}
+.tasks td:nth-child(5){white-space:nowrap}
+.risk td:first-child{font-family:var(--mono);font-size:11px;color:#475569;white-space:nowrap}
+.checklist{list-style:none;padding:0;margin:12px 0}
+.checklist li{position:relative;padding-left:26px;margin:7px 0;font-size:13.2px;color:#334155}
+.checklist li::before{content:"✓";position:absolute;left:0;top:0;color:var(--ok);font-weight:700}
+.checklist li.no::before{content:"×";color:var(--danger)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0;font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.dot.a{background:var(--accent)} .dot.b{background:var(--accent2)} .dot.c{background:var(--warn)} .dot.d{background:var(--danger)}
+.kpi-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0;min-width:0}
+.kpi-strip > *{min-width:0}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff}
+.kpi b{display:block;font-size:22px;line-height:1.2;color:var(--accent);letter-spacing:-.4px}
+.kpi span{display:block;margin-top:2px;color:var(--muted);font-size:11.5px;line-height:1.5}
+.footer{max-width:1280px;margin:0 auto;padding:0 32px 46px;color:#7b8da1;font-size:11.5px;display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.top-link{position:fixed;right:22px;bottom:22px;z-index:9;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#0b1526;color:#dbeaf8;box-shadow:0 10px 24px rgba(15,23,42,.22);font-size:15px}
+.top-link:hover{text-decoration:none;background:#1e293b}
+.quick-nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.quick-nav a{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);font-size:12px;color:#40536a}
+.quick-nav a:hover{border-color:#c7d2fe;color:var(--accent);text-decoration:none}
+.quick-nav a code{background:none;color:var(--accent);padding:0;font-size:10.5px}
+.wp{border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin:20px 0;background:linear-gradient(180deg,#fbfcff 0%,#ffffff 100%);min-width:0}
+.wp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+.wp-head h3{margin:0;font-size:21px;letter-spacing:-.3px}
+.wp-sub{margin:4px 0 0;color:var(--muted);font-size:12.5px}
+.wp-meta{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.wp-meta .tag{font-size:10.5px}
+.wp h4{margin:16px 0 5px;font-size:13.5px;color:#334155}
+.wp p{font-size:13.5px}
+.wp ul{font-size:13.2px}
+@media (max-width:1080px){
+  .hero-inner{grid-template-columns:1fr;gap:26px}
+  .snapshot{max-width:560px}
+  .layout{grid-template-columns:1fr;gap:18px}
+  .toc{position:static;border-left:none;border-bottom:1px solid var(--line);padding:0 0 12px;display:flex;flex-wrap:wrap;gap:2px 16px}
+  .toc-title{width:100%;margin-bottom:2px}
+  .toc a{padding:4px 0}
+  .flow{grid-template-columns:1fr}
+  .flow-top{grid-column:auto}
+  .grid-4,.kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  h1{font-size:40px;letter-spacing:-1.2px}
+  .hero-inner{padding:40px 20px 30px}
+  .hero-stats{grid-template-columns:repeat(2,minmax(0,1fr));padding:0 20px}
+  .hero-stat{border-right:none;border-bottom:1px solid rgba(157,216,239,.12);padding:13px 10px}
+  .layout{padding:22px 16px 60px}
+  .section{padding:24px 20px;border-radius:14px}
+  h2{font-size:25px}
+  .grid-2,.grid-3,.grid-4,.kpi-strip{grid-template-columns:1fr}
+  .layer{grid-template-columns:1fr;gap:3px}
+  .footer{padding:0 20px 34px}
+  .wp{padding:16px 14px}
+  .wp-head h3{font-size:18px}
+  .wp-meta{justify-content:flex-start}
+}
+@media print{
+  body{background:#fff;font-size:10.5pt}
+  body::before,.toc,.top-link{display:none}
+  .hero{background:#0b1526 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .hero-inner{padding:24px 0}
+  .layout{display:block;max-width:none;padding:0}
+  .section{box-shadow:none;border-color:#dbe3ee;break-inside:auto;padding:20px 0;border-left:none;border-right:none;border-radius:0}
+  .wp{break-inside:auto;box-shadow:none}
+  .table-wrap{overflow:visible}
+  table{min-width:0;font-size:9pt}
+  tr{break-inside:avoid}
+  h2,h3,h4,.section-head,.section-rule{break-after:avoid}
+  pre{white-space:pre-wrap}
+}
+</style>
+</head>
+<body id="top">
+
+<header class="hero">
+  <div class="hero-inner">
+    <div>
+      <div class="eyebrow"><i></i>Development Plan · V2.1 · 2026-12-05</div>
+      <h1>Snap3D <span>V2.1</span> 开发计划</h1>
+      <p class="lede">V2.0 已经把 Scene 变成可执行的渲染契约，也补齐了几何注册表、材质贴图、预算与版本。V2.1 要回答的是下一层问题：<strong>能不能做复杂形体、能不能像相机一样取景、能不能像专业渲染器一样打光，以及能不能与外部格式互通</strong>。本方案只做规划，不改业务代码。</p>
+      <div class="chips">
+        <span class="chip">基线 9e0779c</span>
+        <span class="chip">Scene v2 → v3</span>
+        <span class="chip">Three.js 0.182</span>
+        <span class="chip">R3F 9.8 · drei 10.7</span>
+        <span class="chip">6 个工作包 · 51 个任务</span>
+      </div>
+      <div class="hero-meta">
+        <span>范围 <b>程序化曲面 / 相机 / IBL / 后处理 / 导入导出 / 性能 I</b></span>
+        <span>交付 <b>docs/snap3d-V2.1.html</b></span>
+        <span>约束 <b>只出方案，不改代码、不装依赖</b></span>
+      </div>
+    </div>
+    <aside class="snapshot" aria-label="现状快照">
+      <p class="snap-kicker">Code snapshot</p>
+      <h3>六项能力，六种完成度</h3>
+      <div class="snap-row"><span>曲面</span><b>9 种 primitive；wedge 证明自定义 BufferGeometry 可行，但 schema 仍是封闭 union</b></div>
+      <div class="snap-row"><span>相机</span><b>camera 节点已有透视/正交字段；编辑器固定透视，分享页忽略正交</b></div>
+      <div class="snap-row"><span>IBL</span><b><code>environmentMap</code> 已被解析进 RenderProfile，但从未加载或消费</b></div>
+      <div class="snap-row"><span>后处理</span><b>profile 里只有恒为禁用的占位；实际仅 renderer tone mapping</b></div>
+      <div class="snap-row"><span>格式</span><b>能导出 GLB/PNG/JSON；导入 0 种，OBJ/STL/glTF 未接</b></div>
+      <div class="snap-row"><span>性能</span><b>纹理缓存已做；几何缓存、实例化、合批、LOD、基准都还没有</b></div>
+      <p class="snap-note">V2.1 不是“再堆六个功能”，而是把已经写进契约、却尚未兑现的字段逐个变成真实画面，并为外部格式与更大场景补上边界。</p>
+    </aside>
+  </div>
+  <div class="hero-stats">
+    <div class="hero-stat"><b>6<em>包</em></b><span>D8–D13 表现力与格式工作包</span></div>
+    <div class="hero-stat"><b>51<em>个</em></b><span>可执行任务；另有 3 个契约任务</span></div>
+    <div class="hero-stat"><b>57–84<em>人日</em></b><span>六项能力估算，不含契约与缓冲</span></div>
+    <div class="hero-stat"><b>1<em>种</em></b><span>当前可交付的三维导出格式：GLB</span></div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc" aria-label="目录">
+    <p class="toc-title">Contents</p>
+    <a href="#s1"><i>01</i>摘要与判断</a>
+    <a href="#s2"><i>02</i>V2.0 现状盘点</a>
+    <a href="#s3"><i>03</i>六项能力缺口</a>
+    <a href="#s4"><i>04</i>原则与边界</a>
+    <a href="#s5"><i>05</i>工作包 D8–D13</a>
+    <a href="#s6"><i>06</i>批次与排期</a>
+    <a href="#s7"><i>07</i>Schema 与迁移</a>
+    <a href="#s8"><i>08</i>风险与坑</a>
+    <a href="#s9"><i>09</i>测试与验收</a>
+    <a href="#s10"><i>10</i>范围外与待拍板</a>
+    <a href="#s11"><i>11</i>附录</a>
+  </nav>
+
+  <main>
+
+<section class="section" id="s1">
+  <div class="section-head"><span class="section-num">01 / Summary</span></div>
+  <h2>摘要与判断</h2>
+  <div class="section-rule"></div>
+  <p class="lead">V2.0 的成果不是“多了几个按钮”，而是把编辑器、分享页、GLB 与缩略图收拢到同一份 <code>RenderProfile</code>，并让 Scene JSON 能表达预算、版本与可复现的渲染。V2.1 的六项能力中，<strong>程序化曲面与导入导出是用户一眼能看见的价值</strong>；相机、IBL、后处理是把“能搭”推进到“能看”的表现力；性能 I 则是防止前五项把场景拖垮的护栏。</p>
+
+  <div class="grid-3">
+    <div class="card">
+      <h4>契约已经存在，缺的是“兑现”</h4>
+      <p><code>environmentMap</code>、camera 的 ortho/zoom、<code>exportDefaults</code> 的 format/unitScale、<code>rendering.postProcessing</code> 占位都已在代码里，但要么未被消费，要么没有 UI。V2.1 应优先把这些“半截语义”补完整，而不是另起一套结构。</p>
+    </div>
+    <div class="card">
+      <h4>曲面与格式决定天花板</h4>
+      <p>9 种 primitive 能搭家电与简单家装，但做不了灯罩、曲面家具、展陈造型；只能导出 GLB，也接不住外部模型。D8 与 D12 是 V2.1 的两个价值锚点，工作量也最大。</p>
+    </div>
+    <div class="card">
+      <h4>性能必须与功能同批验收</h4>
+      <p>程序化曲面提高三角面，导入模型提高节点与贴图量，后处理再叠一层 GPU 成本。若把性能 I 留到最后“优化一下”，大概率会变成删功能或降画质。</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <b>建议的主线顺序</b>
+    <p>先用一个 <strong>Schema v3 契约与基线批次</strong>把版本、迁移、预算与性能采样固定下来；随后并行推进“画面底座（相机 / IBL / 后处理）”“程序化曲面”“导入导出”三条线；最后用性能 I 做合批、实例化、几何缓存与基准回归。关键路径是 <code>v3 契约 → 程序化曲面 → 模型引用与导出集成 → 性能收口</code>，不是六个包平均用力。</p>
+  </div>
+
+  <h3>1.1 六项能力总览</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>工作包</th><th>能力</th><th>任务数</th><th>估算</th><th>用户可见价值</th><th>前置</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tag p1">D8</span></td><td><strong>程序化曲面</strong></td><td>10</td><td>18–26 人日</td><td>灯罩、曲面家具、展陈造型不再只能靠方盒拼</td><td>v3 契约、几何注册表</td></tr>
+        <tr><td><span class="tag p1">D9</span></td><td><strong>相机与视角系统</strong></td><td>8</td><td>6–9 人日</td><td>多机位、正交、看穿、画中画、轴视图、书签</td><td>现有 camera 节点、v3 契约</td></tr>
+        <tr><td><span class="tag p1">D10</span></td><td><strong>光照、IBL 与阴影质量</strong></td><td>8</td><td>6–9 人日</td><td>HDRI 环境反射、灯光完整参数、软阴影</td><td>v3 契约、内置 HDRI</td></tr>
+        <tr><td><span class="tag p1">D11</span></td><td><strong>后处理基础管线</strong></td><td>7</td><td>5–8 人日</td><td>Bloom、SSAO、景深、暗角、SMAA 可开关</td><td>v3 契约、R3F 合成器</td></tr>
+        <tr><td><span class="tag p1">D12</span></td><td><strong>导入与多格式导出</strong></td><td>10</td><td>12–18 人日</td><td>GLB/glTF/OBJ/STL 进出，导出预设与选择导出</td><td>v3 契约、模型存储、场景预算</td></tr>
+        <tr><td><span class="tag p1">D13</span></td><td><strong>性能 I</strong></td><td>8</td><td>10–14 人日</td><td>大场景不卡、分享首屏可等、导出不炸内存</td><td>D8/D12 的可测场景</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warn">
+    <b>范围提醒</b>
+    <p>本文件只覆盖 <code>docs/snap3d-V2.html</code> 中 P1 · V2.1 的六项能力。素材版本/联动实例、批注与编辑分享、CSG、资产治理、用户素材库、服务端导出队列均属于 P2 · V2.2，本文不展开，只在“范围外”列出边界。</p>
+  </div>
+</section>
+
+<section class="section" id="s2">
+  <div class="section-head"><span class="section-num">02 / Current State</span></div>
+  <h2>V2.0 现状盘点</h2>
+  <div class="section-rule"></div>
+  <p class="lead">以下判断来自对当前仓库（基线 <code>9e0779c</code>）的只读阅读。V2.0 已经落地的主链路包括：Scene v2 与迁移、统一 RenderProfile、几何注册表、PBR 材质与 7 通道贴图、纹理缓存与上传配额、多选/变换、预算与发布闸门、版本历史、组合素材与缩略图、GLB/PNG/JSON 导出，以及三模式分享页。</p>
+
+  <h3>2.1 已落地能力与代码位置</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>能力</th><th>当前实现</th><th>代码位置</th><th>V2.1 关系</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Scene v2 + 迁移</strong></td>
+          <td><code>schemaVersion=2</code>；strictObject；v1→v2 只补 <code>rendering</code>；发布/恢复先迁移再校验</td>
+          <td><code>packages/scene/src/schema.ts</code><br><code>packages/scene/src/migrate.ts</code></td>
+          <td>V2.1 升 v3；必须保持 v2 可读</td>
+        </tr>
+        <tr>
+          <td><strong>统一渲染契约</strong></td>
+          <td>RenderProfile v1：相机、背景、环境、雾、灯、阴影、地面；编辑器/分享/GLB/缩略图共用</td>
+          <td><code>packages/scene/src/render-profile.ts</code><br><code>apps/web/components/scene/render-profile-stage.tsx</code></td>
+          <td>IBL/后处理/阴影质量在此扩展</td>
+        </tr>
+        <tr>
+          <td><strong>几何注册表</strong></td>
+          <td>9 种 primitive；每项含 params/defaults/geometryArgs/groundOffset/estimate；wedge 为自研 BufferGeometry</td>
+          <td><code>packages/shared/src/geometry-registry.ts</code><br><code>packages/scene/src/three.ts</code></td>
+          <td>D8 在同一注册表内新增曲面族</td>
+        </tr>
+        <tr>
+          <td><strong>PBR 材质与贴图</strong></td>
+          <td>7 个贴图通道、UV 变换、flatShading、side、alphaTest；URL 级纹理缓存与引用计数</td>
+          <td><code>packages/shared/src/content.ts</code><br><code>apps/web/components/use-material-textures.ts</code><br><code>apps/web/lib/texture-cache.ts</code></td>
+          <td>D10 增加 envMapIntensity；D13 扩预算口径</td>
+        </tr>
+        <tr>
+          <td><strong>选择与变换</strong></td>
+          <td>单选/多选、translate/rotate/scale、world/local、吸附、对齐、Focus、选择工具</td>
+          <td><code>apps/web/components/editor/editor-canvas.tsx</code><br><code>apps/web/components/editor/selection-tools.tsx</code><br><code>apps/web/components/editor/editor-shell.tsx</code></td>
+          <td>D9 相机 CRUD/看穿/轴视图需与之共存</td>
+        </tr>
+        <tr>
+          <td><strong>预算、体检与发布</strong></td>
+          <td>节点/三角面/阴影灯/字节；原始快照先预检，未知几何直接 422；迁移后再复测</td>
+          <td><code>packages/scene/src/budget.ts</code><br><code>apps/api/src/projects/scene-guard.ts</code></td>
+          <td>D8/D12 必须注册新几何与新统计</td>
+        </tr>
+        <tr>
+          <td><strong>版本历史</strong></td>
+          <td>版本列表、详情、恢复；恢复走同一 Scene 闸门</td>
+          <td><code>apps/web/components/editor/version-drawer.tsx</code><br><code>apps/api/src/routes/project-versions.ts</code></td>
+          <td>v3 迁移不得让历史版本不可恢复</td>
+        </tr>
+        <tr>
+          <td><strong>组合素材与缩略图</strong></td>
+          <td>组合 JSON、素材审核、发布时自动生成缩略图；离屏 800×600、DPR1、阴影关闭</td>
+          <td><code>apps/web/lib/render-thumbnail.ts</code><br>素材/后台面板与 API</td>
+          <td>D8/D10/D11 要同步缩略图口径</td>
+        </tr>
+        <tr>
+          <td><strong>导出 GLB/PNG/JSON</strong></td>
+          <td>GLB 由 three-stdlib GLTFExporter；PNG 16:9 1920×1080；JSON 下载；GLB 不导出背景/雾/曝光/阴影/地面</td>
+          <td><code>packages/scene/src/three.ts</code><br><code>apps/web/components/editor/editor-shell.tsx</code></td>
+          <td>D12 扩 glTF/OBJ/STL 与导出对话框</td>
+        </tr>
+        <tr>
+          <td><strong>分享页</strong></td>
+          <td>orbit/walk/tour 三模式；读取时 <code>normalizeScene</code> 透明升级历史发布；相机 near/far 硬编码</td>
+          <td><code>apps/web/components/share/share-viewer.tsx</code></td>
+          <td>D9 加入相机选择；D10/D11 同步画面</td>
+        </tr>
+        <tr>
+          <td><strong>贴图上传与配额</strong></td>
+          <td>仅 <code>/uploads/texture</code>；PNG/JPEG/WebP；2MB/文件；50 文件、20MB/项目；归属校验</td>
+          <td><code>apps/api/src/routes/uploads.ts</code><br><code>apps/api/src/uploads/quota.ts</code><br><code>packages/db/src/storage.ts</code></td>
+          <td>D12 新增模型上传不能复用图片管道</td>
+        </tr>
+        <tr>
+          <td><strong>后台环境/灯光/材质</strong></td>
+          <td>环境预设可存 <code>environmentMap</code> 字符串但未提供资产；灯光目录驱动编辑器列表</td>
+          <td><code>apps/admin/components/environment-panel.tsx</code><br>灯光/材质后台面板</td>
+          <td>D10 补内置 HDRI 选择与强度</td>
+        </tr>
+        <tr>
+          <td><strong>导出队列（未接线）</strong></td>
+          <td><code>export_jobs</code> 表已建，字段含 format/options/status/fileUrl，但代码未使用</td>
+          <td><code>packages/db/src/schema.ts</code></td>
+          <td>V2.1 仍走客户端导出；队列留 V2.2</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>2.2 关键事实核对</h3>
+  <div class="grid-2">
+    <div class="card">
+      <h4>Schema 是 strictObject，新增字段必须升版本</h4>
+      <p>v2 节点、材质、环境都是严格对象。直接往 v2 塞 <code>environmentIntensity</code>、<code>postProcessing</code> 或 <code>procedural</code> 会被旧客户端拒绝。V2.1 必须用 v3 + 迁移，而不是“加个可选字段就完事”。</p>
+    </div>
+    <div class="card">
+      <h4>未知几何会被预算阻断</h4>
+      <p><code>computeSceneBudget</code> 对无法识别的形状按 100,000 三角面上界计；发布闸门先跑原始预算。新增曲面/模型如果不进注册表与预算分支，发布会直接 422。</p>
+    </div>
+    <div class="card">
+      <h4>纹理预算只统计 3/7 通道</h4>
+      <p>当前预算只计 <code>map</code>、<code>normalMap</code>、<code>roughnessMap</code>，其余四通道不进入字节或显存估算。V2.1 导入手感更重，必须同步预算口径，否则“发布通过、打开就爆”。</p>
+    </div>
+    <div class="card">
+      <h4>相机字段存在，渲染没有兑现</h4>
+      <p>camera 节点支持 perspective/orthographic、fov、zoom、near/far、target；编辑器 Canvas 固定透视，OrbitControls 回写当前相机；分享页只读 position/fov，正交与 zoom 被忽略。</p>
+    </div>
+    <div class="card">
+      <h4>环境贴图只到 profile，不到 GPU</h4>
+      <p><code>resolveRenderProfile</code> 会把预设里的 <code>environmentMap</code> 带进 profile，但 <code>RenderProfileStage</code> 没有 RGBELoader/PMREM，也没有 <code>scene.environment</code>；材质也没有 <code>envMapIntensity</code>。</p>
+    </div>
+    <div class="card">
+      <h4>后处理只有占位</h4>
+      <p>profile 中 <code>postProcessing:{version:1,enabled:false,effects:[]}</code> 恒禁用；仓库没有 <code>postprocessing</code> 或 <code>@react-three/postprocessing</code> 依赖。当前画面只有 renderer 的 tone mapping。</p>
+    </div>
+    <div class="card">
+      <h4>导出默认值只用了一半</h4>
+      <p>项目类型的 <code>exportDefaults</code> 有 format/includeLights/includeCameras/unitScale；导出 GLB 只用后两项，<code>format</code> 未读，<code>unitScale</code> 只用于素材实例化，不参与导出。</p>
+    </div>
+    <div class="card">
+      <h4>性能只完成了纹理缓存</h4>
+      <p>每个 mesh 节点 <code>useMemo(createThreeGeometry)</code> 各自建几何；没有几何 hash 缓存、InstancedMesh、静态合批、LOD、按需渲染或基准脚本。500 节点场景的 draw call 预计随节点线性增长。</p>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="s3">
+  <div class="section-head"><span class="section-num">03 / Gaps</span></div>
+  <h2>六项能力缺口</h2>
+  <div class="section-rule"></div>
+  <p class="lead">把“有没有代码”与“用户能不能用”分开看，六项能力大致落在三种状态：<strong>有契约无执行</strong>（相机、IBL、后处理）、<strong>有基础无入口</strong>（程序化曲面、导入）、<strong>有局部无体系</strong>（导出、性能）。这也是任务拆解的依据。</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>能力</th><th>已有</th><th>缺什么</th><th>完成度判断</th><th>主要风险</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>D8 程序化曲面</strong></td>
+          <td>几何注册表、9 primitive、wedge 自研 BufferGeometry、参数表单动态渲染、预算估算、GLB 几何导出</td>
+          <td>5 个曲面族、参数定义、预览细分、DoubleSide 默认、库入口、缩略图/分享/预算接入、测试</td>
+          <td><span class="tag gap">0 / 5 曲面</span></td>
+          <td>三角面暴涨；UV 接缝；法线错误；schema union 扩展</td>
+        </tr>
+        <tr>
+          <td><strong>D9 相机与视角</strong></td>
+          <td>camera 节点 schema（透视/正交/fov/zoom/near/far/target）；活动相机；OrbitControls 回写；GLB 相机导出</td>
+          <td>相机 CRUD、编辑器正交渲染、看穿、PIP、轴视图、书签、分享页相机切换、相机辅助器</td>
+          <td><span class="tag half">契约 70% · 交互 20%</span></td>
+          <td>R3F 运行时换相机会打破 OrbitControls；旧端忽略 ortho</td>
+        </tr>
+        <tr>
+          <td><strong>D10 IBL 与灯光</strong></td>
+          <td>环境预设 config 有 environmentMap 字段；profile 解析；5 种灯 schema；阴影 mapSize/bias；半球地色常量</td>
+          <td>HDRI 资产、PMREM、scene.environment、envMapIntensity、environmentIntensity、灯光完整 UI、半球地色、软阴影、辅助器</td>
+          <td><span class="tag gap">执行 0%</span></td>
+          <td>HDR 体积/授权/CORS；PMREM 泄漏；GLB 无法表达 IBL</td>
+        </tr>
+        <tr>
+          <td><strong>D11 后处理</strong></td>
+          <td>profile 占位；tone mapping 已应用；R3F Canvas 可承载 EffectComposer</td>
+          <td>依赖、schema、5 个效果、质量档、编辑器/分享/缩略图接入、色调映射配合、性能回退</td>
+          <td><span class="tag gap">0%</span></td>
+          <td>双重色调映射；SSAO/DOF 成本；移动端掉帧</td>
+        </tr>
+        <tr>
+          <td><strong>D12 导入与格式</strong></td>
+          <td>GLB 导出、PNG、场景 JSON；exportDefaults 字段；export_jobs 表；图片上传与配额可参考</td>
+          <td>模型上传/表/配额、GLTF/OBJ/STL 导入、外部几何引用、模型 manifest、导出对话框、glTF/OBJ/STL 导出、选择导出、单位</td>
+          <td><span class="tag half">导出 1.5/4 · 导入 0</span></td>
+          <td>不可信文件；三角面/内存；外部资源；OBJ 材质丢失</td>
+        </tr>
+        <tr>
+          <td><strong>D13 性能 I</strong></td>
+          <td>纹理 URL/变体缓存与引用计数；DPR 上限 1.75；阴影 mapSize 可配</td>
+          <td>几何缓存、实例化、静态合批、LOD 原型、按需渲染、全通道预算、基准脚本与报告、回归阈值</td>
+          <td><span class="tag half">纹理 1/5</span></td>
+          <td>合批/实例化破坏选择与阴影；缓存 dispose；基准不稳定</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout danger">
+    <b>不要跳过 v3 契约直接做功能</b>
+    <p>如果 D8–D13 各自往 v2 里塞字段，最后会出现“曲面能存但旧分享页打不开”“后处理只在编辑器生效但发布丢失”“导入模型在 GLB 里没有引用”的三重分叉。建议把 v3 契约与迁移放在第一个批次，作为所有包的共同前置。</p>
+  </div>
+</section>
+
+<section class="section" id="s4">
+  <div class="section-head"><span class="section-num">04 / Principles</span></div>
+  <h2>原则与边界</h2>
+  <div class="section-rule"></div>
+  <p class="lead">V2.1 的难点不在某个 Three.js API，而在“同一份 Scene 在编辑器、分享页、缩略图、导出文件里保持一致”。以下原则用于约束实现方式，也用于判断哪些需求应该被推迟。</p>
+
+  <div class="grid-2">
+    <div class="card">
+      <h4>1. RenderProfile 仍是唯一渲染事实</h4>
+      <p>IBL、后处理、阴影质量、环境强度都先进入 profile，再由编辑器/分享/缩略图消费。禁止在某个 Canvas 里写死一套“看起来差不多”的参数。</p>
+    </div>
+    <div class="card">
+      <h4>2. Schema 只做加法，版本必须显式</h4>
+      <p>v3 只新增可选字段与新的几何分支；v2 场景可读可迁移。降级只在“没有使用 v3 专有能力”时允许，不允许静默丢字段。</p>
+    </div>
+    <div class="card">
+      <h4>3. 导入是可复现引用，不是一次性拷贝</h4>
+      <p>场景只保存 <code>modelId + meshKey</code>，模型文件不可变、按项目归属、带配额。分享与导出按 manifest 加载，不把二进制塞进 Scene JSON。</p>
+    </div>
+    <div class="card">
+      <h4>4. 质量开关必须可见</h4>
+      <p>后处理、阴影、LOD 可以有低/中/高档，但不能因为“检测到卡”就静默关掉用户配置。降级要么是用户选择，要么在 UI 明确标注。</p>
+    </div>
+    <div class="card">
+      <h4>5. 导出的承诺要写清楚</h4>
+      <p>GLB 不包含背景、雾、曝光、阴影、地面、IBL、后处理；OBJ 不带材质除非打包 MTL；STL 只有几何。导出对话框必须列出“会丢什么”。</p>
+    </div>
+    <div class="card">
+      <h4>6. 性能先可测，再优化</h4>
+      <p>先建立 50/200/500 节点 fixture 与 draw call/FPS/导出耗时基线，再做几何缓存、实例化、合批、LOD。没有基线的“优化”无法验收。</p>
+    </div>
+  </div>
+
+  <h3>4.1 本批边界</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>在 V2.1 内</th><th>不在 V2.1 内</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>5 个程序化曲面族、参数与预览细分</td>
+          <td>自由绘制旋转体母线、布尔运算、地形/水体、晶格/阵列建模</td>
+        </tr>
+        <tr>
+          <td>相机 CRUD、正交、看穿、PIP、轴视图、书签</td>
+          <td>相机关键帧动画、运镜时间线、视频导出、导览脚本编辑器</td>
+        </tr>
+        <tr>
+          <td>3 套内置 HDRI、PMREM、envMapIntensity、灯光完整参数、软阴影</td>
+          <td>用户上传 HDR、光照烘焙/lightmap、实时全局光照、体积光</td>
+        </tr>
+        <tr>
+          <td>Bloom/SSAO/DOF/暗角/SMAA 与质量档</td>
+          <td>自定义 shader 编辑器、LUT 市场、路径追踪、帧生成</td>
+        </tr>
+        <tr>
+          <td>GLB/glTF/OBJ/STL 导入；GLB/glTF/OBJ/STL 导出</td>
+          <td>Draco/Meshopt/KTX2、FBX/USDZ/DXF、动画/骨骼/蒙皮、外部 URI glTF、OBJ MTL 导入</td>
+        </tr>
+        <tr>
+          <td>几何缓存、分享页实例化/合批、程序化 LOD 原型、按需渲染、基准</td>
+          <td>导入模型自动 LOD、WebGPU、Worker 渲染、服务端导出队列、协作实时同步</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warn">
+    <b>“性能 I”不是“性能全部”</b>
+    <p>V2.1 只做第一轮：把重复几何、重复绘制和可测基线收住。大场景性能 II、导入模型 LOD 自动生成、服务端渲染/导出队列仍留给 V2.2。不要在 V2.1 承诺“任意 1000 节点 60 帧”。</p>
+  </div>
+</section>
+
+<section class="section" id="s5">
+  <div class="section-head"><span class="section-num">05 / Work Packages</span></div>
+  <h2>工作包 D8–D13</h2>
+  <div class="section-rule"></div>
+  <p class="lead">每个工作包按“目标与价值 → 技术方案 → UI 入口 → 任务拆解 → 依赖”展开。任务表里的“改哪里”是建议落点，不是唯一实现；验收标准按可观察行为写，避免“代码写完即完成”。</p>
+
+  <div class="quick-nav" aria-label="工作包快捷跳转">
+    <a href="#d8"><code>D8</code> 程序化曲面</a>
+    <a href="#d9"><code>D9</code> 相机与视角</a>
+    <a href="#d10"><code>D10</code> IBL 与灯光</a>
+    <a href="#d11"><code>D11</code> 后处理</a>
+    <a href="#d12"><code>D12</code> 导入与导出</a>
+    <a href="#d13"><code>D13</code> 性能 I</a>
+  </div>
+
+  <div class="wp" id="d8">
+    <div class="wp-head">
+      <div>
+        <h3>D8 · 程序化曲面</h3>
+        <p class="wp-sub">四族五项：双曲抛物面、单叶双曲面、双叶双曲面、螺旋面、旋转体（预设母线）</p>
+      </div>
+      <div class="wp-meta">
+        <span class="tag p1">P1</span>
+        <span class="tag m">10 任务</span>
+        <span class="tag half">18–26 人日</span>
+        <span class="tag p2">前置：v3 契约</span>
+      </div>
+    </div>
+
+    <h4>目标与用户可见价值</h4>
+    <p>让用户不离开参数面板就能做出灯罩、曲面柜门、展陈造型、螺旋楼梯踏板等“非方盒”形体；参数可调、可保存、可发布、可导出 GLB。曲面不是贴图假象，而是真实三角面，因此在分享与导出中保持一致。</p>
+
+    <h4>技术方案</h4>
+    <ul>
+      <li><strong>几何层</strong>：在 <code>packages/scene/src</code> 新增 <code>procedural.ts</code>，用 <code>BufferGeometry</code> 生成索引三角网；统一输出 position/normal/uv/index，计算 bounding sphere 与 groundOffset。五个 builder 纯函数、确定性、无 Three 全局状态。</li>
+      <li><strong>参数层</strong>：复用 <code>GEOMETRY_DEFS</code> 的 params/defaults/geometryArgs 结构；新增 <code>kind:'procedural'</code> 或独立 shape 字面量（推荐沿用 <code>shape</code> 判别，减少 UI 分支）。参数包含宽/深/高、半径、圈数、u/v 分段；旋转体用 3 个预设母线（花瓶/灯罩/碗）。</li>
+      <li><strong>细分策略</strong>：入库只保存最终 <code>segments</code>；编辑器默认用 <code>previewSegments = clamp(segments/2, 8, 64)</code> 降低交互成本，提供“全精度预览”开关；分享/导出/缩略图使用入库值。</li>
+      <li><strong>材质</strong>：开放曲面默认 <code>side:'double'</code>，避免从背面看穿；UV 在接缝处保持连续，贴图变换沿用现有 <code>textureTransforms</code>。</li>
+      <li><strong>预算</strong>：按 <code>uSegments × vSegments × 2</code> 精确估算三角面，替代 unknown 的 100k 上界；发布闸门即可给出针对性提示。</li>
+    </ul>
+
+    <h4>UI 入口与交互</h4>
+    <ul>
+      <li>左侧素材库 <code>primitives</code> 页签新增“曲面”分组，5 张卡片可拖入；搜索与 14 语言名称同步。</li>
+      <li>右侧 Inspector 根据注册表动态渲染参数；分段数用滑杆 + 数字输入，非法值即时回退；提供“恢复默认”。</li>
+      <li>场景面板增加“全精度预览”开关；关闭时状态栏标注“预览已简化”，避免误以为模型坏了。</li>
+    </ul>
+
+    <h4>任务拆解</h4>
+    <div class="table-wrap">
+      <table class="tasks">
+        <thead><tr><th>ID</th><th>任务</th><th>改哪里</th><th>验收标准</th></tr></thead>
+        <tbody>
+          <tr><td>D8.1</td><td>扩展几何 schema 与注册表</td><td><code>packages/shared/src/content.ts</code><br><code>geometry-registry.ts</code><br><code>packages/scene/src/schema.ts</code></td><td>5 个 shape 可被 <code>parseScene</code> 接受；非法 segments 被拒；原 9 种 primitive 行为不变。</td></tr>
+          <tr><td>D8.2</td><td>实现 5 个曲面 BufferGeometry</td><td>新增 <code>packages/scene/src/procedural.ts</code><br><code>three.ts</code></td><td>无 NaN；index 数与公式一致；UV 无翻转；包围盒正确；最小/最大分段都能生成。</td></tr>
+          <tr><td>D8.3</td><td>三角面估算与预算接入</td><td><code>packages/scene/src/budget.ts</code><br><code>geometry-registry.ts</code></td><td>预算明细与真实几何三角面误差 0；发布 422 文案能指出曲面节点。</td></tr>
+          <tr><td>D8.4</td><td>素材库曲面分组与文案</td><td><code>apps/web/components/editor/library-panel.tsx</code><br>14 语言 locales</td><td>5 张卡片可搜索、可拖拽；14 种语言均有名称与说明，无英文占位。</td></tr>
+          <tr><td>D8.5</td><td>拖入创建与默认材质</td><td><code>apps/web/components/editor/scene-factory.ts</code><br><code>editor-shell.tsx</code></td><td>落点在地面/选中面；默认材质与 primitive 一致；可撤销、可复制。</td></tr>
+          <tr><td>D8.6</td><td>Inspector 参数表单</td><td><code>apps/web/components/editor/inspector-panel.tsx</code></td><td>参数实时预览；越界自动回退；一次拖动只产生一个 undo 步。</td></tr>
+          <tr><td>D8.7</td><td>预览细分与全精度开关</td><td><code>editor-canvas.tsx</code><br><code>scene-factory.ts</code></td><td>默认交互流畅；切换全精度后三角面与导出值一致；刷新后开关状态不污染 Scene。</td></tr>
+          <tr><td>D8.8</td><td>双面材质、UV 与 GLB 验证</td><td><code>apps/web/components/scene/material-appearance.ts</code><br><code>packages/scene/src/three.ts</code></td><td>背面可见；贴图接缝不明显；GLB 在 Blender/three 中打开与编辑器一致。</td></tr>
+          <tr><td>D8.9</td><td>发布、分享、缩略图接入</td><td><code>scene-guard.ts</code><br><code>share-viewer.tsx</code><br><code>render-thumbnail.ts</code></td><td>发布快照能渲染曲面；缩略图自动生成；预算失败不破坏已有发布。</td></tr>
+          <tr><td>D8.10</td><td>单测、几何快照与回归</td><td><code>packages/scene/src/*.test.ts</code><br><code>packages/shared/src/*.test.ts</code></td><td>5 种曲面 × 最小/默认/最大分段通过；9 种 primitive 回归通过；无 WebGL 依赖的单测。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">依赖：D8.1 依赖 v3 契约；D8.9 依赖 D8.3 与现有发布链路；D8.10 可与实现并行。</p>
+  </div>
+
+  <div class="wp" id="d9">
+    <div class="wp-head">
+      <div>
+        <h3>D9 · 相机与视角系统</h3>
+        <p class="wp-sub">多相机、正交、看穿、画中画、轴视图、书签</p>
+      </div>
+      <div class="wp-meta">
+        <span class="tag p1">P1</span>
+        <span class="tag m">8 任务</span>
+        <span class="tag half">6–9 人日</span>
+        <span class="tag p2">前置：v3 契约</span>
+      </div>
+    </div>
+
+    <h4>目标与用户可见价值</h4>
+    <p>把“当前只有一个活动相机、只能轨道转”升级为可管理的视角系统：为方案保存多个机位，切正交看比例，按轴视图检查对齐，用画中画确认最终构图，分享页也能让访客切换机位。</p>
+
+    <h4>技术方案</h4>
+    <ul>
+      <li><strong>Schema</strong>：camera 节点已支持 perspective/orthographic、fov、zoom、near/far、target；v3 只新增 <code>editor.bookmarks[]</code>（最多 20 条，含 name/position/target/fov/kind/zoom）。</li>
+      <li><strong>运行时换相机</strong>：R3F Canvas 挂载两种相机对象，通过 <code>useThree().set({camera})</code> 切换，重新绑定 OrbitControls 的 <code>makeDefault</code>；切换后同步 projection matrix 与控制器 target，避免“视角跳一下”。</li>
+      <li><strong>看穿</strong>：主视图临时使用相机节点 POV，隐藏变换 gizmo；Esc 退出并恢复原编辑视角。相机节点本身仍可在层级中选中。</li>
+      <li><strong>PIP</strong>：独立低分辨率 Canvas，用 <code>buildSceneGroup</code> 构建只读副本，<code>frameloop="demand"</code>，仅在活动相机/场景 revision 变化时重绘；几何缓存（D13）降低副本成本。</li>
+      <li><strong>轴视图</strong>：top/front/right/iso 只改变编辑器观察相机，不写入 Scene 的活动相机；Fit All/Fit Selection 复用现有包围盒计算。</li>
+      <li><strong>分享页</strong>：orbit 模式下读取活动相机；若多相机，提供“视角”下拉；walk/tour 模式仍用自身相机逻辑。near/far 不再硬编码 0.1/200。</li>
+    </ul>
+
+    <h4>UI 入口与交互</h4>
+    <ul>
+      <li>工具栏“相机”菜单：从当前视角新建、复制、删除、设为活动；层级面板相机节点右键同功能。</li>
+      <li>Inspector 的 Camera 面板：kind 切换、fov/zoom、near/far、target、Look through、Reset；显示“当前活动”状态。</li>
+      <li>视口右上角：轴视图四按钮 + Fit；画中画开关；书签抽屉（保存当前视角、重命名、删除、跳转）。</li>
+      <li>分享页头部：相机下拉 + “进入机位”按钮；移动端折叠为图标菜单。</li>
+    </ul>
+
+    <h4>任务拆解</h4>
+    <div class="table-wrap">
+      <table class="tasks">
+        <thead><tr><th>ID</th><th>任务</th><th>改哪里</th><th>验收标准</th></tr></thead>
+        <tbody>
+          <tr><td>D9.1</td><td>v3 相机书签与校验</td><td><code>schema.ts</code><br><code>migrate.ts</code></td><td>v2→v3 幂等；书签最多 20；非法 fov/zoom/near/far 被拒；历史版本可恢复。</td></tr>
+          <tr><td>D9.2</td><td>透视/正交运行时切换</td><td><code>apps/web/components/editor/editor-canvas.tsx</code></td><td>切换不刷新页面；OrbitControls 正常；gizmo 位置正确；near/far 生效。</td></tr>
+          <tr><td>D9.3</td><td>相机 CRUD 与活动相机</td><td><code>editor-shell.tsx</code><br><code>scene-factory.ts</code><br>层级面板</td><td>新建/复制/删除可撤销；删除活动相机后自动选默认；分享/导出立即反映。</td></tr>
+          <tr><td>D9.4</td><td>Camera Inspector 完整化</td><td><code>inspector-panel.tsx</code></td><td>kind/fov/zoom/near/far/target 可编辑；Look through/Reset 可用；数值越界回退。</td></tr>
+          <tr><td>D9.5</td><td>相机辅助器与选中态</td><td><code>editor-canvas.tsx</code></td><td>仅选中相机显示视锥/正交框；辅助器不进入 GLB/缩略图；切换相机不残留。</td></tr>
+          <tr><td>D9.6</td><td>轴视图与 Fit</td><td><code>editor-canvas.tsx</code><br><code>editor-shell.tsx</code></td><td>top/front/right/iso 正确；Fit All/Selection 可用；不修改活动相机。</td></tr>
+          <tr><td>D9.7</td><td>视角书签</td><td>新增 <code>camera-bookmarks.tsx</code><br><code>schema.ts</code></td><td>保存/重命名/删除/跳转；刷新后保留；分享页不展示；最多 20 条。</td></tr>
+          <tr><td>D9.8</td><td>PIP、分享切换与 GLB 相机</td><td><code>share-viewer.tsx</code><br><code>three.ts</code><br><code>editor-shell.tsx</code></td><td>PIP 随活动相机更新；分享页可切换且尊重 ortho/zoom；GLB 含相机时可在查看器切换。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">依赖：D9.2 与 D9.8 是高风险点，建议在 V2.1.1 先做 T0 技术验证；D9.7 依赖 v3。PIP 与 D13 的几何缓存有协同，但不应互相阻塞。</p>
+  </div>
+
+  <div class="wp" id="d10">
+    <div class="wp-head">
+      <div>
+        <h3>D10 · 光照、IBL 与阴影质量</h3>
+        <p class="wp-sub">HDRI 环境反射、灯光完整参数、半球地色、软阴影、辅助器</p>
+      </div>
+      <div class="wp-meta">
+        <span class="tag p1">P1</span>
+        <span class="tag m">8 任务</span>
+        <span class="tag half">6–9 人日</span>
+        <span class="tag p2">前置：v3 + HDRI 资产</span>
+      </div>
+    </div>
+
+    <h4>目标与用户可见价值</h4>
+    <p>让金属、玻璃、瓷砖、木饰面有可信的环境反射，而不是只靠几盏方向光；让点光/聚光的距离、角度、衰减可调；让阴影从“硬边黑块”变成可控的软阴影。IBL 是家装/家电展示最直接的高级感来源。</p>
+
+    <h4>技术方案</h4>
+    <ul>
+      <li><strong>HDRI 资产</strong>：内置 3 套 CC0 HDRI（studio / outdoor / neutral），1K 为主、2K 可选，放在 <code>apps/web/public/hdri</code>，总大小控制在 8MB 内；后台只允许从白名单选择，不允许任意 URL。</li>
+      <li><strong>PMREM</strong>：<code>RGBELoader</code> 读 <code>.hdr</code>，<code>PMREMGenerator.fromEquirectangular</code> 生成环境贴图；按 URL 缓存并引用计数，卸载时 dispose。StrictMode 双调用必须只生成一次。</li>
+      <li><strong>渲染契约</strong>：RenderProfile 的 <code>environment.environmentMap</code> 从字符串变为可解析 URL + <code>environmentIntensity</code>；材质的 <code>envMapIntensity</code> 默认 1。编辑器/分享/缩略图都设置 <code>scene.environment</code>。</li>
+      <li><strong>灯光</strong>：现有 schema 已有 distance/angle/penumbra，但 Inspector 未暴露；v3 为 hemisphere 增加 <code>groundColor</code>，替代 RenderProfile 里的 <code>#2b333d</code> 常量。灯光辅助器只在编辑器选中时显示。</li>
+      <li><strong>阴影</strong>：rendering.shadows 增加 <code>type</code>（pcfsoft/vsm）与 <code>radius</code>；默认 PCFSoft，VSM 作为“软阴影”选项并给出伪影提示；mapSize 仍限 1024/2048/4096。</li>
+      <li><strong>导出</strong>：GLB 不承载 IBL/环境强度/软阴影；导出对话框明确提示“环境反射与后处理不会写入 GLB”。</li>
+    </ul>
+
+    <h4>UI 入口与交互</h4>
+    <ul>
+      <li>后台环境面板：HDRI 下拉（无/Studio/Outdoor/Neutral）、环境强度滑杆、缩略预览；保存后公开接口返回。</li>
+      <li>编辑器场景面板：阴影开关、mapSize、软阴影开关、地面开关/颜色/大小；这些字段当前只在 schema 里，没有 UI。</li>
+      <li>Light Inspector：颜色、强度、目标、投影、距离/角度/半影；半球灯增加地色；选中时显示 helper。</li>
+      <li>材质 Inspector：envMapIntensity 滑杆（0–2），仅在环境启用时显示。</li>
+    </ul>
+
+    <h4>任务拆解</h4>
+    <div class="table-wrap">
+      <table class="tasks">
+        <thead><tr><th>ID</th><th>任务</th><th>改哪里</th><th>验收标准</th></tr></thead>
+        <tbody>
+          <tr><td>D10.1</td><td>内置 HDRI 资产与清单</td><td><code>apps/web/public/hdri/</code><br>资产 README/许可</td><td>3 套可加载；总大小 ≤8MB；许可可追溯；缺失时回退无环境。</td></tr>
+          <tr><td>D10.2</td><td>RenderProfile 扩展 environmentIntensity</td><td><code>packages/scene/src/render-profile.ts</code><br><code>schema.ts</code></td><td>解析内置键/URL；未知值产生 warning；默认 1；v2 场景迁移后为 null/1。</td></tr>
+          <tr><td>D10.3</td><td>HDR 加载与 PMREM 缓存</td><td>新增 <code>apps/web/components/scene/environment-map.tsx</code></td><td>切换环境不泄漏；StrictMode 不重复生成；加载失败回退并提示。</td></tr>
+          <tr><td>D10.4</td><td>三端应用环境与材质强度</td><td><code>render-profile-stage.tsx</code><br><code>editor-canvas.tsx</code><br><code>share-viewer.tsx</code><br><code>render-thumbnail.ts</code></td><td>编辑器/分享/缩略图反射一致；材质 envMapIntensity 生效；GLB 有明确提示。</td></tr>
+          <tr><td>D10.5</td><td>后台环境面板选择与强度</td><td><code>apps/admin/components/environment-panel.tsx</code><br>14 语言</td><td>只能选白名单；保存后编辑器可见；旧 URL 配置不崩；文案 14 语言。</td></tr>
+          <tr><td>D10.6</td><td>灯光完整参数与 helper</td><td><code>inspector-panel.tsx</code><br><code>editor-canvas.tsx</code><br><code>scene-guard.ts</code></td><td>distance/angle/penumbra 可调；半球地色生效；helper 不导出。</td></tr>
+          <tr><td>D10.7</td><td>阴影质量 UI 与类型</td><td><code>schema.ts</code><br><code>render-profile-stage.tsx</code><br>场景面板</td><td>1024/2048/4096 可选；PCFSoft 默认；VSM 有伪影提示；切换实时生效。</td></tr>
+          <tr><td>D10.8</td><td>环境/阴影测试与性能</td><td><code>render-profile.test.ts</code><br>视觉 fixture</td><td>profile 快照正确；PMREM 无泄漏；200 节点开 IBL 帧率达标；HDR 加载失败可恢复。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">依赖：D10.1 需先定 HDRI 来源（见待拍板 Q2）；D10.4 与 D11 共用 RenderProfileStage，建议同一人负责避免冲突。</p>
+  </div>
+
+  <div class="wp" id="d11">
+    <div class="wp-head">
+      <div>
+        <h3>D11 · 后处理基础管线</h3>
+        <p class="wp-sub">Bloom、SSAO、景深、暗角、SMAA；质量档与色调映射配合</p>
+      </div>
+      <div class="wp-meta">
+        <span class="tag p1">P1</span>
+        <span class="tag m">7 任务</span>
+        <span class="tag half">5–8 人日</span>
+        <span class="tag p2">前置：v3 + 合成器验证</span>
+      </div>
+    </div>
+
+    <h4>目标与用户可见价值</h4>
+    <p>给方案图加最后一层“摄影感”：灯光泛光、接触阴影、景深虚化、暗角与边缘抗锯齿。后处理不是默认全开，而是按项目类型/场景需要选择，避免小场景也付出全屏成本。</p>
+
+    <h4>技术方案</h4>
+    <ul>
+      <li><strong>依赖</strong>：新增 <code>postprocessing</code> 与 <code>@react-three/postprocessing</code>；T0 先验证与 three 0.182 / R3F 9.8 / React 19 的 peer 兼容。若不兼容，退回手写 <code>EffectComposer</code> + <code>RenderPass</code>。</li>
+      <li><strong>Schema</strong>：<code>rendering.postProcessing = {version:1, enabled:boolean, quality:'low'|'medium'|'high', effects:[...]}</code>；每个 effect 有 type/enabled/参数，使用 discriminated union + strictObject。</li>
+      <li><strong>效果映射</strong>：Bloom（intensity/luminanceThreshold/luminanceSmoothing）、SSAO（radius/intensity）、DOF（focusDistance/focalLength/bokehScale）、Vignette（offset/darkness）、SMAA。顺序固定，避免用户任意排列导致画面异常。</li>
+      <li><strong>色调映射</strong>：当前 <code>RenderProfileStage</code> 直接设置 renderer.toneMapping/exposure。接入 EffectComposer 后要确认是否重复色调映射；必要时使用 <code>ToneMappingEffect</code> 或把 tone mapping 留给 renderer，只做一次。</li>
+      <li><strong>三端一致</strong>：编辑器/分享用 R3F 合成器；缩略图用原生 <code>postprocessing</code> 的 <code>EffectComposer</code> + <code>WebGLRenderer</code>；PNG 导出必须包含后处理。</li>
+      <li><strong>质量档</strong>：low/medium/high 控制 SSAO 采样、DOF 分辨率、Bloom mip、SMAA；不静默关闭用户开启的效果，掉帧时在 UI 显示建议。</li>
+    </ul>
+
+    <h4>UI 入口与交互</h4>
+    <ul>
+      <li>场景面板新增“后处理”折叠区：总开关 + 质量档 + 5 个效果卡片；每张卡片有开关与 1–3 个滑杆。</li>
+      <li>关闭总开关时保留参数但灰显；不重置用户值。</li>
+      <li>分享页不提供编辑，只按发布快照渲染；移动端可自动使用 low？不自动，除非项目配置明确。</li>
+    </ul>
+
+    <h4>任务拆解</h4>
+    <div class="table-wrap">
+      <table class="tasks">
+        <thead><tr><th>ID</th><th>任务</th><th>改哪里</th><th>验收标准</th></tr></thead>
+        <tbody>
+          <tr><td>D11.1</td><td>依赖与合成器技术验证</td><td><code>apps/web/package.json</code><br>新增 <code>post-processing.tsx</code></td><td>构建通过；无 peer 冲突；空合成器不改变画面；可 tree-shake。</td></tr>
+          <tr><td>D11.2</td><td>postProcessing schema 与迁移</td><td><code>packages/scene/src/schema.ts</code><br><code>render-profile.ts</code></td><td>默认 disabled；非法 effect 被拒；v2 场景迁移后为默认；profile 快照稳定。</td></tr>
+          <tr><td>D11.3</td><td>5 个效果与参数映射</td><td><code>apps/web/components/scene/post-processing.tsx</code></td><td>每个效果单独开关可见；参数边界有效；无 WebGL 报错；顺序固定。</td></tr>
+          <tr><td>D11.4</td><td>色调映射/色彩空间配合</td><td><code>render-profile-stage.tsx</code></td><td>开启后不出现双重 ACES/发灰；背景透明场景边缘正确；截图对比通过。</td></tr>
+          <tr><td>D11.5</td><td>编辑器/分享/缩略图/PNG 接入</td><td><code>editor-canvas.tsx</code><br><code>share-viewer.tsx</code><br><code>render-thumbnail.ts</code><br><code>editor-shell.tsx</code></td><td>三端效果一致；PNG 包含后处理；缩略图不崩；关闭后完全恢复。</td></tr>
+          <tr><td>D11.6</td><td>后处理 UI 与 14 语言</td><td><code>inspector-panel.tsx</code><br>locales</td><td>总开关/质量档/5 效果可编辑；参数持久化；14 语言无占位。</td></tr>
+          <tr><td>D11.7</td><td>性能档位与回退策略</td><td>基准脚本、场景面板</td><td>low/medium/high 有可测差异；掉帧提示可见；不静默改配置。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">依赖：D11.5 依赖 D10 的 RenderProfileStage 扩展；D11.7 依赖 D13.1 的基准脚本。若 D11.1 发现依赖不兼容，整包退回手写 composer，估算上浮 2–3 人日。</p>
+  </div>
+
+  <div class="wp" id="d12">
+    <div class="wp-head">
+      <div>
+        <h3>D12 · 导入与多格式导出</h3>
+        <p class="wp-sub">GLB/glTF/OBJ/STL 导入；GLB/glTF/OBJ/STL 导出；模型配额与导出预设</p>
+      </div>
+      <div class="wp-meta">
+        <span class="tag p1">P1</span>
+        <span class="tag m">10 任务</span>
+        <span class="tag half">12–18 人日</span>
+        <span class="tag p2">前置：v3 + 模型存储</span>
+      </div>
+    </div>
+
+    <h4>目标与用户可见价值</h4>
+    <p>让 Snap3D 不再是封闭场景：家电/家具模型可以从外部导入，方案可以交给 Blender、渲染器或客户；同时把已有 GLB 导出扩展为可选的 glTF/OBJ/STL，并支持“只导出选中对象”“按单位缩放”。</p>
+
+    <h4>技术方案</h4>
+    <ul>
+      <li><strong>存储</strong>：新增 <code>project_models</code> 表（项目归属、文件路径、MIME、字节、三角面、顶点、格式、状态、创建时间）；新增 <code>/v1/uploads/model</code> 与 <code>project-models</code> 存储桶；单文件 25MB、项目 100MB/50 个、单模型 150k 三角面。</li>
+      <li><strong>导入格式</strong>：GLB、内嵌资源的 glTF（data URI）、OBJ（忽略 MTL，使用默认材质并提示）、STL（ASCII/二进制）。不支持 Draco/Meshopt/KTX2、外部 .bin/贴图、动画/骨骼/蒙皮；遇到时明确报错而不是半加载。</li>
+      <li><strong>几何引用</strong>：Scene 只存 <code>{kind:'model', modelId, meshKey}</code>；导入时把模型展开为 group + 子 mesh 节点，每个子 mesh 独立材质覆盖与可见性。模型文件不可变；重新导入生成新 modelId。</li>
+      <li><strong>加载</strong>：按 modelId 缓存已解析文件与克隆模板，避免 N 个子 mesh 重复下载/解析；编辑器导入本地 File 解析并上传，分享/缩略图/GLB 通过 manifest 拉取同一文件。</li>
+      <li><strong>服务端三角面</strong>：上传时对 STL/OBJ 用轻量解析、对 GLB 读 accessor 计数，服务端落 <code>triangleCount</code>；不信任纯客户端上报。超限直接 413/422。</li>
+      <li><strong>导出</strong>：GLB/glTF 复用 GLTFExporter（binary true/false）；OBJ 用 OBJExporter + 自写 MTL，打包 zip（<code>fflate</code>）；STL 用 STLExporter（binary/ascii）。单位缩放应用在导出根 group，不修改 Scene。</li>
+      <li><strong>导出预设</strong>：读取项目类型 <code>exportDefaults</code> 作为默认值；对话框允许本次覆盖 format/includeLights/includeCameras/unitScale/仅选中；不新建预设表，避免与 V2.2 治理重叠。</li>
+    </ul>
+
+    <h4>UI 入口与交互</h4>
+    <ul>
+      <li>素材库新增“导入”页签/按钮：拖放或选择文件、解析进度、三角面/材质数预览、材质策略（保留/统一替换）、导入为 group。</li>
+      <li>层级面板显示模型来源与子 mesh；Inspector 显示 modelId/文件名/三角面/是否缺失；提供“重新导入”“删除模型”。</li>
+      <li>导出按钮改为对话框：格式、灯光、相机、单位、仅选中、文件名；底部列出“该格式会丢失什么”。</li>
+      <li>项目设置/资源管理：模型列表、占用配额、被引用次数；被引用时禁止删除。</li>
+    </ul>
+
+    <h4>任务拆解</h4>
+    <div class="table-wrap">
+      <table class="tasks">
+        <thead><tr><th>ID</th><th>任务</th><th>改哪里</th><th>验收标准</th></tr></thead>
+        <tbody>
+          <tr><td>D12.1</td><td>project_models 表、存储与配额</td><td><code>packages/db/src/schema.ts</code><br><code>0011_project_models.sql</code><br><code>packages/db/src/storage.ts</code><br><code>apps/api/src/routes/uploads.ts</code></td><td>25MB/文件、100MB/50 文件每项目；归属校验；失败清理；项目删除级联。</td></tr>
+          <tr><td>D12.2</td><td>GLTF/OBJ/STL 加载器与缓存</td><td>新增 <code>packages/scene/src/importers.ts</code> 或 <code>apps/web/lib/model-loader.ts</code></td><td>四种格式 fixture 可加载；Draco/KTX2/外部 URI 明确报错；同 modelId 只解析一次。</td></tr>
+          <tr><td>D12.3</td><td>服务端三角面计数与限制</td><td><code>apps/api/src/routes/uploads.ts</code><br>轻量解析器</td><td>STL/OBJ/GLB 计数正确；150k 上限生效；损坏文件被拒且不落库。</td></tr>
+          <tr><td>D12.4</td><td>导入对话框与节点展开</td><td>新增 <code>import-model-dialog.tsx</code><br><code>scene-factory.ts</code><br><code>editor-shell.tsx</code></td><td>可取消且无半成品；group + 子 mesh 可选中；材质策略生效；配额错误可读。</td></tr>
+          <tr><td>D12.5</td><td>模型几何 schema 与 Inspector</td><td><code>content.ts</code><br><code>schema.ts</code><br><code>inspector-panel.tsx</code></td><td>保存/刷新/复制正常；缺失文件有占位与提示；删除被引用模型被阻断。</td></tr>
+          <tr><td>D12.6</td><td>分享/缩略图/GLB manifest 接入</td><td>公开分享 API<br><code>share-viewer.tsx</code><br><code>render-thumbnail.ts</code><br><code>three.ts</code></td><td>分享页能加载模型；缩略图含模型；GLB 含展开网格；404 不白屏。</td></tr>
+          <tr><td>D12.7</td><td>导出对话框与预设</td><td><code>editor-shell.tsx</code><br>新增 <code>export-dialog.tsx</code></td><td>默认值来自项目类型；可覆盖；仅选中生效；取消不下载；格式丢失提示准确。</td></tr>
+          <tr><td>D12.8</td><td>glTF 与 OBJ+MTL 导出</td><td><code>packages/scene/src/three.ts</code><br>新增 <code>obj-export.ts</code><br><code>fflate</code></td><td>glTF 可被 three/Blender 打开；OBJ zip 含 MTL 与贴图；单位缩放正确。</td></tr>
+          <tr><td>D12.9</td><td>STL 导出与输出校验</td><td><code>three.ts</code><br><code>export-dialog.tsx</code></td><td>binary/ascii 均可解析；三角面数与场景一致；无材质提示。</td></tr>
+          <tr><td>D12.10</td><td>往返、配额与清理测试</td><td>API/Scene 单测<br>E2E 手动清单</td><td>导入→保存→分享→导出→再导入闭环；删除项目无孤儿文件；超限路径有覆盖。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">依赖：D12.1 可最早启动；D12.5/D12.6 依赖 v3 与 D12.1；D12.8/D12.9 依赖 D12.7。模型上传与现有图片上传不能共用配额表。</p>
+  </div>
+
+  <div class="wp" id="d13">
+    <div class="wp-head">
+      <div>
+        <h3>D13 · 性能 I</h3>
+        <p class="wp-sub">几何缓存、实例化、静态合批、LOD 原型、按需渲染、全通道预算、基准</p>
+      </div>
+      <div class="wp-meta">
+        <span class="tag p1">P1</span>
+        <span class="tag m">8 任务</span>
+        <span class="tag half">10–14 人日</span>
+        <span class="tag p2">前置：D8/D12 可测场景</span>
+      </div>
+    </div>
+
+    <h4>目标与用户可见价值</h4>
+    <p>让 200–500 节点场景在编辑器里保持可操作，在分享页保持可浏览；让重复的家电/桌椅不再各自占用一份几何与一次 draw call；让导出与首屏耗时可以被测量、被回归。</p>
+
+    <h4>技术方案</h4>
+    <ul>
+      <li><strong>基准</strong>：<code>apps/web/scripts/perf</code> 用 <code>puppeteer-core</code> 驱动系统 Chrome/CDP，生成 50/200/500 节点、100k/300k 三角面 fixture；采集 FPS 平均/1% low、draw calls、triangles、geometries/textures、首帧、GLB/PNG 导出耗时、内存。</li>
+      <li><strong>几何缓存</strong>：key = 规范化 geometry JSON；缓存 <code>{geometry, refs}</code>，节点卸载 refs--，归零 dispose。编辑器/分享/缩略图共用；StrictMode 双挂载不能提前 dispose。</li>
+      <li><strong>实例化</strong>：分享页 orbit 模式按 geometry key + materialId 分组 <code>InstancedMesh</code>；每实例矩阵来自节点 transform。编辑器不启用，避免选择/描边/gizmo 复杂化；若启用，必须保留按 instanceId 选中。</li>
+      <li><strong>静态合批</strong>：分享页只读模式按 material 合并静态 mesh，减少 draw call；保留阴影与 bounding box；不合并相机/灯光/透明材质（或单独批次）。</li>
+      <li><strong>LOD 原型</strong>：程序化曲面按预览/最终两档，导入模型不做自动简化；原型以距离阈值切换，默认关闭，需显式开启并标注“实验”。</li>
+      <li><strong>按需渲染</strong>：编辑器在无交互时 <code>frameloop="demand"</code>，通过 invalidate 在拖拽/相机/选中/参数变化时重绘；OrbitControls 阻尼结束要再 invalidate 一次，避免停半帧。</li>
+      <li><strong>预算口径</strong>：纹理预算从 3 通道扩到 7 通道；模型三角面计入 scene budget；增加每项目模型字节/文件数统计，发布时给出明细。</li>
+    </ul>
+
+    <h4>UI 入口与交互</h4>
+    <ul>
+      <li>开发/验收用性能页或脚本输出 JSON；不在生产 UI 暴露调试面板（或仅 dev 可见）。</li>
+      <li>场景面板显示当前节点/三角面/纹理估算与“性能建议”；预算超限沿用现有 422 明细。</li>
+      <li>LOD 实验开关放在场景面板，默认关；开启时显示“实验”标签。</li>
+    </ul>
+
+    <h4>任务拆解</h4>
+    <div class="table-wrap">
+      <table class="tasks">
+        <thead><tr><th>ID</th><th>任务</th><th>改哪里</th><th>验收标准</th></tr></thead>
+        <tbody>
+          <tr><td>D13.1</td><td>基准脚本与 fixtures</td><td><code>apps/web/scripts/perf/</code><br>devDependency <code>puppeteer-core</code></td><td>50/200/500 节点可跑；输出 JSON；同一机器重复 3 次波动 ≤10%。</td></tr>
+          <tr><td>D13.2</td><td>几何缓存与引用计数</td><td><code>packages/scene/src/geometry-cache.ts</code><br><code>editor-canvas.tsx</code><br><code>share-viewer.tsx</code></td><td>500 个同参数立方体只建 1 份几何；卸载归零 dispose；无 StrictMode 泄漏。</td></tr>
+          <tr><td>D13.3</td><td>分享页 InstancedMesh</td><td><code>share-viewer.tsx</code><br><code>packages/scene/src/instancing.ts</code></td><td>重复节点 draw call 显著下降；矩阵/阴影正确；无实例时回退普通 mesh。</td></tr>
+          <tr><td>D13.4</td><td>分享页静态合批</td><td><code>share-viewer.tsx</code><br>合批工具</td><td>按材质合批后视觉一致；透明/贴图正确；相机/灯光不参与；tour 正常。</td></tr>
+          <tr><td>D13.5</td><td>LOD 原型</td><td><code>procedural.ts</code><br><code>share-viewer.tsx</code></td><td>距离切换有效；默认关闭；导出始终全精度；切档无明显跳变。</td></tr>
+          <tr><td>D13.6</td><td>编辑器按需渲染</td><td><code>editor-canvas.tsx</code><br><code>render-profile-stage.tsx</code></td><td>空闲 CPU 下降；交互不卡；阻尼结束不残留半帧；截图仍正确。</td></tr>
+          <tr><td>D13.7</td><td>纹理/模型预算全口径</td><td><code>packages/scene/src/budget.ts</code><br><code>scene-guard.ts</code></td><td>7 通道纹理都计入；模型三角面计入；预算与显存实测不背离一个数量级。</td></tr>
+          <tr><td>D13.8</td><td>性能报告与回归阈值</td><td><code>docs/</code> 性能基线<br>CI 非阻断 job</td><td>改动前后有对比；阈值超限有告警；报告包含设备/浏览器/场景版本。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">依赖：D13.1 应在 V2.1.0 启动；D13.2 可独立；D13.3/D13.4 依赖分享页结构稳定；D13.7 依赖 D12 的模型统计。实例化/合批若影响视觉或选择，宁可回退普通路径，不牺牲正确性。</p>
+  </div>
+</section>
+
+<section class="section" id="s6">
+  <div class="section-head"><span class="section-num">06 / Schedule</span></div>
+  <h2>批次与排期</h2>
+  <div class="section-rule"></div>
+  <p class="lead">建议拆成 5 个批次：一个短契约/基线批次，三个能力批次，一个性能收口批次。V2.1.1 的相机/IBL/后处理可以三线并行；V2.1.2 与 V2.1.3 在 v3 契约后也可并行，但模型引用与导出集成存在交叉，需要固定接口 owner。</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>批次</th><th>内容</th><th>任务</th><th>估算</th><th>并行 / 关键路径</th><th>完成定义</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="tag p0">V2.1.0</span></td>
+          <td><strong>契约与基线</strong><br>Scene v3 字段清单、迁移/降级策略、性能脚本与 fixture</td>
+          <td>T0.1–T0.3<br>（3 个）</td>
+          <td>3–5 人日</td>
+          <td>全员前置；T0.1 是硬门槛</td>
+          <td>v3 schema 评审通过；v2→v3 迁移测试绿；性能基线 JSON 可复现。</td>
+        </tr>
+        <tr>
+          <td><span class="tag p1">V2.1.1</span></td>
+          <td><strong>画面底座</strong><br>相机 D9 + IBL/灯光 D10 + 后处理 D11</td>
+          <td>D9 8 + D10 8 + D11 7<br>（23 个）</td>
+          <td>17–26 人日</td>
+          <td>三线并行；D10/D11 共用 RenderProfileStage，D9 相机切换需 spike</td>
+          <td>编辑器可切正交/多机位/看穿/PIP；HDRI 反射三端一致；后处理可开关；分享页同步。</td>
+        </tr>
+        <tr>
+          <td><span class="tag p1">V2.1.2</span></td>
+          <td><strong>程序化曲面</strong><br>D8 全部</td>
+          <td>10 个</td>
+          <td>18–26 人日</td>
+          <td>v3 后启动；关键路径最长，建议 1–2 人专注</td>
+          <td>5 种曲面可从库拖入、调参、发布、分享、导出；预算准确；单测覆盖。</td>
+        </tr>
+        <tr>
+          <td><span class="tag p1">V2.1.3</span></td>
+          <td><strong>导入与导出</strong><br>D12 全部</td>
+          <td>10 个</td>
+          <td>12–18 人日</td>
+          <td>D12.1/D12.2 可最早启动；D12.5/D12.6 依赖 v3 与 D8 的几何分支</td>
+          <td>四种导入、四种导出可用；配额/三角面/404 有边界；往返测试通过。</td>
+        </tr>
+        <tr>
+          <td><span class="tag p1">V2.1.4</span></td>
+          <td><strong>性能 I 与收口</strong><br>D13 + 回归 + 文档</td>
+          <td>8 个 + 修复</td>
+          <td>10–14 人日</td>
+          <td>D13.1 提前；D13.3/13.4 在 D12 后；最后两周做回归</td>
+          <td>基准报告；几何缓存/实例化/合批可用且有回退；无 P0/P1 回归；发布检查单完成。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="kpi-strip">
+    <div class="kpi"><b>57–84</b><span>D8–D13 六项能力人日（估算）</span></div>
+    <div class="kpi"><b>3–5</b><span>契约/基线批次人日（估算）</span></div>
+    <div class="kpi"><b>60–89</b><span>合计开发人日，不含缓冲</span></div>
+    <div class="kpi"><b>15–20%</b><span>建议预留的联调/验收缓冲</span></div>
+  </div>
+
+  <h3>6.1 依赖与关键路径</h3>
+  <div class="flow">
+    <div class="flow-top"><b>关键路径</b><span>v3 契约 → 曲面/模型几何 → 分享与导出集成 → 性能收口</span></div>
+    <div class="flow-node ok"><h5>① V2.1.0 契约</h5><p>v3 schema、迁移、预算口径、性能 fixture。没有它，后面五个包会各自发明字段。</p></div>
+    <div class="flow-node warn"><h5>② 双主线</h5><p>D8 曲面与 D12 导入导出并行；D9/D10/D11 作为画面底座并行，不阻塞主线。</p></div>
+    <div class="flow-node bad"><h5>③ 集成风险</h5><p>D12.5/D12.6 必须同时接编辑器、分享、缩略图、GLB；这是最容易被低估的交叉点。</p></div>
+    <div class="flow-node ok"><h5>④ 性能 I</h5><p>D13.1 基线先行；几何缓存与实例化在 D8/D12 可测后验证；最后做回归与报告。</p></div>
+  </div>
+
+  <h3>6.2 人力与日历（估算）</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>投入</th><th>日历估算</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>2 名前端/图形</td><td>约 9–12 周</td><td>D8 与 D12 各一名主线，D9/D10/D11 穿插；性能与修复共享。含联调，不含长假。</td></tr>
+        <tr><td>3 名前端/图形</td><td>约 6–8 周</td><td>第三名负责画面底座与性能；仍需 1 名固定 owner 管 v3 与导出集成。</td></tr>
+        <tr><td>1 名前端/图形</td><td>约 14–18 周</td><td>只能顺序做；不建议在这个配置下同时承诺六项。</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted">以上均为估算，未包含设计、内容翻译、后台配置、QA 与发布窗口。实际排期需按团队能力与并行度校准。</p>
+
+  <h3>6.3 里程碑验收</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>里程碑</th><th>必须演示</th><th>退出条件</th></tr></thead>
+      <tbody>
+        <tr><td><strong>M1 · 画面底座</strong></td><td>切正交、多机位、看穿、PIP、轴视图；开 HDRI；开 Bloom/SSAO；分享页一致</td><td>无 P0；v3 场景可存/可读/可发布；缩略图不崩。</td></tr>
+        <tr><td><strong>M2 · 曲面</strong></td><td>5 种曲面拖入、调参、发布、分享、GLB 打开；预算提示准确</td><td>单测全绿；9 种 primitive 回归；曲面 GLB 三角面一致。</td></tr>
+        <tr><td><strong>M3 · 格式</strong></td><td>导入 GLB/glTF/OBJ/STL；导出 GLB/glTF/OBJ/STL；选择导出、单位、配额</td><td>往返闭环；超限/损坏/404 有可读错误；无孤儿文件。</td></tr>
+        <tr><td><strong>M4 · 性能与发布</strong></td><td>50/200/500 基准；重复几何 draw call 下降；按需渲染；回归清单</td><td>目标或已记录差距；回退路径可用；发布检查单签字。</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="s7">
+  <div class="section-head"><span class="section-num">07 / Schema</span></div>
+  <h2>Schema 与数据迁移</h2>
+  <div class="section-rule"></div>
+  <p class="lead">V2.1 的所有新能力最终都要落到 Scene JSON 与数据库。建议用 <strong>Scene v3</strong> 承载“表现力与几何引用”，用 <strong>project_models</strong> 承载“导入文件”，其余仍沿用现有表。迁移原则：v2 可读、v3 增量、降级显式、失败可回滚。</p>
+
+  <h3>7.1 Scene v3 字段</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>位置</th><th>新增/变更</th><th>默认</th><th>用途</th><th>兼容策略</th></tr></thead>
+      <tbody>
+        <tr><td><code>schemaVersion</code></td><td>2 → 3</td><td>3</td><td>标识新结构</td><td>v2 读入迁移；新保存写 v3</td></tr>
+        <tr><td><code>rendering.postProcessing</code></td><td>version/enabled/quality/effects[]</td><td>enabled:false</td><td>后处理管线</td><td>v2 迁移补默认禁用</td></tr>
+        <tr><td><code>rendering.shadows</code></td><td>新增 type/radius</td><td>pcfsoft / 1</td><td>软阴影</td><td>v2 补默认</td></tr>
+        <tr><td><code>environment</code></td><td>新增 environmentIntensity</td><td>1</td><td>IBL 强度</td><td>v2 补默认；environmentMap 仍为可空字符串</td></tr>
+        <tr><td><code>materials.*</code></td><td>新增 envMapIntensity</td><td>1</td><td>逐材质环境反射强度</td><td>旧材质缺省 1</td></tr>
+        <tr><td><code>lights.*</code></td><td>hemisphere 新增 groundColor</td><td>#2b333d</td><td>半球地色</td><td>旧灯光取 RenderProfile 常量</td></tr>
+        <tr><td><code>nodes[].geometry</code></td><td>新增 procedural shape 与 model 分支</td><td>—</td><td>曲面与外部模型</td><td>primitive 9 种不变；model 用 <code>kind:'model'</code></td></tr>
+        <tr><td><code>editor.bookmarks</code></td><td>最多 20 条视角书签</td><td>[]</td><td>编辑器视角</td><td>旧场景补空；分享忽略</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <pre><code>type SceneV3 = {
+  schemaVersion: 3
+  rendering: {
+    // 既有 version/shadows/ground 保留
+    shadows: { enabled: boolean; mapSize: 512|1024|2048|4096; type: 'pcfsoft'|'vsm'; radius: number }
+    postProcessing: {
+      version: 1
+      enabled: boolean
+      quality: 'low'|'medium'|'high'
+      effects: Array&lt;
+        | { type: 'bloom'; enabled: boolean; intensity: number; luminanceThreshold: number; luminanceSmoothing: number }
+        | { type: 'ssao'; enabled: boolean; radius: number; intensity: number }
+        | { type: 'dof'; enabled: boolean; focusDistance: number; focalLength: number; bokehScale: number }
+        | { type: 'vignette'; enabled: boolean; offset: number; darkness: number }
+        | { type: 'smaa'; enabled: boolean }
+      &gt;
+    }
+  }
+  environment: { environmentId: string|null; background: ...; exposure: number; toneMapping: ...; environmentIntensity: number }
+  materials: Record&lt;string, { ...; envMapIntensity: number }&gt;
+  nodes: Array&lt;
+    | { type: 'mesh'; geometry:
+        | { shape: 'box'|'sphere'|...; ... }                    // 既有 primitive
+        | { shape: 'hyperbolicParaboloid'|'hyperboloidOneSheet'|'hyperboloidTwoSheet'|'helicoid'|'surfaceOfRevolution'; ... }
+        | { kind: 'model'; modelId: string; meshKey: string }   // 外部模型子网格
+      ; ... }
+    | { type: 'camera'; camera: { kind: 'perspective'|'orthographic'; fov?: number; zoom?: number; ... }; ... }
+    | ...
+  &gt;
+  editor: { activeCameraId: string; ...; bookmarks: Array&lt;{ id: string; name: string; position: [number,number,number]; target: [number,number,number]; kind: 'perspective'|'orthographic'; fov?: number; zoom?: number }&gt; }
+}</code></pre>
+  <p class="small muted">示意结构，最终以 Zod strictObject 与 TypeScript 类型为准。primitive 与 procedural 共享 <code>shape</code> 判别；model 用独立 <code>kind</code>，避免把外部模型伪装成 primitive。</p>
+
+  <h3>7.2 迁移与兼容</h3>
+  <div class="stack">
+    <div class="layer"><b>v2 → v3</b><span>补 <code>postProcessing</code> 默认禁用、<code>shadows.type/radius</code>、<code>environmentIntensity=1</code>、材质 <code>envMapIntensity=1</code>、半球地色；不改变节点/材质/相机既有值。迁移幂等。</span></div>
+    <div class="layer"><b>v3 → v2</b><span>仅用于“兼容导出”。若使用了 v3 专有能力（曲面、model、后处理、书签、ENV 强度、软阴影、地色），拒绝降级并列出字段；没有使用时才允许，且输出 warning。</span></div>
+    <div class="layer"><b>历史版本</b><span>版本历史中的 v1/v2 快照在恢复时透明迁移；不批量改写数据库；发布时按当前 schema 校验并保存新快照。</span></div>
+    <div class="layer"><b>旧客户端</b><span>V2.0 客户端无法解析 v3。建议硬门槛：检测到 3 时提示刷新/升级，而不是返回残缺场景。是否保留双版本 API 需拍板（Q1）。</span></div>
+    <div class="layer"><b>发布快照</b><span>分享页始终用当前 <code>normalizeScene</code> 读取 v1/v2/v3；发布快照写当前版本；不依赖旧 bundle。</span></div>
+  </div>
+
+  <h3>7.3 project_models 与配额</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>字段</th><th>类型/约束</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>id</td><td>uuid pk</td><td>Scene 中的 modelId</td></tr>
+        <tr><td>projectId</td><td>uuid FK cascade</td><td>项目删除级联；查询按项目</td></tr>
+        <tr><td>ownerId</td><td>uuid FK restrict</td><td>归属校验；与 project_textures 一致</td></tr>
+        <tr><td>fileName / storagePath</td><td>varchar/text</td><td>原始名与存储键；模型不可变</td></tr>
+        <tr><td>format / mimeType / bytes</td><td>glb/gltf/obj/stl；≤25MB</td><td>上传白名单与配额</td></tr>
+        <tr><td>triangleCount / vertexCount</td><td>int；≤150k 三角面</td><td>服务端计数；Scene 预算读取</td></tr>
+        <tr><td>status / createdAt</td><td>ready/failed；timestamptz</td><td>失败清理；按项目排序</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted">迁移编号：仓库当前到 <code>0010_asset_meta</code>，V2.1 新增 <code>0011_project_models</code>。部署前需确认 V2.0 的 <code>0009_project_textures</code> 与 <code>0010_asset_meta</code> 已在目标环境应用，再上 0011。</p>
+
+  <h3>7.4 预算与字节口径</h3>
+  <ul>
+    <li><strong>Scene 字节</strong>：仍按 UTF-8 实际字节，上限 2MB；曲面参数与模型引用很小，不会显著增加。</li>
+    <li><strong>三角面</strong>：primitive + procedural 按注册表精确估算；model 读数据库 <code>triangleCount</code>；总上限仍按项目类型 <code>maxTriangles</code>。</li>
+    <li><strong>纹理</strong>：预算从 3 通道扩到 7 通道；贴图字节按文件大小计，显存估算按解码后尺寸另列（不混为一个数）。</li>
+    <li><strong>模型</strong>：文件字节不计入 Scene 2MB，但计入项目 100MB 配额；发布闸门只读统计，不下载文件。</li>
+    <li><strong>失败语义</strong>：未知 geometry 仍按 100k 上界阻断；model 缺失/未就绪按 0 算但给出 warning？建议阻断发布，避免分享空白（Q 可在实现前确认）。</li>
+  </ul>
+
+  <h3>7.5 部署顺序</h3>
+  <ol class="steps">
+    <li>确认目标环境已应用 V2.0 的 0009/0010；备份数据库。</li>
+    <li>先上 0011（新表/索引/约束），不改变旧表；再上 API（上传、manifest、预算读取）。</li>
+    <li>上 Web（v3 读写、曲面、相机/IBL/后处理、导入导出 UI）；发布前用旧项目做只读回归。</li>
+    <li>观察 24h：v3 解析失败率、发布 422、模型 404、HDR 加载失败、导出失败。</li>
+    <li>回滚策略：Web 回退到 V2.0 前先导出/冻结 v3 项目；API 保持 v2 读取；数据库表可保留不删。</li>
+  </ol>
+</section>
+
+<section class="section" id="s8">
+  <div class="section-head"><span class="section-num">08 / Risks</span></div>
+  <h2>风险与坑</h2>
+  <div class="section-rule"></div>
+  <p class="lead">V2.1 的风险大多不是“API 不会用”，而是“契约、资源与边界”三类：schema 兼容、文件不可信、性能不可测。下表按触发信号给出规避方案，建议在批次验收时逐项核对。</p>
+
+  <div class="table-wrap">
+    <table class="risk">
+      <thead><tr><th>ID</th><th>风险</th><th>触发信号</th><th>影响</th><th>规避方案</th></tr></thead>
+      <tbody>
+        <tr><td>R1</td><td>v3 破坏旧客户端/旧分享页</td><td>旧 bundle 打开新项目报 schema 错；分享 400</td><td>高</td><td>硬门槛 + 刷新提示；分享页 normalize；兼容导出仅在无 v3 能力时允许；契约测试覆盖 v1/v2/v3。</td></tr>
+        <tr><td>R2</td><td>新几何未注册，发布被 100k 上界阻断</td><td>发布 422 “无法估算几何”</td><td>高</td><td>D8.1/D12.5 与预算同批改；注册表/预算/three builder 三处对照测试；unknown 分支保留。</td></tr>
+        <tr><td>R3</td><td>曲面三角面爆炸</td><td>拖入即卡；预算超 300k</td><td>中</td><td>默认分段保守；预览细分；Inspector 显示实时三角面；发布前提示“降分段”。</td></tr>
+        <tr><td>R4</td><td>UV/法线错误导致黑面或接缝</td><td>背面不可见；贴图扭曲</td><td>中</td><td>曲面默认 DoubleSide；UV seam 单测；法线用 computeVertexNormals 后抽检；视觉 fixture。</td></tr>
+        <tr><td>R5</td><td>HDR 体积/授权/CORS</td><td>首屏多 10MB；加载 403；许可不明</td><td>中</td><td>内置 CC0、1K 优先、总 ≤8MB；同源静态资源；缺图回退；README 记录许可。</td></tr>
+        <tr><td>R6</td><td>PMREM 泄漏/StrictMode 双生成</td><td>切换环境显存上涨；开发态重复</td><td>中</td><td>URL 级缓存 + 引用计数；effect cleanup 只 dispose 自己的引用；开发态验证。</td></tr>
+        <tr><td>R7</td><td>后处理双重色调映射</td><td>开启后画面发灰/过曝</td><td>中</td><td>明确 tone mapping 归属；ACES 对比截图；必要时 ToneMappingEffect；固定色彩空间。</td></tr>
+        <tr><td>R8</td><td>后处理拖垮移动端</td><td>分享页 20fps；发热</td><td>中</td><td>质量档；默认关闭；SSAO/DOF 可单独关；基准覆盖；不静默降级。</td></tr>
+        <tr><td>R9</td><td>不可信模型文件</td><td>超大/畸形/压缩炸弹；页面卡死</td><td>高</td><td>25MB/150k 上限；服务端计数；无远程 URI；超时/取消；失败不落库；不在服务端渲染。</td></tr>
+        <tr><td>R10</td><td>Draco/KTX2/外部资源缺失</td><td>模型只加载一半或贴图丢失</td><td>中</td><td>明确不支持并报错；检测扩展/URI；文档写清；V2.2 再评估解码器。</td></tr>
+        <tr><td>R11</td><td>模型引用在分享/GLB 丢失</td><td>分享空白；GLB 少网格；缩略图空</td><td>高</td><td>manifest 随公开分享返回；buildSceneGroup 异步展开；404 占位；往返测试。</td></tr>
+        <tr><td>R12</td><td>实例化/合批破坏选择或阴影</td><td>点选错对象；阴影缺失；透明异常</td><td>中</td><td>只在分享只读模式启用；透明/相机/灯单独处理；无实例回退；视觉回归。</td></tr>
+        <tr><td>R13</td><td>几何缓存提前 dispose</td><td>StrictMode 下模型消失；切换页面白模</td><td>中</td><td>引用计数；effect cleanup 延迟；开发态双挂载测试；缓存 key 规范化。</td></tr>
+        <tr><td>R14</td><td>纹理预算仍只算 3/7 通道</td><td>发布通过但打开爆显存</td><td>中</td><td>D13.7 全通道；预算明细显示每通道；上限按项目类型；与实测对照。</td></tr>
+        <tr><td>R15</td><td>导出格式承诺过度</td><td>用户以为 GLB 带 IBL/后处理；OBJ 没材质</td><td>中</td><td>导出对话框逐项列出丢失内容；格式说明；导出后校验；文档更新。</td></tr>
+        <tr><td>R16</td><td>单位/坐标系不一致</td><td>Blender 导入尺寸差 100 倍；朝向翻转</td><td>中</td><td>明确 1 单位=1 米；unitScale 只作用于导出根；glTF 右手 Y-up；OBJ/STL 提示无单位。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout danger">
+    <b>最高优先级的三件事</b>
+    <p>R1（版本兼容）、R9（不可信文件）、R11（模型引用链路）。这三项任何一项出问题，都会表现成“项目打不开/分享空白/导出少东西”，比画面不好看严重得多。建议在 V2.1.0 就写契约测试与失败路径。</p>
+  </div>
+</section>
+
+<section class="section" id="s9">
+  <div class="section-head"><span class="section-num">09 / Verification</span></div>
+  <h2>测试与验收</h2>
+  <div class="section-rule"></div>
+  <p class="lead">验收分四层：单测保证数据与几何正确；集成保证 API/存储/发布闸门；浏览器验收保证三端画面一致；性能基准保证没有用“功能完成”掩盖回退。所有目标值先标为“暂定”，T0 用 V2.0 基线校准后再冻结。</p>
+
+  <h3>9.1 测试分层</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>层级</th><th>覆盖</th><th>工具/方式</th><th>通过标准</th></tr></thead>
+      <tbody>
+        <tr><td>单元</td><td>schema/migrate、几何 builder、预算、profile、导入解析、导出序列化</td><td>Vitest（现有）</td><td>新增/变更文件行覆盖；边界值与失败路径有 case。</td></tr>
+        <tr><td>集成</td><td>模型上传/配额/归属、分享 manifest、发布闸门、版本恢复</td><td>API 测试 + 测试存储</td><td>成功/超限/损坏/越权/404 全覆盖。</td></tr>
+        <tr><td>浏览器</td><td>编辑器、分享、缩略图、PNG、导出下载</td><td>Chrome/Safari/Firefox + 移动端手动</td><td>无 console error；关键路径可完成；视觉 fixture 对比。</td></tr>
+        <tr><td>性能</td><td>50/200/500 节点、后处理、IBL、导入、导出</td><td><code>puppeteer-core</code> + 系统 Chrome</td><td>报告可复现；波动 ≤10%；目标/差距记录。</td></tr>
+        <tr><td>格式</td><td>GLB/glTF/OBJ/STL 输出</td><td>three 重新加载 + Blender 抽检 + STL/OBJ 解析</td><td>网格数/三角面/材质/单位与预期一致。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>9.2 六项能力验收清单</h3>
+  <div class="grid-2">
+    <div class="card">
+      <h4>D8 曲面</h4>
+      <ul class="checklist">
+        <li>5 种曲面可从库拖入并落在地面/选中面</li>
+        <li>参数改变实时生效，非法值回退，undo 正常</li>
+        <li>发布、分享、缩略图、GLB 四处一致</li>
+        <li>预算三角面与真实几何一致，超限可读</li>
+        <li>9 种 primitive 无回归</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>D9 相机</h4>
+      <ul class="checklist">
+        <li>透视/正交切换不刷新、gizmo 正确</li>
+        <li>新建/复制/删除/活动相机可撤销</li>
+        <li>看穿与退出恢复原视角</li>
+        <li>PIP 随活动相机更新，低分辨率不卡</li>
+        <li>分享页可切换机位，ortho/zoom 生效</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>D10 IBL / 灯光</h4>
+      <ul class="checklist">
+        <li>3 套 HDRI 可切换，金属反射明显</li>
+        <li>编辑器/分享/缩略图一致</li>
+        <li>环境强度、材质 envMapIntensity 生效</li>
+        <li>点/聚光 distance/angle/penumbra 可调</li>
+        <li>软阴影可切换且无明显 acne</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>D11 后处理</h4>
+      <ul class="checklist">
+        <li>总开关关闭后完全恢复原画面</li>
+        <li>5 个效果独立可开关</li>
+        <li>质量档有可测差异，不静默关闭</li>
+        <li>PNG 与分享页包含后处理</li>
+        <li>无双重色调映射/发灰</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>D12 导入导出</h4>
+      <ul class="checklist">
+        <li>GLB/embedded glTF/OBJ/STL 可导入</li>
+        <li>超限/损坏/Draco/外部 URI 有明确错误</li>
+        <li>GLB/glTF/OBJ/STL 可导出并重新打开</li>
+        <li>仅选中、灯光、相机、单位选项生效</li>
+        <li>删除项目/模型无孤儿文件</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>D13 性能</h4>
+      <ul class="checklist">
+        <li>50/200/500 基准可复现</li>
+        <li>同参数几何只建一份，卸载释放</li>
+        <li>分享页实例化/合批有收益且视觉一致</li>
+        <li>空闲 CPU 下降，交互不残留半帧</li>
+        <li>预算覆盖 7 通道纹理与模型三角面</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>9.3 性能基线与目标（暂定）</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>场景/指标</th><th>测量方法</th><th>暂定目标</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>编辑器 200 节点 orbit</td><td>Chrome/CDP，10s 平均 + 1% low</td><td>平均 ≥50 FPS；1% low ≥30</td><td>基准设备 Apple M1/16GB；V2.0 基线先测</td></tr>
+        <tr><td>分享 500 节点 orbit</td><td>同上，启用合批/实例化</td><td>平均 ≥30 FPS</td><td>若未达标，记录差距并给回退开关</td></tr>
+        <tr><td>分享首帧</td><td>navigation → canvas first frame</td><td>10MB 场景 ≤2.5s；50MB ≤6s</td><td>50Mbps 网络；不含 CDN 冷启动</td></tr>
+        <tr><td>GLB 导出</td><td>点击导出 → blob 完成</td><td>200 节点 ≤8s；500 节点 ≤20s</td><td>不含浏览器下载落盘</td></tr>
+        <tr><td>PNG 导出</td><td>1920×1080，含后处理</td><td>≤1.5s</td><td>编辑器主线程</td></tr>
+        <tr><td>后处理 200 节点</td><td>1080p，medium</td><td>≥45 FPS</td><td>M1；移动端另测</td></tr>
+        <tr><td>模型导入</td><td>100k/150k 三角面 GLB</td><td>≤3s / ≤5s</td><td>含解析与建节点，不含上传</td></tr>
+        <tr><td>内存</td><td><code>renderer.info.memory</code> + 浏览器任务管理器</td><td>500 节点纹理+几何 ≤300MB</td><td>不含浏览器自身缓存</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted">目标值用于排期与验收参考，不是对外 SLA。T0 必须先测 V2.0 的 50/200/500 基线；如果基线本身低于目标，应调整目标或先做 V2.0 修复，而不是把差距藏到 V2.1。</p>
+
+  <h3>9.4 回归范围</h3>
+  <div class="grid-2">
+    <div class="card">
+      <h4>必须回归的 V2.0 主链路</h4>
+      <ul>
+        <li>新建项目 → 拖入 9 种 primitive → 变换/多选/吸附 → 保存 → 发布 → 分享</li>
+        <li>组合素材展开/实例化、素材审核、缩略图生成</li>
+        <li>7 通道贴图上传、UV 变换、透明/双面/alphaTest、GLB 导出</li>
+        <li>预算 422、版本列表/恢复、发布快照</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>新增交叉路径</h4>
+      <ul>
+        <li>曲面 + 贴图 + 双面 + GLB</li>
+        <li>正交相机 + 后处理 + 分享页</li>
+        <li>导入模型 + 材质覆盖 + 缩略图 + GLB</li>
+        <li>仅选中导出 + 单位缩放 + 相机/灯光选项</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>9.5 发布检查单</h3>
+  <ul class="checklist">
+    <li>v3 迁移/降级测试全绿，v1/v2 历史项目可打开</li>
+    <li>0009/0010 已应用；0011 迁移可重复执行；备份完成</li>
+    <li>公开分享不泄露未发布项目；模型文件随机路径可访问</li>
+    <li>导出格式抽检通过；导出对话框丢失提示准确</li>
+    <li>HDR/后处理关闭时无残留；无 console error</li>
+    <li>移动端 390px 布局无横向溢出；分享页可操作</li>
+    <li>性能报告与差距记录归档；回滚步骤演练</li>
+  </ul>
+</section>
+
+<section class="section" id="s10">
+  <div class="section-head"><span class="section-num">10 / Scope & Decisions</span></div>
+  <h2>范围外与待拍板</h2>
+  <div class="section-rule"></div>
+  <p class="lead">以下内容明确不进入 V2.1，避免范围膨胀；随后是需要你拍板的问题。建议值只用于排期假设，不代替决策。</p>
+
+  <h3>10.1 明确不在 V2.1 范围</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>内容</th><th>原因</th><th>建议归属</th></tr></thead>
+      <tbody>
+        <tr><td>素材版本/联动实例</td><td>需要素材血缘与批量更新，和 V2.1 渲染契约不是同一层</td><td>V2.2</td></tr>
+        <tr><td>批注与编辑分享</td><td>权限、实时、评论数据模型独立</td><td>V2.2</td></tr>
+        <tr><td>CSG/布尔、地形、水体、阵列/晶格</td><td>建模内核级能力，测试面远大于曲面族</td><td>V2.2 预研</td></tr>
+        <tr><td>资产治理、用户素材库上架</td><td>审核、版权、生命周期；当前只做导入</td><td>V2.2</td></tr>
+        <tr><td>服务端导出队列</td><td><code>export_jobs</code> 暂不接线；V2.1 客户端导出足够</td><td>V2.2</td></tr>
+        <tr><td>Draco/Meshopt/KTX2、FBX/USDZ/DXF</td><td>解码器、授权、体积与兼容成本高</td><td>V2.2 评估</td></tr>
+        <tr><td>glTF 动画/骨骼/蒙皮、外部 .bin/贴图</td><td>场景模型是静态展示；多文件上传另立流程</td><td>V2.2+</td></tr>
+        <tr><td>用户上传 HDR、光照烘焙、实时 GI、体积光</td><td>资产与 GPU 成本不可控</td><td>V2.2+</td></tr>
+        <tr><td>相机关键帧/运镜时间线/视频导出</td><td>动画系统独立，先做静态机位</td><td>V2.2+</td></tr>
+        <tr><td>导入模型自动 LOD、WebGPU、Worker 渲染</td><td>V2.1 只做程序化 LOD 原型与按需渲染</td><td>V2.2</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>10.2 需要你拍板的问题</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>问题</th><th>选项 / 建议</th><th>影响</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Q1</td>
+          <td>V2.1 是否必须兼容 V2.0 客户端读取新场景？</td>
+          <td>A. 硬门槛：v3 只给新客户端，旧端提示刷新（建议）<br>B. 双版本 API：旧端读 v2 降级快照<br>C. 新保存尽量保持 v2，仅使用新能力时升 v3</td>
+          <td>决定迁移复杂度、分享页兼容与 API 契约；B/C 会显著增加测试面</td>
+        </tr>
+        <tr>
+          <td>Q2</td>
+          <td>HDRI 来源：内置预设还是允许后台上传？</td>
+          <td>A. 3 套内置 CC0，1K 为主（建议）<br>B. 内置 + 后台白名单上传<br>C. 完全自定义上传</td>
+          <td>影响存储、授权、首屏体积与后台工作量</td>
+        </tr>
+        <tr>
+          <td>Q3</td>
+          <td>导入模型文件是否允许公开可读 URL？</td>
+          <td>A. 随机路径公开读，与贴图一致（建议）<br>B. 签名 URL/代理读取</td>
+          <td>分享页加载、CDN、成本与隐私；B 需要 API/存储改造</td>
+        </tr>
+        <tr>
+          <td>Q4</td>
+          <td>导入格式优先级是否按 GLB + embedded glTF + OBJ + STL？Draco/KTX2 是否必须？</td>
+          <td>A. 四格式，Draco/KTX2 暂不支持并报错（建议）<br>B. 先 GLB/STL，OBJ/glTF 后置<br>C. 必须支持 Draco/KTX2</td>
+          <td>决定 D12 工作量与“导入失败”的用户预期</td>
+        </tr>
+        <tr>
+          <td>Q5</td>
+          <td>OBJ 导出是否打包 MTL 与贴图为 zip？</td>
+          <td>A. zip + MTL + 贴图，新增 fflate（建议）<br>B. 仅 OBJ 几何，明确提示无材质</td>
+          <td>A 更可用但增加依赖与打包测试；B 更轻但交付质量低</td>
+        </tr>
+        <tr>
+          <td>Q6</td>
+          <td>导出单位默认值与滑杆范围？</td>
+          <td>A. 1 单位 = 1 米，unitScale 1/0.01/0.001（建议）<br>B. 默认厘米<br>C. 不提供单位选项</td>
+          <td>影响 Blender/CAD 导入尺寸与用户理解</td>
+        </tr>
+        <tr>
+          <td>Q7</td>
+          <td>后处理默认开启还是关闭？</td>
+          <td>A. 默认关闭，按场景/项目类型显式开启（建议）<br>B. 新项目默认 Bloom+SMAA<br>C. 按项目类型预设</td>
+          <td>影响首屏性能与“默认好看”的平衡</td>
+        </tr>
+        <tr>
+          <td>Q8</td>
+          <td>旋转体是否只做预设母线，还是提供自由母线编辑？</td>
+          <td>A. 3 个预设（花瓶/灯罩/碗）+ 尺寸参数（建议）<br>B. 折线母线编辑器<br>C. 自由曲线编辑器</td>
+          <td>B/C 会把 D8 拉成小型建模器，显著增加工作量</td>
+        </tr>
+        <tr>
+          <td>Q9</td>
+          <td>性能验收的设备与阈值是否按本文暂定值？</td>
+          <td>A. M1/16GB + iPhone 12 基准，按 9.3 暂定值（建议）<br>B. 以最低配用户设备为准<br>C. 只记录不设阈值</td>
+          <td>决定“性能 I 是否算完成”，以及是否阻断发布</td>
+        </tr>
+        <tr>
+          <td>Q10</td>
+          <td>分享页多相机如何呈现？</td>
+          <td>A. 顶部“视角”下拉 + 进入机位（建议）<br>B. 只使用活动相机，不暴露切换<br>C. 底部机位缩略图条</td>
+          <td>影响分享页 UI 复杂度与访客理解</td>
+        </tr>
+        <tr>
+          <td>Q11</td>
+          <td>模型配额 25MB/文件、100MB/50 文件/项目、150k 三角面是否合适？</td>
+          <td>A. 按建议值先上线，后台可调（建议）<br>B. 更严格（10MB/50k）<br>C. 更宽松（50MB/300k）</td>
+          <td>影响存储成本、发布预算与导入成功率</td>
+        </tr>
+        <tr>
+          <td>Q12</td>
+          <td>V2.1 是否要接线 export_jobs 做服务端导出？</td>
+          <td>A. 不接线，客户端导出（建议）<br>B. 只接大文件后台导出<br>C. 全量服务端</td>
+          <td>决定是否需要队列/Worker/文件清理，属于 V2.2 量级</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warn">
+    <b>未拍板前的排期假设</b>
+    <p>本文按 Q1-A、Q2-A、Q3-A、Q4-A、Q5-A、Q6-A、Q7-A、Q8-A、Q9-A、Q10-A、Q11-A、Q12-A 估算。任何一项改选，都可能影响 D8/D10/D12 的人日与批次顺序，尤其是 Q1、Q4、Q5、Q12。</p>
+  </div>
+</section>
+
+<section class="section" id="s11">
+  <div class="section-head"><span class="section-num">11 / Appendix</span></div>
+  <h2>附录</h2>
+  <div class="section-rule"></div>
+  <p class="lead">代码索引用于实现时快速定位；均为当前仓库只读事实，不代表已实现 V2.1 能力。</p>
+
+  <h3>11.1 代码索引</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>路径</th><th>当前职责</th><th>V2.1 关联</th></tr></thead>
+      <tbody>
+        <tr><td><code>packages/scene/src/schema.ts</code></td><td>Scene v2、节点/材质/环境/相机/灯 schema、字节计算</td><td>v3 字段与几何分支</td></tr>
+        <tr><td><code>packages/scene/src/migrate.ts</code></td><td>v1→v2、v2→v1、parseScene</td><td>v2→v3、兼容降级</td></tr>
+        <tr><td><code>packages/scene/src/render-profile.ts</code></td><td>RenderProfile v1、灯光映射、环境/后处理占位</td><td>IBL、后处理、阴影</td></tr>
+        <tr><td><code>packages/scene/src/three.ts</code></td><td>primitive 几何、场景建树、GLB 导出、相机</td><td>曲面 builder、模型展开、多格式导出</td></tr>
+        <tr><td><code>packages/scene/src/budget.ts</code></td><td>节点/三角面/阴影灯/字节预算；未知几何 100k</td><td>曲面精确估算、模型三角面、7 通道</td></tr>
+        <tr><td><code>packages/shared/src/geometry-registry.ts</code></td><td>9 种 primitive 的参数/默认/估算</td><td>5 种曲面注册</td></tr>
+        <tr><td><code>packages/shared/src/content.ts</code></td><td>几何/材质/环境/导出默认/schema 常量</td><td>procedural/model、envMapIntensity、postProcessing</td></tr>
+        <tr><td><code>apps/api/src/projects/scene-guard.ts</code></td><td>发布/恢复预算与 schema 闸门</td><td>v3、模型统计、错误文案</td></tr>
+        <tr><td><code>apps/api/src/routes/uploads.ts</code><br><code>apps/api/src/uploads/quota.ts</code></td><td>贴图上传、2MB、50/20MB 配额</td><td>模型上传与独立配额</td></tr>
+        <tr><td><code>packages/db/src/storage.ts</code></td><td>公共图片/封面/材质缩略图上传</td><td>project-models 桶</td></tr>
+        <tr><td><code>packages/db/src/schema.ts</code></td><td>project_textures、export_jobs、environments 等</td><td>project_models（0011）</td></tr>
+        <tr><td><code>apps/web/components/editor/editor-canvas.tsx</code></td><td>R3F Canvas、OrbitControls、Mesh/Light/Camera 节点、gizmo</td><td>正交切换、PIP、helper、按需渲染</td></tr>
+        <tr><td><code>apps/web/components/editor/editor-shell.tsx</code></td><td>工具栏、导出 GLB/PNG/JSON、场景状态</td><td>相机菜单、导出对话框、书签</td></tr>
+        <tr><td><code>apps/web/components/editor/inspector-panel.tsx</code></td><td>环境/Light/Camera/几何/材质表单</td><td>相机完整、IBL、后处理、灯光参数</td></tr>
+        <tr><td><code>apps/web/components/editor/library-panel.tsx</code></td><td>primitives/assets/materials/scene 页签</td><td>曲面分组、导入入口</td></tr>
+        <tr><td><code>apps/web/components/editor/scene-factory.ts</code></td><td>拖拽 payload、primitive/asset/light 创建</td><td>曲面、模型、相机创建</td></tr>
+        <tr><td><code>apps/web/components/editor/version-drawer.tsx</code></td><td>版本列表/恢复</td><td>v3 历史迁移回归</td></tr>
+        <tr><td><code>apps/web/components/share/share-viewer.tsx</code></td><td>分享页 orbit/walk/tour、RenderProfileStage</td><td>相机选择、模型加载、IBL/后处理</td></tr>
+        <tr><td><code>apps/web/components/scene/render-profile-stage.tsx</code></td><td>曝光/色调/雾/灯/地面/阴影</td><td>PMREM、EffectComposer、阴影类型</td></tr>
+        <tr><td><code>apps/web/components/use-material-textures.ts</code><br><code>apps/web/lib/texture-cache.ts</code></td><td>7 通道纹理缓存与引用计数</td><td>envMapIntensity、全通道预算</td></tr>
+        <tr><td><code>apps/web/lib/render-thumbnail.ts</code></td><td>离屏 800×600 缩略图</td><td>IBL/后处理/模型</td></tr>
+        <tr><td><code>apps/web/lib/storage.ts</code></td><td>贴图相对路径转绝对 URL</td><td>模型 URL/manifest</td></tr>
+        <tr><td><code>apps/admin/components/environment-panel.tsx</code></td><td>环境预设 config 编辑</td><td>HDRI 白名单/强度</td></tr>
+        <tr><td><code>packages/db/migrations/0010_asset_meta.sql</code></td><td>仓库最新迁移</td><td>V2.1 新增 0011</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>11.2 术语</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>术语</th><th>本文含义</th></tr></thead>
+      <tbody>
+        <tr><td>RenderProfile</td><td>由 Scene + 环境预设解析出的渲染参数集合，是编辑器/分享/缩略图/GLB 的共同输入。</td></tr>
+        <tr><td>程序化曲面</td><td>由参数与数学公式生成 BufferGeometry 的曲面，不依赖外部模型文件。</td></tr>
+        <tr><td>IBL</td><td>Image-Based Lighting，用 HDRI 生成 PMREM 环境贴图，为 PBR 材质提供反射与间接光。</td></tr>
+        <tr><td>PMREM</td><td>Prefiltered Mipmapped Radiance Environment Map，Three.js 对 HDR 的预滤波结果。</td></tr>
+        <tr><td>PIP</td><td>Picture-in-Picture，编辑器里的小窗相机预览。</td></tr>
+        <tr><td>modelId / meshKey</td><td>导入模型的数据库 ID 与模型内部子网格稳定键；Scene 只存引用。</td></tr>
+        <tr><td>1% low</td><td>按帧时间排序后最慢 1% 帧的平均 FPS，用于衡量卡顿而非平均帧率。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>11.3 版本与边界</h3>
+  <div class="callout ok">
+    <b>本文边界</b>
+    <p>本文件是 V2.1 开发计划，只落在 <code>docs/snap3d-V2.1.html</code>。未修改任何业务代码、未安装依赖、未运行构建或数据库迁移。文中的现状判断来自当前仓库（<code>9e0779c</code>）的只读阅读；工作量、日历与性能目标均为估算，需按团队与实测校准。</p>
+  </div>
+
+  <p class="small muted">变更记录：2026-12-05 初稿，基于 V2.0 完成后代码现状；范围仅 P1 · V2.1 六项能力。</p>
+</section>
+
+  </main>
+</div>
+
+<footer class="footer">
+  <span>Snap3D V2.1 开发计划 · 基于 9e0779c · 2026-12-05</span>
+  <span>本文件为方案稿，未改动任何业务代码、未安装依赖、未运行构建。</span>
+</footer>
+
+<a class="top-link" href="#top" aria-label="回到顶部">↑</a>
+
+<script>
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var sections = links.map(function (link) {
+    return document.querySelector(link.getAttribute('href'));
+  }).filter(Boolean);
+  if (!('IntersectionObserver' in window) || sections.length === 0) return;
+  var active = '';
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      var id = '#' + entry.target.id;
+      if (id === active) return;
+      active = id;
+      links.forEach(function (link) {
+        link.classList.toggle('active', link.getAttribute('href') === id);
+      });
+    });
+  }, { rootMargin: '-18% 0px -68% 0px', threshold: 0.01 });
+  sections.forEach(function (section) { observer.observe(section); });
+})();
+</script>
+
+</body>
+</html>

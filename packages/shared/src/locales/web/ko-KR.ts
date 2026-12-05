@@ -95,6 +95,7 @@ const koKR: WebMessages = {
   renameProjectTitle: '프로젝트 이름 변경',
   deleteProject: '삭제',
   deleteProjectConfirm: '프로젝트가 휴지통으로 이동합니다. 계속하시겠습니까?',
+  previewProject: '미리보기',
   openEditor: '편집',
   editorPending: '편집기는 M6에서 제공됩니다',
   emptyProjectsTitle: '아직 프로젝트가 없습니다',

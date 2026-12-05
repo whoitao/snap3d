@@ -12,7 +12,7 @@ import { EMPTY_PROJECT_SCENE } from '@snap3d/shared'
 import type { Database } from '@snap3d/db'
 import { projectShares, projectTypes, projectVersions, projects, users } from '@snap3d/db'
 import { computeSceneBudget, type SceneBudgetScene } from '@snap3d/scene'
-import { and, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm'
+import { and, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
 
 import { fillSceneMaterialTextures } from '../lib/scene'
 
@@ -288,7 +288,36 @@ export function createDrizzleProjectStore(getDb: () => Database): ProjectStore {
           .where(where),
       ])
 
-      return { items: rows.map(toSummary), total: totalRows[0]?.value ?? 0 }
+      const items = rows.map(toSummary)
+      const publishedIds = items
+        .filter((item) => item.status === 'published')
+        .map((item) => item.id)
+
+      if (publishedIds.length > 0) {
+        const shareRows = await db
+          .select({ projectId: projectShares.projectId, token: projectShares.token })
+          .from(projectShares)
+          .where(
+            and(
+              inArray(projectShares.projectId, publishedIds),
+              isNull(projectShares.revokedAt),
+              or(isNull(projectShares.expiresAt), sql`${projectShares.expiresAt} > now()`),
+            ),
+          )
+          .orderBy(desc(projectShares.createdAt))
+
+        const shareUrlByProject = new Map<string, string>()
+        for (const share of shareRows) {
+          if (!shareUrlByProject.has(share.projectId)) {
+            shareUrlByProject.set(share.projectId, `/share/${share.token}`)
+          }
+        }
+        for (const item of items) {
+          item.shareUrl = shareUrlByProject.get(item.id) ?? null
+        }
+      }
+
+      return { items, total: totalRows[0]?.value ?? 0 }
     },
 
     async countProjects(ownerId) {

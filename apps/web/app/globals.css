@@ -645,6 +645,15 @@ html[data-theme='dark'] .button-primary {
   background: var(--s3d-brand-strong);
 }
 
+.button-success {
+  background: var(--s3d-success);
+  color: #fff;
+}
+
+.button-success:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--s3d-success) 85%, #000);
+}
+
 .button-ghost {
   border-color: var(--s3d-border);
   background: var(--s3d-surface);
@@ -688,6 +697,7 @@ html[data-theme='dark'] .button-primary {
   color: var(--s3d-brand-strong);
   font: inherit;
   font-size: var(--s3d-font-sm);
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -1532,7 +1542,8 @@ html[data-theme='dark'] .button-primary {
 }
 
 .project-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) max-content;
   align-items: center;
   gap: 16px;
   padding: 10px 14px;
@@ -1551,7 +1562,8 @@ html[data-theme='dark'] .button-primary {
   display: grid;
   flex: none;
   width: 96px;
-  height: 64px;
+  aspect-ratio: 4 / 3;
+  height: auto;
   overflow: hidden;
   border: 1px solid var(--s3d-border);
   border-radius: var(--s3d-radius-control);
@@ -1586,11 +1598,31 @@ html[data-theme='dark'] .button-primary {
   white-space: nowrap;
 }
 
-.project-row-meta {
+.project-row-status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.project-row-side {
   display: flex;
   flex: none;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+  max-width: 100%;
+  justify-self: end;
+  align-self: stretch;
+}
+
+.project-type-tag {
+  align-self: flex-start;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tag {
@@ -1631,8 +1663,11 @@ html[data-theme='dark'] .button-primary {
 
 .project-meta {
   margin: 0;
+  max-width: 100%;
+  overflow: hidden;
   color: var(--s3d-text-muted);
   font-size: var(--s3d-font-xs);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -1642,6 +1677,25 @@ html[data-theme='dark'] .button-primary {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+/* 操作项：≥480px 显示文字，<480px 只显示图标 */
+.project-actions .action-icon {
+  display: none;
+}
+
+.project-actions .action-label {
+  display: inline;
+}
+
+@media (max-width: 479px) {
+  .project-actions .action-icon {
+    display: inline-flex;
+  }
+
+  .project-actions .action-label {
+    display: none;
+  }
 }
 
 .pager {
@@ -1656,43 +1710,6 @@ html[data-theme='dark'] .button-primary {
   color: var(--s3d-text-muted);
   font-size: var(--s3d-font-xs);
   white-space: nowrap;
-}
-
-/* 宽屏用固定列对齐：名称 | 类型 | 状态 | 更新时间 | 操作 */
-@media (min-width: 861px) {
-  .project-row {
-    display: grid;
-    grid-template-columns: 96px minmax(0, 1fr) 150px 84px 190px max-content;
-    gap: 16px;
-  }
-
-  .project-row-meta {
-    display: contents;
-  }
-
-  .project-row-meta > .tag {
-    justify-self: start;
-  }
-
-  .project-row-meta > .project-meta {
-    max-width: 100%;
-    overflow: hidden;
-    justify-self: end;
-    text-overflow: ellipsis;
-  }
-
-  .project-row > .project-actions {
-    justify-self: end;
-  }
-
-  .project-type-tag {
-    display: inline-block;
-    max-width: 100%;
-    overflow: hidden;
-    text-align: center;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 }
 
 .pending-note {
@@ -2251,20 +2268,6 @@ html[data-theme='dark'] .button-primary {
 
   .hero {
     padding-block: 40px;
-  }
-
-  .project-row {
-    flex-wrap: wrap;
-    gap: 8px 16px;
-  }
-
-  .project-cover {
-    width: 64px;
-    height: 48px;
-  }
-
-  .project-row-main {
-    flex-basis: calc(100% - 80px);
   }
 
   .settings-layout {

@@ -97,6 +97,7 @@ const jaJP: WebMessages = {
   renameProjectTitle: 'プロジェクト名を変更',
   deleteProject: '削除',
   deleteProjectConfirm: 'プロジェクトはゴミ箱に移動します。続行しますか？',
+  previewProject: 'プレビュー',
   openEditor: '編集',
   editorPending: 'エディターは M6 で提供予定',
   emptyProjectsTitle: 'プロジェクトはまだありません',

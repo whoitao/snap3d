@@ -96,6 +96,7 @@ const deDE: WebMessages = {
   renameProjectTitle: 'Projekt umbenennen',
   deleteProject: 'Löschen',
   deleteProjectConfirm: 'Das Projekt wird in den Papierkorb verschoben. Fortfahren?',
+  previewProject: 'Vorschau',
   openEditor: 'Bearbeiten',
   editorPending: 'Editor folgt in M6',
   emptyProjectsTitle: 'Noch keine Projekte',

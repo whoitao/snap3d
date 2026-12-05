@@ -93,6 +93,7 @@ const zhTW: WebMessages = {
   renameProjectTitle: '重新命名專案',
   deleteProject: '刪除',
   deleteProjectConfirm: '專案將移至資源回收筒。要繼續嗎？',
+  previewProject: '預覽',
   openEditor: '編輯',
   editorPending: '編輯器將於 M6 推出',
   emptyProjectsTitle: '尚無專案',

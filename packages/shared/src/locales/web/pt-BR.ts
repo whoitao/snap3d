@@ -98,6 +98,7 @@ const ptBR: WebMessages = {
   renameProjectTitle: 'Renomear projeto',
   deleteProject: 'Excluir',
   deleteProjectConfirm: 'O projeto será movido para a lixeira. Continuar?',
+  previewProject: 'Pré-visualizar',
   openEditor: 'Editar',
   editorPending: 'O editor chega no M6',
   emptyProjectsTitle: 'Nenhum projeto ainda',

@@ -18,6 +18,8 @@ export const projectSummarySchema = z.strictObject({
   lastSavedAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** 已发布项目的最新只读分享链接；未发布或尚无分享时为 null / 缺省。 */
+  shareUrl: z.string().nullable().optional(),
 })
 
 export type ProjectSummary = z.infer<typeof projectSummarySchema>

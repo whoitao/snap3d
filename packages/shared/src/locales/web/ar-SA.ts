@@ -98,6 +98,7 @@ const arSA: WebMessages = {
   renameProjectTitle: 'إعادة تسمية المشروع',
   deleteProject: 'حذف',
   deleteProjectConfirm: 'سيُنتقل المشروع إلى سلة المحذوفات. هل تريد المتابعة؟',
+  previewProject: 'معاينة',
   openEditor: 'تحرير',
   editorPending: 'سيصل المحرر في M6',
   emptyProjectsTitle: 'لا توجد مشاريع بعد',

@@ -98,6 +98,7 @@ const idID: WebMessages = {
   renameProjectTitle: 'Ganti nama proyek',
   deleteProject: 'Hapus',
   deleteProjectConfirm: 'Proyek dipindahkan ke tempat sampah. Lanjutkan?',
+  previewProject: 'Pratinjau',
   openEditor: 'Edit',
   editorPending: 'Editor hadir di M6',
   emptyProjectsTitle: 'Belum ada proyek',

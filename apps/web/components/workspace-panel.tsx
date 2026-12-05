@@ -9,7 +9,7 @@ import {
   type PublicProjectType,
 } from '@snap3d/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ImageOff } from 'lucide-react'
+import { Eye, ImageOff, Pencil, Trash2, Type } from 'lucide-react'
 import Link from 'next/link'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
@@ -420,43 +420,64 @@ export function WorkspacePanel() {
                 <ProjectCover path={project.thumbnailUrl} name={project.name} />
                 <div className="project-row-main">
                   <TruncatedText as="h2" text={project.name} />
-                  {project.description && <p className="project-desc">{project.description}</p>}
-                </div>
-
-                <div className="project-row-meta">
+                  <p className="project-desc">{project.description || '-'}</p>
                   <TruncatedText
                     className="tag project-type-tag"
                     text={typeNameById.get(project.projectTypeId) ?? project.projectTypeName}
                   />
-                  <span className={`tag tag-${project.status}`}>
-                    {statusLabels[project.status]}
-                  </span>
-                  <TruncatedText
-                    className="project-meta"
-                    text={formatWebMessage(messages.updatedAtLabel, {
-                      time: formatDate(project.updatedAt),
-                    })}
-                  />
                 </div>
 
-                <div className="project-actions">
-                  <Link className="button button-primary button-sm" href={`/editor/${project.id}`}>
-                    {messages.openEditor}
-                  </Link>
-                  <button
-                    type="button"
-                    className="link-button"
-                    onClick={() => startRename(project)}
-                  >
-                    {messages.renameProject}
-                  </button>
-                  <button
-                    type="button"
-                    className="link-button danger"
-                    onClick={() => setDeletingProject(project)}
-                  >
-                    {messages.deleteProject}
-                  </button>
+                <div className="project-row-side">
+                  <div className="project-row-status">
+                    <TruncatedText className="project-meta" text={formatDate(project.updatedAt)} />
+                  </div>
+                  <div className="project-actions">
+                    <span className={`tag tag-${project.status}`}>
+                      {statusLabels[project.status]}
+                    </span>
+                    {project.status === 'published' && project.shareUrl && (
+                      <Link
+                        className="link-button"
+                        href={project.shareUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={messages.previewProject}
+                        aria-label={messages.previewProject}
+                      >
+                        <Eye className="action-icon" size={15} aria-hidden="true" />
+                        <span className="action-label">{messages.previewProject}</span>
+                      </Link>
+                    )}
+                    <Link
+                      className="link-button"
+                      href={`/editor/${project.id}`}
+                      title={messages.openEditor}
+                      aria-label={messages.openEditor}
+                    >
+                      <Pencil className="action-icon" size={15} aria-hidden="true" />
+                      <span className="action-label">{messages.openEditor}</span>
+                    </Link>
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => startRename(project)}
+                      title={messages.renameProject}
+                      aria-label={messages.renameProject}
+                    >
+                      <Type className="action-icon" size={15} aria-hidden="true" />
+                      <span className="action-label">{messages.renameProject}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="link-button danger"
+                      onClick={() => setDeletingProject(project)}
+                      title={messages.deleteProject}
+                      aria-label={messages.deleteProject}
+                    >
+                      <Trash2 className="action-icon" size={15} aria-hidden="true" />
+                      <span className="action-label">{messages.deleteProject}</span>
+                    </button>
+                  </div>
                 </div>
               </article>
             ))}

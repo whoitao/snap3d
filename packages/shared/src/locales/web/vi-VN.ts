@@ -96,6 +96,7 @@ const viVN: WebMessages = {
   renameProjectTitle: 'Đổi tên dự án',
   deleteProject: 'Xóa',
   deleteProjectConfirm: 'Dự án sẽ được chuyển vào thùng rác. Tiếp tục?',
+  previewProject: 'Xem trước',
   openEditor: 'Chỉnh sửa',
   editorPending: 'Trình chỉnh sửa sẽ có trong M6',
   emptyProjectsTitle: 'Chưa có dự án',

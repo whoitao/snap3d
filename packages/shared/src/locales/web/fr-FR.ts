@@ -98,6 +98,7 @@ const frFR: WebMessages = {
   renameProjectTitle: 'Renommer le projet',
   deleteProject: 'Supprimer',
   deleteProjectConfirm: 'Le projet est déplacé vers la corbeille. Continuer ?',
+  previewProject: 'Aperçu',
   openEditor: 'Modifier',
   editorPending: 'L’éditeur arrive dans M6',
   emptyProjectsTitle: 'Aucun projet pour l’instant',

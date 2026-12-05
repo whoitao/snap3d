@@ -97,6 +97,7 @@ const hiIN: WebMessages = {
   renameProjectTitle: 'प्रोजेक्ट का नाम बदलें',
   deleteProject: 'हटाएँ',
   deleteProjectConfirm: 'प्रोजेक्ट रीसायकल बिन में चला जाएगा। जारी रखें?',
+  previewProject: 'पूर्वावलोकन',
   openEditor: 'संपादित करें',
   editorPending: 'एडिटर M6 में आएगा',
   emptyProjectsTitle: 'अभी कोई प्रोजेक्ट नहीं',

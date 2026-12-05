@@ -98,6 +98,7 @@ const ruRU: WebMessages = {
   renameProjectTitle: 'Переименовать проект',
   deleteProject: 'Удалить',
   deleteProjectConfirm: 'Проект будет перемещён в корзину. Продолжить?',
+  previewProject: 'Просмотр',
   openEditor: 'Изменить',
   editorPending: 'Редактор появится в M6',
   emptyProjectsTitle: 'Проектов пока нет',
