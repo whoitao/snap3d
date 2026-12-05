@@ -6,6 +6,7 @@ const frFR: AdminMessages = {
   navDashboard: 'Vue d’ensemble',
   navProjectTypes: 'Types de projet',
   navLibrary: 'Bibliothèque d’actifs',
+  navGeometry: 'Catalogue de géométries',
   navLanguages: 'Langues',
   navProjects: 'Projets',
   navUsers: 'Utilisateurs',
@@ -254,6 +255,51 @@ const frFR: AdminMessages = {
   assetShapePlane: 'Plan',
   assetShapeCapsule: 'Capsule',
   assetShapeRoundedBox: 'Boîte arrondie',
+  pageGeometryDesc:
+    'Consultez les définitions et paramètres des primitives et surfaces procédurales intégrées. Lecture seule ; elles ne sont pas gérées comme des ressources.',
+  geometryCatalogNotice:
+    'Géométries intégrées, en lecture seule ; non gérées comme des ressources.',
+  geometryGroupPrimitive: 'Primitives',
+  geometryGroupProcedural: 'Surfaces procédurales',
+  geometryColumnName: 'Nom',
+  geometryColumnShape: 'ID de forme interne',
+  geometryColumnDescription: 'Description',
+  geometryColumnParams: 'Paramètres clés',
+  geometryPrimitiveBoxDesc: 'Parallélépipède à six faces pour murs, plans de travail et meubles.',
+  geometryPrimitiveWedgeDesc:
+    'Prisme triangulaire droit pour toits inclinés, contrefiches et pièces en coin.',
+  geometryPrimitiveSphereDesc: 'Sphère de rayon constant pour luminaires, ornements et joints.',
+  geometryPrimitiveCylinderDesc: 'Cylindre de rayon constant pour colonnes, tuyaux et tabourets.',
+  geometryPrimitiveConeDesc: 'Cône effilé pour abat-jours, houppiers et entonnoirs.',
+  geometryPrimitiveTorusDesc:
+    'Tube annulaire pour poutres circulaires, moyeux et anneaux décoratifs.',
+  geometryPrimitivePlaneDesc: 'Plan rectangulaire simple face pour sols, fonds et enseignes.',
+  geometryPrimitiveCapsuleDesc:
+    'Capsule à extrémités hémisphériques pour mains courantes et pièces rembourrées.',
+  geometryPrimitiveRoundedBoxDesc:
+    'Boîte arrondie pour meubles, boîtiers d’appareils et plans adoucis.',
+  geometrySurfaceHyperbolicParaboloid: 'Paraboloïde hyperbolique',
+  geometrySurfaceHyperbolicParaboloidDesc:
+    'Surface en selle tissée par deux familles de paraboles, adaptée aux auvents et sculptures.',
+  geometrySurfaceHyperboloidOneSheet: 'Hyperboloïde à une nappe',
+  geometrySurfaceHyperboloidOneSheetDesc:
+    'Surface réglée resserrée à la taille, adaptée aux tours et colonnes de lampe.',
+  geometrySurfaceHyperboloidTwoSheet: 'Hyperboloïde à deux nappes',
+  geometrySurfaceHyperboloidTwoSheetDesc:
+    'Deux nappes séparées en haut et en bas, adaptées aux pièces en forme de bol.',
+  geometrySurfaceHelicoid: 'Hélicoïde',
+  geometrySurfaceHelicoidDesc:
+    "Surface réglée qui monte autour d'un axe, adaptée aux escaliers et rampes.",
+  geometrySurfaceRevolution: 'Surface de révolution',
+  geometrySurfaceRevolutionDesc:
+    "Balaye un profil prédéfini autour d'un axe ; idéal pour vases, abat-jours et bols.",
+  geometryProfileVase: 'Vase',
+  geometryProfileLampshade: 'Abat-jour',
+  geometryProfileBowl: 'Bol',
+  paramUSegments: 'Segments U',
+  paramVSegments: 'Segments V',
+  paramTurns: 'Spires',
+  paramProfile: 'Profil',
   assetGeometryJsonLabel: 'JSON des nœuds composites',
   assetGeometryJsonHint:
     'Les nœuds doivent respecter le sous-ensemble du Scene Schema et contenir au moins un nœud racine.',

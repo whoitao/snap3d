@@ -6,6 +6,7 @@ const idID: AdminMessages = {
   navDashboard: 'Ringkasan',
   navProjectTypes: 'Jenis proyek',
   navLibrary: 'Pustaka aset',
+  navGeometry: 'Katalog geometri',
   navLanguages: 'Bahasa',
   navProjects: 'Proyek',
   navUsers: 'Pengguna',
@@ -247,6 +248,49 @@ const idID: AdminMessages = {
   assetShapePlane: 'Bidang',
   assetShapeCapsule: 'Kapsul',
   assetShapeRoundedBox: 'Kotak membulat',
+  pageGeometryDesc:
+    'Lihat definisi dan parameter primitif serta permukaan prosedural bawaan. Hanya baca; tidak dikelola sebagai aset.',
+  geometryCatalogNotice: 'Geometri bawaan hanya untuk dilihat; tidak dikelola sebagai aset.',
+  geometryGroupPrimitive: 'Primitif',
+  geometryGroupProcedural: 'Permukaan prosedural',
+  geometryColumnName: 'Nama',
+  geometryColumnShape: 'ID bentuk internal',
+  geometryColumnDescription: 'Deskripsi',
+  geometryColumnParams: 'Parameter utama',
+  geometryPrimitiveBoxDesc: 'Balok enam sisi untuk dinding, meja, dan lemari.',
+  geometryPrimitiveWedgeDesc: 'Prisma segitiga siku untuk atap miring, penopang, dan bagian baji.',
+  geometryPrimitiveSphereDesc:
+    'Bola berjari-jari seragam untuk lampu bola, ornamen, dan sambungan.',
+  geometryPrimitiveCylinderDesc: 'Silinder berjari-jari tetap untuk kolom, pipa, dan bangku.',
+  geometryPrimitiveConeDesc: 'Kerucut meruncing untuk kap lampu, tajuk pohon, dan corong.',
+  geometryPrimitiveTorusDesc: 'Tabung cincin untuk balok cincin, hub, dan cincin dekoratif.',
+  geometryPrimitivePlaneDesc: 'Bidang persegi satu sisi untuk lantai, latar, dan papan nama.',
+  geometryPrimitiveCapsuleDesc:
+    'Kapsul dengan ujung setengah bola untuk pegangan dan bagian berlapis.',
+  geometryPrimitiveRoundedBoxDesc:
+    'Balok bersudut bulat untuk furnitur, cangkang perangkat, dan meja bertepi lembut.',
+  geometrySurfaceHyperbolicParaboloid: 'Paraboloida hiperbolik',
+  geometrySurfaceHyperbolicParaboloidDesc:
+    'Permukaan pelana dari dua keluarga parabola, cocok untuk kanopi dan patung.',
+  geometrySurfaceHyperboloidOneSheet: 'Hiperboloid satu lembar',
+  geometrySurfaceHyperboloidOneSheetDesc:
+    'Permukaan beraturan yang menyempit di pinggang, cocok untuk menara dan tiang lampu.',
+  geometrySurfaceHyperboloidTwoSheet: 'Hiperboloid dua lembar',
+  geometrySurfaceHyperboloidTwoSheetDesc:
+    'Dua lembar terpisah di atas dan bawah, cocok untuk bagian berbentuk mangkuk.',
+  geometrySurfaceHelicoid: 'Helikoid',
+  geometrySurfaceHelicoidDesc:
+    'Permukaan beraturan yang naik mengelilingi sumbu, cocok untuk tangga dan ramp.',
+  geometrySurfaceRevolution: 'Permukaan revolusi',
+  geometrySurfaceRevolutionDesc:
+    'Putar profil preset mengelilingi sumbu; cocok untuk vas, kap lampu, dan mangkuk.',
+  geometryProfileVase: 'Vas',
+  geometryProfileLampshade: 'Kap lampu',
+  geometryProfileBowl: 'Mangkuk',
+  paramUSegments: 'Segmen U',
+  paramVSegments: 'Segmen V',
+  paramTurns: 'Putaran',
+  paramProfile: 'Profil',
   assetGeometryJsonLabel: 'JSON node komposit',
   assetGeometryJsonHint:
     'Node harus lolos subset Skema Adegan dan berisi setidaknya satu node akar.',

@@ -365,6 +365,26 @@ const idID: WebMessages = {
   editorPrimitivePlane: 'Bidang',
   editorPrimitiveCapsule: 'Kapsul',
   editorPrimitiveRoundedBox: 'Kubus membulat',
+  editorSurfaceGroup: 'Permukaan',
+  editorPrimitiveGroup: 'Primitif',
+  editorSurfaceHyperbolicParaboloid: 'Paraboloida hiperbolik',
+  editorSurfaceHyperbolicParaboloidDesc:
+    'Permukaan pelana dari dua keluarga parabola, cocok untuk kanopi dan patung.',
+  editorSurfaceHyperboloidOneSheet: 'Hiperboloid satu lembar',
+  editorSurfaceHyperboloidOneSheetDesc:
+    'Permukaan beraturan yang menyempit di pinggang, cocok untuk menara dan tiang lampu.',
+  editorSurfaceHyperboloidTwoSheet: 'Hiperboloid dua lembar',
+  editorSurfaceHyperboloidTwoSheetDesc:
+    'Dua lembar terpisah di atas dan bawah, cocok untuk bagian berbentuk mangkuk.',
+  editorSurfaceHelicoid: 'Helikoid',
+  editorSurfaceHelicoidDesc:
+    'Permukaan beraturan yang naik mengelilingi sumbu, cocok untuk tangga dan ramp.',
+  editorSurfaceRevolution: 'Permukaan revolusi',
+  editorSurfaceRevolutionDesc:
+    'Putar profil preset mengelilingi sumbu; cocok untuk vas, kap lampu, dan mangkuk.',
+  editorSurfaceProfileVase: 'Vas',
+  editorSurfaceProfileLampshade: 'Kap lampu',
+  editorSurfaceProfileBowl: 'Mangkuk',
   editorLightAmbient: 'Cahaya sekitar',
   editorLightHemisphere: 'Cahaya hemisfer',
   editorLightDirectional: 'Cahaya terarah',
@@ -386,6 +406,15 @@ const idID: WebMessages = {
   editorParamRadialSegments: 'Segmen radial',
   editorParamTubularSegments: 'Segmen tubular',
   editorParamCapSegments: 'Segmen tutup',
+  editorParamProfile: 'Profil',
+  editorParamUSegments: 'Segmen U',
+  editorParamVSegments: 'Segmen V',
+  editorParamTurns: 'Putaran',
+  editorRestoreDefaults: 'Pulihkan default',
+  editorFullPrecisionPreview: 'Pratinjau presisi penuh',
+  editorFullPrecisionHint:
+    'Saat nonaktif, permukaan dipratinjau dengan separuh segmen; ekspor, bagikan, dan thumbnail selalu memakai presisi penuh.',
+  editorPreviewSimplified: 'Pratinjau disederhanakan',
   editorExportPng: 'Ekspor PNG',
   editorExportJson: 'Ekspor JSON adegan',
   editorExportPngFailed: 'Ekspor PNG gagal',

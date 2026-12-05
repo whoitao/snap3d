@@ -18,6 +18,7 @@ import {
 import type {
   AssetPresetView,
   PrimitiveShape,
+  ProceduralShape,
   ProjectDetail,
   PublicAssetPreset,
   PublicEnvironment,
@@ -86,9 +87,11 @@ import {
   presentationFromEditorRenderSettings,
   useEditorRenderSettings,
 } from './render-settings'
+import { useEditorPreviewStore } from './preview-settings'
 import {
   createLightNode,
   createPrimitiveNode,
+  createProceduralNode,
   ensureDefaultMaterial,
   instantiateAsset,
   type DragPayload,
@@ -138,6 +141,37 @@ function composeSceneForWrite(scene: Scene) {
   return composed.data
 }
 
+/** v2 编辑底稿里可能带 v3 增量几何（程序化曲面），v2 schema 不再接受。 */
+function hasProceduralGeometry(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false
+  const nodes = (value as { nodes?: unknown }).nodes
+  if (!Array.isArray(nodes)) return false
+  return nodes.some((node) => {
+    if (!node || typeof node !== 'object') return false
+    const geometry = (node as { geometry?: unknown }).geometry
+    return (
+      !!geometry &&
+      typeof geometry === 'object' &&
+      (geometry as { kind?: unknown }).kind === 'procedural'
+    )
+  })
+}
+
+/**
+ * 本地草稿按 v2 底稿存储；含程序化曲面时先用 v3 入口校验并转回编辑底稿，
+ * 否则 normalizeSceneForRuntime 会按 v2 内置几何校验失败并整体回落到默认场景。
+ */
+function normalizeDraftForRuntime(
+  value: Scene,
+  fallback: Scene,
+  presentation: ReturnType<typeof normalizeSceneForRuntime>['presentation'],
+) {
+  const normalized = normalizeSceneForRuntime(value, fallback)
+  if (normalized.v3 || !hasProceduralGeometry(value)) return normalized
+  const composed = composeSceneV3(value, presentation)
+  return composed.success ? normalizeSceneForRuntime(composed.data, fallback) : normalized
+}
+
 export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps) {
   const { messages } = useWebPreferences()
   const isGuest = mode === 'guest'
@@ -170,6 +204,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
 
+  const fullPrecision = useEditorPreviewStore((state) => state.fullPrecision)
   const [dockOpen, setDockOpen] = useState(true)
   const [libraryOpen, setLibraryOpen] = useState(true)
   const [libraryTab, setLibraryTab] = useState<LibraryTab>('materials')
@@ -285,7 +320,9 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           return
         }
 
-        const localRuntime = local ? normalizeSceneForRuntime(local.scene, fallback) : null
+        const localRuntime = local
+          ? normalizeDraftForRuntime(local.scene, fallback, serverRuntime.presentation)
+          : null
         let initial = serverRuntime.scene
         let initialSelection: string | null = null
         let initialRuntime = serverRuntime
@@ -803,6 +840,37 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     [messages, unitScale],
   )
 
+  const addProcedural = useCallback(
+    (shape: ProceduralShape, position: [number, number, number] = [0, 0, 0]) => {
+      const current = useEditorStore.getState().scene
+      if (!current) return
+
+      const ensured = ensureDefaultMaterial(current)
+      const labels: Record<ProceduralShape, string> = {
+        hyperbolicParaboloid: messages.editorSurfaceHyperbolicParaboloid,
+        hyperboloidOneSheet: messages.editorSurfaceHyperboloidOneSheet,
+        hyperboloidTwoSheet: messages.editorSurfaceHyperboloidTwoSheet,
+        helicoid: messages.editorSurfaceHelicoid,
+        surfaceOfRevolution: messages.editorSurfaceRevolution,
+      }
+
+      const node = createProceduralNode({
+        shape,
+        name: labels[shape],
+        position,
+        materialId: ensured.materialId,
+        unitScale,
+      })
+
+      useEditorStore.getState().applyScene({
+        ...ensured.scene,
+        nodes: [...ensured.scene.nodes, node],
+      })
+      useEditorStore.getState().select(node.id)
+    },
+    [messages, unitScale],
+  )
+
   const addAsset = useCallback(
     (asset: PublicAssetPreset, position: [number, number, number] = [0, 0, 0]) => {
       const current = useEditorStore.getState().scene
@@ -930,6 +998,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const handleDrop = useCallback(
     (payload: DragPayload, position: [number, number, number]) => {
       if (payload.kind === 'primitive') addPrimitive(payload.shape, position)
+      if (payload.kind === 'procedural') addProcedural(payload.shape, position)
       if (payload.kind === 'light' && library) {
         const light = library.lights.find((item) => item.id === payload.lightId)
         if (light) addLight(light, position)
@@ -948,7 +1017,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         }
       }
     },
-    [addAsset, addLight, addPrimitive, library],
+    [addAsset, addLight, addPrimitive, addProcedural, library],
   )
 
   const focusSelected = useCallback(() => {
@@ -1497,6 +1566,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           environments={library.environments}
           lights={library.lights}
           onAddPrimitive={(shape) => addPrimitive(shape, [0, 0, 0])}
+          onAddProcedural={(shape) => addProcedural(shape, [0, 0, 0])}
           onAddAsset={(asset) => addAsset(asset, [0, 0, 0])}
           onApplyMaterial={applyMaterial}
           onApplyEnvironment={applyEnvironment}
@@ -1631,6 +1701,10 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           </a>
         </span>
         <div className="editor-footer-right">
+          {!fullPrecision &&
+            scene?.nodes.some(
+              (node) => node.type === 'mesh' && node.geometry.kind === 'procedural',
+            ) && <span className="editor-preview-badge">{messages.editorPreviewSimplified}</span>}
           <span
             className={`editor-stats${budgetOver ? ' is-over' : ''}`}
             title={budgetOver ? messages.editorBudgetOver : undefined}

@@ -56,6 +56,14 @@ export const ADMIN_PAGES: AdminPageDefinition[] = [
     permission: ADMIN_PERMISSIONS.LIBRARY_READ,
   },
   {
+    key: 'geometry',
+    route: '/geometry',
+    titleKey: 'navGeometry',
+    descriptionKey: 'pageGeometryDesc',
+    icon: 'box',
+    permission: ADMIN_PERMISSIONS.LIBRARY_READ,
+  },
+  {
     key: 'languages',
     route: '/languages',
     titleKey: 'navLanguages',

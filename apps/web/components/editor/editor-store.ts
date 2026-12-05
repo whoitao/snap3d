@@ -3,7 +3,7 @@
 import { create } from 'zustand'
 import * as THREE from 'three'
 
-import type { PrimitiveGeometry } from '@snap3d/shared'
+import type { EditableGeometry } from '@snap3d/shared'
 import {
   createIdentityTransform,
   createSceneId,
@@ -108,7 +108,7 @@ export interface EditorState {
   /** 分组锁定会同步到全部后代，避免逐个解锁/锁定。 */
   setLocked: (id: string, locked: boolean, options?: PatchOptions) => void
   setLockedMany: (ids: readonly string[], locked: boolean, options?: PatchOptions) => void
-  setGeometry: (id: string, geometry: PrimitiveGeometry, options?: PatchOptions) => void
+  setGeometry: (id: string, geometry: EditableGeometry, options?: PatchOptions) => void
   setMaterialRef: (id: string, materialId: string | null, options?: PatchOptions) => void
   setLight: (id: string, patch: Partial<LightNodeConfig>, options?: PatchOptions) => void
   setCamera: (id: string, patch: Partial<CameraNodeConfig>, options?: PatchOptions) => void

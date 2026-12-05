@@ -89,6 +89,30 @@ describe('computeSceneBudget', () => {
     expect(result.violations).toEqual([])
   })
 
+  it('程序化曲面按注册表精确计入预算，不再列为未知几何', () => {
+    const scene = {
+      nodes: [
+        mesh('n_proc00000001', 'hyperboloidTwoSheet', {
+          radius: 0.35,
+          height: 1.2,
+          radialSegments: 8,
+          heightSegments: 6,
+        }),
+        mesh('n_proc00000002', 'surfaceOfRevolution', {
+          radius: 0.5,
+          height: 1,
+          radialSegments: 8,
+          heightSegments: 4,
+        }),
+      ],
+    }
+
+    const result = computeSceneBudget(scene)
+    // 双叶：8 × 6 × 2 × 2；旋转体：8 × 4 × 2。
+    expect(result.totals.triangles).toBe(192 + 64)
+    expect(findUnknownGeometryNodes(scene)).toEqual([])
+  })
+
   it('统计全部节点、网格、灯光；隐藏的阴影灯仍计入（与 Schema 一致）', () => {
     const result = computeSceneBudget({
       nodes: [

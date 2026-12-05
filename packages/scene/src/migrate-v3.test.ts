@@ -210,7 +210,7 @@ describe('V2.1.0 · v3 契约校验', () => {
         geometry: {
           kind: 'procedural',
           shape: 'helicoid',
-          params: { radius: 1, turns: 3, uSegments: 32, vSegments: 8 },
+          params: { radius: 1, height: 1, turns: 3, radialSegments: 32, heightSegments: 8 },
         },
         materialId: 'mat_default0000',
         castShadow: true,

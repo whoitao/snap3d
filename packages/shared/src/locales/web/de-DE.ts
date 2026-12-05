@@ -367,6 +367,26 @@ const deDE: WebMessages = {
   editorPrimitivePlane: 'Ebene',
   editorPrimitiveCapsule: 'Kapsel',
   editorPrimitiveRoundedBox: 'Abgerundeter Würfel',
+  editorSurfaceGroup: 'Oberflächen',
+  editorPrimitiveGroup: 'Grundkörper',
+  editorSurfaceHyperbolicParaboloid: 'Hyperbolisches Paraboloid',
+  editorSurfaceHyperbolicParaboloidDesc:
+    'Sattelfläche aus zwei Parabelscharen, geeignet für Dächer und Skulpturen.',
+  editorSurfaceHyperboloidOneSheet: 'Einschaliges Hyperboloid',
+  editorSurfaceHyperboloidOneSheetDesc:
+    'Strahlfläche mit Taille, geeignet für Türme und Lampensäulen.',
+  editorSurfaceHyperboloidTwoSheet: 'Zweischaliges Hyperboloid',
+  editorSurfaceHyperboloidTwoSheetDesc:
+    'Zwei getrennte Schalen oben und unten, geeignet für schalenartige Bauteile.',
+  editorSurfaceHelicoid: 'Helikoid',
+  editorSurfaceHelicoidDesc:
+    'Strahlfläche, die um eine Achse ansteigt, geeignet für Treppen und Rampen.',
+  editorSurfaceRevolution: 'Rotationsfläche',
+  editorSurfaceRevolutionDesc:
+    'Eine Voreinstellung um eine Achse drehen; gut für Vasen, Lampenschirme und Schalen.',
+  editorSurfaceProfileVase: 'Vase',
+  editorSurfaceProfileLampshade: 'Lampenschirm',
+  editorSurfaceProfileBowl: 'Schale',
   editorLightAmbient: 'Umgebungslicht',
   editorLightHemisphere: 'Hemisphärenlicht',
   editorLightDirectional: 'Direktionales Licht',
@@ -388,6 +408,15 @@ const deDE: WebMessages = {
   editorParamRadialSegments: 'Radialsegmente',
   editorParamTubularSegments: 'Rohrsegmente',
   editorParamCapSegments: 'Deckelsegmente',
+  editorParamProfile: 'Profil',
+  editorParamUSegments: 'U-Segmente',
+  editorParamVSegments: 'V-Segmente',
+  editorParamTurns: 'Windungen',
+  editorRestoreDefaults: 'Standardwerte wiederherstellen',
+  editorFullPrecisionPreview: 'Vorschau in voller Auflösung',
+  editorFullPrecisionHint:
+    'Ist dies aus, werden Flächen mit halber Segmentzahl angezeigt; Export, Freigabe und Vorschaubilder nutzen immer die volle Auflösung.',
+  editorPreviewSimplified: 'Vereinfachte Vorschau',
   editorExportPng: 'PNG exportieren',
   editorExportJson: 'Szenen-JSON exportieren',
   editorExportPngFailed: 'PNG-Export fehlgeschlagen',

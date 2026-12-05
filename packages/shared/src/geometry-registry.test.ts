@@ -3,17 +3,30 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_MATERIAL_PARAMS,
   DEFAULT_PRIMITIVE_PARAMS,
+  DEFAULT_PROCEDURAL_PARAMS,
+  DEFAULT_REVOLUTION_PROFILE,
   PRIMITIVE_SHAPES,
+  PROCEDURAL_SHAPES,
+  REVOLUTION_PROFILES,
   materialParamsSchema,
   primitiveGeometrySchema,
+  proceduralGeometrySchema,
   type PrimitiveShape,
+  type ProceduralShape,
+  type RevolutionProfile,
 } from './content'
 import {
   GEOMETRY_SHAPES,
+  PREVIEW_SEGMENT_MAX,
+  PREVIEW_SEGMENT_MIN,
+  PROCEDURAL_GEOMETRY_DEFS,
+  PROCEDURAL_GEOMETRY_SHAPES,
   UNKNOWN_GEOMETRY_TRIANGLE_BOUND,
   createDefaultGeometryParams,
   estimateTriangles,
   getGeometryDefinition,
+  previewGeometryParams,
+  previewSegmentCount,
   scaleGeometryParams,
   validateGeometryParams,
 } from './geometry-registry'
@@ -191,6 +204,212 @@ describe('A4 几何注册表', () => {
 
     const unchanged = { width: 2 }
     expect(scaleGeometryParams('box', unchanged, 1)).toEqual(unchanged)
+  })
+})
+
+describe('V2.1.2 · 程序化曲面注册表', () => {
+  function proceduralWith(
+    shape: ProceduralShape,
+    params: Record<string, number>,
+    profile: RevolutionProfile = DEFAULT_REVOLUTION_PROFILE,
+  ) {
+    return {
+      kind: 'procedural' as const,
+      shape,
+      ...(shape === 'surfaceOfRevolution' ? { profile } : {}),
+      params,
+    } as unknown as Parameters<typeof proceduralGeometrySchema.parse>[0]
+  }
+
+  it('覆盖全部曲面，注册表与默认值、Zod schema 对齐', () => {
+    expect(PROCEDURAL_GEOMETRY_SHAPES).toEqual([...PROCEDURAL_SHAPES])
+    expect(Object.keys(PROCEDURAL_GEOMETRY_DEFS)).toEqual([...PROCEDURAL_SHAPES])
+
+    for (const shape of PROCEDURAL_SHAPES) {
+      const definition = getGeometryDefinition(shape)
+      expect(definition, shape).not.toBeNull()
+      expect(definition?.kind).toBe('procedural')
+      expect(definition?.shape).toBe(shape)
+      expect(definition?.params.length).toBeGreaterThan(0)
+      expect(definition?.edgeHighlight).toBe(false)
+      expect(definition?.defaults).toEqual(DEFAULT_PROCEDURAL_PARAMS[shape])
+      expect(createDefaultGeometryParams(shape)).toEqual(DEFAULT_PROCEDURAL_PARAMS[shape])
+
+      for (const param of definition!.params) {
+        expect(param.required, `${shape}.${param.key}`).toBe(true)
+        expect(param.min, `${shape}.${param.key}`).toBeLessThan(param.max)
+        expect(param.step).toBeGreaterThan(0)
+        expect(param.default).toBe(
+          (DEFAULT_PROCEDURAL_PARAMS[shape] as Record<string, number>)[param.key],
+        )
+        if (param.integer) {
+          expect(Number.isInteger(param.min)).toBe(true)
+          expect(Number.isInteger(param.max)).toBe(true)
+          expect(Number.isInteger(param.default)).toBe(true)
+        }
+      }
+
+      expect(
+        proceduralGeometrySchema.safeParse(proceduralWith(shape, DEFAULT_PROCEDURAL_PARAMS[shape]))
+          .success,
+        shape,
+      ).toBe(true)
+    }
+  })
+
+  it('参数上下限可用，越界/非整数/未知参数被拒', () => {
+    for (const shape of PROCEDURAL_SHAPES) {
+      const definition = getGeometryDefinition(shape)!
+
+      for (const param of definition.params) {
+        const base = { ...DEFAULT_PROCEDURAL_PARAMS[shape] }
+        const atMin = { ...base, [param.key]: param.min }
+        const atMax = { ...base, [param.key]: param.max }
+        expect(
+          proceduralGeometrySchema.safeParse(proceduralWith(shape, atMin)).success,
+          `${shape}.${param.key} min ${param.min}`,
+        ).toBe(true)
+        expect(
+          proceduralGeometrySchema.safeParse(proceduralWith(shape, atMax)).success,
+          `${shape}.${param.key} max ${param.max}`,
+        ).toBe(true)
+
+        expect(
+          proceduralGeometrySchema.safeParse(
+            proceduralWith(shape, { ...base, [param.key]: param.min - 1 }),
+          ).success,
+          `${shape}.${param.key} below`,
+        ).toBe(false)
+        expect(
+          proceduralGeometrySchema.safeParse(
+            proceduralWith(shape, { ...base, [param.key]: param.max + 1 }),
+          ).success,
+          `${shape}.${param.key} above`,
+        ).toBe(false)
+
+        if (param.integer) {
+          expect(
+            proceduralGeometrySchema.safeParse(
+              proceduralWith(shape, { ...base, [param.key]: param.min + 0.5 }),
+            ).success,
+            `${shape}.${param.key} fractional`,
+          ).toBe(false)
+        }
+      }
+
+      const unknownParam = { ...DEFAULT_PROCEDURAL_PARAMS[shape], bevel: 2 }
+      expect(
+        proceduralGeometrySchema.safeParse(proceduralWith(shape, unknownParam)).success,
+        `${shape} unknown param`,
+      ).toBe(false)
+    }
+  })
+
+  it('旋转体：profile 缺省为花瓶，非法母线被拒', () => {
+    const parsed = proceduralGeometrySchema.parse({
+      kind: 'procedural',
+      shape: 'surfaceOfRevolution',
+      params: {},
+    })
+    expect(parsed.shape).toBe('surfaceOfRevolution')
+    if (parsed.shape !== 'surfaceOfRevolution') return
+    expect(parsed.profile).toBe('vase')
+
+    for (const profile of REVOLUTION_PROFILES) {
+      expect(
+        proceduralGeometrySchema.safeParse(
+          proceduralWith(
+            'surfaceOfRevolution',
+            DEFAULT_PROCEDURAL_PARAMS.surfaceOfRevolution,
+            profile,
+          ),
+        ).success,
+        profile,
+      ).toBe(true)
+    }
+
+    expect(
+      proceduralGeometrySchema.safeParse({
+        kind: 'procedural',
+        shape: 'surfaceOfRevolution',
+        profile: 'teapot',
+        params: DEFAULT_PROCEDURAL_PARAMS.surfaceOfRevolution,
+      }).success,
+    ).toBe(false)
+  })
+
+  it('三角面估算使用精确公式，缺参回退默认值', () => {
+    const cases: Array<[ProceduralShape, Record<string, number>, number]> = [
+      ['hyperbolicParaboloid', {}, 1152],
+      ['hyperbolicParaboloid', { uSegments: 5, vSegments: 7 }, 70],
+      ['hyperboloidOneSheet', {}, 1024],
+      ['hyperboloidOneSheet', { radialSegments: 5, heightSegments: 7 }, 70],
+      ['hyperboloidTwoSheet', {}, 1536],
+      ['hyperboloidTwoSheet', { radialSegments: 5, heightSegments: 7 }, 140],
+      ['helicoid', {}, 1536],
+      ['helicoid', { radialSegments: 3, heightSegments: 3 }, 18],
+      ['surfaceOfRevolution', {}, 1024],
+      ['surfaceOfRevolution', { radialSegments: 5, heightSegments: 7 }, 70],
+    ]
+
+    for (const [shape, params, expected] of cases) {
+      const estimate = estimateTriangles(shape, params)
+      expect(estimate.triangles, `${shape} ${JSON.stringify(params)}`).toBe(expected)
+      expect(estimate.source).toBe('exact')
+    }
+
+    expect(
+      getGeometryDefinition('hyperboloidTwoSheet')!.groundOffset(
+        DEFAULT_PROCEDURAL_PARAMS.hyperboloidTwoSheet,
+      ),
+    ).toBe(0.6)
+  })
+
+  it('预览分段为一半并 clamp 到 8–64，turns 不缩放', () => {
+    expect(PREVIEW_SEGMENT_MIN).toBe(8)
+    expect(PREVIEW_SEGMENT_MAX).toBe(64)
+    expect(previewSegmentCount(24)).toBe(12)
+    expect(previewSegmentCount(32)).toBe(16)
+    expect(previewSegmentCount(16)).toBe(8)
+    expect(previewSegmentCount(3)).toBe(8)
+    expect(previewSegmentCount(128)).toBe(64)
+    expect(previewSegmentCount(400)).toBe(64)
+
+    const helicoid = { ...DEFAULT_PROCEDURAL_PARAMS.helicoid }
+    const preview = previewGeometryParams(helicoid)
+    expect(preview).toEqual({
+      radius: 0.6,
+      height: 1,
+      turns: 1.5,
+      radialSegments: 16,
+      heightSegments: 12,
+    })
+    expect(helicoid.radialSegments).toBe(32)
+
+    const paraboloid = previewGeometryParams(DEFAULT_PROCEDURAL_PARAMS.hyperbolicParaboloid)
+    expect(paraboloid.uSegments).toBe(12)
+    expect(paraboloid.vSegments).toBe(12)
+  })
+
+  it('validateGeometryParams 支持曲面并且拒绝未知参数', () => {
+    const ok = validateGeometryParams('helicoid', {
+      radius: 1,
+      height: 2,
+      turns: 2.5,
+      radialSegments: 16,
+      heightSegments: 8,
+    })
+    expect(ok.success).toBe(true)
+    if (ok.success) {
+      expect(ok.params.turns).toBe(2.5)
+      expect(ok.params.radialSegments).toBe(16)
+    }
+
+    const bad = validateGeometryParams('helicoid', { radius: 1, bevel: 3 })
+    expect(bad.success).toBe(false)
+    if (!bad.success) {
+      expect(bad.issues.map((issue) => issue.code)).toContain('unknown_param')
+    }
   })
 })
 

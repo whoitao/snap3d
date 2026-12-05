@@ -1,0 +1,231 @@
+'use client'
+
+import {
+  getGeometryDefinition,
+  PRIMITIVE_SHAPES,
+  PROCEDURAL_SHAPES,
+  REVOLUTION_PROFILES,
+  type AdminMessageKey,
+  type GeometryDefinition,
+  type PrimitiveShape,
+  type ProceduralShape,
+  type RevolutionProfile,
+} from '@snap3d/shared'
+import { Alert, Card, Space, Table, Tag, Typography } from 'antd'
+
+import { useAdminPreferences } from '@/components/preferences-provider'
+
+interface GeometryRow {
+  shape: string
+  nameKey: AdminMessageKey
+  descriptionKey: AdminMessageKey
+  definition: GeometryDefinition
+}
+
+type Translate = (key: AdminMessageKey) => string
+
+const PRIMITIVE_NAME_KEYS: Record<PrimitiveShape, AdminMessageKey> = {
+  box: 'assetShapeBox',
+  wedge: 'assetShapeWedge',
+  sphere: 'assetShapeSphere',
+  cylinder: 'assetShapeCylinder',
+  cone: 'assetShapeCone',
+  torus: 'assetShapeTorus',
+  plane: 'assetShapePlane',
+  capsule: 'assetShapeCapsule',
+  roundedBox: 'assetShapeRoundedBox',
+}
+
+const PRIMITIVE_DESCRIPTION_KEYS: Record<PrimitiveShape, AdminMessageKey> = {
+  box: 'geometryPrimitiveBoxDesc',
+  wedge: 'geometryPrimitiveWedgeDesc',
+  sphere: 'geometryPrimitiveSphereDesc',
+  cylinder: 'geometryPrimitiveCylinderDesc',
+  cone: 'geometryPrimitiveConeDesc',
+  torus: 'geometryPrimitiveTorusDesc',
+  plane: 'geometryPrimitivePlaneDesc',
+  capsule: 'geometryPrimitiveCapsuleDesc',
+  roundedBox: 'geometryPrimitiveRoundedBoxDesc',
+}
+
+const PROCEDURAL_NAME_KEYS: Record<ProceduralShape, AdminMessageKey> = {
+  hyperbolicParaboloid: 'geometrySurfaceHyperbolicParaboloid',
+  hyperboloidOneSheet: 'geometrySurfaceHyperboloidOneSheet',
+  hyperboloidTwoSheet: 'geometrySurfaceHyperboloidTwoSheet',
+  helicoid: 'geometrySurfaceHelicoid',
+  surfaceOfRevolution: 'geometrySurfaceRevolution',
+}
+
+const PROCEDURAL_DESCRIPTION_KEYS: Record<ProceduralShape, AdminMessageKey> = {
+  hyperbolicParaboloid: 'geometrySurfaceHyperbolicParaboloidDesc',
+  hyperboloidOneSheet: 'geometrySurfaceHyperboloidOneSheetDesc',
+  hyperboloidTwoSheet: 'geometrySurfaceHyperboloidTwoSheetDesc',
+  helicoid: 'geometrySurfaceHelicoidDesc',
+  surfaceOfRevolution: 'geometrySurfaceRevolutionDesc',
+}
+
+const PROFILE_KEYS: Record<RevolutionProfile, AdminMessageKey> = {
+  vase: 'geometryProfileVase',
+  lampshade: 'geometryProfileLampshade',
+  bowl: 'geometryProfileBowl',
+}
+
+const PARAM_LABEL_KEYS: Record<string, AdminMessageKey> = {
+  width: 'paramWidth',
+  height: 'paramHeight',
+  depth: 'paramDepth',
+  radius: 'paramRadius',
+  radiusTop: 'paramRadiusTop',
+  radiusBottom: 'paramRadiusBottom',
+  tube: 'paramTube',
+  length: 'paramLength',
+  widthSegments: 'paramWidthSegments',
+  heightSegments: 'paramHeightSegments',
+  radialSegments: 'paramRadialSegments',
+  tubularSegments: 'paramTubularSegments',
+  capSegments: 'paramCapSegments',
+  segments: 'paramSegments',
+  uSegments: 'paramUSegments',
+  vSegments: 'paramVSegments',
+  turns: 'paramTurns',
+}
+
+/** 内部 shape id 直接展示，避免翻译后无法和代码/接口对齐。 */
+const PRIMITIVE_ROWS: GeometryRow[] = PRIMITIVE_SHAPES.flatMap((shape) => {
+  const definition = getGeometryDefinition(shape)
+  return definition
+    ? [
+        {
+          shape,
+          nameKey: PRIMITIVE_NAME_KEYS[shape],
+          descriptionKey: PRIMITIVE_DESCRIPTION_KEYS[shape],
+          definition,
+        },
+      ]
+    : []
+})
+
+const PROCEDURAL_ROWS: GeometryRow[] = PROCEDURAL_SHAPES.flatMap((shape) => {
+  const definition = getGeometryDefinition(shape)
+  return definition
+    ? [
+        {
+          shape,
+          nameKey: PROCEDURAL_NAME_KEYS[shape],
+          descriptionKey: PROCEDURAL_DESCRIPTION_KEYS[shape],
+          definition,
+        },
+      ]
+    : []
+})
+
+function formatNumber(value: number): string {
+  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)))
+}
+
+function parameterSummary(row: GeometryRow, t: Translate): string {
+  const parts = row.definition.params
+    // uvRotation 是贴图方向辅助参数，不属于几何形态本身。
+    .filter((param) => param.key !== 'uvRotation')
+    .flatMap((param) => {
+      const labelKey = PARAM_LABEL_KEYS[param.key]
+      if (!labelKey) return []
+
+      const label = t(labelKey)
+      if (param.integer) {
+        return [`${label} ${formatNumber(param.min)}–${formatNumber(param.max)}`]
+      }
+
+      return [`${label} ${formatNumber(param.default)}`]
+    })
+
+  if (row.shape === 'surfaceOfRevolution') {
+    parts.push(
+      `${t('paramProfile')} ${REVOLUTION_PROFILES.map((profile) => t(PROFILE_KEYS[profile])).join(' / ')}`,
+    )
+  }
+
+  return parts.join(' · ')
+}
+
+export function GeometryCatalogPanel() {
+  const { messages: t } = useAdminPreferences()
+  const label = (key: AdminMessageKey): string => t[key]
+
+  const columns = [
+    {
+      title: t.geometryColumnName,
+      dataIndex: 'shape',
+      width: 160,
+      render: (_: unknown, row: GeometryRow) => (
+        <Typography.Text strong>{label(row.nameKey)}</Typography.Text>
+      ),
+    },
+    {
+      title: t.geometryColumnShape,
+      dataIndex: 'shape',
+      width: 220,
+      render: (shape: string) => <Typography.Text code>{shape}</Typography.Text>,
+    },
+    {
+      title: t.geometryColumnDescription,
+      dataIndex: 'shape',
+      width: 320,
+      render: (_: unknown, row: GeometryRow) => (
+        <Typography.Text type="secondary">{label(row.descriptionKey)}</Typography.Text>
+      ),
+    },
+    {
+      title: t.geometryColumnParams,
+      dataIndex: 'shape',
+      width: 420,
+      render: (_: unknown, row: GeometryRow) => (
+        <Typography.Text type="secondary">{parameterSummary(row, label)}</Typography.Text>
+      ),
+    },
+  ]
+
+  return (
+    <div className="oc-geometry-catalog">
+      <Typography.Text type="secondary">{t.pageGeometryDesc}</Typography.Text>
+
+      <Alert type="info" showIcon title={t.geometryCatalogNotice} />
+
+      <Card
+        title={
+          <Space size={8}>
+            {t.geometryGroupPrimitive}
+            <Tag>{PRIMITIVE_ROWS.length}</Tag>
+          </Space>
+        }
+      >
+        <Table<GeometryRow>
+          rowKey="shape"
+          dataSource={PRIMITIVE_ROWS}
+          columns={columns}
+          pagination={false}
+          size="small"
+          scroll={{ x: 1120 }}
+        />
+      </Card>
+
+      <Card
+        title={
+          <Space size={8}>
+            {t.geometryGroupProcedural}
+            <Tag>{PROCEDURAL_ROWS.length}</Tag>
+          </Space>
+        }
+      >
+        <Table<GeometryRow>
+          rowKey="shape"
+          dataSource={PROCEDURAL_ROWS}
+          columns={columns}
+          pagination={false}
+          size="small"
+          scroll={{ x: 1120 }}
+        />
+      </Card>
+    </div>
+  )
+}

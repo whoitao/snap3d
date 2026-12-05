@@ -7,6 +7,7 @@ import {
   exportSceneToGlb,
   mapRenderProfileToGltf,
   resolveRenderProfile,
+  type ProceduralGeometry,
   type Scene,
 } from './index'
 
@@ -58,6 +59,33 @@ function addBox(scene: Scene, index: number): Scene {
   }
 }
 
+function addProcedural(scene: Scene, geometry: ProceduralGeometry, index: number): Scene {
+  const materialId = Object.keys(scene.materials)[0]!
+  return {
+    ...scene,
+    nodes: [
+      ...scene.nodes,
+      {
+        id: createSceneId('n'),
+        type: 'mesh',
+        name: `曲面 ${index}`,
+        parentId: null,
+        transform: {
+          position: [index * 1.5, 0.5, 0],
+          rotation: [0, 0, 0, 1],
+          scale: [1, 1, 1],
+        },
+        geometry,
+        materialId,
+        visible: true,
+        locked: false,
+        castShadow: true,
+        receiveShadow: true,
+      },
+    ],
+  }
+}
+
 describe('GLB 导出', () => {
   it('5 个对象导出的 GLB 通过 Khronos glTF Validator', async () => {
     let scene = createDefaultScene({ projectType: 'generic' })
@@ -74,6 +102,48 @@ describe('GLB 导出', () => {
 
     expect(errors).toEqual([])
     expect(report.issues.numErrors).toBe(0)
+  })
+
+  it('五种程序化曲面导出的 GLB 通过 Khronos glTF Validator', async () => {
+    let scene = createDefaultScene({ projectType: 'generic' })
+    const shapes: ProceduralGeometry[] = [
+      {
+        kind: 'procedural',
+        shape: 'hyperbolicParaboloid',
+        params: { width: 1, depth: 1, height: 0.5, uSegments: 8, vSegments: 8 },
+      },
+      {
+        kind: 'procedural',
+        shape: 'hyperboloidOneSheet',
+        params: { radius: 0.5, height: 1, radialSegments: 12, heightSegments: 6 },
+      },
+      {
+        kind: 'procedural',
+        shape: 'hyperboloidTwoSheet',
+        params: { radius: 0.35, height: 1.2, radialSegments: 12, heightSegments: 6 },
+      },
+      {
+        kind: 'procedural',
+        shape: 'helicoid',
+        params: { radius: 0.6, height: 1, turns: 1.5, radialSegments: 12, heightSegments: 8 },
+      },
+      {
+        kind: 'procedural',
+        shape: 'surfaceOfRevolution',
+        profile: 'bowl',
+        params: { radius: 0.5, height: 1, radialSegments: 12, heightSegments: 6 },
+      },
+    ]
+    shapes.forEach((geometry, index) => {
+      scene = addProcedural(scene, geometry, index)
+    })
+
+    const glb = await exportSceneToGlb(scene)
+    expect(new TextDecoder().decode(glb.slice(0, 4))).toBe('glTF')
+
+    const report = await validateBytes(glb, { maxIssues: 100, ignoredIssues: [] })
+    expect(report.issues.numErrors).toBe(0)
+    expect(report.issues.messages.filter((message) => message.severity === 0)).toEqual([])
   })
 
   it('profile 作为唯一灯光来源：预设灯与场景灯合并后不重复导出', async () => {

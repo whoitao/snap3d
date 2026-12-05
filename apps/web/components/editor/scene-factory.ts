@@ -1,10 +1,15 @@
 import {
   DEFAULT_MATERIAL_PARAMS,
+  DEFAULT_PROCEDURAL_PARAMS,
+  DEFAULT_REVOLUTION_PROFILE,
   createDefaultGeometryParams,
   scaleGeometryParams,
   type CompositeNodeMaterial,
+  type EditableGeometry,
   type PrimitiveGeometry,
   type PrimitiveShape,
+  type ProceduralGeometry,
+  type ProceduralShape,
   type PublicAssetPreset,
   type PublicLight,
   type PublicMaterial,
@@ -23,6 +28,7 @@ export type LightKind = LightNodeConfig['kind']
 
 export type DragPayload =
   | { kind: 'primitive'; shape: PrimitiveShape }
+  | { kind: 'procedural'; shape: ProceduralShape }
   | { kind: 'asset'; assetId: string }
   | { kind: 'light'; lightId: string }
 
@@ -43,7 +49,12 @@ export function readDragPayload(event: DragPayloadSource): DragPayload | null {
     const raw = event.dataTransfer?.getData(DRAG_MIME)
     if (!raw) return null
     const parsed = JSON.parse(raw) as DragPayload
-    if (parsed.kind === 'primitive' || parsed.kind === 'asset' || parsed.kind === 'light') {
+    if (
+      parsed.kind === 'primitive' ||
+      parsed.kind === 'procedural' ||
+      parsed.kind === 'asset' ||
+      parsed.kind === 'light'
+    ) {
       return parsed
     }
     return null
@@ -53,13 +64,13 @@ export function readDragPayload(event: DragPayloadSource): DragPayload | null {
 }
 
 /** 后台素材以项目类型单位保存，入场景前统一换算为米。 */
-export function scaleGeometry(geometry: PrimitiveGeometry, scale: number): PrimitiveGeometry {
+export function scaleGeometry(geometry: EditableGeometry, scale: number): EditableGeometry {
   if (scale === 1) return geometry
 
   return {
     ...geometry,
     params: scaleGeometryParams(geometry.shape, geometry.params as Record<string, number>, scale),
-  } as PrimitiveGeometry
+  } as EditableGeometry
 }
 
 export function createPrimitiveGeometry(shape: PrimitiveShape): PrimitiveGeometry {
@@ -68,6 +79,28 @@ export function createPrimitiveGeometry(shape: PrimitiveShape): PrimitiveGeometr
     shape,
     params: createDefaultGeometryParams(shape),
   } as PrimitiveGeometry
+}
+
+/** Inspector “恢复默认”：保留 primitive/procedural 类型与 shape，重置参数。 */
+export function resetGeometryToDefaults(geometry: EditableGeometry): EditableGeometry {
+  if (geometry.kind === 'procedural') return createProceduralGeometry(geometry.shape)
+  return createPrimitiveGeometry(geometry.shape)
+}
+
+export function createProceduralGeometry(shape: ProceduralShape): ProceduralGeometry {
+  if (shape === 'surfaceOfRevolution') {
+    return {
+      kind: 'procedural',
+      shape,
+      profile: DEFAULT_REVOLUTION_PROFILE,
+      params: { ...DEFAULT_PROCEDURAL_PARAMS.surfaceOfRevolution },
+    }
+  }
+  return {
+    kind: 'procedural',
+    shape,
+    params: { ...DEFAULT_PROCEDURAL_PARAMS[shape] },
+  } as unknown as ProceduralGeometry
 }
 
 export interface CreatePrimitiveNodeOptions {
@@ -125,6 +158,45 @@ export function createPrimitiveNode(options: CreatePrimitiveNodeOptions): SceneN
     castShadow: true,
     receiveShadow: true,
   }
+}
+
+export interface CreateProceduralNodeOptions {
+  shape: ProceduralShape
+  name: string
+  position: [number, number, number]
+  materialId: string | null
+  unitScale?: number
+  rotation?: [number, number, number, number]
+  geometry?: ProceduralGeometry
+}
+
+/** 曲面默认与 primitive 一致：落地、默认材质、可撤销/复制。 */
+export function createProceduralNode(options: CreateProceduralNodeOptions): SceneNode {
+  const geometry = scaleGeometry(
+    options.geometry ?? createProceduralGeometry(options.shape),
+    options.unitScale ?? 1,
+  ) as ProceduralGeometry
+  const position = [...options.position] as [number, number, number]
+
+  const node: SceneNode = {
+    id: createSceneId('n'),
+    type: 'mesh',
+    name: options.name,
+    parentId: null,
+    transform: {
+      position,
+      rotation: options.rotation ?? [0, 0, 0, 1],
+      scale: [1, 1, 1],
+    },
+    geometry,
+    materialId: options.materialId,
+    visible: true,
+    locked: false,
+    castShadow: true,
+    receiveShadow: true,
+  }
+  node.transform.position[1] += getGroundOffset(node)
+  return node
 }
 
 const LIGHT_DEFAULTS: Record<LightKind, Omit<LightNodeConfig, 'kind'>> = {

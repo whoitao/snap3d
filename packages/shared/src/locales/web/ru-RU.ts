@@ -366,6 +366,26 @@ const ruRU: WebMessages = {
   editorPrimitivePlane: 'Плоскость',
   editorPrimitiveCapsule: 'Капсула',
   editorPrimitiveRoundedBox: 'Скруглённый куб',
+  editorSurfaceGroup: 'Поверхности',
+  editorPrimitiveGroup: 'Примитивы',
+  editorSurfaceHyperbolicParaboloid: 'Гиперболический параболоид',
+  editorSurfaceHyperbolicParaboloidDesc:
+    'Седловая поверхность из двух семейств парабол, подходит для навесов и скульптур.',
+  editorSurfaceHyperboloidOneSheet: 'Однополостный гиперболоид',
+  editorSurfaceHyperboloidOneSheetDesc:
+    'Линейчатая поверхность с талией, подходит для башен и колонн ламп.',
+  editorSurfaceHyperboloidTwoSheet: 'Двуполостный гиперболоид',
+  editorSurfaceHyperboloidTwoSheetDesc:
+    'Две отдельные полости сверху и снизу, подходят для чашеобразных деталей.',
+  editorSurfaceHelicoid: 'Геликоид',
+  editorSurfaceHelicoidDesc:
+    'Линейчатая поверхность, поднимающаяся вокруг оси, подходит для лестниц и пандусов.',
+  editorSurfaceRevolution: 'Поверхность вращения',
+  editorSurfaceRevolutionDesc:
+    'Вращайте заданный профиль вокруг оси; подходит для ваз, абажуров и чаш.',
+  editorSurfaceProfileVase: 'Ваза',
+  editorSurfaceProfileLampshade: 'Абажур',
+  editorSurfaceProfileBowl: 'Чаша',
   editorLightAmbient: 'Окружающий свет',
   editorLightHemisphere: 'Полусферический свет',
   editorLightDirectional: 'Направленный свет',
@@ -387,6 +407,15 @@ const ruRU: WebMessages = {
   editorParamRadialSegments: 'Радиальные сегменты',
   editorParamTubularSegments: 'Трубчатые сегменты',
   editorParamCapSegments: 'Сегменты торца',
+  editorParamProfile: 'Профиль',
+  editorParamUSegments: 'Сегменты U',
+  editorParamVSegments: 'Сегменты V',
+  editorParamTurns: 'Витки',
+  editorRestoreDefaults: 'Сбросить настройки',
+  editorFullPrecisionPreview: 'Предпросмотр в полной точности',
+  editorFullPrecisionHint:
+    'Если выключено, поверхности отображаются с половинным числом сегментов; экспорт, публикация и миниатюры всегда используют полную точность.',
+  editorPreviewSimplified: 'Упрощённый предпросмотр',
   editorExportPng: 'Экспорт PNG',
   editorExportJson: 'Экспорт JSON сцены',
   editorExportPngFailed: 'Не удалось экспортировать PNG',

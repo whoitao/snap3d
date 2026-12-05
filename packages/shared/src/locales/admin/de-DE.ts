@@ -6,6 +6,7 @@ const deDE: AdminMessages = {
   navDashboard: 'Übersicht',
   navProjectTypes: 'Projekttypen',
   navLibrary: 'Asset-Bibliothek',
+  navGeometry: 'Geometriekatalog',
   navLanguages: 'Sprachen',
   navProjects: 'Projekte',
   navUsers: 'Benutzer',
@@ -247,6 +248,48 @@ const deDE: AdminMessages = {
   assetShapePlane: 'Ebene',
   assetShapeCapsule: 'Kapsel',
   assetShapeRoundedBox: 'Abgerundeter Würfel',
+  pageGeometryDesc:
+    'Definitionen und Parameter der integrierten Primitive und prozeduralen Flächen anzeigen. Schreibgeschützt; sie werden nicht als Ressourcen verwaltet.',
+  geometryCatalogNotice: 'Integrierte Geometrie, nur zur Ansicht; nicht als Ressource verwaltet.',
+  geometryGroupPrimitive: 'Primitive',
+  geometryGroupProcedural: 'Prozedurale Flächen',
+  geometryColumnName: 'Name',
+  geometryColumnShape: 'Interne Shape-ID',
+  geometryColumnDescription: 'Beschreibung',
+  geometryColumnParams: 'Wichtige Parameter',
+  geometryPrimitiveBoxDesc: 'Quader mit sechs Flächen für Wände, Arbeitsplatten und Schränke.',
+  geometryPrimitiveWedgeDesc: 'Rechtwinkliges Dreiecksprisma für Schrägdächer, Streben und Keile.',
+  geometryPrimitiveSphereDesc:
+    'Kugel mit gleichmäßigem Radius für Kugelleuchten, Dekor und Gelenke.',
+  geometryPrimitiveCylinderDesc: 'Zylinder mit gleichem Radius für Säulen, Rohre und Hocker.',
+  geometryPrimitiveConeDesc: 'Kegel für Lampenschirme, Baumkronen und Trichter.',
+  geometryPrimitiveTorusDesc: 'Ringförmiges Rohr für Ringbalken, Naben und Zierringe.',
+  geometryPrimitivePlaneDesc: 'Einseitige rechteckige Fläche für Böden, Kulissen und Schilder.',
+  geometryPrimitiveCapsuleDesc: 'Kapsel mit Halbkugelenden für Handläufe und gepolsterte Teile.',
+  geometryPrimitiveRoundedBoxDesc:
+    'Abgerundeter Quader für Möbel, Gerätegehäuse und weiche Kanten.',
+  geometrySurfaceHyperbolicParaboloid: 'Hyperbolisches Paraboloid',
+  geometrySurfaceHyperbolicParaboloidDesc:
+    'Sattelfläche aus zwei Parabelscharen, geeignet für Dächer und Skulpturen.',
+  geometrySurfaceHyperboloidOneSheet: 'Einschaliges Hyperboloid',
+  geometrySurfaceHyperboloidOneSheetDesc:
+    'Strahlfläche mit Taille, geeignet für Türme und Lampensäulen.',
+  geometrySurfaceHyperboloidTwoSheet: 'Zweischaliges Hyperboloid',
+  geometrySurfaceHyperboloidTwoSheetDesc:
+    'Zwei getrennte Schalen oben und unten, geeignet für schalenartige Bauteile.',
+  geometrySurfaceHelicoid: 'Helikoid',
+  geometrySurfaceHelicoidDesc:
+    'Strahlfläche, die um eine Achse ansteigt, geeignet für Treppen und Rampen.',
+  geometrySurfaceRevolution: 'Rotationsfläche',
+  geometrySurfaceRevolutionDesc:
+    'Eine Voreinstellung um eine Achse drehen; gut für Vasen, Lampenschirme und Schalen.',
+  geometryProfileVase: 'Vase',
+  geometryProfileLampshade: 'Lampenschirm',
+  geometryProfileBowl: 'Schale',
+  paramUSegments: 'U-Segmente',
+  paramVSegments: 'V-Segmente',
+  paramTurns: 'Windungen',
+  paramProfile: 'Profil',
   assetGeometryJsonLabel: 'JSON zusammengesetzter Knoten',
   assetGeometryJsonHint:
     'Knoten müssen die Scene-Schema-Teilmenge erfüllen und mindestens einen Wurzelknoten enthalten.',

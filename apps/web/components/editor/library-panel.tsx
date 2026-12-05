@@ -2,9 +2,11 @@
 
 import {
   PRIMITIVE_SHAPES,
+  PROCEDURAL_SHAPES,
   formatWebMessage,
   type AssetPresetView,
   type PrimitiveShape,
+  type ProceduralShape,
   type PublicAssetPreset,
   type PublicEnvironment,
   type PublicLight,
@@ -18,6 +20,7 @@ import { useWebPreferences } from '@/components/preferences-provider'
 import { TruncatedText, useTruncatedTitle } from '@/components/truncated-text'
 import { storageUrl } from '@/lib/storage'
 
+import { useEditorPreviewStore } from './preview-settings'
 import { setDragPayload } from './scene-factory'
 
 export type LibraryTab = 'primitives' | 'assets' | 'materials' | 'scene'
@@ -32,6 +35,7 @@ export interface LibraryPanelProps {
   environments: PublicEnvironment[]
   lights: PublicLight[]
   onAddPrimitive: (shape: PrimitiveShape) => void
+  onAddProcedural: (shape: ProceduralShape) => void
   onAddAsset: (asset: PublicAssetPreset) => void
   onApplyMaterial: (material: PublicMaterial) => void
   onApplyEnvironment: (environment: PublicEnvironment) => void
@@ -79,6 +83,8 @@ function LibraryTabButton({
 
 export function LibraryPanel(props: LibraryPanelProps) {
   const { messages } = useWebPreferences()
+  const fullPrecision = useEditorPreviewStore((state) => state.fullPrecision)
+  const setFullPrecision = useEditorPreviewStore((state) => state.setFullPrecision)
   const [query, setQuery] = useState('')
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({})
   const tab = props.tab
@@ -97,6 +103,22 @@ export function LibraryPanel(props: LibraryPanelProps) {
     plane: messages.editorPrimitivePlane,
     capsule: messages.editorPrimitiveCapsule,
     roundedBox: messages.editorPrimitiveRoundedBox,
+  }
+
+  const proceduralLabels: Record<ProceduralShape, string> = {
+    hyperbolicParaboloid: messages.editorSurfaceHyperbolicParaboloid,
+    hyperboloidOneSheet: messages.editorSurfaceHyperboloidOneSheet,
+    hyperboloidTwoSheet: messages.editorSurfaceHyperboloidTwoSheet,
+    helicoid: messages.editorSurfaceHelicoid,
+    surfaceOfRevolution: messages.editorSurfaceRevolution,
+  }
+
+  const proceduralDescriptions: Record<ProceduralShape, string> = {
+    hyperbolicParaboloid: messages.editorSurfaceHyperbolicParaboloidDesc,
+    hyperboloidOneSheet: messages.editorSurfaceHyperboloidOneSheetDesc,
+    hyperboloidTwoSheet: messages.editorSurfaceHyperboloidTwoSheetDesc,
+    helicoid: messages.editorSurfaceHelicoidDesc,
+    surfaceOfRevolution: messages.editorSurfaceRevolutionDesc,
   }
 
   const keyword = normalizeSearch(query)
@@ -148,6 +170,14 @@ export function LibraryPanel(props: LibraryPanelProps) {
   const filteredPrimitives = PRIMITIVE_SHAPES.filter(
     (shape) =>
       !keyword || matchesSearch(shape, keyword) || matchesSearch(primitiveLabels[shape], keyword),
+  )
+
+  const filteredProcedural = PROCEDURAL_SHAPES.filter(
+    (shape) =>
+      !keyword ||
+      matchesSearch(shape, keyword) ||
+      matchesSearch(proceduralLabels[shape], keyword) ||
+      matchesSearch(proceduralDescriptions[shape], keyword),
   )
 
   const searchPlaceholder =
@@ -214,29 +244,66 @@ export function LibraryPanel(props: LibraryPanelProps) {
         )}
 
         {tab === 'primitives' &&
-          (filteredPrimitives.length === 0 ? (
+          (filteredPrimitives.length === 0 && filteredProcedural.length === 0 ? (
             <p className="editor-empty">
               {keyword ? messages.editorNoSearchResults : messages.editorNoAssets}
             </p>
           ) : (
-            <div className="asset-list">
-              {filteredPrimitives.map((shape) => (
-                <button
-                  type="button"
-                  key={shape}
-                  draggable
-                  className="asset-card primitive-row"
-                  onDragStart={(event) => setDragPayload(event, { kind: 'primitive', shape })}
-                  onClick={() => props.onAddPrimitive(shape)}
-                  title={messages.editorDragHint}
-                >
-                  <span className={`primitive-icon shape-${shape}`} />
-                  <span className="asset-meta">
-                    <TruncatedText as="strong" text={primitiveLabels[shape]} />
-                    <TruncatedText as="small" text={shape} />
-                  </span>
-                </button>
-              ))}
+            <div className="asset-groups">
+              {filteredProcedural.length > 0 && (
+                <section className="asset-group">
+                  <p className="asset-group-head">
+                    {messages.editorSurfaceGroup}
+                    <span className="library-section-count"> ({filteredProcedural.length})</span>
+                  </p>
+                  <div className="asset-list">
+                    {filteredProcedural.map((shape) => (
+                      <button
+                        type="button"
+                        key={shape}
+                        draggable
+                        className="asset-card primitive-row"
+                        onDragStart={(event) =>
+                          setDragPayload(event, { kind: 'procedural', shape })
+                        }
+                        onClick={() => props.onAddProcedural(shape)}
+                        title={messages.editorDragHint}
+                      >
+                        <span className={`surface-icon surface-${shape}`} aria-hidden="true" />
+                        <span className="asset-meta">
+                          <TruncatedText as="strong" text={proceduralLabels[shape]} />
+                          <TruncatedText as="small" text={proceduralDescriptions[shape]} />
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {filteredPrimitives.length > 0 && (
+                <section className="asset-group">
+                  <p className="asset-group-head">{messages.editorPrimitiveGroup}</p>
+                  <div className="asset-list">
+                    {filteredPrimitives.map((shape) => (
+                      <button
+                        type="button"
+                        key={shape}
+                        draggable
+                        className="asset-card primitive-row"
+                        onDragStart={(event) => setDragPayload(event, { kind: 'primitive', shape })}
+                        onClick={() => props.onAddPrimitive(shape)}
+                        title={messages.editorDragHint}
+                      >
+                        <span className={`primitive-icon shape-${shape}`} />
+                        <span className="asset-meta">
+                          <TruncatedText as="strong" text={primitiveLabels[shape]} />
+                          <TruncatedText as="small" text={shape} />
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
             </div>
           ))}
 
@@ -484,6 +551,18 @@ export function LibraryPanel(props: LibraryPanelProps) {
                     ))}
                   </div>
                 ))}
+            </div>
+
+            <div className="inspector-section is-separated">
+              <label className="editor-preview-row">
+                <span>{messages.editorFullPrecisionPreview}</span>
+                <input
+                  type="checkbox"
+                  checked={fullPrecision}
+                  onChange={(event) => setFullPrecision(event.target.checked)}
+                />
+              </label>
+              <p className="editor-preview-hint">{messages.editorFullPrecisionHint}</p>
             </div>
           </>
         )}

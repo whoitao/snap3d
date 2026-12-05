@@ -875,3 +875,34 @@ body {
     order: -1;
   }
 }
+
+/* 几何目录：两组只读表格，窄屏由 antd scroll.x 横向滚动，外层不允许撑破内容区。 */
+.oc-geometry-catalog {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  padding: 24px;
+}
+
+.oc-geometry-catalog > * {
+  min-width: 0;
+}
+
+.oc-geometry-catalog .ant-card-body {
+  padding: 0;
+}
+
+.oc-geometry-catalog .ant-table-wrapper {
+  min-width: 0;
+}
+
+.oc-geometry-catalog .ant-table-cell {
+  vertical-align: top;
+}
+
+@media (max-width: 720px) {
+  .oc-geometry-catalog {
+    gap: 12px;
+    padding: 16px;
+  }
+}

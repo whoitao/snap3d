@@ -1,4 +1,11 @@
-import { DEFAULT_PRIMITIVE_PARAMS, PRIMITIVE_SHAPES, type PrimitiveShape } from './content'
+import {
+  DEFAULT_PRIMITIVE_PARAMS,
+  DEFAULT_PROCEDURAL_PARAMS,
+  PRIMITIVE_SHAPES,
+  PROCEDURAL_SHAPES,
+  type PrimitiveShape,
+  type ProceduralShape,
+} from './content'
 
 /**
  * 几何注册表（纯数据 + 纯函数，不依赖 three / React）。
@@ -6,10 +13,10 @@ import { DEFAULT_PRIMITIVE_PARAMS, PRIMITIVE_SHAPES, type PrimitiveShape } from 
  * 每个 primitive 的「参数元数据、默认值、three 构造参数、三角面估算、落地抬升量、
  * 编辑器棱边策略」都收敛在这里；packages/scene 再为每个形状补一个 three 构造器映射。
  * 新增形状：在 content.ts 的 PRIMITIVE_SHAPES/Zod 中声明，然后在此补一条定义，
- * 类型 `satisfies Record<PrimitiveShape, GeometryDefinition>` 会强制补齐。
+ * 类型 `satisfies Record<PrimitiveShape, PrimitiveGeometryDefinition>` 会强制补齐。
  */
 
-export type GeometryParamValueType = 'length' | 'angle' | 'count'
+export type GeometryParamValueType = 'length' | 'angle' | 'count' | 'number'
 
 /** three 构造器名；scene 层维护同名构造表。 */
 export type GeometryConstructorName =
@@ -48,14 +55,14 @@ export interface TriangleEstimate {
   source: TriangleEstimateSource
 }
 
-export interface GeometryDefinition {
-  shape: PrimitiveShape
+export type GeometryShape = PrimitiveShape | ProceduralShape
+
+interface GeometryDefinitionBase<S extends GeometryShape> {
+  shape: S
   /** i18n 键后缀（与 shape 同名）。 */
   label: string
   params: readonly GeometryParamDefinition[]
   defaults: Readonly<Record<string, number>>
-  /** three 构造参数（顺序即构造器参数顺序）。 */
-  geometryArgs: (params: Readonly<Record<string, number>>) => GeometryConstructorSpec
   /** 落地时沿 Y 轴的抬升量（未乘节点缩放）。 */
   groundOffset: (params: Readonly<Record<string, number>>) => number
   /** 编辑器是否绘制真实棱边（大尺寸板件）。 */
@@ -63,6 +70,22 @@ export interface GeometryDefinition {
   /** 三角面估算；source 标记是否精确。 */
   estimate: (params: Readonly<Record<string, number>>) => TriangleEstimate
 }
+
+export interface PrimitiveGeometryDefinition extends GeometryDefinitionBase<PrimitiveShape> {
+  kind: 'primitive'
+  /** three 构造参数（顺序即构造器参数顺序）。 */
+  geometryArgs: (params: Readonly<Record<string, number>>) => GeometryConstructorSpec
+}
+
+/**
+ * 程序化曲面由 scene 层的专用 builder 生成，不走 three 构造器参数表；
+ * 参数元数据、落地高度与三角面公式仍与 primitive 共用同一套定义。
+ */
+export interface ProceduralGeometryDefinition extends GeometryDefinitionBase<ProceduralShape> {
+  kind: 'procedural'
+}
+
+export type GeometryDefinition = PrimitiveGeometryDefinition | ProceduralGeometryDefinition
 
 /** 未知形状的保守三角面上界：大于现有 9 种形状在参数上限下的最大值（≈33k）。 */
 export const UNKNOWN_GEOMETRY_TRIANGLE_BOUND = 100_000
@@ -113,6 +136,21 @@ function angleParam(key: string, defaultValue: number, min: number, max: number)
   }
 }
 
+/** 无量纲标量（如螺旋圈数）：不参与单位换算，也不强制整数。 */
+function scalarParam(key: string, defaultValue: number, min: number, max: number, step: number) {
+  return {
+    key,
+    label: key,
+    valueType: 'number' as const,
+    min,
+    max,
+    step,
+    integer: false,
+    required: true,
+    default: defaultValue,
+  }
+}
+
 const DEFAULT_BY_SHAPE = DEFAULT_PRIMITIVE_PARAMS
 
 function numberOr(params: Readonly<Record<string, number>>, key: string, fallback: number): number {
@@ -130,6 +168,7 @@ function exact(triangles: number): TriangleEstimate {
 
 export const GEOMETRY_DEFS = {
   box: {
+    kind: 'primitive',
     shape: 'box',
     label: 'box',
     params: [
@@ -148,6 +187,7 @@ export const GEOMETRY_DEFS = {
     estimate: () => exact(12),
   },
   wedge: {
+    kind: 'primitive',
     shape: 'wedge',
     label: 'wedge',
     params: [
@@ -167,6 +207,7 @@ export const GEOMETRY_DEFS = {
     estimate: () => exact(8),
   },
   sphere: {
+    kind: 'primitive',
     shape: 'sphere',
     label: 'sphere',
     params: [
@@ -190,6 +231,7 @@ export const GEOMETRY_DEFS = {
       ),
   },
   cylinder: {
+    kind: 'primitive',
     shape: 'cylinder',
     label: 'cylinder',
     params: [
@@ -216,6 +258,7 @@ export const GEOMETRY_DEFS = {
     },
   },
   cone: {
+    kind: 'primitive',
     shape: 'cone',
     label: 'cone',
     params: [
@@ -235,6 +278,7 @@ export const GEOMETRY_DEFS = {
       exact(countOr(params, 'radialSegments', DEFAULT_BY_SHAPE.cone.radialSegments) * 2),
   },
   torus: {
+    kind: 'primitive',
     shape: 'torus',
     label: 'torus',
     params: [
@@ -259,6 +303,7 @@ export const GEOMETRY_DEFS = {
       ),
   },
   plane: {
+    kind: 'primitive',
     shape: 'plane',
     label: 'plane',
     params: [
@@ -275,6 +320,7 @@ export const GEOMETRY_DEFS = {
     estimate: () => exact(2),
   },
   capsule: {
+    kind: 'primitive',
     shape: 'capsule',
     label: 'capsule',
     params: [
@@ -298,6 +344,7 @@ export const GEOMETRY_DEFS = {
       ),
   },
   roundedBox: {
+    kind: 'primitive',
     shape: 'roundedBox',
     label: 'roundedBox',
     params: [
@@ -321,15 +368,165 @@ export const GEOMETRY_DEFS = {
       return exact(12 * (2 * s + 1) ** 2)
     },
   },
-} satisfies Record<PrimitiveShape, GeometryDefinition>
+} satisfies Record<PrimitiveShape, PrimitiveGeometryDefinition>
 
 export type GeometryDefinitionMap = typeof GEOMETRY_DEFS
+
+const PROCEDURAL_DEFAULTS = DEFAULT_PROCEDURAL_PARAMS
+
+/** 曲面全部开放，落地高度都以包围盒中心为原点，抬升半个高度即可。 */
+function proceduralGroundOffset(params: Readonly<Record<string, number>>): number {
+  return params.height / 2
+}
+
+/**
+ * 曲面索引网格公式：u × v 个四边形 × 2；双叶双曲面有两片，故 × 4。
+ * 与 procedural.ts 实际 index.count 严格一致（D8.3）。
+ */
+function proceduralEstimate(
+  params: Readonly<Record<string, number>>,
+  defaultParams: Readonly<Record<string, number>>,
+  sheets: 1 | 2,
+  radialKey: 'uSegments' | 'radialSegments',
+  heightKey: 'vSegments' | 'heightSegments',
+): TriangleEstimate {
+  const u = countOr(params, radialKey, defaultParams[radialKey])
+  const v = countOr(params, heightKey, defaultParams[heightKey])
+  return exact(u * v * 2 * sheets)
+}
+
+export const PROCEDURAL_GEOMETRY_DEFS = {
+  hyperbolicParaboloid: {
+    kind: 'procedural',
+    shape: 'hyperbolicParaboloid',
+    label: 'hyperbolicParaboloid',
+    params: [
+      lengthParam('width', PROCEDURAL_DEFAULTS.hyperbolicParaboloid.width),
+      lengthParam('depth', PROCEDURAL_DEFAULTS.hyperbolicParaboloid.depth),
+      lengthParam('height', PROCEDURAL_DEFAULTS.hyperbolicParaboloid.height),
+      countParam('uSegments', PROCEDURAL_DEFAULTS.hyperbolicParaboloid.uSegments, 4, 128),
+      countParam('vSegments', PROCEDURAL_DEFAULTS.hyperbolicParaboloid.vSegments, 2, 128),
+    ],
+    defaults: PROCEDURAL_DEFAULTS.hyperbolicParaboloid,
+    groundOffset: proceduralGroundOffset,
+    edgeHighlight: false,
+    estimate: (params) =>
+      proceduralEstimate(
+        params,
+        PROCEDURAL_DEFAULTS.hyperbolicParaboloid,
+        1,
+        'uSegments',
+        'vSegments',
+      ),
+  },
+  hyperboloidOneSheet: {
+    kind: 'procedural',
+    shape: 'hyperboloidOneSheet',
+    label: 'hyperboloidOneSheet',
+    params: [
+      lengthParam('radius', PROCEDURAL_DEFAULTS.hyperboloidOneSheet.radius),
+      lengthParam('height', PROCEDURAL_DEFAULTS.hyperboloidOneSheet.height),
+      countParam('radialSegments', PROCEDURAL_DEFAULTS.hyperboloidOneSheet.radialSegments, 3, 128),
+      countParam('heightSegments', PROCEDURAL_DEFAULTS.hyperboloidOneSheet.heightSegments, 2, 128),
+    ],
+    defaults: PROCEDURAL_DEFAULTS.hyperboloidOneSheet,
+    groundOffset: proceduralGroundOffset,
+    edgeHighlight: false,
+    estimate: (params) =>
+      proceduralEstimate(
+        params,
+        PROCEDURAL_DEFAULTS.hyperboloidOneSheet,
+        1,
+        'radialSegments',
+        'heightSegments',
+      ),
+  },
+  hyperboloidTwoSheet: {
+    kind: 'procedural',
+    shape: 'hyperboloidTwoSheet',
+    label: 'hyperboloidTwoSheet',
+    params: [
+      lengthParam('radius', PROCEDURAL_DEFAULTS.hyperboloidTwoSheet.radius),
+      lengthParam('height', PROCEDURAL_DEFAULTS.hyperboloidTwoSheet.height),
+      countParam('radialSegments', PROCEDURAL_DEFAULTS.hyperboloidTwoSheet.radialSegments, 3, 128),
+      countParam('heightSegments', PROCEDURAL_DEFAULTS.hyperboloidTwoSheet.heightSegments, 2, 128),
+    ],
+    defaults: PROCEDURAL_DEFAULTS.hyperboloidTwoSheet,
+    groundOffset: proceduralGroundOffset,
+    edgeHighlight: false,
+    estimate: (params) =>
+      proceduralEstimate(
+        params,
+        PROCEDURAL_DEFAULTS.hyperboloidTwoSheet,
+        2,
+        'radialSegments',
+        'heightSegments',
+      ),
+  },
+  helicoid: {
+    kind: 'procedural',
+    shape: 'helicoid',
+    label: 'helicoid',
+    params: [
+      lengthParam('radius', PROCEDURAL_DEFAULTS.helicoid.radius),
+      lengthParam('height', PROCEDURAL_DEFAULTS.helicoid.height),
+      scalarParam('turns', PROCEDURAL_DEFAULTS.helicoid.turns, 0.25, 8, 0.25),
+      countParam('radialSegments', PROCEDURAL_DEFAULTS.helicoid.radialSegments, 3, 128),
+      countParam('heightSegments', PROCEDURAL_DEFAULTS.helicoid.heightSegments, 2, 128),
+    ],
+    defaults: PROCEDURAL_DEFAULTS.helicoid,
+    groundOffset: proceduralGroundOffset,
+    edgeHighlight: false,
+    estimate: (params) =>
+      proceduralEstimate(
+        params,
+        PROCEDURAL_DEFAULTS.helicoid,
+        1,
+        'radialSegments',
+        'heightSegments',
+      ),
+  },
+  surfaceOfRevolution: {
+    kind: 'procedural',
+    shape: 'surfaceOfRevolution',
+    label: 'surfaceOfRevolution',
+    params: [
+      lengthParam('radius', PROCEDURAL_DEFAULTS.surfaceOfRevolution.radius),
+      lengthParam('height', PROCEDURAL_DEFAULTS.surfaceOfRevolution.height),
+      countParam('radialSegments', PROCEDURAL_DEFAULTS.surfaceOfRevolution.radialSegments, 3, 128),
+      countParam('heightSegments', PROCEDURAL_DEFAULTS.surfaceOfRevolution.heightSegments, 2, 128),
+    ],
+    defaults: PROCEDURAL_DEFAULTS.surfaceOfRevolution,
+    groundOffset: proceduralGroundOffset,
+    edgeHighlight: false,
+    estimate: (params) =>
+      proceduralEstimate(
+        params,
+        PROCEDURAL_DEFAULTS.surfaceOfRevolution,
+        1,
+        'radialSegments',
+        'heightSegments',
+      ),
+  },
+} satisfies Record<ProceduralShape, ProceduralGeometryDefinition>
 
 /** 注册表顺序（与 PRIMITIVE_SHAPES 一致，测试保证）。 */
 export const GEOMETRY_SHAPES = PRIMITIVE_SHAPES
 
+export const PROCEDURAL_GEOMETRY_SHAPES = PROCEDURAL_SHAPES
+
 export function getGeometryDefinition(shape: string): GeometryDefinition | null {
-  return (GEOMETRY_DEFS as Record<string, GeometryDefinition>)[shape] ?? null
+  return (
+    (GEOMETRY_DEFS as Record<string, GeometryDefinition>)[shape] ??
+    (PROCEDURAL_GEOMETRY_DEFS as Record<string, GeometryDefinition>)[shape] ??
+    null
+  )
+}
+
+export function isPrimitiveGeometryDefinition(
+  definition: GeometryDefinition | null,
+): definition is PrimitiveGeometryDefinition {
+  return definition?.kind === 'primitive'
 }
 
 /** 供 UI 生成表单/提示：返回形状的参数描述；未知形状返回 null。 */
@@ -337,7 +534,7 @@ export function describeGeometry(shape: string): GeometryDefinition | null {
   return getGeometryDefinition(shape)
 }
 
-export function createDefaultGeometryParams(shape: PrimitiveShape): Record<string, number> {
+export function createDefaultGeometryParams(shape: GeometryShape): Record<string, number> {
   const def = getGeometryDefinition(shape)
   if (!def) return {}
   const params: Record<string, number> = {}
@@ -376,7 +573,7 @@ export interface GeometryParamIssue {
 }
 
 export type GeometryParamValidation =
-  | { success: true; shape: PrimitiveShape; params: Record<string, number> }
+  | { success: true; shape: GeometryShape; params: Record<string, number> }
   | { success: false; issues: GeometryParamIssue[] }
 
 /**
@@ -444,6 +641,26 @@ export function validateGeometryParams(
   return issues.length > 0
     ? { success: false, issues }
     : { success: true, shape: def.shape, params }
+}
+
+/** 编辑器预览细分：入库值的一半，夹在 8–64，兼顾形体与拖拽流畅度。 */
+export const PREVIEW_SEGMENT_MIN = 8
+export const PREVIEW_SEGMENT_MAX = 64
+
+export function previewSegmentCount(segments: number): number {
+  return Math.min(PREVIEW_SEGMENT_MAX, Math.max(PREVIEW_SEGMENT_MIN, Math.round(segments / 2)))
+}
+
+/** 只缩小分段参数，不改尺寸/圈数；返回新对象，绝不修改场景参数。 */
+export function previewGeometryParams(
+  params: Readonly<Record<string, number>>,
+): Record<string, number> {
+  const preview: Record<string, number> = { ...params }
+  for (const key of Object.keys(preview)) {
+    if (key === 'turns' || !key.endsWith('Segments')) continue
+    preview[key] = previewSegmentCount(preview[key])
+  }
+  return preview
 }
 
 /**

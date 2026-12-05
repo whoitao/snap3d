@@ -179,6 +179,140 @@ export const DEFAULT_PRIMITIVE_PARAMS: Record<PrimitiveShape, Record<string, num
   roundedBox: { width: 1, height: 1, depth: 1, radius: 0.08, segments: 4 },
 }
 
+// —— 程序化曲面（D8）：v3 增量几何，与 9 种 primitive 并列 ——
+
+export const PROCEDURAL_SHAPES = [
+  'hyperbolicParaboloid',
+  'hyperboloidOneSheet',
+  'hyperboloidTwoSheet',
+  'helicoid',
+  'surfaceOfRevolution',
+] as const
+
+export type ProceduralShape = (typeof PROCEDURAL_SHAPES)[number]
+
+/** 旋转体只做 Q8-A 的 3 个预设母线，不做自由曲线编辑。 */
+export const REVOLUTION_PROFILES = ['vase', 'lampshade', 'bowl'] as const
+export type RevolutionProfile = (typeof REVOLUTION_PROFILES)[number]
+
+const uSegmentsSchema = z.number().int().min(4).max(128).default(24)
+const vSegmentsSchema = z.number().int().min(2).max(128).default(24)
+const radialSegmentsSchema = z.number().int().min(3).max(128).default(32)
+const heightSegmentsSchema = z.number().int().min(2).max(128).default(16)
+
+/** 双曲抛物面（马鞍面）：以包围盒中心为原点，y 正好落在 ±height/2。 */
+export const hyperbolicParaboloidParamsSchema = z.strictObject({
+  width: positiveSize.default(1),
+  depth: positiveSize.default(1),
+  height: positiveSize.default(0.5),
+  uSegments: uSegmentsSchema,
+  vSegments: vSegmentsSchema,
+})
+
+/** 单叶双曲面：腰部半径固定为 radius，按 height 截取上下两端。 */
+export const hyperboloidOneSheetParamsSchema = z.strictObject({
+  radius: positiveSize.default(0.5),
+  height: positiveSize.default(1),
+  radialSegments: radialSegmentsSchema,
+  heightSegments: heightSegmentsSchema,
+})
+
+/** 双叶双曲面：height 为上下两片合计高度；两片之间保留 2 × radius 的间隙。 */
+export const hyperboloidTwoSheetParamsSchema = z.strictObject({
+  radius: positiveSize.default(0.35),
+  height: positiveSize.default(1.2),
+  radialSegments: radialSegmentsSchema,
+  heightSegments: heightSegmentsSchema,
+})
+
+/** 螺旋面：半径 0 处收束成中轴，turns 为沿高度旋转的圈数。 */
+export const helicoidParamsSchema = z.strictObject({
+  radius: positiveSize.default(0.6),
+  height: positiveSize.default(1),
+  turns: z.number().min(0.25).max(8).default(1.5),
+  radialSegments: radialSegmentsSchema,
+  heightSegments: heightSegmentsSchema,
+})
+
+/** 旋转体：profile 选择预设母线，radius 为母线最大半径的比例基准。 */
+export const surfaceOfRevolutionParamsSchema = z.strictObject({
+  radius: positiveSize.default(0.5),
+  height: positiveSize.default(1),
+  radialSegments: radialSegmentsSchema,
+  heightSegments: heightSegmentsSchema,
+})
+
+export const proceduralGeometrySchema = z.discriminatedUnion('shape', [
+  z.strictObject({
+    kind: z.literal('procedural').default('procedural'),
+    shape: z.literal('hyperbolicParaboloid'),
+    params: hyperbolicParaboloidParamsSchema.default({
+      width: 1,
+      depth: 1,
+      height: 0.5,
+      uSegments: 24,
+      vSegments: 24,
+    }),
+  }),
+  z.strictObject({
+    kind: z.literal('procedural').default('procedural'),
+    shape: z.literal('hyperboloidOneSheet'),
+    params: hyperboloidOneSheetParamsSchema.default({
+      radius: 0.5,
+      height: 1,
+      radialSegments: 32,
+      heightSegments: 16,
+    }),
+  }),
+  z.strictObject({
+    kind: z.literal('procedural').default('procedural'),
+    shape: z.literal('hyperboloidTwoSheet'),
+    params: hyperboloidTwoSheetParamsSchema.default({
+      radius: 0.35,
+      height: 1.2,
+      radialSegments: 32,
+      heightSegments: 12,
+    }),
+  }),
+  z.strictObject({
+    kind: z.literal('procedural').default('procedural'),
+    shape: z.literal('helicoid'),
+    params: helicoidParamsSchema.default({
+      radius: 0.6,
+      height: 1,
+      turns: 1.5,
+      radialSegments: 32,
+      heightSegments: 24,
+    }),
+  }),
+  z.strictObject({
+    kind: z.literal('procedural').default('procedural'),
+    shape: z.literal('surfaceOfRevolution'),
+    profile: z.enum(REVOLUTION_PROFILES).default('vase'),
+    params: surfaceOfRevolutionParamsSchema.default({
+      radius: 0.5,
+      height: 1,
+      radialSegments: 32,
+      heightSegments: 16,
+    }),
+  }),
+])
+
+export type ProceduralGeometry = z.infer<typeof proceduralGeometrySchema>
+
+export const DEFAULT_PROCEDURAL_PARAMS = {
+  hyperbolicParaboloid: { width: 1, depth: 1, height: 0.5, uSegments: 24, vSegments: 24 },
+  hyperboloidOneSheet: { radius: 0.5, height: 1, radialSegments: 32, heightSegments: 16 },
+  hyperboloidTwoSheet: { radius: 0.35, height: 1.2, radialSegments: 32, heightSegments: 12 },
+  helicoid: { radius: 0.6, height: 1, turns: 1.5, radialSegments: 32, heightSegments: 24 },
+  surfaceOfRevolution: { radius: 0.5, height: 1, radialSegments: 32, heightSegments: 16 },
+} satisfies Record<ProceduralShape, Record<string, number>>
+
+export const DEFAULT_REVOLUTION_PROFILE: RevolutionProfile = 'vase'
+
+/** 编辑器可编辑几何：v2 primitive + v3 procedural（model 分支留给 D12）。 */
+export type EditableGeometry = PrimitiveGeometry | ProceduralGeometry
+
 // —— 材质模板 ——
 // 贴图存相对路径（如 textures/uploads/...），渲染时由 resolveStorageUrl 解析，不做 URL 校验。
 const texturePathSchema = z.string().trim().max(2048).nullable().default(null)

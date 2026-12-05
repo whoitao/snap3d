@@ -13,7 +13,7 @@ import {
   type SceneNode,
   type SceneTransform,
 } from '@snap3d/scene'
-import { getGeometryDefinition, type PrimitiveGeometry } from '@snap3d/shared'
+import { getGeometryDefinition, type EditableGeometry } from '@snap3d/shared'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 
@@ -23,6 +23,7 @@ import { useMaterialTextures } from '../use-material-textures'
 import { topLevelSelectionIds } from './align-distribute'
 import { writeEditorView } from './editor-view'
 import { getSelectedNodes, useEditorStore } from './editor-store'
+import { useEditorPreviewStore } from './preview-settings'
 import { useEditorRenderSettings } from './render-settings'
 import { readDragPayload, type DragPayload } from './scene-factory'
 import { ViewportOverlay } from './viewport-overlay'
@@ -294,7 +295,7 @@ function SceneNodeView({
  * 曲面小件沿用 Outlines 轮廓（不得开启 screenspace，否则 thickness 会被当作
  * 世界单位外扩，整片糊屏）。
  */
-function usesEdgeHighlight(geometry: PrimitiveGeometry): boolean {
+function usesEdgeHighlight(geometry: EditableGeometry): boolean {
   return getGeometryDefinition(geometry.shape)?.edgeHighlight ?? false
 }
 
@@ -352,7 +353,12 @@ function MeshNode({
   scene: Scene
   selected: boolean
 }) {
-  const geometry = useMemo(() => createThreeGeometry(node.geometry), [node.geometry])
+  const fullPrecision = useEditorPreviewStore((state) => state.fullPrecision)
+  // 只有 procedural builder 消费 preview；primitive 结果不受影响。
+  const geometry = useMemo(
+    () => createThreeGeometry(node.geometry, { preview: !fullPrecision }),
+    [node.geometry, fullPrecision],
+  )
   useEffect(() => () => geometry.dispose(), [geometry])
 
   const material = node.materialId ? scene.materials[node.materialId] : undefined

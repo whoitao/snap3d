@@ -365,6 +365,26 @@ const ptBR: WebMessages = {
   editorPrimitivePlane: 'Plano',
   editorPrimitiveCapsule: 'Cápsula',
   editorPrimitiveRoundedBox: 'Caixa arredondada',
+  editorSurfaceGroup: 'Superfícies',
+  editorPrimitiveGroup: 'Primitivas',
+  editorSurfaceHyperbolicParaboloid: 'Paraboloide hiperbólico',
+  editorSurfaceHyperbolicParaboloidDesc:
+    'Superfície em sela tecida por duas famílias de parábolas, ideal para coberturas e esculturas.',
+  editorSurfaceHyperboloidOneSheet: 'Hiperboloide de uma folha',
+  editorSurfaceHyperboloidOneSheetDesc:
+    'Superfície regrada com cintura, ideal para torres e colunas de luminária.',
+  editorSurfaceHyperboloidTwoSheet: 'Hiperboloide de duas folhas',
+  editorSurfaceHyperboloidTwoSheetDesc:
+    'Duas folhas separadas acima e abaixo, ideal para peças em forma de tigela.',
+  editorSurfaceHelicoid: 'Helicoide',
+  editorSurfaceHelicoidDesc:
+    'Superfície regrada que sobe ao redor de um eixo, ideal para escadas e rampas.',
+  editorSurfaceRevolution: 'Superfície de revolução',
+  editorSurfaceRevolutionDesc:
+    'Gire um perfil predefinido ao redor de um eixo; bom para vasos, cúpulas e tigelas.',
+  editorSurfaceProfileVase: 'Vaso',
+  editorSurfaceProfileLampshade: 'Cúpula',
+  editorSurfaceProfileBowl: 'Tigela',
   editorLightAmbient: 'Luz ambiente',
   editorLightHemisphere: 'Luz hemisférica',
   editorLightDirectional: 'Luz direcional',
@@ -386,6 +406,15 @@ const ptBR: WebMessages = {
   editorParamRadialSegments: 'Segmentos radiais',
   editorParamTubularSegments: 'Segmentos tubulares',
   editorParamCapSegments: 'Segmentos da tampa',
+  editorParamProfile: 'Perfil',
+  editorParamUSegments: 'Segmentos U',
+  editorParamVSegments: 'Segmentos V',
+  editorParamTurns: 'Voltas',
+  editorRestoreDefaults: 'Restaurar padrões',
+  editorFullPrecisionPreview: 'Pré-visualização em precisão total',
+  editorFullPrecisionHint:
+    'Desativado, as superfícies são pré-visualizadas com metade dos segmentos; exportação, compartilhamento e miniaturas sempre usam precisão total.',
+  editorPreviewSimplified: 'Pré-visualização simplificada',
   editorExportPng: 'Exportar PNG',
   editorExportJson: 'Exportar JSON da cena',
   editorExportPngFailed: 'Falha na exportação PNG',

@@ -4,15 +4,17 @@ import {
   TONE_MAPPINGS,
   TEXTURE_CHANNELS,
   TEXTURE_UPLOAD_MIME_TYPES,
+  REVOLUTION_PROFILES,
   resolveTextureTransform,
   formatWebMessage,
   getGeometryDefinition,
   type AssetPresetView,
+  type EditableGeometry,
   type MaterialSide,
-  type PrimitiveGeometry,
   type PublicEnvironment,
   type PublicMaterial,
   type PublicProjectType,
+  type RevolutionProfile,
   type TextureChannel,
   type TextureTransform,
 } from '@snap3d/shared'
@@ -35,6 +37,7 @@ import {
   EyeOff,
   HelpCircle,
   Lock,
+  RotateCcw,
   Trash2,
   Ungroup,
   Unlock,
@@ -56,6 +59,7 @@ import { buildCompositeAsset, copyToClipboard } from './composite-export'
 import { getSelectedNodes, useEditorStore } from './editor-store'
 import { buildSceneMaterialOptionSet, pinSceneMaterialOptions } from './material-options'
 import { useEditorRenderSettings } from './render-settings'
+import { resetGeometryToDefaults } from './scene-factory'
 import { SaveAsAssetButton } from './save-as-asset'
 
 function formatNumber(value: number): string {
@@ -76,6 +80,7 @@ interface NumberFieldProps {
   integer?: boolean
   axis?: Axis
   mixed?: boolean
+  slider?: boolean
 }
 
 function NumberField({
@@ -88,6 +93,7 @@ function NumberField({
   integer,
   axis,
   mixed = false,
+  slider = false,
 }: NumberFieldProps) {
   const { messages } = useWebPreferences()
   const beginInteraction = useEditorStore((state) => state.beginInteraction)
@@ -106,37 +112,68 @@ function NumberField({
     return result
   }
 
+  const sliderEnabled = slider && min !== undefined && max !== undefined
+  const numberInput = (
+    <input
+      type="number"
+      value={text}
+      step={step}
+      min={min}
+      max={max}
+      placeholder={mixed ? messages.editorMixedValue : undefined}
+      onFocus={() => {
+        focused.current = true
+        beginInteraction()
+      }}
+      onChange={(event) => {
+        setText(event.target.value)
+        const parsed = Number(event.target.value)
+        if (event.target.value !== '' && Number.isFinite(parsed)) onChange(clamp(parsed))
+      }}
+      onBlur={() => {
+        focused.current = false
+        endInteraction()
+        setText(mixed ? '' : formatNumber(value))
+      }}
+    />
+  )
+
   return (
     <label
       className={
         axis
           ? `number-field is-axis is-${axis}${mixed ? ' is-mixed' : ''}`
-          : `number-field${mixed ? ' is-mixed' : ''}`
+          : `number-field${mixed ? ' is-mixed' : ''}${sliderEnabled ? ' has-slider' : ''}`
       }
     >
       <TruncatedText text={label} />
-      <input
-        type="number"
-        value={text}
-        step={step}
-        min={min}
-        max={max}
-        placeholder={mixed ? messages.editorMixedValue : undefined}
-        onFocus={() => {
-          focused.current = true
-          beginInteraction()
-        }}
-        onChange={(event) => {
-          setText(event.target.value)
-          const parsed = Number(event.target.value)
-          if (event.target.value !== '' && Number.isFinite(parsed)) onChange(clamp(parsed))
-        }}
-        onBlur={() => {
-          focused.current = false
-          endInteraction()
-          setText(mixed ? '' : formatNumber(value))
-        }}
-      />
+      {sliderEnabled ? (
+        <span className="number-field-controls">
+          <input
+            type="range"
+            value={mixed ? min : clamp(value)}
+            step={integer ? 1 : step}
+            min={min}
+            max={max}
+            aria-label={label}
+            onFocus={beginInteraction}
+            onPointerDown={beginInteraction}
+            onPointerUp={endInteraction}
+            onPointerCancel={endInteraction}
+            onKeyDown={beginInteraction}
+            onKeyUp={endInteraction}
+            onBlur={endInteraction}
+            onChange={(event) => {
+              const next = clamp(Number(event.target.value))
+              setText(formatNumber(next))
+              onChange(next)
+            }}
+          />
+          {numberInput}
+        </span>
+      ) : (
+        numberInput
+      )}
     </label>
   )
 }
@@ -1034,13 +1071,22 @@ function SnapSettings() {
 
   const snap = scene.editor.snap
   return (
-    <InspectorBlock title={messages.editorSnap}>
-      <TriStateCheck
-        label={messages.editorSnapEnabled}
-        checked={snapEnabled}
-        mixed={false}
-        onChange={() => toggleSnap()}
-      />
+    <InspectorBlock
+      title={messages.editorSnap}
+      action={
+        <button
+          type="button"
+          role="switch"
+          aria-checked={snapEnabled}
+          aria-label={messages.editorSnapEnabled}
+          title={messages.editorSnapEnabled}
+          className="snap-switch"
+          onClick={() => toggleSnap()}
+        >
+          <span className="snap-switch-knob" aria-hidden="true" />
+        </button>
+      }
+    >
       <div className="param-grid equal-3">
         <NumberField
           label={messages.editorSnapTranslate}
@@ -1104,20 +1150,45 @@ function rotationDegrees(rotation: [number, number, number, number]): [number, n
   ]
 }
 
+function hasGeometryParams(geometry: EditableGeometry): boolean {
+  return (
+    (getGeometryDefinition(geometry.shape)?.params.length ?? 0) > 0 ||
+    Object.keys(geometry.params).length > 0
+  )
+}
+
+function geometryDiffersFromDefaults(geometry: EditableGeometry): boolean {
+  const defaults = resetGeometryToDefaults(geometry)
+  const currentParams = geometry.params as Record<string, number>
+  const defaultParams = defaults.params as Record<string, number>
+  const keys = new Set([...Object.keys(currentParams), ...Object.keys(defaultParams)])
+  if ([...keys].some((key) => currentParams[key] !== defaultParams[key])) return true
+
+  return 'profile' in geometry && 'profile' in defaults
+    ? geometry.profile !== defaults.profile
+    : false
+}
+
+function isGeometryResettable(geometry: EditableGeometry): boolean {
+  return hasGeometryParams(geometry) && geometryDiffersFromDefaults(geometry)
+}
+
 function InspectorBlock({
   title,
   hint,
+  action,
   children,
 }: {
   title: ReactNode
   hint?: string
+  action?: ReactNode
   children: ReactNode
 }) {
   const [open, setOpen] = useState(true)
 
   return (
     <section className={open ? 'inspector-block is-open' : 'inspector-block'}>
-      <div className="inspector-block-head">
+      <div className={action ? 'inspector-block-head has-action' : 'inspector-block-head'}>
         <button
           type="button"
           className="inspector-block-toggle"
@@ -1132,6 +1203,7 @@ function InspectorBlock({
             <HelpCircle size={12} aria-hidden="true" />
           </span>
         )}
+        {action && <div className="inspector-block-actions">{action}</div>}
       </div>
       {open && <div className="inspector-block-body">{children}</div>}
     </section>
@@ -1153,6 +1225,21 @@ const PARAM_LABEL_KEYS: Record<string, keyof ReturnType<typeof useWebPreferences
   radialSegments: 'editorParamRadialSegments',
   tubularSegments: 'editorParamTubularSegments',
   capSegments: 'editorParamCapSegments',
+  uSegments: 'editorParamUSegments',
+  vSegments: 'editorParamVSegments',
+  turns: 'editorParamTurns',
+  profile: 'editorParamProfile',
+}
+
+const SLIDER_PARAM_KEYS = new Set(['uSegments', 'vSegments', 'radialSegments', 'heightSegments'])
+
+const PROFILE_LABEL_KEYS: Record<
+  RevolutionProfile,
+  keyof ReturnType<typeof useWebPreferences>['messages']
+> = {
+  vase: 'editorSurfaceProfileVase',
+  lampshade: 'editorSurfaceProfileLampshade',
+  bowl: 'editorSurfaceProfileBowl',
 }
 
 function EnvironmentForm({ scene }: { scene: Scene }) {
@@ -1788,6 +1875,19 @@ function MultiNodeInspector({
           return { ...param, ...aggregate }
         })
       : []
+  const geometryResetEnabled = meshNodes.some((node) => isGeometryResettable(node.geometry))
+
+  const revolutionProfiles =
+    shape === 'surfaceOfRevolution'
+      ? meshNodes.map((node) =>
+          node.geometry.shape === 'surfaceOfRevolution' ? node.geometry.profile : null,
+        )
+      : []
+  const commonRevolutionProfile =
+    revolutionProfiles.length > 0 &&
+    revolutionProfiles.every((profile) => profile === revolutionProfiles[0])
+      ? revolutionProfiles[0]
+      : null
 
   const collapseButton = onCollapse ? (
     <button
@@ -1912,6 +2012,23 @@ function MultiNodeInspector({
                 {messages.editorGeometry} (<span className="block-title-code">{shape}</span>)
               </>
             }
+            action={
+              <button
+                type="button"
+                className="icon-button tiny"
+                title={messages.editorRestoreDefaults}
+                aria-label={messages.editorRestoreDefaults}
+                disabled={!geometryResetEnabled}
+                onClick={() =>
+                  patchNodes(ids, (node) => {
+                    if (node.type !== 'mesh' || node.geometry.shape !== shape) return null
+                    return { ...node, geometry: resetGeometryToDefaults(node.geometry) }
+                  })
+                }
+              >
+                <RotateCcw size={12} aria-hidden="true" />
+              </button>
+            }
           >
             <div className="param-grid">
               {geometryFields.map((field) => (
@@ -1926,6 +2043,7 @@ function MultiNodeInspector({
                   max={field.max}
                   integer={field.integer}
                   mixed={field.mixed}
+                  slider={SLIDER_PARAM_KEYS.has(field.key)}
                   onChange={(next) => {
                     patchNodes(
                       ids,
@@ -1935,9 +2053,9 @@ function MultiNodeInspector({
                         return {
                           ...node,
                           geometry: {
-                            ...(node.geometry as PrimitiveGeometry),
+                            ...(node.geometry as EditableGeometry),
                             params: { ...params, [field.key]: next },
-                          } as PrimitiveGeometry,
+                          } as EditableGeometry,
                         }
                       },
                       { record: false },
@@ -1945,6 +2063,33 @@ function MultiNodeInspector({
                   }}
                 />
               ))}
+              {shape === 'surfaceOfRevolution' && commonRevolutionProfile && (
+                <label className="field geometry-profile-field">
+                  <TruncatedText text={messages.editorParamProfile} />
+                  <SelectField
+                    value={commonRevolutionProfile}
+                    ariaLabel={messages.editorParamProfile}
+                    options={REVOLUTION_PROFILES.map((profile) => ({
+                      value: profile,
+                      label: messages[PROFILE_LABEL_KEYS[profile]] ?? messages.editorParamProfile,
+                    }))}
+                    onChange={(value) => {
+                      patchNodes(ids, (node) => {
+                        if (node.type !== 'mesh' || node.geometry.shape !== 'surfaceOfRevolution') {
+                          return null
+                        }
+                        return {
+                          ...node,
+                          geometry: {
+                            ...node.geometry,
+                            profile: value as RevolutionProfile,
+                          },
+                        }
+                      })
+                    }}
+                  />
+                </label>
+              )}
             </div>
           </InspectorBlock>
         )}
@@ -2607,6 +2752,18 @@ export function InspectorPanel({
                   <span className="block-title-code">{node.geometry.shape}</span>)
                 </>
               }
+              action={
+                <button
+                  type="button"
+                  className="icon-button tiny"
+                  title={messages.editorRestoreDefaults}
+                  aria-label={messages.editorRestoreDefaults}
+                  disabled={!isGeometryResettable(node.geometry)}
+                  onClick={() => setGeometry(node.id, resetGeometryToDefaults(node.geometry))}
+                >
+                  <RotateCcw size={12} aria-hidden="true" />
+                </button>
+              }
             >
               <div className="param-grid">
                 {(() => {
@@ -2622,6 +2779,7 @@ export function InspectorPanel({
                         min: param.min,
                         max: param.max,
                         integer: param.integer,
+                        slider: SLIDER_PARAM_KEYS.has(param.key),
                       }))
                     : Object.entries(params).map(([key, value]) => ({
                         key,
@@ -2631,6 +2789,7 @@ export function InspectorPanel({
                         min: key.includes('Segments') ? 1 : 0.001,
                         max: undefined,
                         integer: key.includes('Segments'),
+                        slider: false,
                       }))
 
                   return fields.map((field) => {
@@ -2648,14 +2807,15 @@ export function InspectorPanel({
                         min={field.min}
                         max={field.max}
                         integer={field.integer}
+                        slider={field.slider}
                         onChange={(next) => {
                           const nextParams = { ...params, [field.key]: next }
                           setGeometry(
                             node.id,
                             {
-                              ...(node.geometry as PrimitiveGeometry),
+                              ...(node.geometry as EditableGeometry),
                               params: nextParams,
-                            } as PrimitiveGeometry,
+                            } as EditableGeometry,
                             { record: false },
                           )
                         }}
@@ -2681,9 +2841,9 @@ export function InspectorPanel({
                       setGeometry(
                         node.id,
                         {
-                          ...(node.geometry as PrimitiveGeometry),
+                          ...(node.geometry as EditableGeometry),
                           params: { ...wedgeParams, height },
-                        } as PrimitiveGeometry,
+                        } as EditableGeometry,
                         { record: false },
                       )
                     }}
@@ -2700,13 +2860,33 @@ export function InspectorPanel({
                       setGeometry(
                         node.id,
                         {
-                          ...(node.geometry as PrimitiveGeometry),
+                          ...(node.geometry as EditableGeometry),
                           params: { ...wedgeParams, uvRotation: next },
-                        } as PrimitiveGeometry,
+                        } as EditableGeometry,
                         { record: false },
                       )
                     }}
                   />
+                )}
+                {node.geometry.shape === 'surfaceOfRevolution' && (
+                  <label className="field geometry-profile-field">
+                    <TruncatedText text={messages.editorParamProfile} />
+                    <SelectField
+                      value={node.geometry.profile}
+                      ariaLabel={messages.editorParamProfile}
+                      options={REVOLUTION_PROFILES.map((profile) => ({
+                        value: profile,
+                        label: messages[PROFILE_LABEL_KEYS[profile]] ?? messages.editorParamProfile,
+                      }))}
+                      onChange={(value) => {
+                        if (node.geometry.shape !== 'surfaceOfRevolution') return
+                        setGeometry(node.id, {
+                          ...node.geometry,
+                          profile: value as RevolutionProfile,
+                        })
+                      }}
+                    />
+                  </label>
                 )}
               </div>
             </InspectorBlock>

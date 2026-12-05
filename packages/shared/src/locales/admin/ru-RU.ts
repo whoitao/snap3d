@@ -6,6 +6,7 @@ const ruRU: AdminMessages = {
   navDashboard: 'Обзор',
   navProjectTypes: 'Типы проектов',
   navLibrary: 'Библиотека ресурсов',
+  navGeometry: 'Каталог геометрии',
   navLanguages: 'Языки',
   navProjects: 'Проекты',
   navUsers: 'Пользователи',
@@ -249,6 +250,48 @@ const ruRU: AdminMessages = {
   assetShapePlane: 'Плоскость',
   assetShapeCapsule: 'Капсула',
   assetShapeRoundedBox: 'Скруглённый куб',
+  pageGeometryDesc:
+    'Просмотр определений и параметров встроенных примитивов и процедурных поверхностей. Только чтение; они не управляются как ресурсы.',
+  geometryCatalogNotice: 'Встроенная геометрия, только для просмотра; не управляется как ресурсы.',
+  geometryGroupPrimitive: 'Примитивы',
+  geometryGroupProcedural: 'Процедурные поверхности',
+  geometryColumnName: 'Название',
+  geometryColumnShape: 'Внутренний shape ID',
+  geometryColumnDescription: 'Описание',
+  geometryColumnParams: 'Ключевые параметры',
+  geometryPrimitiveBoxDesc: 'Прямоугольный параллелепипед для стен, столешниц и шкафов.',
+  geometryPrimitiveWedgeDesc: 'Прямая треугольная призма для скатных крыш, раскосов и клиньев.',
+  geometryPrimitiveSphereDesc:
+    'Сфера постоянного радиуса для шаровых светильников, декора и узлов.',
+  geometryPrimitiveCylinderDesc: 'Цилиндр постоянного радиуса для колонн, труб и табуретов.',
+  geometryPrimitiveConeDesc: 'Конус для абажуров, крон деревьев и воронок.',
+  geometryPrimitiveTorusDesc: 'Кольцевая труба для кольцевых балок, ступиц и декоративных колец.',
+  geometryPrimitivePlaneDesc: 'Односторонняя прямоугольная плоскость для полов, фонов и вывесок.',
+  geometryPrimitiveCapsuleDesc: 'Капсула с полусферическими торцами для поручней и мягких деталей.',
+  geometryPrimitiveRoundedBoxDesc:
+    'Параллелепипед со скруглёнными рёбрами для мебели, корпусов и мягких столешниц.',
+  geometrySurfaceHyperbolicParaboloid: 'Гиперболический параболоид',
+  geometrySurfaceHyperbolicParaboloidDesc:
+    'Седловая поверхность из двух семейств парабол, подходит для навесов и скульптур.',
+  geometrySurfaceHyperboloidOneSheet: 'Однополостный гиперболоид',
+  geometrySurfaceHyperboloidOneSheetDesc:
+    'Линейчатая поверхность с талией, подходит для башен и колонн ламп.',
+  geometrySurfaceHyperboloidTwoSheet: 'Двуполостный гиперболоид',
+  geometrySurfaceHyperboloidTwoSheetDesc:
+    'Две отдельные полости сверху и снизу, подходят для чашеобразных деталей.',
+  geometrySurfaceHelicoid: 'Геликоид',
+  geometrySurfaceHelicoidDesc:
+    'Линейчатая поверхность, поднимающаяся вокруг оси, подходит для лестниц и пандусов.',
+  geometrySurfaceRevolution: 'Поверхность вращения',
+  geometrySurfaceRevolutionDesc:
+    'Вращайте заданный профиль вокруг оси; подходит для ваз, абажуров и чаш.',
+  geometryProfileVase: 'Ваза',
+  geometryProfileLampshade: 'Абажур',
+  geometryProfileBowl: 'Чаша',
+  paramUSegments: 'Сегменты U',
+  paramVSegments: 'Сегменты V',
+  paramTurns: 'Витки',
+  paramProfile: 'Профиль',
   assetGeometryJsonLabel: 'JSON составных узлов',
   assetGeometryJsonHint:
     'Узлы должны соответствовать подмножеству Scene Schema и содержать хотя бы один корневой узел.',

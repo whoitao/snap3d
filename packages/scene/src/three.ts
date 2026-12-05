@@ -1,14 +1,11 @@
 import * as THREE from 'three'
 import { GLTFExporter } from 'three-stdlib'
 
-import {
-  resolveTextureTransform,
-  type PrimitiveGeometry,
-  type TextureChannel,
-} from '@snap3d/shared'
+import { resolveTextureTransform, type EditableGeometry, type TextureChannel } from '@snap3d/shared'
 
 import { createDefaultMaterial } from './defaults'
-import { createPrimitiveGeometryObject } from './geometry'
+import { createGeometryObject } from './geometry'
+import type { ProceduralGeometryOptions } from './procedural'
 import { createStandardMaterial } from './material'
 import { mapRenderProfileToGltf, type GltfLightExport, type RenderProfile } from './render-profile'
 import type { Scene, SceneMaterial, SceneNode } from './schema'
@@ -25,8 +22,11 @@ export interface BuiltScene {
   dispose: () => void
 }
 
-export function createThreeGeometry(geometry: PrimitiveGeometry): THREE.BufferGeometry {
-  return createPrimitiveGeometryObject(geometry)
+export function createThreeGeometry(
+  geometry: EditableGeometry,
+  options: ProceduralGeometryOptions = {},
+): THREE.BufferGeometry {
+  return createGeometryObject(geometry, options)
 }
 
 const textureLoader = new THREE.TextureLoader()
@@ -185,7 +185,7 @@ export async function buildSceneGroup(
     if (node.type === 'group') {
       object = new THREE.Group()
     } else if (node.type === 'mesh') {
-      const geometry = createPrimitiveGeometryObject(node.geometry)
+      const geometry = createGeometryObject(node.geometry)
       geometries.push(geometry)
       const material = node.materialId ? materials.get(node.materialId) : undefined
       if (!material) {

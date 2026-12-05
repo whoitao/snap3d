@@ -369,6 +369,26 @@ const frFR: WebMessages = {
   editorPrimitivePlane: 'Plan',
   editorPrimitiveCapsule: 'Capsule',
   editorPrimitiveRoundedBox: 'Boîte arrondie',
+  editorSurfaceGroup: 'Surfaces',
+  editorPrimitiveGroup: 'Primitives',
+  editorSurfaceHyperbolicParaboloid: 'Paraboloïde hyperbolique',
+  editorSurfaceHyperbolicParaboloidDesc:
+    'Surface en selle tissée par deux familles de paraboles, adaptée aux auvents et sculptures.',
+  editorSurfaceHyperboloidOneSheet: 'Hyperboloïde à une nappe',
+  editorSurfaceHyperboloidOneSheetDesc:
+    'Surface réglée resserrée à la taille, adaptée aux tours et colonnes de lampe.',
+  editorSurfaceHyperboloidTwoSheet: 'Hyperboloïde à deux nappes',
+  editorSurfaceHyperboloidTwoSheetDesc:
+    'Deux nappes séparées en haut et en bas, adaptées aux pièces en forme de bol.',
+  editorSurfaceHelicoid: 'Hélicoïde',
+  editorSurfaceHelicoidDesc:
+    "Surface réglée qui monte autour d'un axe, adaptée aux escaliers et rampes.",
+  editorSurfaceRevolution: 'Surface de révolution',
+  editorSurfaceRevolutionDesc:
+    "Balaye un profil prédéfini autour d'un axe ; idéal pour vases, abat-jours et bols.",
+  editorSurfaceProfileVase: 'Vase',
+  editorSurfaceProfileLampshade: 'Abat-jour',
+  editorSurfaceProfileBowl: 'Bol',
   editorLightAmbient: 'Lumière ambiante',
   editorLightHemisphere: 'Lumière hémisphérique',
   editorLightDirectional: 'Lumière directionnelle',
@@ -390,6 +410,15 @@ const frFR: WebMessages = {
   editorParamRadialSegments: 'Segments radiaux',
   editorParamTubularSegments: 'Segments tubulaires',
   editorParamCapSegments: 'Segments de capuchon',
+  editorParamProfile: 'Profil',
+  editorParamUSegments: 'Segments U',
+  editorParamVSegments: 'Segments V',
+  editorParamTurns: 'Spires',
+  editorRestoreDefaults: 'Rétablir les valeurs par défaut',
+  editorFullPrecisionPreview: 'Aperçu en pleine précision',
+  editorFullPrecisionHint:
+    "Désactivé, les surfaces s'affichent avec moitié moins de segments ; l'export, le partage et les vignettes utilisent toujours la pleine précision.",
+  editorPreviewSimplified: 'Aperçu simplifié',
   editorExportPng: 'Exporter en PNG',
   editorExportJson: 'Exporter le JSON de scène',
   editorExportPngFailed: 'Échec de l’export PNG',

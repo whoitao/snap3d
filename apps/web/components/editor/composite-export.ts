@@ -3,6 +3,7 @@ import {
   type CompositeGeometry,
   type CompositeNode,
   type CompositeNodeMaterial,
+  type PrimitiveGeometry,
 } from '@snap3d/shared'
 import { createSceneId, type Scene, type SceneMaterial, type SceneNode } from '@snap3d/scene'
 
@@ -50,7 +51,14 @@ export function buildCompositeAsset(scene: Scene, rootId: string): CompositeExpo
   const subtree = collectSubtree(scene, rootId)
   if (!subtree) return { ok: false, reason: 'invalid' }
   if (subtree.length > MAX_NODES) return { ok: false, reason: 'too-large' }
-  if (subtree.some((node) => node.type === 'light' || node.type === 'camera')) {
+  if (
+    subtree.some(
+      (node) =>
+        node.type === 'light' ||
+        node.type === 'camera' ||
+        (node.type === 'mesh' && node.geometry.kind !== 'primitive'),
+    )
+  ) {
     return { ok: false, reason: 'unsupported' }
   }
 
@@ -82,11 +90,11 @@ export function buildCompositeAsset(scene: Scene, rootId: string): CompositeExpo
     if (node.type === 'mesh') {
       const params = Object.fromEntries(
         Object.entries(node.geometry.params).map(([key, value]) => [key, round(value)]),
-      ) as typeof node.geometry.params
+      ) as PrimitiveGeometry['params']
       return {
         ...base,
         type: 'mesh',
-        geometry: { ...node.geometry, params } as typeof node.geometry,
+        geometry: { ...node.geometry, params } as PrimitiveGeometry,
         material: toMaterialSnapshot(
           node.materialId ? scene.materials[node.materialId] : undefined,
         ),

@@ -1,3 +1,4 @@
+import { DEFAULT_PROCEDURAL_PARAMS, type ProceduralGeometry } from '@snap3d/shared'
 import {
   createDefaultScene,
   createIdentityTransform,
@@ -9,6 +10,11 @@ import {
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { useEditorStore } from './editor-store'
+import {
+  createProceduralGeometry,
+  createProceduralNode,
+  resetGeometryToDefaults,
+} from './scene-factory'
 
 function meshAt(id: string, materialId: string, x: number): SceneNode {
   return {
@@ -115,5 +121,69 @@ describe('editor store 组/解组', () => {
     expect(getNode(current, a)?.parentId).toBeNull()
     expect(getNode(current, b)?.parentId).toBeNull()
     expect(current.nodes).toHaveLength(scene.nodes.length)
+  })
+})
+
+describe('V2.1.2 程序化曲面编辑', () => {
+  function turnsOf(node: SceneNode | null): number | undefined {
+    if (!node || node.type !== 'mesh' || node.geometry.shape !== 'helicoid') return undefined
+    return node.geometry.params.turns
+  }
+
+  it('新增曲面节点默认落地，参数修改可撤销/重做', () => {
+    const { scene } = makeScene()
+    useEditorStore.getState().init(scene)
+
+    const node = createProceduralNode({
+      shape: 'helicoid',
+      name: '螺旋面',
+      position: [1, 0, 0],
+      materialId: null,
+    })
+    expect(node.type).toBe('mesh')
+    if (node.type !== 'mesh') return
+    expect(node.geometry.kind).toBe('procedural')
+    // 默认高度 1，包围盒中心在原点，落地后抬升半个高度。
+    expect(node.transform.position).toEqual([1, 0.5, 0])
+
+    useEditorStore.getState().addNodes([node], { select: node.id })
+    expect(useEditorStore.getState().selectedId).toBe(node.id)
+
+    const geometry = node.geometry as ProceduralGeometry
+    useEditorStore.getState().setGeometry(node.id, {
+      ...geometry,
+      params: { ...geometry.params, turns: 4 },
+    } as ProceduralGeometry)
+
+    let stored = getNode(useEditorStore.getState().scene!, node.id)
+    expect(turnsOf(stored)).toBe(4)
+
+    useEditorStore.getState().undo()
+    stored = getNode(useEditorStore.getState().scene!, node.id)
+    expect(turnsOf(stored)).toBe(DEFAULT_PROCEDURAL_PARAMS.helicoid.turns)
+
+    useEditorStore.getState().redo()
+    stored = getNode(useEditorStore.getState().scene!, node.id)
+    expect(turnsOf(stored)).toBe(4)
+  })
+
+  it('恢复默认保留曲面形状与旋转体母线', () => {
+    const geometry = createProceduralGeometry('surfaceOfRevolution')
+    expect(geometry.shape).toBe('surfaceOfRevolution')
+    if (geometry.shape !== 'surfaceOfRevolution') return
+    expect(geometry.profile).toBe('vase')
+
+    const changed = {
+      ...geometry,
+      profile: 'bowl' as const,
+      params: { ...geometry.params, radius: 2, height: 3 },
+    }
+    const restored = resetGeometryToDefaults(changed)
+    expect(restored.kind).toBe('procedural')
+    expect(restored.shape).toBe('surfaceOfRevolution')
+    if (restored.shape !== 'surfaceOfRevolution') return
+    // Q8-A：只换母线、不改形状；参数回到默认值。
+    expect(restored.profile).toBe('vase')
+    expect(restored.params).toEqual(DEFAULT_PROCEDURAL_PARAMS.surfaceOfRevolution)
   })
 })

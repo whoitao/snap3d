@@ -3004,6 +3004,76 @@ html[data-theme='dark'] .button-primary {
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
+/* 程序化曲面：用线条示意曲面轮廓，与实体图元的方块图标区分。 */
+.surface-icon {
+  display: block;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border: 1px solid var(--s3d-border-strong);
+  border-radius: var(--s3d-radius-control);
+  background:
+    repeating-linear-gradient(
+      45deg,
+      transparent 0 3px,
+      color-mix(in srgb, var(--s3d-brand) 22%, transparent) 3px 4px
+    ),
+    linear-gradient(135deg, var(--s3d-brand-soft), transparent);
+}
+
+.surface-icon.surface-hyperbolicParaboloid {
+  background:
+    radial-gradient(
+      ellipse at 30% 30%,
+      transparent 0 55%,
+      color-mix(in srgb, var(--s3d-brand) 35%, transparent) 56% 60%,
+      transparent 61%
+    ),
+    repeating-linear-gradient(
+      -20deg,
+      transparent 0 4px,
+      color-mix(in srgb, var(--s3d-brand) 20%, transparent) 4px 5px
+    ),
+    linear-gradient(135deg, var(--s3d-brand-soft), transparent);
+}
+
+.surface-icon.surface-hyperboloidOneSheet,
+.surface-icon.surface-hyperboloidTwoSheet {
+  background:
+    repeating-linear-gradient(
+      70deg,
+      transparent 0 3px,
+      color-mix(in srgb, var(--s3d-brand) 24%, transparent) 3px 4px
+    ),
+    repeating-linear-gradient(
+      -70deg,
+      transparent 0 3px,
+      color-mix(in srgb, var(--s3d-brand) 14%, transparent) 3px 4px
+    ),
+    linear-gradient(135deg, var(--s3d-brand-soft), transparent);
+}
+
+.surface-icon.surface-helicoid {
+  background:
+    repeating-linear-gradient(
+      115deg,
+      transparent 0 3px,
+      color-mix(in srgb, var(--s3d-brand) 26%, transparent) 3px 4px
+    ),
+    linear-gradient(135deg, var(--s3d-brand-soft), transparent);
+}
+
+.surface-icon.surface-surfaceOfRevolution {
+  border-radius: 50% 50% 42% 42%;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 4px,
+      color-mix(in srgb, var(--s3d-brand) 20%, transparent) 4px 5px
+    ),
+    linear-gradient(135deg, var(--s3d-brand-soft), transparent);
+}
+
 .asset-list {
   display: flex;
   flex-direction: column;
@@ -3898,6 +3968,46 @@ html[data-theme='dark'] .button-primary {
   margin-top: 10px;
 }
 
+/* 编辑器预览精度：勾选项与说明文字。 */
+.editor-preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--s3d-font-xs);
+  color: var(--s3d-text);
+  cursor: pointer;
+}
+
+.editor-preview-row input {
+  flex: 0 0 auto;
+  accent-color: var(--s3d-brand);
+}
+
+.editor-preview-hint {
+  margin: 0;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  line-height: 1.45;
+}
+
+/* 底栏提示：当前曲面使用简化预览。 */
+.editor-preview-badge {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border: 1px solid var(--s3d-border-strong);
+  border-radius: 999px;
+  color: var(--s3d-text-muted);
+  font-size: 10px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+/* 曲面参数：旋转体母线选择。 */
+.geometry-profile-field {
+  margin-top: 6px;
+}
+
 /* 上一节展开时隐藏间隔线，只在折叠状态下保留分节提示。 */
 .inspector-section.is-separated.is-line-hidden {
   margin-top: 10px;
@@ -3962,6 +4072,84 @@ html[data-theme='dark'] .button-primary {
   gap: 4px;
   align-self: stretch;
   min-height: 22px;
+}
+
+/* 标题行带操作按钮时，让标题占满剩余宽度，按钮固定在行尾；
+   长 shape 名允许换行，避免被图标压住或截断。 */
+.inspector-block-head.has-action .inspector-block-toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  /* 操作按钮占用行尾后，去掉开关自身左右内边距与偏移，把宽度让给长 shape 名。 */
+  margin-inline-start: 0;
+  padding: 0;
+  gap: 2px;
+  letter-spacing: 0.01em;
+}
+
+.inspector-block-head.has-action .inspector-block-toggle > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inspector-block-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+/* 吸附开关：22px 标题行内使用的紧凑 switch，沿用编辑器控件色彩与焦点环。 */
+.snap-switch {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  width: 30px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--s3d-border-strong);
+  border-radius: 999px;
+  background: var(--s3d-bg);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.snap-switch:hover {
+  border-color: var(--s3d-brand);
+  background: var(--s3d-brand-soft);
+}
+
+.snap-switch:focus-visible {
+  outline: none;
+  border-color: var(--s3d-brand);
+  box-shadow: var(--s3d-ring);
+}
+
+.snap-switch[aria-checked='true'] {
+  border-color: var(--s3d-brand);
+  background: var(--s3d-brand-soft);
+}
+
+.snap-switch-knob {
+  position: absolute;
+  inset-inline-start: 2px;
+  top: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--s3d-text-muted);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+  transition:
+    inset-inline-start 0.18s ease,
+    background-color 0.15s ease;
+}
+
+.snap-switch[aria-checked='true'] .snap-switch-knob {
+  inset-inline-start: calc(100% - 14px);
+  background: var(--s3d-brand);
 }
 
 /* 固定行高并居中内容，折叠/展开状态不产生垂直位移。 */
@@ -4112,6 +4300,30 @@ html[data-theme='dark'] .button-primary {
 
 .param-grid > .number-field {
   min-width: 0;
+}
+
+/* 程序化曲面分段：整行滑杆 + 数字输入，拖动期间由交互历史合并为一个 undo 步。 */
+.number-field.has-slider {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(64px, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.number-field-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 62px;
+  align-items: center;
+  gap: 6px;
+}
+
+.number-field-controls input[type='range'] {
+  width: 100%;
+  min-width: 0;
+  min-height: 18px;
+  padding: 0;
+  accent-color: var(--s3d-brand);
 }
 
 .param-grid.equal-3 {

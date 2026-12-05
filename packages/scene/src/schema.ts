@@ -5,6 +5,7 @@ import {
   primitiveGeometrySchema,
   quaternionSchema,
   vec3Schema,
+  type EditableGeometry,
 } from '@snap3d/shared'
 import { z } from 'zod'
 
@@ -219,11 +220,22 @@ export const sceneNodeSchema = z.discriminatedUnion('type', [
   cameraNodeSchema,
 ])
 
-export type SceneNode = z.infer<typeof sceneNodeSchema>
 export type GroupSceneNode = z.infer<typeof groupNodeSchema>
-export type MeshSceneNode = z.infer<typeof meshNodeSchema>
+type ParsedMeshSceneNode = z.infer<typeof meshNodeSchema>
 export type LightSceneNode = z.infer<typeof lightNodeSchema>
 export type CameraSceneNode = z.infer<typeof cameraNodeSchema>
+
+/**
+ * 编辑器底稿仍是 v2，但几何类型允许 v3 procedural：
+ * - 运行时 v2 校验器 `meshNodeSchema` 仍只接受 9 种 primitive；
+ * - v3 数据经 `toEditorBase` 原样保留 procedural，不能强行 cast 成 primitive；
+ * - 保存/发布由 `parseSceneV3` 做最终结构校验。
+ */
+export type MeshSceneNode = Omit<ParsedMeshSceneNode, 'geometry'> & {
+  geometry: EditableGeometry
+}
+
+export type SceneNode = GroupSceneNode | MeshSceneNode | LightSceneNode | CameraSceneNode
 
 export interface SceneValidationLimits {
   maxNodes?: number
@@ -416,8 +428,11 @@ export function createLegacySceneSchema(limits: SceneValidationLimits = {}) {
 export const sceneSchema = createSceneSchema()
 export const sceneLegacySchema = createLegacySceneSchema()
 
-export type Scene = z.infer<typeof sceneSchema>
-export type LegacyScene = z.infer<typeof sceneLegacySchema>
+type ParsedScene = z.infer<typeof sceneSchema>
+type ParsedLegacyScene = z.infer<typeof sceneLegacySchema>
+
+export type Scene = Omit<ParsedScene, 'nodes'> & { nodes: SceneNode[] }
+export type LegacyScene = Omit<ParsedLegacyScene, 'nodes'> & { nodes: SceneNode[] }
 
 const utf8Encoder = new TextEncoder()
 

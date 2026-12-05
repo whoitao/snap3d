@@ -368,6 +368,26 @@ const esES: WebMessages = {
   editorPrimitivePlane: 'Plano',
   editorPrimitiveCapsule: 'Cápsula',
   editorPrimitiveRoundedBox: 'Caja redondeada',
+  editorSurfaceGroup: 'Superficies',
+  editorPrimitiveGroup: 'Primitivas',
+  editorSurfaceHyperbolicParaboloid: 'Paraboloide hiperbólico',
+  editorSurfaceHyperbolicParaboloidDesc:
+    'Superficie en silla tejida por dos familias de parábolas, útil para cubiertas y esculturas.',
+  editorSurfaceHyperboloidOneSheet: 'Hiperboloide de una hoja',
+  editorSurfaceHyperboloidOneSheetDesc:
+    'Superficie reglada con cintura, útil para torres y columnas de lámpara.',
+  editorSurfaceHyperboloidTwoSheet: 'Hiperboloide de dos hojas',
+  editorSurfaceHyperboloidTwoSheetDesc:
+    'Dos hojas separadas arriba y abajo, útil para piezas en forma de cuenco.',
+  editorSurfaceHelicoid: 'Helicoide',
+  editorSurfaceHelicoidDesc:
+    'Superficie reglada que asciende alrededor de un eje, útil para escaleras y rampas.',
+  editorSurfaceRevolution: 'Superficie de revolución',
+  editorSurfaceRevolutionDesc:
+    'Gira un perfil predefinido alrededor de un eje; ideal para jarrones, pantallas y cuencos.',
+  editorSurfaceProfileVase: 'Jarrón',
+  editorSurfaceProfileLampshade: 'Pantalla',
+  editorSurfaceProfileBowl: 'Cuenco',
   editorLightAmbient: 'Luz ambiental',
   editorLightHemisphere: 'Luz hemisférica',
   editorLightDirectional: 'Luz direccional',
@@ -389,6 +409,15 @@ const esES: WebMessages = {
   editorParamRadialSegments: 'Segmentos radiales',
   editorParamTubularSegments: 'Segmentos tubulares',
   editorParamCapSegments: 'Segmentos de tapa',
+  editorParamProfile: 'Perfil',
+  editorParamUSegments: 'Segmentos U',
+  editorParamVSegments: 'Segmentos V',
+  editorParamTurns: 'Vueltas',
+  editorRestoreDefaults: 'Restaurar valores',
+  editorFullPrecisionPreview: 'Vista previa a resolución completa',
+  editorFullPrecisionHint:
+    'Al desactivarlo, las superficies se previsualizan con la mitad de segmentos; la exportación, la publicación y las miniaturas usan siempre la resolución completa.',
+  editorPreviewSimplified: 'Vista previa simplificada',
   editorExportPng: 'Exportar PNG',
   editorExportJson: 'Exportar JSON de escena',
   editorExportPngFailed: 'Error al exportar PNG',

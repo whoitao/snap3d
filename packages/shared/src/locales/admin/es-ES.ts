@@ -6,6 +6,7 @@ const esES: AdminMessages = {
   navDashboard: 'Resumen',
   navProjectTypes: 'Tipos de proyecto',
   navLibrary: 'Biblioteca de recursos',
+  navGeometry: 'Catálogo de geometrías',
   navLanguages: 'Idiomas',
   navProjects: 'Proyectos',
   navUsers: 'Usuarios',
@@ -251,6 +252,49 @@ const esES: AdminMessages = {
   assetShapePlane: 'Plano',
   assetShapeCapsule: 'Cápsula',
   assetShapeRoundedBox: 'Caja redondeada',
+  pageGeometryDesc:
+    'Consulta las definiciones y parámetros de las primitivas y superficies procedurales integradas. Solo lectura; no se gestionan como recursos.',
+  geometryCatalogNotice: 'Geometrías integradas, solo lectura; no se gestionan como recursos.',
+  geometryGroupPrimitive: 'Primitivas',
+  geometryGroupProcedural: 'Superficies procedurales',
+  geometryColumnName: 'Nombre',
+  geometryColumnShape: 'ID de forma interno',
+  geometryColumnDescription: 'Descripción',
+  geometryColumnParams: 'Parámetros clave',
+  geometryPrimitiveBoxDesc: 'Caja de seis caras para muros, encimeras y armarios.',
+  geometryPrimitiveWedgeDesc:
+    'Prisma triangular recto para tejados inclinados, refuerzos y piezas en cuña.',
+  geometryPrimitiveSphereDesc: 'Esfera de radio uniforme para lámparas, adornos y uniones.',
+  geometryPrimitiveCylinderDesc: 'Cilindro de radio constante para columnas, tuberías y taburetes.',
+  geometryPrimitiveConeDesc: 'Cono afilado para pantallas, copas de árbol y embudos.',
+  geometryPrimitiveTorusDesc: 'Tubo anular para vigas circulares, cubos y anillos decorativos.',
+  geometryPrimitivePlaneDesc: 'Plano rectangular de una cara para suelos, fondos y carteles.',
+  geometryPrimitiveCapsuleDesc:
+    'Cápsula con extremos semiesféricos para pasamanos y piezas acolchadas.',
+  geometryPrimitiveRoundedBoxDesc:
+    'Caja redondeada para muebles, carcasas y encimeras de bordes suaves.',
+  geometrySurfaceHyperbolicParaboloid: 'Paraboloide hiperbólico',
+  geometrySurfaceHyperbolicParaboloidDesc:
+    'Superficie en silla tejida por dos familias de parábolas, útil para cubiertas y esculturas.',
+  geometrySurfaceHyperboloidOneSheet: 'Hiperboloide de una hoja',
+  geometrySurfaceHyperboloidOneSheetDesc:
+    'Superficie reglada con cintura, útil para torres y columnas de lámpara.',
+  geometrySurfaceHyperboloidTwoSheet: 'Hiperboloide de dos hojas',
+  geometrySurfaceHyperboloidTwoSheetDesc:
+    'Dos hojas separadas arriba y abajo, útil para piezas en forma de cuenco.',
+  geometrySurfaceHelicoid: 'Helicoide',
+  geometrySurfaceHelicoidDesc:
+    'Superficie reglada que asciende alrededor de un eje, útil para escaleras y rampas.',
+  geometrySurfaceRevolution: 'Superficie de revolución',
+  geometrySurfaceRevolutionDesc:
+    'Gira un perfil predefinido alrededor de un eje; ideal para jarrones, pantallas y cuencos.',
+  geometryProfileVase: 'Jarrón',
+  geometryProfileLampshade: 'Pantalla',
+  geometryProfileBowl: 'Cuenco',
+  paramUSegments: 'Segmentos U',
+  paramVSegments: 'Segmentos V',
+  paramTurns: 'Vueltas',
+  paramProfile: 'Perfil',
   assetGeometryJsonLabel: 'JSON de nodos compuestos',
   assetGeometryJsonHint:
     'Los nodos deben pasar el subconjunto del Scene Schema y contener al menos un nodo raíz.',

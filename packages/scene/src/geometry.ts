@@ -1,13 +1,17 @@
 import {
   GEOMETRY_DEFS,
   getGeometryDefinition,
+  isPrimitiveGeometryDefinition,
+  type EditableGeometry,
   type GeometryConstructorName,
-  type GeometryDefinition,
   type PrimitiveGeometry,
+  type PrimitiveGeometryDefinition,
   type PrimitiveShape,
 } from '@snap3d/shared'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three-stdlib'
+
+import { createProceduralGeometryObject, type ProceduralGeometryOptions } from './procedural'
 
 /**
  * 三棱柱（山墙/坡屋顶）：横截面为直角三角形，竖直面在 -X 侧，
@@ -95,11 +99,11 @@ const GEOMETRY_CONSTRUCTORS: Record<
   RoundedBoxGeometry: (args) => new RoundedBoxGeometry(args[0], args[1], args[2], args[3], args[4]),
 }
 
-export interface GeometryRegistryEntry extends GeometryDefinition {
+export interface GeometryRegistryEntry extends PrimitiveGeometryDefinition {
   create: (params: Readonly<Record<string, number>>) => THREE.BufferGeometry
 }
 
-function withCreate(definition: GeometryDefinition): GeometryRegistryEntry {
+function withCreate(definition: PrimitiveGeometryDefinition): GeometryRegistryEntry {
   return {
     ...definition,
     create: (params) => {
@@ -125,9 +129,23 @@ export const GEOMETRY_REGISTRY: Record<PrimitiveShape, GeometryRegistryEntry> = 
 /** 由 primitive 几何描述创建 BufferGeometry；未知形状抛错（不静默降级）。 */
 export function createPrimitiveGeometryObject(geometry: PrimitiveGeometry): THREE.BufferGeometry {
   const definition = getGeometryDefinition(geometry.shape)
-  if (!definition) {
+  if (!isPrimitiveGeometryDefinition(definition)) {
     throw new Error(`未注册的几何形状: ${(geometry as { shape: string }).shape}`)
   }
   const spec = definition.geometryArgs(geometry.params as Record<string, number>)
   return GEOMETRY_CONSTRUCTORS[spec.constructor](spec.args)
+}
+
+/**
+ * v3 几何统一入口：primitive 走 three 构造表，procedural 走纯函数 builder。
+ * 分享、缩略图、GLB 与编辑器画布都必须经过这里，避免三端形体不一致。
+ */
+export function createGeometryObject(
+  geometry: EditableGeometry,
+  options: ProceduralGeometryOptions = {},
+): THREE.BufferGeometry {
+  if (geometry.kind === 'procedural') {
+    return createProceduralGeometryObject(geometry, options)
+  }
+  return createPrimitiveGeometryObject(geometry)
 }

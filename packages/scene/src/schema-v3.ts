@@ -1,4 +1,9 @@
-import { hexColorSchema, primitiveGeometrySchema, vec3Schema } from '@snap3d/shared'
+import {
+  hexColorSchema,
+  primitiveGeometrySchema,
+  proceduralGeometrySchema,
+  vec3Schema,
+} from '@snap3d/shared'
 import { z } from 'zod'
 
 import {
@@ -194,28 +199,18 @@ export type SceneEditorV3 = z.infer<typeof sceneEditorV3Schema>
 
 // —— 几何分支：primitive 原样保留；procedural / model 为 v3 新增 ——
 
-export const PROCEDURAL_SHAPES = [
-  'hyperbolicParaboloid',
-  'hyperboloidOneSheet',
-  'hyperboloidTwoSheet',
-  'helicoid',
-  'surfaceOfRevolution',
-] as const
-
-export type ProceduralShape = (typeof PROCEDURAL_SHAPES)[number]
-
 /**
- * 程序化曲面的 v3 外层契约。
- * `params` 暂为有限的数值表，保证保存/读取/复制在 D8.1 落地前可用；
- * D8.1 会以几何注册表为准收紧为每种 shape 的 strictObject。
+ * D8.1：曲面契约已按 shape 收紧到 shared 的 strictObject；这里只做转出，
+ * 避免 scene 与 shared 出现两套参数定义。
  */
-export const proceduralGeometrySchema = z.strictObject({
-  kind: z.literal('procedural'),
-  shape: z.enum(PROCEDURAL_SHAPES),
-  params: z.record(z.string(), z.number().finite()).default({}),
-})
-
-export type ProceduralGeometry = z.infer<typeof proceduralGeometrySchema>
+export {
+  PROCEDURAL_SHAPES,
+  REVOLUTION_PROFILES,
+  proceduralGeometrySchema,
+  type ProceduralGeometry,
+  type ProceduralShape,
+  type RevolutionProfile,
+} from '@snap3d/shared'
 
 export const modelGeometrySchema = z.strictObject({
   kind: z.literal('model'),
