@@ -21,6 +21,7 @@ import {
   createDefaultScene,
   createSceneId,
   downgradeScene,
+  migrateSceneV3,
   type SceneBudgetScene,
 } from '@snap3d/scene'
 import { randomUUID } from 'node:crypto'
@@ -993,7 +994,7 @@ describe('M5 注册与项目接口', () => {
     expect((emptyBody.data?.items as unknown[]).length).toBe(0)
   })
 
-  it('保存 Scene 时校验结构、项目类型与 If-Match，v1 入参自动升级为 v2', async () => {
+  it('保存 Scene 时校验结构、项目类型与 If-Match，v1/v2 入参自动升级为 v3', async () => {
     const app = buildWebApp()
     const email = 'scene@snap3d.local'
 
@@ -1021,7 +1022,7 @@ describe('M5 注册与项目接口', () => {
     })
     const createdBody = await readBody(created)
     expect(created.status).toBe(201)
-    expect((createdBody.data as { scene: { schemaVersion: number } }).scene.schemaVersion).toBe(2)
+    expect((createdBody.data as { scene: { schemaVersion: number } }).scene.schemaVersion).toBe(3)
 
     const projectId = (createdBody.data as { id: string }).id
     const savedScene = {
@@ -1063,7 +1064,7 @@ describe('M5 注册与项目接口', () => {
     expect((savedBody.data as { revision: number }).revision).toBe(2)
     expect((savedBody.data as { scene: { nodes: unknown[] } }).scene.nodes.length).toBe(2)
 
-    // 旧客户端只会发 v1：服务端迁移后再落库，避免把 v1 原样写进存储
+    // 旧客户端只会发 v1：服务端迁移到当前写入版本（v3）后再落库，不把 v1 原样写入。
     const legacyScene = downgradeScene(savedScene)
     expect(legacyScene.ok).toBe(true)
     if (!legacyScene.ok) return
@@ -1082,7 +1083,7 @@ describe('M5 注册与项目接口', () => {
     const legacyBody = await readBody(savedLegacy)
     expect(savedLegacy.status).toBe(200)
     expect((legacyBody.data as { revision: number }).revision).toBe(3)
-    expect((legacyBody.data as { scene: { schemaVersion: number } }).scene.schemaVersion).toBe(2)
+    expect((legacyBody.data as { scene: { schemaVersion: number } }).scene.schemaVersion).toBe(3)
     expect((legacyBody.data as { scene: { rendering?: unknown } }).scene.rendering).toBeDefined()
 
     const invalid = await app.request(`/v1/projects/${projectId}`, {
@@ -1136,7 +1137,10 @@ describe('A5 发布前场景预算体检', () => {
     },
   }
 
-  function buildBudgetApp(projectType: ProjectTypeView): {
+  function buildBudgetApp(
+    projectType: ProjectTypeView,
+    featureFlags?: NonNullable<Parameters<typeof createApp>[0]>['featureFlags'],
+  ): {
     app: TestApp
     projectStore: MemoryProjectStore
     contentStore: ContentStore
@@ -1153,6 +1157,7 @@ describe('A5 发布前场景预算体检', () => {
       projectStore,
       contentStore,
       maxProjects: 5,
+      featureFlags,
     })
 
     return { app, projectStore, contentStore }
@@ -1328,6 +1333,153 @@ describe('A5 发布前场景预算体检', () => {
     expect(body.code).toBe(ERROR_CODES.SCENE_BUDGET_EXCEEDED)
     const budget = (body.data as { budget: { violations: Array<{ metric: string }> } }).budget
     expect(budget.violations.map((item) => item.metric)).toContain('unknownGeometry')
+  })
+
+  function v3Scene(): Record<string, unknown> {
+    const migrated = migrateSceneV3(sceneWithSpheres(1))
+    if (!migrated.ok) throw new Error(migrated.message)
+    return migrated.scene
+  }
+
+  it('Q1：sceneV3 关闭时 v3 场景保存被硬门槛拒绝，项目仍保持 v2', async () => {
+    const { app, projectStore } = buildBudgetApp(PROJECT_TYPE, { sceneV3: false })
+    const auth = await registerUser(app, 'v3-save-off@snap3d.local')
+    const projectId = await createProject(app, auth, sceneWithSpheres(0))
+
+    const response = await app.request(`/v1/projects/${projectId}`, {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/json',
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrf,
+        'if-match': '1',
+      },
+      body: JSON.stringify({ scene: v3Scene() }),
+    })
+    const body = await readBody(response)
+
+    expect(response.status).toBe(409)
+    expect(body.code).toBe(ERROR_CODES.INVALID_STATE)
+
+    const stored = await projectStore.findProjectForOwner(projectId, auth.userId)
+    expect(stored?.revision).toBe(1)
+    expect(stored?.schemaVersion).toBe(2)
+    expect((stored?.scene as { schemaVersion: number }).schemaVersion).toBe(2)
+  })
+
+  it('Q1：默认写入 v3，保存 v2 入参也会升级为 v3', async () => {
+    const { app, projectStore } = buildBudgetApp(PROJECT_TYPE)
+    const auth = await registerUser(app, 'v3-save-on@snap3d.local')
+    const projectId = await createProject(app, auth, sceneWithSpheres(1))
+
+    const response = await app.request(`/v1/projects/${projectId}`, {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/json',
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrf,
+        'if-match': '1',
+      },
+      body: JSON.stringify({ scene: sceneWithSpheres(2) }),
+    })
+    const body = await readBody(response)
+
+    expect(response.status).toBe(200)
+    expect((body.data as { scene: { schemaVersion: number } }).scene.schemaVersion).toBe(3)
+
+    const stored = await projectStore.findProjectForOwner(projectId, auth.userId)
+    expect(stored?.schemaVersion).toBe(3)
+    expect((stored?.scene as { schemaVersion: number }).schemaVersion).toBe(3)
+    expect(
+      (stored?.scene as { rendering: { postProcessing?: unknown } }).rendering.postProcessing,
+    ).toBeDefined()
+  })
+
+  it('Q1：v3 历史快照可正常发布，版本表与项目保持同一版本', async () => {
+    const { app, projectStore } = buildBudgetApp(PROJECT_TYPE)
+    const auth = await registerUser(app, 'v3-publish@snap3d.local')
+    const seeded = await projectStore.createProject(auth.userId, {
+      name: 'v3 历史项目',
+      description: null,
+      projectTypeId: PROJECT_TYPE_ID,
+      scene: v3Scene(),
+    } as unknown as CreateProjectBody)
+
+    const response = await publish(app, auth, seeded.id)
+    expect(response.status).toBe(200)
+
+    const versions = await projectStore.listVersions(seeded.id, { page: 1, limit: 10 })
+    expect(versions.total).toBe(1)
+    const version = await projectStore.findVersion(seeded.id, versions.items[0]!.id)
+    expect(version?.schemaVersion).toBe(3)
+    expect((version?.scene as { schemaVersion: number }).schemaVersion).toBe(3)
+  })
+
+  it('Q1：sceneV3 关闭时 v2 场景发布快照仍写 v2', async () => {
+    const { app, projectStore } = buildBudgetApp(PROJECT_TYPE, { sceneV3: false })
+    const auth = await registerUser(app, 'v2-publish@snap3d.local')
+    const projectId = await createProject(app, auth, sceneWithSpheres(1))
+
+    const response = await publish(app, auth, projectId)
+    expect(response.status).toBe(200)
+
+    const versions = await projectStore.listVersions(projectId, { page: 1, limit: 10 })
+    expect(versions.total).toBe(1)
+    const version = await projectStore.findVersion(projectId, versions.items[0]!.id)
+    expect(version?.schemaVersion).toBe(2)
+    expect((version?.scene as { schemaVersion: number }).schemaVersion).toBe(2)
+  })
+
+  it('Q1：关闭开关不破坏已存在的 v3 数据，只拦截新写入/发布', async () => {
+    const { app, projectStore } = buildBudgetApp(PROJECT_TYPE, { sceneV3: false })
+    const auth = await registerUser(app, 'v3-existing-off@snap3d.local')
+    const seeded = await projectStore.createProject(auth.userId, {
+      name: '已有 v3 项目',
+      description: null,
+      projectTypeId: PROJECT_TYPE_ID,
+      scene: v3Scene(),
+    } as unknown as CreateProjectBody)
+
+    const detail = await app.request(`/v1/projects/${seeded.id}`, {
+      headers: { cookie: auth.cookie },
+    })
+    const detailBody = await readBody(detail)
+    expect(detail.status).toBe(200)
+    expect((detailBody.data as { schemaVersion: number }).schemaVersion).toBe(3)
+    expect((detailBody.data as { scene: { schemaVersion: number } }).scene.schemaVersion).toBe(3)
+
+    const save = await app.request(`/v1/projects/${seeded.id}`, {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/json',
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrf,
+        'if-match': '1',
+      },
+      body: JSON.stringify({ scene: v3Scene() }),
+    })
+    expect(save.status).toBe(409)
+
+    // 即使客户端退回 v2 入参，也不能把已有 v3 项目静默覆盖成 v2。
+    const downgradeSave = await app.request(`/v1/projects/${seeded.id}`, {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/json',
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrf,
+        'if-match': '1',
+      },
+      body: JSON.stringify({ scene: sceneWithSpheres(1) }),
+    })
+    expect(downgradeSave.status).toBe(409)
+
+    const publishResponse = await publish(app, auth, seeded.id)
+    expect(publishResponse.status).toBe(409)
+
+    const stored = await projectStore.findProjectForOwner(seeded.id, auth.userId)
+    expect(stored?.revision).toBe(1)
+    expect(stored?.schemaVersion).toBe(3)
+    expect((stored?.scene as { schemaVersion: number }).schemaVersion).toBe(3)
   })
 
   it('项目类型未设置 maxTriangles 时不按面数拦截', async () => {
@@ -1742,7 +1894,7 @@ describe('A6 版本列表与恢复', () => {
     expect(afterPage.items[0]?.label).toBe('恢复自 v1')
   })
 
-  it('恢复 v1 快照时先迁移为 v2 再写回', async () => {
+  it('恢复 v1 快照时迁移到 v3 再写回', async () => {
     const { app, projectStore } = buildVersionApp()
     const auth = await registerUser(app, 'versions-v1@snap3d.local')
     const project = await createProject(app, auth)
@@ -1760,8 +1912,8 @@ describe('A6 版本列表与恢复', () => {
       project: ProjectDetail
       version: ProjectVersionSummary
     }
-    expect(result.project.schemaVersion).toBe(2)
-    expect((result.project.scene as { schemaVersion: number }).schemaVersion).toBe(2)
+    expect(result.project.schemaVersion).toBe(3)
+    expect((result.project.scene as { schemaVersion: number }).schemaVersion).toBe(3)
     expect(result.version.label).toBe('恢复自 v1')
   })
 

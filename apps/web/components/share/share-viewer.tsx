@@ -5,10 +5,13 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import type { PublicEnvironment, PublicSharedShowcase } from '@snap3d/shared'
 import {
   createThreeGeometry,
+  detectSceneVersionGate,
   getNode,
-  normalizeScene,
+  normalizeSceneForRuntime,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
   resolveRenderProfile,
+  SCENE_V3_SCHEMA_VERSION,
+  sceneV3RenderOverrides,
   type LightSceneNode,
   type RenderProfileShadows,
   type Scene,
@@ -20,6 +23,7 @@ import * as THREE from 'three'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { materialSide, materialTransparent } from '@/components/scene/material-appearance'
 import { RenderProfileStage } from '@/components/scene/render-profile-stage'
+import { SceneVersionGate } from '@/components/scene-version-gate'
 import { useMaterialTextures } from '../use-material-textures'
 
 type ShareMode = 'orbit' | 'walk' | 'tour'
@@ -36,26 +40,54 @@ export function ShareViewer({
   showcase: PublicSharedShowcase
   environments: readonly PublicEnvironment[]
 }) {
+  // Q1：v3 快照必须在 normalize 之前拦截，旧客户端不能静默降级渲染。
+  const gate = detectSceneVersionGate(showcase.scene, SCENE_V3_SCHEMA_VERSION)
+  if (gate) return <SceneVersionGate gate={gate} backTo="home" />
+
+  return <ShareSceneViewer showcase={showcase} environments={environments} />
+}
+
+function ShareSceneViewer({
+  showcase,
+  environments,
+}: {
+  showcase: PublicSharedShowcase
+  environments: readonly PublicEnvironment[]
+}) {
   const { messages } = useWebPreferences()
-  // 发布快照可能仍是 v1（历史发布）；读取时透明升级到当前版本，避免两套渲染分支。
-  const scene = useMemo<Scene>(() => normalizeScene(showcase.scene), [showcase.scene])
+  // 发布快照可能仍是 v1/v2；v3 读取为“v2 底稿 + 展示字段”，三端共用同一份效果。
+  const runtime = useMemo(() => normalizeSceneForRuntime(showcase.scene), [showcase.scene])
+  const { scene, presentation } = runtime
   // 与编辑器/GLB 导出共用同一份 RenderProfile：预设灯、背景、曝光、地面、阴影、雾。
   const profile = useMemo(
-    () => resolveRenderProfile(scene, { environments }),
-    [scene, environments],
+    () => resolveRenderProfile(scene, { environments }, sceneV3RenderOverrides(presentation)),
+    [scene, environments, presentation],
   )
 
   const [mode, setMode] = useState<ShareMode>('orbit')
   const [tourPlaying, setTourPlaying] = useState(true)
   const moveRef = useRef<MoveState>({ forward: 0, right: 0 })
 
-  const cameraNode = getNode(scene, scene.editor.activeCameraId)
-  const startPosition: [number, number, number] = cameraNode
-    ? cameraNode.transform.position
+  const cameras = useMemo(() => scene.nodes.filter((node) => node.type === 'camera'), [scene.nodes])
+  const [cameraId, setCameraId] = useState<string | null>(
+    scene.editor.activeCameraId ?? cameras[0]?.id ?? null,
+  )
+  useEffect(() => {
+    setCameraId(scene.editor.activeCameraId ?? cameras[0]?.id ?? null)
+  }, [scene, cameras])
+
+  const cameraNode = getNode(scene, cameraId)
+  const selectedCamera = cameraNode?.type === 'camera' ? cameraNode : null
+  const startPosition: [number, number, number] = selectedCamera
+    ? selectedCamera.transform.position
     : [2.4, 1.6, 3.2]
   const target: [number, number, number] =
-    cameraNode?.type === 'camera' ? cameraNode.camera.target : [0, 0.9, 0]
-  const fov = cameraNode?.type === 'camera' ? cameraNode.camera.fov : 35
+    selectedCamera?.type === 'camera' ? selectedCamera.camera.target : [0, 0.9, 0]
+  const fov = selectedCamera?.type === 'camera' ? selectedCamera.camera.fov : 35
+  const orthographic = selectedCamera?.camera.kind === 'orthographic'
+  const zoom = selectedCamera?.camera.zoom ?? 1
+  const near = selectedCamera?.camera.near ?? 0.1
+  const far = selectedCamera?.camera.far ?? 200
 
   const modeLabels: Record<ShareMode, string> = {
     orbit: messages.shareModeOrbit,
@@ -78,9 +110,19 @@ export function ShareViewer({
     <div className="share-viewer">
       <div className="share-canvas">
         <Canvas
+          key={`${cameraId ?? 'default'}:${selectedCamera?.camera.kind ?? 'perspective'}`}
           shadows={profile.shadows.enabled}
           dpr={[1, 1.75]}
-          camera={{ position: startPosition, fov, near: 0.1, far: 200 }}
+          orthographic={orthographic}
+          camera={
+            {
+              position: startPosition,
+              fov,
+              near,
+              far,
+              zoom,
+            } as never
+          }
           gl={{ antialias: true, preserveDrawingBuffer: false }}
         >
           <RenderProfileStage profile={profile} />
@@ -89,11 +131,24 @@ export function ShareViewer({
             {scene.nodes
               .filter((node) => node.parentId === null)
               .map((node) => (
-                <ViewerNode key={node.id} node={node} scene={scene} shadows={profile.shadows} />
+                <ViewerNode
+                  key={node.id}
+                  node={node}
+                  scene={scene}
+                  shadows={profile.shadows}
+                  materialEnvMapIntensity={presentation.materialEnvMapIntensity}
+                  hemisphereGroundColors={presentation.hemisphereGroundColors}
+                />
               ))}
           </group>
 
-          {mode === 'orbit' && <OrbitRig start={startPosition} target={target} />}
+          {mode === 'orbit' && (
+            <OrbitRig
+              key={`${cameraId ?? 'default'}:${orthographic ? 'ortho' : 'persp'}`}
+              start={startPosition}
+              target={target}
+            />
+          )}
           {mode === 'walk' && <WalkRig start={startPosition} target={target} moveRef={moveRef} />}
           {mode === 'tour' && (
             <TourRig start={startPosition} target={target} playing={tourPlaying} />
@@ -129,6 +184,29 @@ export function ShareViewer({
             </button>
           ))}
         </div>
+
+        {cameras.length > 1 && (
+          <label className="share-camera-select">
+            <span>{messages.shareCameraLabel}</span>
+            <select
+              value={cameraId ?? ''}
+              onChange={(event) => setCameraId(event.target.value || null)}
+            >
+              {cameras.map((camera) => (
+                <option key={camera.id} value={camera.id}>
+                  {camera.name}
+                  {camera.type === 'camera'
+                    ? ` · ${
+                        camera.camera.kind === 'orthographic'
+                          ? messages.editorCameraOrthographic
+                          : messages.editorCameraPerspective
+                      }`
+                    : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         {mode === 'tour' && (
           <button
@@ -209,10 +287,14 @@ function ViewerNode({
   node,
   scene,
   shadows,
+  materialEnvMapIntensity,
+  hemisphereGroundColors,
 }: {
   node: SceneNode
   scene: Scene
   shadows: RenderProfileShadows
+  materialEnvMapIntensity: Record<string, number>
+  hemisphereGroundColors: Record<string, string>
 }) {
   const children = scene.nodes.filter((child) => child.parentId === node.id)
 
@@ -224,16 +306,39 @@ function ViewerNode({
       scale={node.transform.scale}
       visible={node.visible}
     >
-      {node.type === 'mesh' && <ViewerMesh node={node} scene={scene} />}
-      {node.type === 'light' && <ViewerLight node={node} shadows={shadows} />}
+      {node.type === 'mesh' && (
+        <ViewerMesh
+          node={node}
+          scene={scene}
+          envMapIntensity={node.materialId ? (materialEnvMapIntensity[node.materialId] ?? 1) : 1}
+        />
+      )}
+      {node.type === 'light' && (
+        <ViewerLight node={node} shadows={shadows} groundColor={hemisphereGroundColors[node.id]} />
+      )}
       {children.map((child) => (
-        <ViewerNode key={child.id} node={child} scene={scene} shadows={shadows} />
+        <ViewerNode
+          key={child.id}
+          node={child}
+          scene={scene}
+          shadows={shadows}
+          materialEnvMapIntensity={materialEnvMapIntensity}
+          hemisphereGroundColors={hemisphereGroundColors}
+        />
       ))}
     </group>
   )
 }
 
-function ViewerMesh({ node, scene }: { node: Extract<SceneNode, { type: 'mesh' }>; scene: Scene }) {
+function ViewerMesh({
+  node,
+  scene,
+  envMapIntensity,
+}: {
+  node: Extract<SceneNode, { type: 'mesh' }>
+  scene: Scene
+  envMapIntensity: number
+}) {
   const geometry = useMemo(() => createThreeGeometry(node.geometry), [node.geometry])
   useEffect(() => () => geometry.dispose(), [geometry])
 
@@ -280,12 +385,21 @@ function ViewerMesh({ node, scene }: { node: Extract<SceneNode, { type: 'mesh' }
         alphaTest={material?.alphaTest ?? 0}
         side={materialSide(material)}
         depthWrite={!transparent}
+        envMapIntensity={envMapIntensity}
       />
     </mesh>
   )
 }
 
-function ViewerLight({ node, shadows }: { node: LightSceneNode; shadows: RenderProfileShadows }) {
+function ViewerLight({
+  node,
+  shadows,
+  groundColor = RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
+}: {
+  node: LightSceneNode
+  shadows: RenderProfileShadows
+  groundColor?: string
+}) {
   const relativeTarget = useMemo<[number, number, number]>(
     () => [
       node.light.target[0] - node.transform.position[0],
@@ -308,6 +422,7 @@ function ViewerLight({ node, shadows }: { node: LightSceneNode; shadows: RenderP
     'shadow-mapSize-height': shadows.mapSize,
     'shadow-bias': shadows.bias,
     'shadow-normalBias': shadows.normalBias,
+    'shadow-radius': shadows.radius,
   } as const
 
   return (
@@ -316,7 +431,7 @@ function ViewerLight({ node, shadows }: { node: LightSceneNode; shadows: RenderP
       {light.kind === 'hemisphere' && (
         <hemisphereLight
           color={light.color}
-          groundColor={RENDER_PROFILE_HEMISPHERE_GROUND_COLOR}
+          groundColor={groundColor}
           intensity={light.intensity}
         />
       )}

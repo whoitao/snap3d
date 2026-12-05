@@ -371,6 +371,14 @@ const ptBR: AdminMessages = {
   environmentExposureLabel: 'Exposição',
   environmentToneMappingLabel: 'Mapeamento de tons',
   environmentGroundLabel: 'Mostrar solo',
+  environmentMapLabel: 'HDRI do ambiente',
+  environmentMapHint:
+    'Apenas predefinições permitidas; adiciona reflexos em metal, vidro e azulejos.',
+  environmentMapNone: 'Sem HDRI',
+  environmentHdriStudio: 'Estúdio',
+  environmentHdriOutdoor: 'Exterior',
+  environmentHdriNeutral: 'Neutro',
+  environmentIntensityLabel: 'Intensidade do ambiente',
   environmentLightsLabel: 'JSON de luzes',
   environmentLightsHint:
     'Cinco tipos de luz, até 12 luzes. As luzes com sombra são limitadas pelos limites da cena.',

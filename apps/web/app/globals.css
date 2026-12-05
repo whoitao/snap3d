@@ -2375,57 +2375,6 @@ html[data-theme='dark'] .button-primary {
   padding-inline: 8px;
 }
 
-.editor-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--s3d-elevated);
-  color: var(--s3d-text-muted);
-  font-size: var(--s3d-font-xs);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.editor-topbar > .editor-status {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-@media (max-width: 900px) {
-  .editor-topbar > .editor-status {
-    position: static;
-    transform: none;
-  }
-}
-
-.editor-status-dot {
-  width: 6px;
-  height: 6px;
-  flex: 0 0 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.editor-status.status-dirty {
-  background: color-mix(in srgb, var(--s3d-warning) 14%, transparent);
-  color: var(--s3d-warning);
-}
-
-.editor-status.status-saving,
-.editor-status.status-local {
-  background: var(--s3d-brand-soft);
-  color: var(--s3d-brand-strong);
-}
-
-.editor-status.status-conflict,
-.editor-status.status-error {
-  background: color-mix(in srgb, var(--s3d-danger) 14%, transparent);
-  color: var(--s3d-danger);
-}
-
 .editor-topbar-actions {
   display: flex;
   align-items: center;
@@ -2538,6 +2487,49 @@ html[data-theme='dark'] .button-primary {
   border-radius: var(--s3d-radius-card);
   background: var(--s3d-surface);
   box-shadow: var(--s3d-shadow);
+}
+
+/* 相机按钮只留图标；菜单在按钮正下方展开，宽屏与按钮左边缘对齐。 */
+.editor-menu.is-camera-menu summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px;
+}
+
+.editor-menu.is-camera-menu .editor-menu-list {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  top: calc(100% + 6px + var(--camera-menu-offset, 0px));
+  max-width: min(280px, calc(100vw - 20px));
+}
+
+/* 视角菜单与视口工具同排，固定贴在画布左上角。 */
+.editor-axis-menu {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: color-mix(in srgb, var(--s3d-surface) 90%, transparent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
+}
+
+/* 收紧水平内边距，保证宽屏下展开到视口工具左侧而不压住它。 */
+.editor-axis-menu .editor-axis-button {
+  padding-inline: 4px;
+}
+
+/* 窄屏按钮贴近右侧，改为与按钮右边缘对齐，避免菜单伸出屏幕。 */
+@media (max-width: 900px) {
+  .editor-menu.is-camera-menu .editor-menu-list {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+    max-width: min(220px, calc(100vw - 20px));
+  }
 }
 
 .editor-menu-list button {
@@ -2678,10 +2670,6 @@ html[data-theme='dark'] .button-primary {
 
 .editor-body.is-library-collapsed .editor-library {
   display: none;
-}
-
-.editor-body.is-library-collapsed .editor-toolbar {
-  inset-inline-start: 46px;
 }
 
 .editor-library {
@@ -3095,23 +3083,15 @@ html[data-theme='dark'] .button-primary {
   display: block;
 }
 
+/* 工具栏位于顶栏内、返回按钮右侧；窄屏允许组内换行不溢出。 */
 .editor-toolbar {
-  position: absolute;
-  top: 10px;
-  inset-inline-start: calc(var(--library-width, 200px) + 10px);
-  z-index: 5;
   display: flex;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  max-width: calc(100% - 20px);
-  padding: 4px;
-  border: 1px solid var(--s3d-border);
-  border-radius: var(--s3d-radius-card);
-  background: color-mix(in srgb, var(--s3d-surface) 92%, transparent);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-  backdrop-filter: blur(8px);
-  /* 按钮组之间允许换行；整条工具栏在窄屏上不溢出视口。 */
+  min-width: 0;
+  padding-inline: 2px;
   box-sizing: border-box;
 }
 
@@ -3165,6 +3145,285 @@ html[data-theme='dark'] .button-primary {
 .tool-button:disabled {
   opacity: 0.38;
   cursor: not-allowed;
+}
+
+/* 视角菜单 + 视口工具：固定在画布左上角。 */
+.editor-view-overlay {
+  position: absolute;
+  top: 10px;
+  inset-inline-start: calc(var(--library-width, 200px) + 10px);
+  inset-inline-end: auto;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 20px);
+}
+
+/* 素材库收起时贴到展开按钮右侧。 */
+.editor-body.is-library-collapsed .editor-view-overlay {
+  inset-inline-start: 46px;
+}
+
+.editor-view-overlay__group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: color-mix(in srgb, var(--s3d-surface) 90%, transparent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(8px);
+}
+
+/* D11.7：后处理帧率提示（仅开启后处理且低于 45 FPS 时出现）。 */
+.editor-perf-hint {
+  position: absolute;
+  top: 94px;
+  inset-inline-end: calc(var(--dock-width, 0px) + 10px + 34px);
+  z-index: 6;
+  max-width: min(360px, calc(100% - 20px));
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, #d98a2b 45%, var(--s3d-border));
+  border-radius: var(--s3d-radius-control);
+  background: color-mix(in srgb, var(--s3d-surface) 92%, transparent);
+  color: var(--s3d-text);
+  font-size: 11px;
+  line-height: 1.45;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.editor-axis-button {
+  min-height: 24px;
+  padding: 2px 7px;
+  border: none;
+  border-radius: calc(var(--s3d-radius-control) - 2px);
+  background: transparent;
+  color: var(--s3d-text-muted);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.editor-axis-button:hover {
+  background: var(--s3d-elevated);
+  color: var(--s3d-text);
+}
+
+.editor-overlay-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: calc(var(--s3d-radius-control) - 2px);
+  background: transparent;
+  color: var(--s3d-text-muted);
+  cursor: pointer;
+}
+
+.editor-overlay-icon:hover {
+  background: var(--s3d-elevated);
+  color: var(--s3d-text);
+}
+
+.editor-overlay-icon.is-active {
+  background: var(--s3d-brand-soft);
+  color: var(--s3d-brand-strong);
+}
+
+.editor-overlay-icon:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.editor-bookmarks {
+  position: absolute;
+  top: 96px;
+  inset-inline-end: calc(var(--dock-width, 0px) + 10px + 34px);
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 240px;
+  max-height: min(420px, calc(100% - 80px));
+  padding: 10px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-card);
+  background: color-mix(in srgb, var(--s3d-surface) 96%, transparent);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(10px);
+}
+
+.editor-bookmarks__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--s3d-font-sm);
+}
+
+.editor-bookmarks__save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 28px;
+  border: 1px dashed var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: transparent;
+  color: var(--s3d-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.editor-bookmarks__save:hover:not(:disabled) {
+  border-color: var(--s3d-brand-strong);
+  color: var(--s3d-brand-strong);
+}
+
+.editor-bookmarks__save:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.editor-bookmarks__hint,
+.editor-bookmarks__empty {
+  margin: 0;
+  color: var(--s3d-text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.editor-bookmarks__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.editor-bookmarks__list li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  border-radius: calc(var(--s3d-radius-control) - 2px);
+}
+
+.editor-bookmarks__list li:hover {
+  background: var(--s3d-elevated);
+}
+
+.editor-bookmarks__jump {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 6px;
+  border: none;
+  background: transparent;
+  color: var(--s3d-text);
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.editor-bookmarks__jump span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-bookmarks__kind {
+  flex: none;
+  color: var(--s3d-text-muted);
+  font-size: 10px;
+}
+
+.editor-bookmarks__rename {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+}
+
+.editor-bookmarks__rename input {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--s3d-border);
+  border-radius: calc(var(--s3d-radius-control) - 2px);
+  background: var(--s3d-surface);
+  color: var(--s3d-text);
+  font: inherit;
+  font-size: 12px;
+}
+
+/* D9.8 画中画：右下角低分辨率镜像，不抢画布交互。 */
+.editor-pip {
+  position: absolute;
+  inset-inline-end: calc(var(--dock-width, 0px) + 10px);
+  bottom: 10px;
+  z-index: 5;
+  width: 260px;
+  height: 170px;
+  overflow: hidden;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-card);
+  background: #0b1118;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
+}
+
+.editor-pip canvas {
+  display: block;
+}
+
+.editor-pip__close {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: rgba(8, 12, 18, 0.66);
+  color: #e8edf4;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .editor-pip {
+    width: 180px;
+    height: 120px;
+    bottom: 58px;
+  }
+
+  .editor-bookmarks {
+    top: 126px;
+    inset-inline-end: 44px;
+    max-height: calc(100% - 136px);
+  }
 }
 
 .tool-button:disabled:hover {
@@ -3384,6 +3643,59 @@ html[data-theme='dark'] .button-primary {
   display: flex;
   align-items: center;
   gap: 2px;
+}
+
+.inspector-camera-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.inspector-camera-actions .button.is-active {
+  border-color: var(--s3d-brand-strong);
+  color: var(--s3d-brand-strong);
+}
+
+.inspector-render-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--s3d-border);
+}
+
+.inspector-render-section h4 {
+  margin: 0;
+  color: var(--s3d-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.inspector-render-hint {
+  margin: 0;
+  color: var(--s3d-text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.inspector-post-effects {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inspector-post-effect {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: color-mix(in srgb, var(--s3d-elevated) 55%, transparent);
 }
 
 .inspector-toggles {
@@ -4029,6 +4341,26 @@ html[data-theme='dark'] .button-primary {
   flex: 0 0 auto;
 }
 
+/* 渲染面占第 1 列、环境反射强度占第 2 列，第 3 列留空，三列等宽。 */
+/* 1/3 宽度下英文标签换行显示，不省略；两列控件底边对齐。 */
+.param-grid.equal-3.material-side-row.has-env > .field,
+.param-grid.equal-3.material-side-row.has-env > .number-field {
+  justify-content: space-between;
+}
+
+.param-grid.equal-3.material-side-row.has-env > .field > span,
+.param-grid.equal-3.material-side-row.has-env > .number-field > span {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+
+/* 仅这一行收紧下拉内部间距，保证 1/3 列宽下「Double」不被裁切。 */
+.material-side-row.has-env .select-trigger {
+  gap: 4px;
+}
+
 .field-help {
   position: relative;
   display: inline-flex;
@@ -4417,6 +4749,25 @@ html[data-theme='dark'] .button-primary {
   .editor-dock-strip {
     flex: 0 0 32px;
   }
+
+  /* 停靠栏在 1120 以下固定 300px，提示与书签面板按实际宽度让位。 */
+  .editor-perf-hint,
+  .editor-bookmarks {
+    inset-inline-end: calc(300px + 10px + 34px);
+  }
+
+  .editor-pip {
+    inset-inline-end: calc(300px + 10px);
+  }
+
+  .editor-body:has(.editor-dock.is-collapsed) .editor-perf-hint,
+  .editor-body:has(.editor-dock.is-collapsed) .editor-bookmarks {
+    inset-inline-end: 44px;
+  }
+
+  .editor-body:has(.editor-dock.is-collapsed) .editor-pip {
+    inset-inline-end: 10px;
+  }
 }
 
 @media (max-width: 900px) {
@@ -4448,8 +4799,28 @@ html[data-theme='dark'] .button-primary {
     height: 56vh;
   }
 
-  .editor-toolbar {
+  /* 窄屏素材库在画布下方，视角菜单/工具回到画布最左侧。 */
+  .editor-view-overlay,
+  .editor-body.is-library-collapsed .editor-view-overlay {
     inset-inline-start: 10px;
+  }
+
+  /* 停靠栏移到画布下方，提示与书签面板回到视口右上角。 */
+  .editor-perf-hint,
+  .editor-bookmarks {
+    inset-inline-end: 44px;
+  }
+
+  .editor-pip {
+    inset-inline-end: 10px;
+  }
+
+  .editor-perf-hint {
+    top: 124px;
+  }
+
+  .editor-bookmarks {
+    top: 126px;
   }
 
   .editor-dock-toggle {
@@ -4498,17 +4869,9 @@ html[data-theme='dark'] .button-primary {
   .panel-collapse {
     display: none;
   }
-
-  .editor-toolbar {
-    position: sticky;
-  }
 }
 
 @media (max-width: 620px) {
-  .editor-back span {
-    display: none;
-  }
-
   .editor-dock {
     grid-template-columns: 1fr;
   }
@@ -4768,6 +5131,28 @@ html[data-theme='dark'] .button-primary {
   font-size: var(--s3d-font-xs);
 }
 
+.share-camera-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--share-line);
+  border-radius: 999px;
+  background: var(--share-panel);
+  color: var(--share-muted);
+  font-size: var(--s3d-font-xs);
+  backdrop-filter: blur(10px);
+}
+
+.share-camera-select select {
+  max-width: 220px;
+  border: none;
+  background: transparent;
+  color: var(--share-text, var(--s3d-text));
+  font: inherit;
+  cursor: pointer;
+}
+
 .share-readonly {
   position: absolute;
   z-index: 2;
@@ -4934,14 +5319,11 @@ html[data-theme='dark'] .button-primary {
   color: #e5484d;
 }
 
-.asset-reject-note {
-  display: -webkit-box;
-  overflow: hidden;
+.asset-reject-help {
+  display: inline-flex;
+  align-items: center;
   color: #e5484d;
-  font-size: 10px;
-  line-height: 1.4;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  cursor: help;
 }
 
 /* —— /docs 操作手册 —— */

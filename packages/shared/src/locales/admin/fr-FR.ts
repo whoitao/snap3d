@@ -378,6 +378,14 @@ const frFR: AdminMessages = {
   environmentExposureLabel: 'Exposition',
   environmentToneMappingLabel: 'Mappage tonal',
   environmentGroundLabel: 'Afficher le sol',
+  environmentMapLabel: 'HDRI d’environnement',
+  environmentMapHint:
+    'Préréglages en liste blanche uniquement ; ajoute des reflets aux métaux, verres et carrelages.',
+  environmentMapNone: 'Sans HDRI',
+  environmentHdriStudio: 'Studio',
+  environmentHdriOutdoor: 'Extérieur',
+  environmentHdriNeutral: 'Neutre',
+  environmentIntensityLabel: 'Intensité d’environnement',
   environmentLightsLabel: 'JSON des lumières',
   environmentLightsHint:
     'Cinq types de lumières, jusqu’à 12 lumières. Les lumières d’ombre sont limitées par les limites de scène.',

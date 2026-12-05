@@ -15,6 +15,7 @@ import {
   type SceneEnvironment,
   type SceneMaterial,
   type SceneNode,
+  type SceneRendering,
   type SceneTransform,
 } from '@snap3d/scene'
 
@@ -24,10 +25,12 @@ import {
   decomposeWorldTransform,
   topLevelSelectionIds,
 } from './align-distribute'
+import type { EditorViewSnapshot } from './editor-view'
 
 export type EditorTool = 'translate' | 'rotate' | 'scale'
 export type EditorSpace = 'world' | 'local'
 export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict' | 'local'
+export type EditorViewCommand = 'top' | 'front' | 'right' | 'iso' | 'fit-all' | 'fit-selection'
 
 const HISTORY_LIMIT = 100
 
@@ -56,6 +59,16 @@ export interface EditorState {
   gridVisible: boolean
   dirty: boolean
   saveStatus: SaveStatus
+  /** 最近一秒实测帧率；用于后处理掉帧提示，不参与场景持久化。 */
+  frameRate: number
+  /** 看穿模式：主视图临时使用该相机节点的 POV，不修改活动相机。 */
+  lookThroughId: string | null
+  /** 轴视图 / Fit 命令；nonce 保证同一命令可重复触发。 */
+  viewCommand: { type: EditorViewCommand; nonce: number } | null
+  /** 书签跳转等任意视角命令；不写入活动相机。 */
+  poseCommand: { view: EditorViewSnapshot; nonce: number } | null
+  /** 书签跳转后暂停「视角自动回写活动相机」，直到下一次主动切换视图。 */
+  viewPinned: boolean
   past: HistorySnapshot[]
   future: HistorySnapshot[]
   interactionStart: Scene | null
@@ -72,6 +85,7 @@ export interface EditorState {
   toggleSnap: () => void
   toggleGrid: () => void
   setSaveStatus: (status: SaveStatus) => void
+  setFrameRate: (fps: number) => void
   markSaved: (scene?: Scene) => void
 
   applyScene: (next: Scene, options?: PatchOptions) => void
@@ -98,6 +112,11 @@ export interface EditorState {
   setMaterialRef: (id: string, materialId: string | null, options?: PatchOptions) => void
   setLight: (id: string, patch: Partial<LightNodeConfig>, options?: PatchOptions) => void
   setCamera: (id: string, patch: Partial<CameraNodeConfig>, options?: PatchOptions) => void
+  setActiveCamera: (id: string | null, options?: PatchOptions) => void
+  setRendering: (rendering: SceneRendering, options?: PatchOptions) => void
+  setLookThrough: (id: string | null) => void
+  requestView: (type: EditorViewCommand) => void
+  requestPose: (view: EditorViewSnapshot) => void
   setParent: (id: string, parentId: string | null) => void
   removeNode: (id: string) => void
   removeNodes: (ids: readonly string[]) => void
@@ -215,6 +234,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
     gridVisible: true,
     dirty: false,
     saveStatus: 'saved',
+    frameRate: 60,
+    lookThroughId: null,
+    viewCommand: null,
+    poseCommand: null,
+    viewPinned: false,
     past: [],
     future: [],
     interactionStart: null,
@@ -229,6 +253,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
         environmentSelected: false,
         dirty: false,
         saveStatus: 'saved',
+        lookThroughId: null,
+        viewCommand: null,
+        poseCommand: null,
         past: [],
         future: [],
         interactionStart: null,
@@ -279,6 +306,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
     toggleSnap: () => set((state) => ({ snapEnabled: !state.snapEnabled })),
     toggleGrid: () => set((state) => ({ gridVisible: !state.gridVisible })),
     setSaveStatus: (saveStatus) => set({ saveStatus }),
+    setFrameRate: (frameRate) =>
+      set((state) => (state.frameRate === frameRate ? state : { frameRate })),
     markSaved: (scene) =>
       set((state) => ({
         ...(scene ? { scene } : {}),
@@ -406,6 +435,43 @@ export const useEditorStore = create<EditorState>((set, get) => {
       get().patchNode(id, { camera: { ...node.camera, ...patch } }, options)
     },
 
+    setActiveCamera: (id, options) => {
+      const state = get()
+      if (!state.scene) return
+      if (id) {
+        const node = getNode(state.scene, id)
+        if (!node || node.type !== 'camera') return
+      }
+      commit(
+        touch({
+          ...state.scene,
+          editor: { ...state.scene.editor, activeCameraId: id },
+        }),
+        options,
+      )
+      set({ viewPinned: false })
+    },
+
+    setRendering: (rendering, options) => {
+      const state = get()
+      if (!state.scene) return
+      commit(touch({ ...state.scene, rendering }), options)
+    },
+
+    setLookThrough: (id) => set({ lookThroughId: id, viewPinned: false }),
+
+    requestView: (type) =>
+      set((state) => ({
+        viewCommand: { type, nonce: (state.viewCommand?.nonce ?? 0) + 1 },
+        viewPinned: false,
+      })),
+
+    requestPose: (view) =>
+      set((state) => ({
+        poseCommand: { view, nonce: (state.poseCommand?.nonce ?? 0) + 1 },
+        viewPinned: true,
+      })),
+
     setParent: (id, parentId) => {
       const state = get()
       if (!state.scene) return
@@ -433,9 +499,16 @@ export const useEditorStore = create<EditorState>((set, get) => {
         }
       }
 
+      const nodes = state.scene.nodes.filter((node) => !removed.has(node.id))
+      // 删除活动相机后自动回落到剩余第一台；没有相机时置空。
+      let activeCameraId = state.scene.editor.activeCameraId
+      if (activeCameraId && removed.has(activeCameraId)) {
+        activeCameraId = nodes.find((node) => node.type === 'camera')?.id ?? null
+      }
       const next = touch({
         ...state.scene,
-        nodes: state.scene.nodes.filter((node) => !removed.has(node.id)),
+        nodes,
+        editor: { ...state.scene.editor, activeCameraId },
       })
       commit(next)
 

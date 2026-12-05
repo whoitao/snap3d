@@ -410,6 +410,7 @@ const ENVIRONMENT_SEEDS: EnvironmentSeed[] = [
       exposure: 1,
       toneMapping: 'ACESFilmic',
       ground: true,
+      environmentIntensity: 1,
       lights: [
         {
           kind: 'hemisphere',
@@ -437,6 +438,7 @@ const ENVIRONMENT_SEEDS: EnvironmentSeed[] = [
       exposure: 1.2,
       toneMapping: 'Neutral',
       ground: true,
+      environmentIntensity: 1,
       lights: [
         {
           kind: 'hemisphere',
@@ -464,6 +466,7 @@ const ENVIRONMENT_SEEDS: EnvironmentSeed[] = [
       exposure: 0.9,
       toneMapping: 'ACESFilmic',
       ground: true,
+      environmentIntensity: 1,
       lights: [
         {
           kind: 'hemisphere',
@@ -491,6 +494,7 @@ const ENVIRONMENT_SEEDS: EnvironmentSeed[] = [
       exposure: 1.1,
       toneMapping: 'AgX',
       ground: true,
+      environmentIntensity: 1,
       lights: [
         {
           kind: 'hemisphere',
@@ -518,6 +522,7 @@ const ENVIRONMENT_SEEDS: EnvironmentSeed[] = [
       exposure: 1,
       toneMapping: 'ACESFilmic',
       ground: true,
+      environmentIntensity: 1,
       lights: [
         {
           kind: 'hemisphere',

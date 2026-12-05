@@ -12,6 +12,7 @@ import {
   ADMIN_PERMISSIONS,
   DEFAULT_ENVIRONMENT_CONFIG,
   DEFAULT_PAGE_LIMIT,
+  HDRI_PRESETS,
   TONE_MAPPINGS,
   environmentConfigSchema,
   hasPermission,
@@ -46,6 +47,47 @@ import { ApiError, apiFetch } from '@/lib/api'
 
 const onColorChange = (color: Color) => color.toHexString()
 
+/** D10.5：HDRI 选项缩略预览；图片加载失败时退回中性色块，不出现破图。 */
+function HdriOption({ label, preview, alt }: { label: string; preview?: string; alt: string }) {
+  const [failed, setFailed] = useState(false)
+  const showImage = Boolean(preview) && !failed
+
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+      {preview ? (
+        showImage ? (
+          <img
+            src={preview}
+            alt={alt}
+            width={44}
+            height={22}
+            loading="lazy"
+            style={{
+              flex: 'none',
+              borderRadius: 4,
+              border: '1px solid var(--oc-card-border)',
+              objectFit: 'cover',
+            }}
+            onError={() => setFailed(true)}
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            style={{
+              flex: 'none',
+              width: 44,
+              height: 22,
+              borderRadius: 4,
+              background: 'var(--oc-card-border)',
+            }}
+          />
+        )
+      ) : null}
+      <span>{label}</span>
+    </span>
+  )
+}
+
 interface EnvironmentFormValues {
   key: string
   projectTypeId: string
@@ -59,6 +101,8 @@ interface EnvironmentFormValues {
   exposure: number
   toneMapping: EnvironmentConfig['toneMapping']
   ground: boolean
+  environmentMap: string
+  environmentIntensity: number
   lightsJson: string
 }
 
@@ -158,6 +202,8 @@ export function EnvironmentPanel({ registerTabAction }: EnvironmentPanelProps) {
         exposure: config.exposure,
         toneMapping: config.toneMapping,
         ground: config.ground,
+        environmentMap: config.environmentMap ?? '',
+        environmentIntensity: config.environmentIntensity,
         lightsJson: JSON.stringify(config.lights, null, 2),
       })
       return
@@ -177,6 +223,8 @@ export function EnvironmentPanel({ registerTabAction }: EnvironmentPanelProps) {
       exposure: record.config.exposure,
       toneMapping: record.config.toneMapping,
       ground: record.config.ground,
+      environmentMap: record.config.environmentMap ?? '',
+      environmentIntensity: record.config.environmentIntensity,
       lightsJson: JSON.stringify(record.config.lights, null, 2),
     })
   }, [editor, form])
@@ -185,6 +233,13 @@ export function EnvironmentPanel({ registerTabAction }: EnvironmentPanelProps) {
     () => new Map(projectTypes.map((type) => [type.id, type.name])),
     [projectTypes],
   )
+
+  const hdriName = (key: string) => {
+    if (key === 'studio') return t.environmentHdriStudio
+    if (key === 'outdoor') return t.environmentHdriOutdoor
+    if (key === 'neutral') return t.environmentHdriNeutral
+    return key
+  }
 
   const submit = async () => {
     let values: EnvironmentFormValues
@@ -212,11 +267,12 @@ export function EnvironmentPanel({ registerTabAction }: EnvironmentPanelProps) {
       exposure: values.exposure,
       toneMapping: values.toneMapping,
       ground: values.ground,
+      environmentMap: values.environmentMap ? values.environmentMap : null,
+      environmentIntensity: values.environmentIntensity,
       lights: lightsJson.value,
       // 保留表单未展示的渲染扩展字段，避免保存时被 strictObject 丢弃。
       shadows: existingConfig?.shadows,
       groundSize: existingConfig?.groundSize,
-      environmentMap: existingConfig?.environmentMap,
       fog: existingConfig?.fog,
     })
 
@@ -557,6 +613,36 @@ export function EnvironmentPanel({ registerTabAction }: EnvironmentPanelProps) {
                       getValueFromEvent={onColorChange}
                     >
                       <ColorPicker format="hex" showText />
+                    </Form.Item>
+                  </div>
+
+                  <div className="oc-user-editor__grid" style={{ marginTop: 12 }}>
+                    <Form.Item
+                      name="environmentMap"
+                      label={t.environmentMapLabel}
+                      tooltip={t.environmentMapHint}
+                    >
+                      <Select
+                        options={[
+                          { value: '', label: t.environmentMapNone },
+                          ...HDRI_PRESETS.map((preset) => {
+                            const name = hdriName(preset.key)
+                            return {
+                              value: preset.key,
+                              label: (
+                                <HdriOption
+                                  label={name}
+                                  preview={preset.preview}
+                                  alt={`${t.environmentMapLabel} · ${name}`}
+                                />
+                              ),
+                            }
+                          }),
+                        ]}
+                      />
+                    </Form.Item>
+                    <Form.Item name="environmentIntensity" label={t.environmentIntensityLabel}>
+                      <InputNumber min={0} max={4} step={0.05} style={{ width: '100%' }} />
                     </Form.Item>
                   </div>
 

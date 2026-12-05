@@ -1,0 +1,431 @@
+{
+  "schema": "snap3d.perf-baseline",
+  "version": 1,
+  "label": "D10.8 IBL (no HDRI)",
+  "hdri": null,
+  "generatedAt": "2026-12-05T08:33:13.776Z",
+  "method": {
+    "tool": "apps/web/scripts/perf/run.mjs (raw CDP, no puppeteer)",
+    "page": "/perf（确定性的球体网格阵列 fixture，共享单材质，单方向光投影；未启用 HDRI）",
+    "viewport": {
+      "width": 1280,
+      "height": 800,
+      "devicePixelRatio": 1
+    },
+    "durationSeconds": 10,
+    "warmupSeconds": 2,
+    "repetitions": 5,
+    "aggregation": "每个指标取重复中位数；deviationPercent = (max - min) / median",
+    "export": "GLB 走 exportSceneToGlb（含灯光/相机）；PNG 走离屏 1920×1080 渲染一帧后编码",
+    "note": "headless=new 仍按 ~60 Hz 垂直同步出帧，fpsAvg 封顶约 60；1% low = 1 / p99 帧时间。"
+  },
+  "targets": {
+    "source": "docs/snap3d-V2.1.html §9.3",
+    "editorOrbitFpsAvg200": 50,
+    "editorOrbitFpsP1Low200": 30,
+    "shareOrbitFpsAvg500": 30,
+    "shareFirstFrameMs10Mb": 2500,
+    "shareFirstFrameMs50Mb": 6000,
+    "glbExportMs200": 8000,
+    "glbExportMs500": 20000,
+    "pngExportMs1080p": 1500,
+    "postProcessingFpsAvg200": 45,
+    "importMs100k": 3000,
+    "importMs150k": 5000,
+    "memoryMb500": 300
+  },
+  "environment": {
+    "os": "darwin 27.2.0",
+    "arch": "arm64",
+    "cpu": "Apple M5 Pro",
+    "cpuCount": 15,
+    "totalMemoryBytes": 25769803776,
+    "node": "v24.22.3",
+    "chrome": "Chrome/158.0.8127.108",
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+    "vendor": "Google Inc. (Apple)",
+    "git": {
+      "commit": "efb6b69",
+      "dirty": true
+    }
+  },
+  "results": [
+    {
+      "requestedNodes": 200,
+      "fixture": {
+        "requestedNodes": 200,
+        "nodeCount": 200,
+        "meshCount": 196,
+        "triangles": 94080,
+        "grid": {
+          "columns": 18,
+          "rows": 11,
+          "spacing": 2.2
+        },
+        "sphereSegments": {
+          "widthSegments": 16,
+          "heightSegments": 16
+        },
+        "hdri": null
+      },
+      "aggregate": {
+        "fpsAvg": 60.00279547140785,
+        "fpsP1Low": 56.81818174121301,
+        "frameTimeP50Ms": 16.69999998807907,
+        "frameTimeP99Ms": 17.600000023841858,
+        "firstFrameMs": 397.89999997615814,
+        "drawCalls": 197,
+        "glbMs": 21.899999976158142,
+        "pngMs": 34.69999998807907
+      },
+      "deviationPercent": {
+        "fpsAvg": 0.014975889497637599,
+        "fpsP1Low": 1.1364002574110557,
+        "frameTimeP50Ms": 0,
+        "frameTimeP99Ms": 1.1363635670917094,
+        "firstFrameMs": 17.642623787858767,
+        "drawCalls": 0,
+        "glbMs": 22.83104998099864,
+        "pngMs": 13.832852893271724
+      },
+      "maxDeviationPercent": 22.83104998099864,
+      "reps": [
+        {
+          "ok": true,
+          "fixture": {
+            "requestedNodes": 200,
+            "nodeCount": 200,
+            "meshCount": 196,
+            "triangles": 94080,
+            "grid": {
+              "columns": 18,
+              "rows": 11,
+              "spacing": 2.2
+            },
+            "sphereSegments": {
+              "widthSegments": 16,
+              "heightSegments": 16
+            },
+            "hdri": null
+          },
+          "timing": {
+            "warmupMs": 2000,
+            "durationMs": 10000,
+            "measuredFrames": 601,
+            "fpsAvg": 59.998602361794,
+            "fpsP1Low": 56.49717517929372,
+            "frameTimeP50Ms": 16.69999998807907,
+            "frameTimeP99Ms": 17.69999998807907,
+            "firstFrameMs": 464,
+            "domContentLoadedMs": 98.89999997615814,
+            "navigationResponseEndMs": 91.5
+          },
+          "renderer": {
+            "calls": 197,
+            "triangles": 94082,
+            "points": 0,
+            "lines": 0,
+            "geometries": 197,
+            "textures": 5,
+            "programs": 2,
+            "rendererName": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+            "vendorName": "Google Inc. (Apple)"
+          },
+          "memory": {
+            "usedJsHeapBytes": 53720409
+          },
+          "exports": {
+            "glb": {
+              "ms": 20.69999998807907,
+              "bytes": 2563988
+            },
+            "png": {
+              "ms": 36.39999997615814,
+              "bytes": 279512,
+              "width": 1920,
+              "height": 1080
+            }
+          },
+          "environment": {
+            "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+            "devicePixelRatio": 1,
+            "viewport": {
+              "width": 1280,
+              "height": 800
+            },
+            "hardwareConcurrency": 15,
+            "deviceMemoryGb": 16
+          }
+        },
+        {
+          "ok": true,
+          "fixture": {
+            "requestedNodes": 200,
+            "nodeCount": 200,
+            "meshCount": 196,
+            "triangles": 94080,
+            "grid": {
+              "columns": 18,
+              "rows": 11,
+              "spacing": 2.2
+            },
+            "sphereSegments": {
+              "widthSegments": 16,
+              "heightSegments": 16
+            },
+            "hdri": null
+          },
+          "timing": {
+            "warmupMs": 2000,
+            "durationMs": 10000,
+            "measuredFrames": 601,
+            "fpsAvg": 60.00219641976426,
+            "fpsP1Low": 56.81818174121301,
+            "frameTimeP50Ms": 16.69999998807907,
+            "frameTimeP99Ms": 17.600000023841858,
+            "firstFrameMs": 398.30000001192093,
+            "domContentLoadedMs": 44,
+            "navigationResponseEndMs": 32.80000001192093
+          },
+          "renderer": {
+            "calls": 197,
+            "triangles": 94082,
+            "points": 0,
+            "lines": 0,
+            "geometries": 197,
+            "textures": 5,
+            "programs": 2,
+            "rendererName": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+            "vendorName": "Google Inc. (Apple)"
+          },
+          "memory": {
+            "usedJsHeapBytes": 54280191
+          },
+          "exports": {
+            "glb": {
+              "ms": 19.700000047683716,
+              "bytes": 2563988
+            },
+            "png": {
+              "ms": 34.69999998807907,
+              "bytes": 279512,
+              "width": 1920,
+              "height": 1080
+            }
+          },
+          "environment": {
+            "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+            "devicePixelRatio": 1,
+            "viewport": {
+              "width": 1280,
+              "height": 800
+            },
+            "hardwareConcurrency": 15,
+            "deviceMemoryGb": 16
+          }
+        },
+        {
+          "ok": true,
+          "fixture": {
+            "requestedNodes": 200,
+            "nodeCount": 200,
+            "meshCount": 196,
+            "triangles": 94080,
+            "grid": {
+              "columns": 18,
+              "rows": 11,
+              "spacing": 2.2
+            },
+            "sphereSegments": {
+              "widthSegments": 16,
+              "heightSegments": 16
+            },
+            "hdri": null
+          },
+          "timing": {
+            "warmupMs": 2000,
+            "durationMs": 10000,
+            "measuredFrames": 601,
+            "fpsAvg": 60.00758831413929,
+            "fpsP1Low": 56.49717517929372,
+            "frameTimeP50Ms": 16.69999998807907,
+            "frameTimeP99Ms": 17.69999998807907,
+            "firstFrameMs": 393.7999999523163,
+            "domContentLoadedMs": 40.09999996423721,
+            "navigationResponseEndMs": 31
+          },
+          "renderer": {
+            "calls": 197,
+            "triangles": 94082,
+            "points": 0,
+            "lines": 0,
+            "geometries": 197,
+            "textures": 5,
+            "programs": 2,
+            "rendererName": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+            "vendorName": "Google Inc. (Apple)"
+          },
+          "memory": {
+            "usedJsHeapBytes": 53883258
+          },
+          "exports": {
+            "glb": {
+              "ms": 23.599999964237213,
+              "bytes": 2563988
+            },
+            "png": {
+              "ms": 32.200000047683716,
+              "bytes": 279512,
+              "width": 1920,
+              "height": 1080
+            }
+          },
+          "environment": {
+            "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+            "devicePixelRatio": 1,
+            "viewport": {
+              "width": 1280,
+              "height": 800
+            },
+            "hardwareConcurrency": 15,
+            "deviceMemoryGb": 16
+          }
+        },
+        {
+          "ok": true,
+          "fixture": {
+            "requestedNodes": 200,
+            "nodeCount": 200,
+            "meshCount": 196,
+            "triangles": 94080,
+            "grid": {
+              "columns": 18,
+              "rows": 11,
+              "spacing": 2.2
+            },
+            "sphereSegments": {
+              "widthSegments": 16,
+              "heightSegments": 16
+            },
+            "hdri": null
+          },
+          "timing": {
+            "warmupMs": 2000,
+            "durationMs": 10000,
+            "measuredFrames": 601,
+            "fpsAvg": 60.00279547140785,
+            "fpsP1Low": 57.142857142857146,
+            "frameTimeP50Ms": 16.69999998807907,
+            "frameTimeP99Ms": 17.5,
+            "firstFrameMs": 397.19999998807907,
+            "domContentLoadedMs": 45.40000003576279,
+            "navigationResponseEndMs": 36.90000003576279
+          },
+          "renderer": {
+            "calls": 197,
+            "triangles": 94082,
+            "points": 0,
+            "lines": 0,
+            "geometries": 197,
+            "textures": 5,
+            "programs": 2,
+            "rendererName": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+            "vendorName": "Google Inc. (Apple)"
+          },
+          "memory": {
+            "usedJsHeapBytes": 40965886
+          },
+          "exports": {
+            "glb": {
+              "ms": 24.69999998807907,
+              "bytes": 2563988
+            },
+            "png": {
+              "ms": 36.5,
+              "bytes": 279512,
+              "width": 1920,
+              "height": 1080
+            }
+          },
+          "environment": {
+            "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+            "devicePixelRatio": 1,
+            "viewport": {
+              "width": 1280,
+              "height": 800
+            },
+            "hardwareConcurrency": 15,
+            "deviceMemoryGb": 16
+          }
+        },
+        {
+          "ok": true,
+          "fixture": {
+            "requestedNodes": 200,
+            "nodeCount": 200,
+            "meshCount": 196,
+            "triangles": 94080,
+            "grid": {
+              "columns": 18,
+              "rows": 11,
+              "spacing": 2.2
+            },
+            "sphereSegments": {
+              "widthSegments": 16,
+              "heightSegments": 16
+            },
+            "hdri": null
+          },
+          "timing": {
+            "warmupMs": 2000,
+            "durationMs": 10000,
+            "measuredFrames": 601,
+            "fpsAvg": 60.00459269775364,
+            "fpsP1Low": 56.81818174121301,
+            "frameTimeP50Ms": 16.69999998807907,
+            "frameTimeP99Ms": 17.600000023841858,
+            "firstFrameMs": 397.89999997615814,
+            "domContentLoadedMs": 45.69999998807907,
+            "navigationResponseEndMs": 37.5
+          },
+          "renderer": {
+            "calls": 197,
+            "triangles": 94082,
+            "points": 0,
+            "lines": 0,
+            "geometries": 197,
+            "textures": 5,
+            "programs": 2,
+            "rendererName": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Unspecified Version)",
+            "vendorName": "Google Inc. (Apple)"
+          },
+          "memory": {
+            "usedJsHeapBytes": 56141771
+          },
+          "exports": {
+            "glb": {
+              "ms": 21.899999976158142,
+              "bytes": 2563988
+            },
+            "png": {
+              "ms": 31.700000047683716,
+              "bytes": 279512,
+              "width": 1920,
+              "height": 1080
+            }
+          },
+          "environment": {
+            "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+            "devicePixelRatio": 1,
+            "viewport": {
+              "width": 1280,
+              "height": 800
+            },
+            "hardwareConcurrency": 15,
+            "deviceMemoryGb": 16
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,300 @@
+import { hexColorSchema, primitiveGeometrySchema, vec3Schema } from '@snap3d/shared'
+import { z } from 'zod'
+
+import {
+  cameraIdSchema,
+  cameraNodeConfigSchema,
+  DEFAULT_SCENE_RENDERING,
+  lightNodeConfigSchema,
+  materialIdSchema,
+  nodeBaseShape,
+  nodeIdSchema,
+  refineSceneStructure,
+  resolveSceneLimits,
+  SCENE_RENDERING_VERSION,
+  sceneEditorSchema,
+  sceneEnvironmentSchema,
+  sceneMaterialSchema,
+  sceneMetaSchema,
+  sceneRenderingSchema,
+  type SceneValidationLimits,
+} from './schema'
+
+/**
+ * Scene v3 契约（V2.1.0 · T0.1）
+ * ============================
+ *
+ * 本文件定义当前写入版本（v3）的场景结构：
+ * - `SCENE_SCHEMA_VERSION` 仍为 2（编辑器内部底稿/旧客户端支持上限）；
+ * - 新保存/创建/恢复/发布统一走 `parseSceneV3` 并写 `schemaVersion: 3`；
+ * - v1/v2 数据读取时经迁移升级到 v3；v3 → v2 只保留兼容导出；
+ * - `SNAP3D_FEATURE_SCENE_V3=false` 可把写入口径回退到 v2，已存在的 v3
+ *   数据仍按 v3 读取，不会被破坏。
+ *
+ * 字段来源：docs/snap3d-V2.1.html §7.1。几何的 procedural 分支在此只固定
+ * 判别字段与包围参数；D8.1 会在同一 v3 版本内把 `params` 收紧为按 shape 的
+ * strictObject，D12.5 再接入 model 分支的预算与 Inspector。
+ */
+
+export const SCENE_V3_SCHEMA_VERSION = 3 as const
+
+export const SCENE_SHADOW_TYPES = ['pcfsoft', 'vsm'] as const
+export type SceneShadowType = (typeof SCENE_SHADOW_TYPES)[number]
+
+export const POST_PROCESSING_QUALITIES = ['low', 'medium', 'high'] as const
+export type PostProcessingQuality = (typeof POST_PROCESSING_QUALITIES)[number]
+
+const postBase = { enabled: z.boolean().default(false) }
+
+export const bloomEffectSchema = z.strictObject({
+  type: z.literal('bloom'),
+  ...postBase,
+  intensity: z.number().min(0).max(10).default(1),
+  luminanceThreshold: z.number().min(0).max(1).default(0.9),
+  luminanceSmoothing: z.number().min(0).max(1).default(0.1),
+})
+
+export const ssaoEffectSchema = z.strictObject({
+  type: z.literal('ssao'),
+  ...postBase,
+  radius: z.number().min(0).max(10).default(0.5),
+  intensity: z.number().min(0).max(10).default(1),
+})
+
+export const dofEffectSchema = z.strictObject({
+  type: z.literal('dof'),
+  ...postBase,
+  focusDistance: z.number().min(0).max(1).default(0.1),
+  focalLength: z.number().min(0).max(1).default(0.5),
+  bokehScale: z.number().min(0).max(10).default(1),
+})
+
+export const vignetteEffectSchema = z.strictObject({
+  type: z.literal('vignette'),
+  ...postBase,
+  offset: z.number().min(0).max(1).default(0.3),
+  darkness: z.number().min(0).max(1).default(0.5),
+})
+
+export const smaaEffectSchema = z.strictObject({
+  type: z.literal('smaa'),
+  ...postBase,
+})
+
+export const postProcessingEffectSchema = z.discriminatedUnion('type', [
+  bloomEffectSchema,
+  ssaoEffectSchema,
+  dofEffectSchema,
+  vignetteEffectSchema,
+  smaaEffectSchema,
+])
+
+export type PostProcessingEffect = z.infer<typeof postProcessingEffectSchema>
+
+/**
+ * 后处理总配置。效果顺序由消费端固定（Bloom → SSAO → DOF → Vignette → SMAA），
+ * 这里只拒绝重复类型，防止同一效果被应用两次。
+ */
+export const scenePostProcessingSchema = z
+  .strictObject({
+    version: z.literal(1),
+    enabled: z.boolean().default(false),
+    quality: z.enum(POST_PROCESSING_QUALITIES).default('medium'),
+    effects: z.array(postProcessingEffectSchema).max(5).default([]),
+  })
+  .superRefine((value, ctx) => {
+    const seen = new Set<string>()
+    value.effects.forEach((effect, index) => {
+      if (seen.has(effect.type)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `后处理效果 ${effect.type} 不能重复`,
+          path: ['effects', index, 'type'],
+        })
+      }
+      seen.add(effect.type)
+    })
+  })
+
+export type ScenePostProcessing = z.infer<typeof scenePostProcessingSchema>
+
+export const sceneRenderingV3Schema = z.strictObject({
+  version: z.literal(SCENE_RENDERING_VERSION),
+  shadows: z.strictObject({
+    enabled: z.boolean(),
+    mapSize: z.union([z.literal(512), z.literal(1024), z.literal(2048), z.literal(4096)]),
+    type: z.enum(SCENE_SHADOW_TYPES).default('pcfsoft'),
+    radius: z.number().min(0).max(50).default(1),
+  }),
+  ground: sceneRenderingSchema.shape.ground,
+  postProcessing: scenePostProcessingSchema.default(() => createDefaultPostProcessing()),
+})
+
+export type SceneRenderingV3 = z.infer<typeof sceneRenderingV3Schema>
+
+export function createDefaultPostProcessing(): ScenePostProcessing {
+  return { version: 1, enabled: false, quality: 'medium', effects: [] }
+}
+
+export const DEFAULT_SCENE_RENDERING_V3: SceneRenderingV3 = {
+  version: SCENE_RENDERING_VERSION,
+  shadows: { enabled: true, mapSize: 1024, type: 'pcfsoft', radius: 1 },
+  ground: { ...DEFAULT_SCENE_RENDERING.ground },
+  postProcessing: createDefaultPostProcessing(),
+}
+
+/** 返回独立副本，避免默认值对象被调用方原地修改。 */
+export function createDefaultSceneRenderingV3(): SceneRenderingV3 {
+  return {
+    version: DEFAULT_SCENE_RENDERING_V3.version,
+    shadows: { ...DEFAULT_SCENE_RENDERING_V3.shadows },
+    ground: { ...DEFAULT_SCENE_RENDERING_V3.ground },
+    postProcessing: createDefaultPostProcessing(),
+  }
+}
+
+export const sceneEnvironmentV3Schema = sceneEnvironmentSchema.extend({
+  /** IBL 强度；1 表示不额外放大环境贴图贡献。 */
+  environmentIntensity: z.number().min(0).max(4).default(1),
+})
+
+export type SceneEnvironmentV3 = z.infer<typeof sceneEnvironmentV3Schema>
+
+export const sceneMaterialV3Schema = sceneMaterialSchema.extend({
+  /** 逐材质环境反射强度；D10 接入 PMREM 后生效。 */
+  envMapIntensity: z.number().min(0).max(4).default(1),
+})
+
+export type SceneMaterialV3 = z.infer<typeof sceneMaterialV3Schema>
+
+export const lightNodeConfigV3Schema = lightNodeConfigSchema.extend({
+  /** 仅 hemisphere 使用；其它类型保留字段也不会生效。 */
+  groundColor: hexColorSchema.optional(),
+})
+
+export type LightNodeConfigV3 = z.infer<typeof lightNodeConfigV3Schema>
+
+export const cameraBookmarkSchema = z.strictObject({
+  id: z.string().trim().min(1).max(64),
+  name: z.string().trim().min(1).max(80),
+  position: vec3Schema,
+  target: vec3Schema,
+  kind: z.enum(['perspective', 'orthographic']),
+  fov: z.number().min(10).max(120).optional(),
+  zoom: z.number().positive().max(100).optional(),
+})
+
+export type CameraBookmark = z.infer<typeof cameraBookmarkSchema>
+
+export const sceneEditorV3Schema = sceneEditorSchema.extend({
+  bookmarks: z.array(cameraBookmarkSchema).max(20, '视角书签不能超过 20 条').default([]),
+})
+
+export type SceneEditorV3 = z.infer<typeof sceneEditorV3Schema>
+
+// —— 几何分支：primitive 原样保留；procedural / model 为 v3 新增 ——
+
+export const PROCEDURAL_SHAPES = [
+  'hyperbolicParaboloid',
+  'hyperboloidOneSheet',
+  'hyperboloidTwoSheet',
+  'helicoid',
+  'surfaceOfRevolution',
+] as const
+
+export type ProceduralShape = (typeof PROCEDURAL_SHAPES)[number]
+
+/**
+ * 程序化曲面的 v3 外层契约。
+ * `params` 暂为有限的数值表，保证保存/读取/复制在 D8.1 落地前可用；
+ * D8.1 会以几何注册表为准收紧为每种 shape 的 strictObject。
+ */
+export const proceduralGeometrySchema = z.strictObject({
+  kind: z.literal('procedural'),
+  shape: z.enum(PROCEDURAL_SHAPES),
+  params: z.record(z.string(), z.number().finite()).default({}),
+})
+
+export type ProceduralGeometry = z.infer<typeof proceduralGeometrySchema>
+
+export const modelGeometrySchema = z.strictObject({
+  kind: z.literal('model'),
+  modelId: z.string().uuid(),
+  meshKey: z.string().trim().min(1).max(120),
+})
+
+export type ModelGeometry = z.infer<typeof modelGeometrySchema>
+
+export const geometryV3Schema = z.union([
+  primitiveGeometrySchema,
+  proceduralGeometrySchema,
+  modelGeometrySchema,
+])
+
+export type GeometryV3 = z.infer<typeof geometryV3Schema>
+
+export const groupNodeV3Schema = z.strictObject({
+  id: nodeIdSchema,
+  type: z.literal('group'),
+  ...nodeBaseShape,
+})
+
+export const meshNodeV3Schema = z.strictObject({
+  id: nodeIdSchema,
+  type: z.literal('mesh'),
+  ...nodeBaseShape,
+  geometry: geometryV3Schema,
+  materialId: materialIdSchema.nullable(),
+  castShadow: z.boolean(),
+  receiveShadow: z.boolean(),
+})
+
+export const lightNodeV3Schema = z.strictObject({
+  id: nodeIdSchema,
+  type: z.literal('light'),
+  ...nodeBaseShape,
+  light: lightNodeConfigV3Schema,
+})
+
+export const cameraNodeV3Schema = z.strictObject({
+  id: cameraIdSchema,
+  type: z.literal('camera'),
+  ...nodeBaseShape,
+  camera: cameraNodeConfigSchema,
+})
+
+export const sceneNodeV3Schema = z.discriminatedUnion('type', [
+  groupNodeV3Schema,
+  meshNodeV3Schema,
+  lightNodeV3Schema,
+  cameraNodeV3Schema,
+])
+
+export type SceneNodeV3 = z.infer<typeof sceneNodeV3Schema>
+export type GroupSceneNodeV3 = z.infer<typeof groupNodeV3Schema>
+export type MeshSceneNodeV3 = z.infer<typeof meshNodeV3Schema>
+export type LightSceneNodeV3 = z.infer<typeof lightNodeV3Schema>
+export type CameraSceneNodeV3 = z.infer<typeof cameraNodeV3Schema>
+
+export function createSceneV3Schema(limits: SceneValidationLimits = {}) {
+  const resolved = resolveSceneLimits(limits)
+  return z
+    .strictObject({
+      meta: sceneMetaSchema,
+      projectType: z.string().trim().min(1).max(40),
+      units: z.literal('m'),
+      environment: sceneEnvironmentV3Schema,
+      materials: z.record(materialIdSchema, sceneMaterialV3Schema),
+      nodes: z
+        .array(sceneNodeV3Schema)
+        .max(resolved.maxNodes, `节点数量不能超过 ${resolved.maxNodes}`),
+      editor: sceneEditorV3Schema,
+      schemaVersion: z.literal(SCENE_V3_SCHEMA_VERSION),
+      rendering: sceneRenderingV3Schema.default(() => createDefaultSceneRenderingV3()),
+    })
+    .superRefine(refineSceneStructure(resolved))
+}
+
+export const sceneV3Schema = createSceneV3Schema()
+
+export type SceneV3 = z.infer<typeof sceneV3Schema>

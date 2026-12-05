@@ -11,6 +11,7 @@ import {
 import {
   Box,
   Boxes,
+  Camera,
   ChevronDown,
   ChevronRight,
   ChevronUp,
@@ -25,6 +26,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEven
 import { useWebPreferences } from '@/components/preferences-provider'
 import { TruncatedText } from '@/components/truncated-text'
 
+import { createCameraFromCurrentView } from './camera-actions'
 import { useEditorStore } from './editor-store'
 
 interface HierarchyRow {
@@ -144,6 +146,13 @@ export function HierarchyPanel({
     addNodes([group], { select: group.id })
   }
 
+  /** D9.3：以当前观察视角创建相机，并设为活动相机。 */
+  const addCamera = () => {
+    const camera = createCameraFromCurrentView(scene, messages.editorCamera)
+    addNodes([camera], { select: camera.id })
+    useEditorStore.getState().setActiveCamera(camera.id, { record: false })
+  }
+
   return (
     <section className="editor-hierarchy">
       <header className="editor-panel-head">
@@ -157,6 +166,15 @@ export function HierarchyPanel({
             onClick={addGroup}
           >
             <FolderPlus size={14} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="icon-button tiny"
+            title={messages.editorCameraNew}
+            aria-label={messages.editorCameraNew}
+            onClick={addCamera}
+          >
+            <Camera size={14} aria-hidden="true" />
           </button>
           {onCollapse && (
             <button

@@ -1,7 +1,7 @@
 'use client'
 
 import { Edges, OrbitControls, Outlines, TransformControls } from '@react-three/drei'
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   createThreeGeometry,
   getNode,
@@ -21,8 +21,11 @@ import { materialSide, materialTransparent } from '../scene/material-appearance'
 import { RenderProfileStage } from '../scene/render-profile-stage'
 import { useMaterialTextures } from '../use-material-textures'
 import { topLevelSelectionIds } from './align-distribute'
+import { writeEditorView } from './editor-view'
 import { getSelectedNodes, useEditorStore } from './editor-store'
+import { useEditorRenderSettings } from './render-settings'
 import { readDragPayload, type DragPayload } from './scene-factory'
+import { ViewportOverlay } from './viewport-overlay'
 
 interface ObjectRegistry {
   get: (id: string) => THREE.Object3D | undefined
@@ -57,9 +60,31 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
   const objectsRef = useRef(new Map<string, THREE.Object3D>())
   const [objectsVersion, setObjectsVersion] = useState(0)
   const gridVisible = useEditorStore((state) => state.gridVisible)
+  const renderSettings = useEditorRenderSettings()
   const profile = useMemo(
-    () => resolveRenderProfile(scene, { environments }),
-    [scene, environments],
+    () =>
+      resolveRenderProfile(
+        scene,
+        { environments },
+        {
+          postProcessing: renderSettings.postProcessing,
+          shadows: {
+            type: renderSettings.shadowType,
+            radius: renderSettings.shadowRadius,
+          },
+          ...(renderSettings.environmentIntensity !== null
+            ? { environmentIntensity: renderSettings.environmentIntensity }
+            : {}),
+        },
+      ),
+    [
+      scene,
+      environments,
+      renderSettings.postProcessing,
+      renderSettings.shadowType,
+      renderSettings.shadowRadius,
+      renderSettings.environmentIntensity,
+    ],
   )
 
   const registry = useMemo<ObjectRegistry>(
@@ -93,11 +118,16 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
           fov: cameraConfig?.fov ?? 35,
           near: cameraConfig?.near ?? 0.1,
           far: cameraConfig?.far ?? 200,
+          ...(cameraConfig?.kind === 'orthographic'
+            ? { orthographic: true, zoom: cameraConfig.zoom ?? 1 }
+            : {}),
         }}
         gl={{ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }}
         onPointerMissed={() => useEditorStore.getState().select(null)}
       >
         <SnapshotBridge />
+        <FrameRateProbe />
+        <ProjectionSync scene={scene} />
         <RenderProfileStage
           profile={profile}
           groundOffset={0}
@@ -130,12 +160,81 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
         )}
 
         <DropTarget onDrop={onDrop} />
+        <CameraHelpers scene={scene} />
         <CameraRig scene={scene} />
         <GizmoController scene={scene} objectsVersion={objectsVersion} />
         <MultiGizmoController scene={scene} objectsVersion={objectsVersion} />
       </Canvas>
+      <ViewportOverlay scene={scene} environments={environments} />
     </ObjectRegistryContext.Provider>
   )
+}
+
+/**
+ * D11.7：每秒统计一次编辑器主画布帧率，供后处理掉帧提示使用。
+ * 只写入内存状态，不影响场景与撤销栈。
+ */
+function FrameRateProbe() {
+  const setFrameRate = useEditorStore((state) => state.setFrameRate)
+  const frames = useRef(0)
+  const last = useRef(0)
+
+  useFrame(() => {
+    const now = performance.now()
+    if (last.current === 0) {
+      last.current = now
+      return
+    }
+    frames.current += 1
+    const elapsed = now - last.current
+    if (elapsed >= 1000) {
+      setFrameRate(Math.round((frames.current * 1000) / elapsed))
+      frames.current = 0
+      last.current = now
+    }
+  })
+
+  return null
+}
+
+/**
+ * D9.2：透视 / 正交运行时切换。
+ * 两种相机都只替换 R3F 的当前相机，不重建 Canvas；OrbitControls 以 key 重挂载。
+ */
+function ProjectionSync({ scene }: { scene: Scene }) {
+  const set = useThree((state) => state.set)
+  const size = useThree((state) => state.size)
+  const camera = useThree((state) => state.camera)
+  const lookThroughId = useEditorStore((state) => state.lookThroughId)
+
+  const lookNode = lookThroughId ? getNode(scene, lookThroughId) : null
+  const active = getNode(scene, scene.editor.activeCameraId)
+  const source = lookNode?.type === 'camera' ? lookNode : active?.type === 'camera' ? active : null
+  const kind = source?.camera.kind ?? 'perspective'
+
+  useEffect(() => {
+    const isOrtho = camera instanceof THREE.OrthographicCamera
+    if ((kind === 'orthographic') === isOrtho) return
+
+    const aspect = Math.max(size.width, 1) / Math.max(size.height, 1)
+    let next: THREE.Camera
+    if (kind === 'orthographic') {
+      const height = 10
+      const width = height * aspect
+      next = new THREE.OrthographicCamera(-width / 2, width / 2, height / 2, -height / 2, 0.1, 200)
+      ;(next as THREE.OrthographicCamera).zoom = source?.camera.zoom ?? 1
+    } else {
+      next = new THREE.PerspectiveCamera(source?.camera.fov ?? 35, aspect, 0.1, 200)
+    }
+    next.position.copy(camera.position)
+    next.quaternion.copy(camera.quaternion)
+    ;(next as THREE.PerspectiveCamera | THREE.OrthographicCamera).updateProjectionMatrix()
+    set({ camera: next as THREE.PerspectiveCamera })
+    // camera 变化由本次 set 触发；不加入依赖，避免循环。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, set, size.width, size.height, source?.camera.zoom, source?.camera.fov])
+
+  return null
 }
 
 function SnapshotBridge() {
@@ -182,12 +281,6 @@ function SceneNodeView({
     >
       {node.type === 'mesh' && <MeshNode node={node} scene={scene} selected={selected} />}
       {node.type === 'light' && <LightNode node={node} selected={selected} shadows={shadows} />}
-      {node.type === 'camera' && selected && (
-        <mesh userData={{ ignoreDrop: true }}>
-          <sphereGeometry args={[0.08, 16, 12]} />
-          <meshBasicMaterial color="#38bdf8" wireframe />
-        </mesh>
-      )}
 
       {children.map((child) => (
         <SceneNodeView key={child.id} node={child} scene={scene} shadows={shadows} />
@@ -205,6 +298,51 @@ function usesEdgeHighlight(geometry: PrimitiveGeometry): boolean {
   return getGeometryDefinition(geometry.shape)?.edgeHighlight ?? false
 }
 
+/** D9.5：仅选中的相机显示视锥/正交框；只存在于编辑器，不参与 GLB/缩略图。 */
+function CameraHelpers({ scene }: { scene: Scene }) {
+  const selectedIds = useEditorStore((state) => state.selectedIds)
+  const cameras = scene.nodes.filter((node) => node.type === 'camera' && selectedIds.has(node.id))
+
+  return (
+    <>
+      {cameras.map((node) =>
+        node.type === 'camera' ? <CameraHelperObject key={node.id} node={node} /> : null,
+      )}
+    </>
+  )
+}
+
+function CameraHelperObject({ node }: { node: Extract<SceneNode, { type: 'camera' }> }) {
+  const camera = useMemo(() => {
+    if (node.camera.kind === 'orthographic') {
+      const camera = new THREE.OrthographicCamera(
+        -1.2,
+        1.2,
+        0.8,
+        -0.8,
+        node.camera.near,
+        node.camera.far,
+      )
+      camera.zoom = node.camera.zoom ?? 1
+      camera.updateProjectionMatrix()
+      return camera
+    }
+    return new THREE.PerspectiveCamera(node.camera.fov, 1.6, node.camera.near, node.camera.far)
+  }, [node.camera])
+
+  const helper = useMemo(() => new THREE.CameraHelper(camera), [camera])
+
+  useEffect(() => {
+    camera.position.fromArray(node.transform.position)
+    camera.lookAt(new THREE.Vector3().fromArray(node.camera.target))
+    camera.updateMatrixWorld()
+    helper.update()
+    return () => helper.dispose()
+  }, [camera, helper, node.camera.target, node.transform.position])
+
+  return <primitive object={helper} />
+}
+
 function MeshNode({
   node,
   scene,
@@ -220,6 +358,9 @@ function MeshNode({
   const material = node.materialId ? scene.materials[node.materialId] : undefined
   const textures = useMaterialTextures(material)
   const transparent = materialTransparent(material, textures)
+  const envMapIntensity = useEditorRenderSettings((state) =>
+    node.materialId ? (state.materialEnvMapIntensity[node.materialId] ?? 1) : 1,
+  )
   const edgeHighlight = useMemo(() => usesEdgeHighlight(node.geometry), [node.geometry])
   const materialRef = useRef<THREE.MeshStandardMaterial>(null)
   const flatShading = material?.flatShading ?? false
@@ -266,6 +407,7 @@ function MeshNode({
         alphaMap={textures.alphaMap}
         metalness={material?.metalness ?? 0.1}
         roughness={material?.roughness ?? 0.6}
+        envMapIntensity={envMapIntensity}
         opacity={material?.opacity ?? 1}
         transparent={transparent}
         emissive={material?.emissive ?? '#000000'}
@@ -311,6 +453,9 @@ function LightNode({
 
   const light = node.light
   const castShadow = shadows.enabled && light.castShadow
+  const groundColor = useEditorRenderSettings(
+    (state) => state.hemisphereGroundColors[node.id] ?? RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
+  )
 
   return (
     <>
@@ -318,7 +463,7 @@ function LightNode({
       {light.kind === 'hemisphere' && (
         <hemisphereLight
           color={light.color}
-          groundColor={RENDER_PROFILE_HEMISPHERE_GROUND_COLOR}
+          groundColor={groundColor}
           intensity={light.intensity}
         />
       )}
@@ -331,6 +476,7 @@ function LightNode({
           shadow-mapSize-height={shadows.mapSize}
           shadow-bias={shadows.bias}
           shadow-normalBias={shadows.normalBias}
+          shadow-radius={shadows.radius}
           target={target}
         />
       )}
@@ -344,6 +490,7 @@ function LightNode({
           shadow-mapSize-height={shadows.mapSize}
           shadow-bias={shadows.bias}
           shadow-normalBias={shadows.normalBias}
+          shadow-radius={shadows.radius}
         />
       )}
       {light.kind === 'spot' && (
@@ -358,6 +505,7 @@ function LightNode({
           shadow-mapSize-height={shadows.mapSize}
           shadow-bias={shadows.bias}
           shadow-normalBias={shadows.normalBias}
+          shadow-radius={shadows.radius}
           target={target}
         />
       )}
@@ -379,12 +527,13 @@ function GizmoController({ scene, objectsVersion }: { scene: Scene; objectsVersi
   const tool = useEditorStore((state) => state.tool)
   const space = useEditorStore((state) => state.space)
   const snapEnabled = useEditorStore((state) => state.snapEnabled)
+  const lookThrough = useEditorStore((state) => state.lookThroughId)
 
   const node = getNode(scene, selectedId)
   const object = selectedId ? registry.get(selectedId) : undefined
   void objectsVersion
 
-  if (selectedCount > 1 || !node || !object || node.locked) return null
+  if (lookThrough || selectedCount > 1 || !node || !object || node.locked) return null
 
   const snap = scene.editor.snap
 
@@ -434,6 +583,7 @@ function MultiGizmoController({ scene, objectsVersion }: { scene: Scene; objects
   const tool = useEditorStore((state) => state.tool)
   const space = useEditorStore((state) => state.space)
   const snapEnabled = useEditorStore((state) => state.snapEnabled)
+  const lookThrough = useEditorStore((state) => state.lookThroughId)
   const [proxy, setProxy] = useState<THREE.Group | null>(null)
   const setProxyRef = useCallback((value: THREE.Group | null) => setProxy(value), [])
   const dragRef = useRef<{
@@ -487,7 +637,7 @@ function MultiGizmoController({ scene, objectsVersion }: { scene: Scene; objects
     if (!dragRef.current) placePivot()
   }, [placePivot, objectsVersion, scene])
 
-  if (roots.length < 2) {
+  if (lookThrough || roots.length < 2) {
     return <group ref={setProxyRef} />
   }
 
@@ -584,45 +734,126 @@ function MultiGizmoController({ scene, objectsVersion }: { scene: Scene; objects
   )
 }
 
+function recordView(camera: THREE.Camera, target: THREE.Vector3): void {
+  const ortho = camera instanceof THREE.OrthographicCamera
+  const near =
+    camera instanceof THREE.PerspectiveCamera || camera instanceof THREE.OrthographicCamera
+      ? camera.near
+      : 0.1
+  const far =
+    camera instanceof THREE.PerspectiveCamera || camera instanceof THREE.OrthographicCamera
+      ? camera.far
+      : 200
+  writeEditorView({
+    position: [
+      Number(camera.position.x.toFixed(6)),
+      Number(camera.position.y.toFixed(6)),
+      Number(camera.position.z.toFixed(6)),
+    ],
+    target: [Number(target.x.toFixed(6)), Number(target.y.toFixed(6)), Number(target.z.toFixed(6))],
+    projection: ortho ? 'orthographic' : 'perspective',
+    fov: camera instanceof THREE.PerspectiveCamera ? camera.fov : 35,
+    near,
+    far,
+    zoom: ortho ? camera.zoom : 1,
+  })
+}
+
+function applyOrthographicProjection(
+  camera: THREE.OrthographicCamera,
+  aspect: number,
+  zoom: number,
+) {
+  const height = 10
+  const width = height * aspect
+  camera.left = -width / 2
+  camera.right = width / 2
+  camera.top = height / 2
+  camera.bottom = -height / 2
+  camera.zoom = Math.max(0.01, zoom)
+  camera.updateProjectionMatrix()
+}
+
+function boundsOfNodes(registry: ObjectRegistry, nodes: SceneNode[]): THREE.Box3 {
+  const box = new THREE.Box3()
+  for (const node of nodes) {
+    if (node.type !== 'mesh') continue
+    const object = registry.get(node.id)
+    if (!object) continue
+    object.updateWorldMatrix(true, true)
+    box.expandByObject(object)
+  }
+  return box
+}
+
 function CameraRig({ scene }: { scene: Scene }) {
   const camera = useThree((state) => state.camera)
   const gl = useThree((state) => state.gl)
+  const size = useThree((state) => state.size)
   const controls = useThree((state) => state.controls) as
     (THREE.EventDispatcher & { target: THREE.Vector3; update: () => void }) | null
   const registry = useObjectRegistry()
   const activeId = scene.editor.activeCameraId
-  const activeNode = getNode(scene, activeId)
+  const lookThroughId = useEditorStore((state) => state.lookThroughId)
+  const viewCommand = useEditorStore((state) => state.viewCommand)
+  const poseCommand = useEditorStore((state) => state.poseCommand)
+  const selectedIds = useEditorStore((state) => state.selectedIds)
+  const sourceId = lookThroughId ?? activeId
+  const sourceNode = getNode(scene, sourceId)
+  const node = sourceNode?.type === 'camera' ? sourceNode : null
+  const kind = node?.camera.kind ?? 'perspective'
+  const isLookThrough = Boolean(lookThroughId)
   // 仅在相机参数真正变化时同步视角，避免编辑其它节点时相机被重置。
-  const cameraSignature =
-    activeNode?.type === 'camera'
-      ? [
-          ...activeNode.transform.position,
-          ...activeNode.camera.target,
-          activeNode.camera.fov,
-          activeNode.camera.near,
-          activeNode.camera.far,
-        ].join(':')
-      : ''
+  const cameraSignature = node
+    ? [
+        kind,
+        ...node.transform.position,
+        ...node.camera.target,
+        node.camera.fov,
+        node.camera.near,
+        node.camera.far,
+        node.camera.zoom ?? 1,
+      ].join(':')
+    : ''
 
   useEffect(() => {
     const current = useEditorStore.getState().scene
     if (!current || !controls) return
 
-    const active = getNode(current, current.editor.activeCameraId)
-    if (!active || active.type !== 'camera') return
+    const source = getNode(current, sourceId)
+    if (!source || source.type !== 'camera') return
 
-    if ('fov' in camera) {
-      camera.fov = active.camera.fov
-      camera.near = active.camera.near
-      camera.far = active.camera.far
+    const target = new THREE.Vector3().fromArray(source.camera.target)
+    const aspect = Math.max(size.width, 1) / Math.max(size.height, 1)
+    if (camera instanceof THREE.PerspectiveCamera) {
+      camera.fov = source.camera.fov
+      camera.near = source.camera.near
+      camera.far = source.camera.far
       camera.updateProjectionMatrix()
+    } else if (camera instanceof THREE.OrthographicCamera) {
+      camera.near = source.camera.near
+      camera.far = source.camera.far
+      applyOrthographicProjection(camera, aspect, source.camera.zoom ?? 1)
     }
 
-    camera.position.fromArray(active.transform.position)
-    camera.lookAt(new THREE.Vector3().fromArray(active.camera.target))
-    controls.target.fromArray(active.camera.target)
+    camera.position.fromArray(source.transform.position)
+    camera.lookAt(target)
+    camera.updateMatrixWorld()
+    controls.target.copy(target)
     controls.update()
-  }, [camera, controls, activeId, cameraSignature])
+    recordView(camera, target)
+  }, [camera, controls, sourceId, cameraSignature, size.width, size.height])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      if (useEditorStore.getState().lookThroughId) {
+        useEditorStore.getState().setLookThrough(null)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   useEffect(() => {
     const handler = () => {
@@ -641,11 +872,102 @@ function CameraRig({ scene }: { scene: Scene }) {
       camera.position.copy(center).addScaledVector(direction, distance)
       camera.lookAt(center)
       controls.update()
+      recordView(camera, center)
     }
 
     window.addEventListener('s3d:focus-selected', handler)
     return () => window.removeEventListener('s3d:focus-selected', handler)
   }, [camera, controls, registry])
+
+  // D9.6：轴视图 / Fit，只移动观察相机，不写入活动相机。
+  useEffect(() => {
+    if (!viewCommand || !controls) return
+
+    const state = useEditorStore.getState()
+    const currentScene = state.scene
+    if (!currentScene) return
+
+    const selection = getSelectedNodes(currentScene, selectedIds).filter(
+      (item) => item.type === 'mesh',
+    )
+    const useSelection = viewCommand.type === 'fit-selection' && selection.length > 0
+    const nodes = useSelection
+      ? selection
+      : currentScene.nodes.filter((item) => item.type === 'mesh')
+    const box = boundsOfNodes(registry, nodes)
+    const isEmpty = box.isEmpty()
+    const center = isEmpty
+      ? new THREE.Vector3(0, 0.9, 0)
+      : box.getBoundingSphere(new THREE.Sphere()).center.clone()
+    const radius = isEmpty ? 3 : Math.max(box.getBoundingSphere(new THREE.Sphere()).radius, 0.5)
+
+    const isFit = viewCommand.type === 'fit-all' || viewCommand.type === 'fit-selection'
+    if (isFit) {
+      const direction =
+        camera.position.clone().sub(controls.target).normalize().lengthSq() < 0.001
+          ? new THREE.Vector3(1, 0.8, 1).normalize()
+          : camera.position.clone().sub(controls.target).normalize()
+
+      if (camera instanceof THREE.OrthographicCamera) {
+        const aspect = Math.max(size.width, 1) / Math.max(size.height, 1)
+        const zoom = Math.min(100, Math.max(0.01, 10 / (radius * 2.4)))
+        applyOrthographicProjection(camera, aspect, zoom)
+        camera.position.copy(center).addScaledVector(direction, radius * 2.4)
+      } else {
+        const fov = THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov)
+        const distance = (radius / Math.sin(fov / 2)) * 1.25
+        camera.position.copy(center).addScaledVector(direction, distance)
+      }
+      controls.target.copy(center)
+      camera.lookAt(center)
+    } else {
+      const directions: Record<string, [number, number, number]> = {
+        top: [0, 1, 0.0001],
+        front: [0, 0, 1],
+        right: [1, 0, 0],
+        iso: [1, 0.8, 1],
+      }
+      const raw = directions[viewCommand.type] ?? [1, 0.8, 1]
+      const direction = new THREE.Vector3(...raw).normalize()
+      const distance = Math.max(camera.position.distanceTo(controls.target), radius * 2)
+      const pivot = controls.target.clone()
+      camera.position.copy(pivot).addScaledVector(direction, distance)
+      camera.lookAt(pivot)
+    }
+
+    camera.updateMatrixWorld()
+    controls.update()
+    recordView(camera, controls.target)
+    // 只在命令变化时执行，选中集合变化不应重复触发。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewCommand?.nonce, controls])
+
+  // D9.7：书签跳转。只移动观察相机，不写入活动相机。
+  useEffect(() => {
+    if (!poseCommand || !controls) return
+
+    const view = poseCommand.view
+    const aspect = Math.max(size.width, 1) / Math.max(size.height, 1)
+    if (camera instanceof THREE.PerspectiveCamera) {
+      camera.fov = view.fov
+      camera.near = view.near
+      camera.far = view.far
+      camera.updateProjectionMatrix()
+    } else if (camera instanceof THREE.OrthographicCamera) {
+      camera.near = view.near
+      camera.far = view.far
+      applyOrthographicProjection(camera, aspect, view.zoom)
+    }
+
+    const target = new THREE.Vector3().fromArray(view.target)
+    camera.position.fromArray(view.position)
+    camera.lookAt(target)
+    camera.updateMatrixWorld()
+    controls.target.copy(target)
+    controls.update()
+    recordView(camera, target)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [poseCommand?.nonce, controls, camera, size.width, size.height])
 
   /** Shift + 左键拖拽临时切换为平移，松手恢复旋转。 */
   useEffect(() => {
@@ -676,7 +998,7 @@ function CameraRig({ scene }: { scene: Scene }) {
 
       const height = element.clientHeight || 1
       const distance = camera.position.distanceTo(orbit.target)
-      const fov = 'fov' in camera ? (camera as THREE.PerspectiveCamera).fov : 50
+      const fov = camera instanceof THREE.PerspectiveCamera ? camera.fov : 50
       const worldPerPixel = (2 * distance * Math.tan((fov * Math.PI) / 360)) / height
       const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0)
       const move = right.multiplyScalar(-event.deltaX * worldPerPixel)
@@ -684,6 +1006,7 @@ function CameraRig({ scene }: { scene: Scene }) {
       camera.position.add(move)
       orbit.target.add(move)
       orbit.update()
+      recordView(camera, orbit.target)
     }
 
     element.addEventListener('wheel', onWheel, { passive: true })
@@ -693,12 +1016,20 @@ function CameraRig({ scene }: { scene: Scene }) {
   return (
     <>
       <OrbitControls
+        key={`${sourceId ?? 'none'}:${kind}`}
         makeDefault
+        enabled={!isLookThrough}
         enableDamping
         dampingFactor={0.08}
-        maxPolarAngle={Math.PI / 2 - 0.02}
+        maxPolarAngle={Math.PI / 2 + 0.01}
+        onChange={() => {
+          if (!controls) return
+          recordView(camera, controls.target)
+        }}
         onEnd={() => {
+          if (isLookThrough) return
           const current = useEditorStore.getState()
+          if (current.viewPinned) return
           const active = current.scene?.editor.activeCameraId
           if (!active || !controls) return
 

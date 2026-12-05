@@ -731,6 +731,7 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
         </tbody>
       </table>
     </div>
+    <p class="small muted"><strong>D9.8 GLB 相机验收口径（V2.1.1）：</strong>GLB 按项目类型 <code>exportDefaults.includeCameras</code> 导出相机节点（默认包含），相机切换由外部 glTF 查看器（Blender、three.js 查看器等）完成；应用内不内置 GLB 查看器，分享页的相机切换读取的是 Scene 活动相机。GLB 仍不包含 IBL、背景、后处理与阴影。</p>
     <p class="small muted">依赖：D9.2 与 D9.8 是高风险点，建议在 V2.1.1 先做 T0 技术验证；D9.7 依赖 v3。PIP 与 D13 的几何缓存有协同，但不应互相阻塞。</p>
   </div>
 
@@ -1013,6 +1014,11 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
     <div class="kpi"><b>15–20%</b><span>建议预留的联调/验收缓冲</span></div>
   </div>
 
+  <div class="callout ok">
+    <b>V2.1.1「画面底座」状态：已完成并验收，原 4 项遗留已清零</b>
+    <p>D9.3 工具栏相机菜单、D9.8 GLB 相机验收口径、D10.8 HDRI 性能用例、D10.5 后台 HDRI 预览均已补齐；随后按 Q1 执行 v3 写入切换。原“等待 V2.1.1 完成后再切 v3”“v3 写入未就绪时拒绝”的表述已不再适用，以 §7.6 为准。</p>
+  </div>
+
   <h3>6.1 依赖与关键路径</h3>
   <div class="flow">
     <div class="flow-top"><b>关键路径</b><span>v3 契约 → 曲面/模型几何 → 分享与导出集成 → 性能收口</span></div>
@@ -1110,8 +1116,8 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
     <div class="layer"><b>v2 → v3</b><span>补 <code>postProcessing</code> 默认禁用、<code>shadows.type/radius</code>、<code>environmentIntensity=1</code>、材质 <code>envMapIntensity=1</code>、半球地色；不改变节点/材质/相机既有值。迁移幂等。</span></div>
     <div class="layer"><b>v3 → v2</b><span>仅用于“兼容导出”。若使用了 v3 专有能力（曲面、model、后处理、书签、ENV 强度、软阴影、地色），拒绝降级并列出字段；没有使用时才允许，且输出 warning。</span></div>
     <div class="layer"><b>历史版本</b><span>版本历史中的 v1/v2 快照在恢复时透明迁移；不批量改写数据库；发布时按当前 schema 校验并保存新快照。</span></div>
-    <div class="layer"><b>旧客户端</b><span>V2.0 客户端无法解析 v3。建议硬门槛：检测到 3 时提示刷新/升级，而不是返回残缺场景。是否保留双版本 API 需拍板（Q1）。</span></div>
-    <div class="layer"><b>发布快照</b><span>分享页始终用当前 <code>normalizeScene</code> 读取 v1/v2/v3；发布快照写当前版本；不依赖旧 bundle。</span></div>
+    <div class="layer"><b>旧客户端</b><span><strong>Q1 已定（硬门槛）</strong>：V2.0 客户端读到 <code>schemaVersion=3</code> 时在 <code>normalizeScene</code> 之前拦截，提示刷新/升级，不返回残缺场景；不做双版本 API，也不输出 v2 降级快照。</span></div>
+    <div class="layer"><b>发布快照</b><span>分享页始终用当前 <code>normalizeSceneForRuntime</code> 读取 v1/v2/v3；发布快照跟随保存策略（Q1）：默认保存写 v3 时快照写 v3，关闭 <code>SNAP3D_FEATURE_SCENE_V3</code> 时保存/快照都写 v2，不做独立分叉，也不依赖旧 bundle。</span></div>
   </div>
 
   <h3>7.3 project_models 与配额</h3>
@@ -1146,7 +1152,29 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
     <li>先上 0011（新表/索引/约束），不改变旧表；再上 API（上传、manifest、预算读取）。</li>
     <li>上 Web（v3 读写、曲面、相机/IBL/后处理、导入导出 UI）；发布前用旧项目做只读回归。</li>
     <li>观察 24h：v3 解析失败率、发布 422、模型 404、HDR 加载失败、导出失败。</li>
-    <li>回滚策略：Web 回退到 V2.0 前先导出/冻结 v3 项目；API 保持 v2 读取；数据库表可保留不删。</li>
+    <li>回滚策略：不要只关开关。先冻结写入、备份数据并按 §7.6 判定；Web 回退到 V2.0 前必须导出/冻结使用 v3 专有能力的项目。</li>
+  </ol>
+
+  <h3>7.6 v3 写入切换与回滚预案（V2.1.1 已执行）</h3>
+  <p class="small muted">事实状态：<code>SCENE_V3_WRITE_READY=true</code>，<code>DEFAULT_FEATURE_FLAGS.sceneV3=true</code>；新保存/创建/恢复/发布写 v3。发布快照直接复用保存后的场景，不生成第二份格式。分享页、编辑器、缩略图与 PNG 截图都从持久化场景读取后处理、阴影类型/半径、<code>environmentIntensity</code>、材质 <code>envMapIntensity</code>、半球地色和相机书签。</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>开关状态</th><th>新写入</th><th>已存在 v3</th><th>发布</th></tr></thead>
+      <tbody>
+        <tr><td>默认 / <code>SNAP3D_FEATURE_SCENE_V3=true</code></td><td>创建、保存、恢复统一写 <code>schemaVersion=3</code></td><td>正常读取、编辑、发布</td><td>快照写 v3</td></tr>
+        <tr><td>显式 <code>SNAP3D_FEATURE_SCENE_V3=false</code></td><td>只接受 v2；v3 入参 409 <code>INVALID_STATE</code>；对已有 v3 项目的 v2 覆盖保存同样 409，避免静默降级丢字段</td><td><strong>仍可读取</strong>，不会被改写或删除</td><td>v2 项目快照写 v2；v3 项目发布被 409 拦截</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><strong>为什么关开关不等于回滚：</strong>开关只改变“新写入接受哪个版本”。一旦生产已经写入 v3，当前 Web 构建仍会合成 v3 保存，关开关后保存/发布会稳定返回 409（数据安全，但编辑不可继续）；旧 V2.0 Web 又会被 v3 硬门槛挡住。因此生产回滚必须按下面步骤处理，而不是只改环境变量。</p>
+  <ol class="steps">
+    <li><strong>判定是否触发：</strong>出现 v3 解析失败率持续 &gt;0.5%、发布 5xx/空白分享页、保存后画面字段丢失、或旧构建大面积无法打开项目且 24h 内无法前向修复。先冻结写入（维护页/只读），不要继续产生新 v3 版本。</li>
+    <li><strong>止血：</strong>API 先设 <code>SNAP3D_FEATURE_SCENE_V3=false</code>，阻止新增 v3 写入；保留 v3 读取代码，不做数据库降级，避免把“可恢复”变成“已损坏”。</li>
+    <li><strong>盘点：</strong>备份数据库；统计 <code>projects.scene->>'schemaVersion'='3'</code> 与版本快照中的 v3 数量；逐项检查是否使用 v3 专有能力（启用的后处理、书签、非 1 的环境/材质强度、非默认半球地色、曲面/模型几何）。</li>
+    <li><strong>A. 全部为默认值：</strong>用 <code>downgradeSceneV3</code> 事务内逐条降级项目与版本快照，写回 <code>schemaVersion=2</code>；逐条回查 <code>parseScene</code> 通过后，再部署 V2.1.0（v2 写入）Web。任何一条降级失败立即停止并转入 B。</li>
+    <li><strong>B. 存在 v3 专有能力：</strong>不能批量降级（会丢后处理/书签/地色/曲面等）。保持 API 的 v3 读取与分享页可用，暂停编辑；先导出受影响项目的 JSON/GLB/封面截图并登记 owner；只降级未使用 v3 能力的项目，受影响项目等前向修复或人工迁移，禁止静默抹平字段。</li>
+    <li><strong>验收：</strong>数据库无未登记的 <code>schemaVersion=3</code>（或明确保留清单）；旧 Web 能打开/保存 v2；新 Web 分享页仍能读 v1/v2；发布版本表与项目版本一致；<code>pnpm test</code> 的 v1/v2/v3 兼容矩阵通过。</li>
+    <li><strong>禁止项：</strong>只关开关就宣布回滚完成；直接删 <code>postProcessing</code>/<code>bookmarks</code>/<code>groundColor</code> 等字段；无备份改写历史快照；用旧 Web 覆盖保存 v3 项目。</li>
   </ol>
 </section>
 
@@ -1160,7 +1188,7 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
     <table class="risk">
       <thead><tr><th>ID</th><th>风险</th><th>触发信号</th><th>影响</th><th>规避方案</th></tr></thead>
       <tbody>
-        <tr><td>R1</td><td>v3 破坏旧客户端/旧分享页</td><td>旧 bundle 打开新项目报 schema 错；分享 400</td><td>高</td><td>硬门槛 + 刷新提示；分享页 normalize；兼容导出仅在无 v3 能力时允许；契约测试覆盖 v1/v2/v3。</td></tr>
+        <tr><td>R1</td><td>v3 破坏旧客户端/旧分享页</td><td>旧 bundle 打开新项目报 schema 错；分享 400</td><td>高</td><td>硬门槛 + 刷新提示（Q1 已定，分享页/编辑器加载入口已接）；发布快照跟随保存；兼容导出仅在无 v3 能力时允许；契约测试覆盖 v1/v2/v3。</td></tr>
         <tr><td>R2</td><td>新几何未注册，发布被 100k 上界阻断</td><td>发布 422 “无法估算几何”</td><td>高</td><td>D8.1/D12.5 与预算同批改；注册表/预算/three builder 三处对照测试；unknown 分支保留。</td></tr>
         <tr><td>R3</td><td>曲面三角面爆炸</td><td>拖入即卡；预算超 300k</td><td>中</td><td>默认分段保守；预览细分；Inspector 显示实时三角面；发布前提示“降分段”。</td></tr>
         <tr><td>R4</td><td>UV/法线错误导致黑面或接缝</td><td>背面不可见；贴图扭曲</td><td>中</td><td>曲面默认 DoubleSide；UV seam 单测；法线用 computeVertexNormals 后抽检；视觉 fixture。</td></tr>
@@ -1353,10 +1381,10 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
       <thead><tr><th>ID</th><th>问题</th><th>选项 / 建议</th><th>影响</th></tr></thead>
       <tbody>
         <tr>
-          <td>Q1</td>
+          <td>Q1 <span class="tag ok">已定</span></td>
           <td>V2.1 是否必须兼容 V2.0 客户端读取新场景？</td>
-          <td>A. 硬门槛：v3 只给新客户端，旧端提示刷新（建议）<br>B. 双版本 API：旧端读 v2 降级快照<br>C. 新保存尽量保持 v2，仅使用新能力时升 v3</td>
-          <td>决定迁移复杂度、分享页兼容与 API 契约；B/C 会显著增加测试面</td>
+          <td><b>采用 A + 延迟切换 + 快照跟随保存（2026-12-05 拍板，V2.1.1 后已执行）</b><br>A. 硬门槛：v3 只给新客户端，旧端提示刷新/升级<br>B. 双版本 API：旧端读 v2 降级快照（不采用）<br>C. 新保存尽量保持 v2，仅使用新能力时升 v3（不采用）</td>
+          <td>决定迁移复杂度、分享页兼容与 API 契约；已按 A 收敛，默认写 v3，<code>SNAP3D_FEATURE_SCENE_V3=false</code> 可回退到 v2 写入</td>
         </tr>
         <tr>
           <td>Q2</td>
@@ -1428,9 +1456,18 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
     </table>
   </div>
 
+  <div class="callout ok">
+    <b>决策记录 · Q1：旧客户端兼容（2026-12-05 已拍板，V2.1.1 完成后已执行）</b>
+    <p>1. <strong>写入已切 v3</strong>：V2.1.1 画面能力完成后，<code>SCENE_V3_WRITE_READY=true</code>，新保存/创建/恢复/发布默认写 <code>schemaVersion=3</code>；v1/v2 入参先迁移再落 v3。</p>
+    <p>2. 旧 V2.0 客户端遇到 v3 场景走硬门槛：在 <code>normalizeScene</code> 之前拦截并提示刷新/升级，不提供双版本 API 或降级快照；本版本分享页/编辑器/缩略图可正常读取 v3。</p>
+    <p>3. 发布快照跟随保存策略：保存写 v3 则快照写 v3；显式关闭灰度开关时 v2 项目保存/发布回退到 v2，已有 v3 项目的覆盖保存与发布会被 409 拦截以保护字段。两者不单独分叉。</p>
+    <p>4. <code>SNAP3D_FEATURE_SCENE_V3</code> 默认打开，仅作为灰度/回退闸门：显式设为 <code>false</code> 时服务端只接受 v2 项目写入；已存在的 v3 数据仍可读取，但不能被 v2 静默覆盖；关闭开关不能单独完成生产回滚，见 §7.6。</p>
+    <p>落点：<code>packages/scene/src/version-gate.ts</code>（检测与写入策略）、<code>packages/scene/src/v3-presentation.ts</code>（展示字段读写契约）、<code>apps/web/components/scene-version-gate.tsx</code>（刷新提示）、分享页与编辑器加载入口、<code>apps/api/src/routes/projects.ts</code> / <code>project-versions.ts</code>（创建/保存/恢复/发布）。</p>
+  </div>
+
   <div class="callout warn">
-    <b>未拍板前的排期假设</b>
-    <p>本文按 Q1-A、Q2-A、Q3-A、Q4-A、Q5-A、Q6-A、Q7-A、Q8-A、Q9-A、Q10-A、Q11-A、Q12-A 估算。任何一项改选，都可能影响 D8/D10/D12 的人日与批次顺序，尤其是 Q1、Q4、Q5、Q12。</p>
+    <b>其余问题的排期假设</b>
+    <p>Q1 已定（A + 延迟切换 + 快照跟随保存）。本文其余问题仍按 Q2-A、Q3-A、Q4-A、Q5-A、Q6-A、Q7-A、Q8-A、Q9-A、Q10-A、Q11-A、Q12-A 估算。任何一项改选，都可能影响 D8/D10/D12 的人日与批次顺序，尤其是 Q4、Q5、Q12。</p>
   </div>
 </section>
 

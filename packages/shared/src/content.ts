@@ -694,6 +694,8 @@ export const environmentConfigSchema = z.strictObject({
   shadows: environmentShadowConfigSchema.optional(),
   groundSize: z.number().positive().max(10_000).optional(),
   environmentMap: z.string().trim().min(1).max(500).nullable().optional(),
+  /** IBL 强度；1 表示不额外放大环境贴图贡献。旧数据缺省补 1。 */
+  environmentIntensity: z.number().min(0).max(4).default(1),
   fog: environmentFogConfigSchema.optional(),
   lights: z
     .array(environmentLightSchema)
@@ -724,6 +726,7 @@ export const DEFAULT_ENVIRONMENT_CONFIG: EnvironmentConfig = {
   exposure: 1,
   toneMapping: 'ACESFilmic',
   ground: true,
+  environmentIntensity: 1,
   lights: [
     {
       kind: 'hemisphere',

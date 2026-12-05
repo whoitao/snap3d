@@ -1,5 +1,6 @@
 import {
   DEFAULT_ENVIRONMENT_CONFIG,
+  resolveHdriUrl,
   TONE_MAPPINGS,
   type EnvironmentConfig,
   type EnvironmentFogConfig,
@@ -50,8 +51,10 @@ import {
  *   补齐；分享页/缩略图（A3/A7）必须传入同一份预设目录才能与编辑器一致。
  * - 相机：`projection='orthographic'` 时 `zoom` 有效、`fov` 忽略；
  *   正交相机在 GLB 中降级为“target 处垂直视野等价”的透视相机。
- * - 后处理：`postProcessing` 为后续扩展位，v1 恒为禁用空列表；
- *   新增效果只能加在 effects[]，不改 profile 顶层结构（patch 版本）。
+ * - 后处理：默认关闭；`resolveRenderProfile` 的第三参可传本地/v3 覆盖，
+ *   效果顺序固定为 Bloom → SSAO → DOF → Vignette → SMAA（D11）。
+ * - IBL：`environmentMapUrl` 只接受白名单 HDRI（D10），非法值回退 null。
+ * - 阴影类型/半径：v2 场景没有持久化字段，由覆盖项提供，默认 PCFSoft / 1。
  *
  * GLB 映射表（`mapRenderProfileToGltf`）：
  *   directional/point/spot → KHR_lights_punctual 原样映射；
@@ -92,6 +95,9 @@ export type RenderProfileWarningCode =
   | 'camera_invalid'
   | 'lights_empty'
   | 'lights_truncated'
+  | 'environment_map_invalid'
+  | 'environment_intensity_clamped'
+  | 'post_processing_invalid'
 
 export interface RenderProfileWarning {
   code: RenderProfileWarningCode
@@ -142,8 +148,12 @@ export type RenderProfileToneMapping = Scene['environment']['toneMapping']
 export interface RenderProfileEnvironment {
   presetKey: string | null
   presetFound: boolean
-  /** 环境贴图 URL（v1 预留给 A3+；当前预设几乎都不填）。 */
+  /** 预设里保存的原始键/路径；用于后台回显，不保证可加载。 */
   environmentMap: string | null
+  /** 解析后的可加载 URL；null 表示无 IBL 或配置非法。 */
+  environmentMapUrl: string | null
+  /** IBL 强度，0–4，1 为原值。 */
+  environmentIntensity: number
   exposure: number
   toneMapping: RenderProfileToneMapping
 }
@@ -157,9 +167,15 @@ export interface RenderProfileFog {
   density: number
 }
 
+export type RenderProfileShadowType = 'pcfsoft' | 'vsm'
+
 export interface RenderProfileShadows {
   enabled: boolean
   mapSize: ShadowMapSize
+  /** 阴影贴图过滤类型：PCFSoft 为默认，VSM 用于更软的阴影（可能出光渗）。 */
+  type: RenderProfileShadowType
+  /** 阴影模糊半径（世界单位），仅部分过滤类型有意义。 */
+  radius: number
   bias: number
   normalBias: number
 }
@@ -173,15 +189,45 @@ export interface RenderProfileGround {
   metalness: number
 }
 
-export interface RenderProfilePostEffect {
-  type: string
-  params: Record<string, number | boolean | string>
-}
+export const RENDER_POST_QUALITIES = ['low', 'medium', 'high'] as const
+export type RenderProfilePostQuality = (typeof RENDER_POST_QUALITIES)[number]
+
+export type RenderProfilePostEffect =
+  | {
+      type: 'bloom'
+      enabled: boolean
+      intensity: number
+      luminanceThreshold: number
+      luminanceSmoothing: number
+    }
+  | { type: 'ssao'; enabled: boolean; radius: number; intensity: number }
+  | {
+      type: 'dof'
+      enabled: boolean
+      focusDistance: number
+      focalLength: number
+      bokehScale: number
+    }
+  | { type: 'vignette'; enabled: boolean; offset: number; darkness: number }
+  | { type: 'smaa'; enabled: boolean }
+
+/** 效果顺序固定，避免用户任意排列导致画面异常。 */
+export const RENDER_POST_EFFECT_ORDER = ['bloom', 'ssao', 'dof', 'vignette', 'smaa'] as const
 
 export interface RenderProfilePostProcessing {
   version: 1
   enabled: boolean
+  quality: RenderProfilePostQuality
   effects: RenderProfilePostEffect[]
+}
+
+/** 本地/v3 渲染覆盖项；v3 的展示字段在读取时转成这里的结构。 */
+export interface RenderProfileOverrides {
+  postProcessing?: unknown
+  shadows?: { type?: unknown; radius?: unknown }
+  environmentIntensity?: unknown
+  /** 场景灯光节点 id → 半球地色；v3 `light.groundColor` 的渲染态。 */
+  hemisphereGroundColors?: Record<string, string>
 }
 
 export interface RenderProfile {
@@ -241,6 +287,8 @@ export const DEFAULT_RENDER_PROFILE: RenderProfile = {
     presetKey: null,
     presetFound: false,
     environmentMap: null,
+    environmentMapUrl: null,
+    environmentIntensity: 1,
     exposure: 1,
     toneMapping: 'ACESFilmic',
   },
@@ -249,6 +297,8 @@ export const DEFAULT_RENDER_PROFILE: RenderProfile = {
   shadows: {
     enabled: DEFAULT_SCENE_RENDERING.shadows.enabled,
     mapSize: DEFAULT_SCENE_RENDERING.shadows.mapSize,
+    type: 'pcfsoft',
+    radius: 1,
     bias: RENDER_PROFILE_SHADOW_BIAS,
     normalBias: RENDER_PROFILE_SHADOW_NORMAL_BIAS,
   },
@@ -259,7 +309,12 @@ export const DEFAULT_RENDER_PROFILE: RenderProfile = {
     roughness: RENDER_PROFILE_GROUND_ROUGHNESS,
     metalness: RENDER_PROFILE_GROUND_METALNESS,
   },
-  postProcessing: { version: 1, enabled: false, effects: [] },
+  postProcessing: {
+    version: 1,
+    enabled: false,
+    quality: 'medium',
+    effects: [],
+  },
   warnings: [],
 }
 
@@ -283,6 +338,79 @@ function isShadowMapSize(value: unknown): value is ShadowMapSize {
   return SHADOW_MAP_SIZES.includes(value as ShadowMapSize)
 }
 
+function clamp01(value: unknown, fallback: number): number {
+  return finiteNumber(value) ? clamp(value, 0, 1) : fallback
+}
+
+function clampRange(value: unknown, min: number, max: number, fallback: number): number {
+  return finiteNumber(value) ? clamp(value, min, max) : fallback
+}
+
+/**
+ * 归一化后处理配置（D11.2）。
+ * - 未知效果类型与重复类型会被丢弃；
+ * - 参数越界会被夹到合法范围，不静默关闭用户开启的效果；
+ * - 效果顺序固定为 Bloom → SSAO → DOF → Vignette → SMAA。
+ */
+export function normalizePostProcessing(value: unknown): RenderProfilePostProcessing {
+  const source = isRecord(value) ? value : {}
+  const rawEffects = Array.isArray(source.effects) ? source.effects : []
+  const byType = new Map<string, Record<string, unknown>>()
+  for (const item of rawEffects) {
+    if (!isRecord(item) || typeof item.type !== 'string') continue
+    if (!byType.has(item.type)) byType.set(item.type, item)
+  }
+
+  const effects: RenderProfilePostEffect[] = []
+  for (const type of RENDER_POST_EFFECT_ORDER) {
+    const effect = byType.get(type)
+    if (!effect) continue
+    const enabled = effect.enabled === true
+    if (type === 'bloom') {
+      effects.push({
+        type,
+        enabled,
+        intensity: clampRange(effect.intensity, 0, 10, 1),
+        luminanceThreshold: clamp01(effect.luminanceThreshold, 0.9),
+        luminanceSmoothing: clamp01(effect.luminanceSmoothing, 0.1),
+      })
+    } else if (type === 'ssao') {
+      effects.push({
+        type,
+        enabled,
+        radius: clampRange(effect.radius, 0, 10, 0.5),
+        intensity: clampRange(effect.intensity, 0, 10, 1),
+      })
+    } else if (type === 'dof') {
+      effects.push({
+        type,
+        enabled,
+        focusDistance: clamp01(effect.focusDistance, 0.1),
+        focalLength: clamp01(effect.focalLength, 0.5),
+        bokehScale: clampRange(effect.bokehScale, 0, 10, 1),
+      })
+    } else if (type === 'vignette') {
+      effects.push({
+        type,
+        enabled,
+        offset: clamp01(effect.offset, 0.3),
+        darkness: clamp01(effect.darkness, 0.5),
+      })
+    } else {
+      effects.push({ type: 'smaa', enabled })
+    }
+  }
+
+  return {
+    version: 1,
+    enabled: source.enabled === true,
+    quality: RENDER_POST_QUALITIES.includes(source.quality as RenderProfilePostQuality)
+      ? (source.quality as RenderProfilePostQuality)
+      : 'medium',
+    effects,
+  }
+}
+
 function lightsFromEnvironment(config: EnvironmentConfig): RenderProfileLight[] {
   return config.lights.map((light, index) => ({
     id: `env:${index}`,
@@ -297,15 +425,25 @@ function lightsFromEnvironment(config: EnvironmentConfig): RenderProfileLight[] 
   }))
 }
 
-function lightFromNode(node: LightSceneNode): RenderProfileLight {
+function lightFromNode(
+  node: LightSceneNode,
+  hemisphereGroundColors?: Record<string, string>,
+): RenderProfileLight {
   const light = node.light
+  const explicitGround = (light as { groundColor?: unknown }).groundColor
+  const groundColor =
+    light.kind === 'hemisphere'
+      ? (hemisphereGroundColors?.[node.id] ??
+        (typeof explicitGround === 'string' ? explicitGround : undefined) ??
+        RENDER_PROFILE_HEMISPHERE_GROUND_COLOR)
+      : RENDER_PROFILE_HEMISPHERE_GROUND_COLOR
   return {
     id: node.id,
     source: 'scene',
     kind: light.kind,
     color: light.color,
     intensity: light.intensity,
-    groundColor: RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
+    groundColor,
     position: [...node.transform.position] as [number, number, number],
     target: [...light.target] as [number, number, number],
     castShadow: light.castShadow,
@@ -368,6 +506,7 @@ function resolveCamera(scene: Scene): {
 function resolveShadows(
   rendering: Record<string, unknown> | null,
   preset: EnvironmentShadowConfig | undefined,
+  overrides: RenderProfileOverrides,
 ): RenderProfileShadows {
   const source = rendering && isRecord(rendering.shadows) ? rendering.shadows : null
   const enabled =
@@ -377,9 +516,15 @@ function resolveShadows(
   const rawMapSize = source?.mapSize ?? preset?.mapSize
   const mapSize = isShadowMapSize(rawMapSize) ? rawMapSize : DEFAULT_SCENE_RENDERING.shadows.mapSize
 
+  const rawType = overrides.shadows?.type ?? source?.type
+  const type: RenderProfileShadowType = rawType === 'vsm' ? 'vsm' : 'pcfsoft'
+  const radius = clampRange(overrides.shadows?.radius ?? source?.radius, 0, 50, 1)
+
   return {
     enabled,
     mapSize,
+    type,
+    radius,
     bias: RENDER_PROFILE_SHADOW_BIAS,
     normalBias: RENDER_PROFILE_SHADOW_NORMAL_BIAS,
   }
@@ -456,6 +601,7 @@ function resolveFog(
 export function resolveRenderProfile(
   scene: Scene,
   catalogs: RenderProfileCatalogs = {},
+  overrides: RenderProfileOverrides = {},
 ): RenderProfile {
   const warnings: RenderProfileWarning[] = []
 
@@ -538,7 +684,7 @@ export function resolveRenderProfile(
   const cameraResult = resolveCamera(scene)
   if (cameraResult.warning) warnings.push(cameraResult.warning)
 
-  const shadows = resolveShadows(rendering, presetConfig?.shadows)
+  const shadows = resolveShadows(rendering, presetConfig?.shadows, overrides)
   const ground = resolveGround(
     rendering,
     presetConfig ? { ground: presetConfig.ground, groundSize: presetConfig.groundSize } : null,
@@ -553,7 +699,7 @@ export function resolveRenderProfile(
       : lightsFromEnvironment(DEFAULT_ENVIRONMENT_CONFIG)
   const sceneLights = scene.nodes
     .filter((node): node is LightSceneNode => node.type === 'light')
-    .map(lightFromNode)
+    .map((node) => lightFromNode(node, overrides.hemisphereGroundColors))
   const merged = [...environmentLights, ...sceneLights].sort(compareLights)
 
   let lights = merged
@@ -572,6 +718,48 @@ export function resolveRenderProfile(
     })
   }
 
+  // IBL：预设保存键/路径，解析成可加载 URL；无效值回退 null 并告警。
+  const environmentMap = presetConfig?.environmentMap ?? null
+  const environmentMapUrl = resolveHdriUrl(environmentMap)
+  if (environmentMap && !environmentMapUrl) {
+    warnings.push({
+      code: 'environment_map_invalid',
+      message: `环境贴图 ${environmentMap} 不在白名单内，已回退无环境反射`,
+      path: 'environment.environmentMap',
+    })
+  }
+
+  const sceneEnvironment = isRecord(scene.environment)
+    ? (scene.environment as Record<string, unknown>)
+    : {}
+  const rawEnvironmentIntensity =
+    overrides.environmentIntensity ??
+    sceneEnvironment.environmentIntensity ??
+    presetConfig?.environmentIntensity ??
+    1
+  const environmentIntensity = finiteNumber(rawEnvironmentIntensity)
+    ? clamp(rawEnvironmentIntensity, 0, 4)
+    : 1
+  if (!finiteNumber(rawEnvironmentIntensity) || environmentIntensity !== rawEnvironmentIntensity) {
+    warnings.push({
+      code: 'environment_intensity_clamped',
+      message: `环境强度 ${String(rawEnvironmentIntensity)} 越界，已收敛到 ${environmentIntensity}`,
+      path: 'environment.environmentIntensity',
+    })
+  }
+
+  // 后处理：本地覆盖 > v3 rendering.postProcessing > 默认关闭。
+  const rawPostProcessing =
+    overrides.postProcessing ?? (rendering as Record<string, unknown> | undefined)?.postProcessing
+  if (rawPostProcessing !== undefined && !isRecord(rawPostProcessing)) {
+    warnings.push({
+      code: 'post_processing_invalid',
+      message: '后处理配置不是对象，已回退为关闭',
+      path: 'rendering.postProcessing',
+    })
+  }
+  const postProcessing = normalizePostProcessing(rawPostProcessing)
+
   return {
     version: RENDER_PROFILE_VERSION,
     camera: cameraResult.camera,
@@ -579,7 +767,9 @@ export function resolveRenderProfile(
     environment: {
       presetKey,
       presetFound: preset !== undefined,
-      environmentMap: presetConfig?.environmentMap ?? null,
+      environmentMap,
+      environmentMapUrl,
+      environmentIntensity,
       exposure,
       toneMapping,
     },
@@ -587,7 +777,7 @@ export function resolveRenderProfile(
     lights,
     shadows,
     ground,
-    postProcessing: { version: 1, enabled: false, effects: [] },
+    postProcessing,
     warnings,
   }
 }
@@ -684,7 +874,15 @@ export interface GltfCameraMapping {
 }
 
 export type GltfOmittedFeature =
-  'background' | 'fog' | 'toneMapping' | 'exposure' | 'shadows' | 'ground' | 'postProcessing'
+  | 'background'
+  | 'fog'
+  | 'toneMapping'
+  | 'exposure'
+  | 'shadows'
+  | 'ground'
+  | 'postProcessing'
+  | 'environmentMap'
+  | 'environmentIntensity'
 
 export interface GltfRenderProfileMapping {
   camera: GltfCameraMapping
@@ -701,6 +899,8 @@ const GLTF_OMITTED: GltfOmittedFeature[] = [
   'shadows',
   'ground',
   'postProcessing',
+  'environmentMap',
+  'environmentIntensity',
 ]
 
 const AXES: Array<[number, number, number]> = [

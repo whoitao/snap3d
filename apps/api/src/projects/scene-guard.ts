@@ -6,29 +6,37 @@ import {
 } from '@snap3d/shared'
 import {
   DEFAULT_SCENE_LIMITS,
+  SCENE_SCHEMA_VERSION,
+  SCENE_V3_SCHEMA_VERSION,
   computeSceneBudget,
   parseScene,
+  parseSceneV3,
   toSceneBudgetFailureDetail,
   type SceneBudgetResult,
   type SceneBudgetScene,
 } from '@snap3d/scene'
 
 /**
- * 发布 / 恢复共用的 Scene 闸门：
- * 1. 用项目类型上限校验 Scene（v1 入参由 parseScene 自动迁移）；
+ * 发布 / 恢复 / 保存共用的 Scene 闸门：
+ * 1. 按目标写入版本校验（v3 走 parseSceneV3，v1/v2 入参由迁移/parseScene 处理）；
  * 2. 用 A5 预算做体检；
  * 失败时返回可直接交给 fail() 的结构。
  */
 export function validateSceneForType(
   scene: Record<string, unknown>,
   projectType: ProjectTypeView,
+  targetVersion: number = SCENE_SCHEMA_VERSION,
 ):
   | { ok: true; scene: Record<string, unknown> }
   | { ok: false; message: string; fields: Record<string, string> } {
-  const parsed = parseScene(scene, {
+  const limits = {
     maxNodes: projectType.config.sceneLimits.maxNodes,
     maxShadowLights: projectType.config.sceneLimits.maxShadowLights,
-  })
+  }
+  const parsed =
+    targetVersion >= SCENE_V3_SCHEMA_VERSION
+      ? parseSceneV3(scene, limits)
+      : parseScene(scene, limits)
 
   if (parsed.success === false) {
     const fields: Record<string, string> = {}
@@ -190,6 +198,7 @@ export function guardSceneForProjectType(
   projectType: ProjectTypeView,
   locale: string,
   action: SceneGuardAction = 'publish',
+  targetVersion: number = SCENE_SCHEMA_VERSION,
 ): SceneGuardResult {
   const limits = budgetLimits(projectType)
 
@@ -204,7 +213,7 @@ export function guardSceneForProjectType(
     }
   }
 
-  const parsed = validateSceneForType(rawScene, projectType)
+  const parsed = validateSceneForType(rawScene, projectType, targetVersion)
   if (parsed.ok === false) {
     return {
       ok: false,

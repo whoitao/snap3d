@@ -367,6 +367,13 @@ const koKR: AdminMessages = {
   environmentExposureLabel: '노출',
   environmentToneMappingLabel: '톤 매핑',
   environmentGroundLabel: '지면 표시',
+  environmentMapLabel: '환경 HDRI',
+  environmentMapHint: '허용된 프리셋만 지원하며 금속, 유리, 타일에 반사를 추가합니다.',
+  environmentMapNone: 'HDRI 없음',
+  environmentHdriStudio: '스튜디오',
+  environmentHdriOutdoor: '야외',
+  environmentHdriNeutral: '뉴트럴',
+  environmentIntensityLabel: '환경 강도',
   environmentLightsLabel: '조명 JSON',
   environmentLightsHint:
     '5가지 조명 종류, 최대 12개 조명. 그림자 조명은 장면 제한에 따라 제한됩니다.',

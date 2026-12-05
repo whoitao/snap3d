@@ -372,6 +372,13 @@ const ruRU: AdminMessages = {
   environmentExposureLabel: 'Экспозиция',
   environmentToneMappingLabel: 'Тональное отображение',
   environmentGroundLabel: 'Показывать пол',
+  environmentMapLabel: 'HDRI окружения',
+  environmentMapHint: 'Только разрешённые пресеты; добавляет отражения металлу, стеклу и плитке.',
+  environmentMapNone: 'Без HDRI',
+  environmentHdriStudio: 'Студия',
+  environmentHdriOutdoor: 'Улица',
+  environmentHdriNeutral: 'Нейтральный',
+  environmentIntensityLabel: 'Интенсивность окружения',
   environmentLightsLabel: 'JSON источников света',
   environmentLightsHint:
     'Пять типов источников, до 12 источников. Теневые источники ограничены параметрами сцены.',

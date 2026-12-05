@@ -11,7 +11,7 @@ import {
   type PublicMaterial,
 } from '@snap3d/shared'
 import type { Scene, SceneNode } from '@snap3d/scene'
-import { ChevronDown, ChevronLeft } from 'lucide-react'
+import { ChevronDown, ChevronLeft, HelpCircle } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
@@ -286,14 +286,21 @@ export function LibraryPanel(props: LibraryPanelProps) {
                                   ? messages.editorAssetStatusRejected
                                   : messages.editorAssetStatusPending}
                             </span>
+                            {asset.reviewStatus === 'rejected' && asset.reviewNote ? (
+                              <span
+                                className="asset-reject-help"
+                                title={formatWebMessage(messages.editorAssetRejectReason, {
+                                  note: asset.reviewNote,
+                                })}
+                                role="img"
+                                aria-label={formatWebMessage(messages.editorAssetRejectReason, {
+                                  note: asset.reviewNote,
+                                })}
+                              >
+                                <HelpCircle size={12} aria-hidden="true" />
+                              </span>
+                            ) : null}
                           </span>
-                          {asset.reviewStatus === 'rejected' && asset.reviewNote ? (
-                            <span className="asset-reject-note">
-                              {formatWebMessage(messages.editorAssetRejectReason, {
-                                note: asset.reviewNote,
-                              })}
-                            </span>
-                          ) : null}
                         </span>
                       </button>
                     ))}

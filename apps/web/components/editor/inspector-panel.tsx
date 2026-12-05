@@ -19,6 +19,8 @@ import {
 import {
   canReparent,
   createSceneId,
+  RENDER_POST_EFFECT_ORDER,
+  type RenderProfilePostEffect,
   type Scene,
   type SceneBackground,
   type SceneMaterial,
@@ -53,6 +55,7 @@ import { TextureUploadValidationError, uploadEditorTexture } from '@/lib/texture
 import { buildCompositeAsset, copyToClipboard } from './composite-export'
 import { getSelectedNodes, useEditorStore } from './editor-store'
 import { buildSceneMaterialOptionSet, pinSceneMaterialOptions } from './material-options'
+import { useEditorRenderSettings } from './render-settings'
 import { SaveAsAssetButton } from './save-as-asset'
 
 function formatNumber(value: number): string {
@@ -808,20 +811,22 @@ function MaterialFields({
   )
 }
 
-/** 渲染面单独成行，放在投影/接收阴影与平面着色之后。 */
+/** 渲染面单独成行，放在投影/接收阴影与平面着色之后；环境反射强度并入同一行右侧。 */
 function MaterialSideField({
   materials,
   onPatch,
+  envIntensity,
 }: {
   materials: SceneMaterial[]
   onPatch: MaterialPatchHandler
+  envIntensity?: ReactNode
 }) {
   const { messages } = useWebPreferences()
   if (materials.length === 0) return null
   const side = aggregateString(materials.map((item) => item.side))
 
   return (
-    <div className="param-grid equal-3">
+    <div className={`param-grid equal-3 material-side-row${envIntensity ? ' has-env' : ''}`}>
       <label className="field">
         <TruncatedText
           text={
@@ -845,6 +850,7 @@ function MaterialSideField({
           }}
         />
       </label>
+      {envIntensity}
     </div>
   )
 }
@@ -1152,12 +1158,47 @@ const PARAM_LABEL_KEYS: Record<string, keyof ReturnType<typeof useWebPreferences
 function EnvironmentForm({ scene }: { scene: Scene }) {
   const { messages } = useWebPreferences()
   const setEnvironment = useEditorStore((state) => state.setEnvironment)
+  const setRendering = useEditorStore((state) => state.setRendering)
+  const postProcessing = useEditorRenderSettings((state) => state.postProcessing)
+  const shadowType = useEditorRenderSettings((state) => state.shadowType)
+  const shadowRadius = useEditorRenderSettings((state) => state.shadowRadius)
+  const environmentIntensityOverride = useEditorRenderSettings(
+    (state) => state.environmentIntensity,
+  )
+  const setPostProcessing = useEditorRenderSettings((state) => state.setPostProcessing)
+  const setShadow = useEditorRenderSettings((state) => state.setShadow)
+  const setEnvironmentIntensity = useEditorRenderSettings((state) => state.setEnvironmentIntensity)
   const environment = scene.environment
   const background = environment.background
 
   const patchBackground = (patch: Partial<SceneBackground>, record = false) => {
     setEnvironment({ ...environment, background: { ...background, ...patch } }, { record })
   }
+
+  const patchEffect = (type: RenderProfilePostEffect['type'], patch: Record<string, unknown>) => {
+    const effects = postProcessing.effects.map((effect) =>
+      effect.type === type ? ({ ...effect, ...patch } as RenderProfilePostEffect) : effect,
+    )
+    setPostProcessing({ ...postProcessing, effects })
+  }
+
+  const toggleEffect = (type: RenderProfilePostEffect['type']) => {
+    const existing = postProcessing.effects.find((effect) => effect.type === type)
+    const effects = existing
+      ? postProcessing.effects.map((effect) =>
+          effect.type === type ? { ...effect, enabled: !effect.enabled } : effect,
+        )
+      : [...postProcessing.effects, createEffectDefaults(type)]
+    effects.sort(
+      (a, b) => RENDER_POST_EFFECT_ORDER.indexOf(a.type) - RENDER_POST_EFFECT_ORDER.indexOf(b.type),
+    )
+    setPostProcessing({ ...postProcessing, effects })
+  }
+
+  const effectFor = (type: RenderProfilePostEffect['type']) =>
+    postProcessing.effects.find((effect) => effect.type === type)
+
+  const shadowSettings = scene.rendering.shadows
 
   return (
     <>
@@ -1252,7 +1293,304 @@ function EnvironmentForm({ scene }: { scene: Scene }) {
           />
         </div>
       </div>
+
+      <div className="inspector-render-section">
+        <h4>{messages.editorRenderShadows}</h4>
+        <div className="environment-grid">
+          <label className="check-field">
+            <input
+              type="checkbox"
+              checked={shadowSettings.enabled}
+              onChange={(event) =>
+                setRendering(
+                  {
+                    ...scene.rendering,
+                    shadows: { ...shadowSettings, enabled: event.target.checked },
+                  },
+                  { record: true },
+                )
+              }
+            />
+            <TruncatedText text={messages.editorRenderShadows} />
+          </label>
+          <div className="field">
+            <TruncatedText text={messages.editorRenderShadowMapSize} />
+            <SelectField
+              ariaLabel={messages.editorRenderShadowMapSize}
+              value={String(shadowSettings.mapSize)}
+              options={(['1024', '2048', '4096'] as const).map((value) => ({
+                value,
+                label: value,
+              }))}
+              onChange={(value) =>
+                setRendering(
+                  {
+                    ...scene.rendering,
+                    shadows: {
+                      ...shadowSettings,
+                      mapSize: Number(value) as typeof shadowSettings.mapSize,
+                    },
+                  },
+                  { record: true },
+                )
+              }
+            />
+          </div>
+          <div className="field">
+            <TruncatedText text={messages.editorRenderShadowType} />
+            <SelectField
+              ariaLabel={messages.editorRenderShadowType}
+              value={shadowType}
+              options={[
+                { value: 'pcfsoft', label: 'PCFSoft' },
+                { value: 'vsm', label: 'VSM' },
+              ]}
+              onChange={(value) => setShadow(value === 'vsm' ? 'vsm' : 'pcfsoft', shadowRadius)}
+            />
+          </div>
+          <NumberField
+            label={messages.editorRenderShadowRadius}
+            value={shadowRadius}
+            step={0.5}
+            min={0}
+            max={50}
+            onChange={(value) => setShadow(shadowType, value)}
+          />
+        </div>
+        {shadowType === 'vsm' && (
+          <p className="inspector-render-hint">{messages.editorRenderShadowVsmHint}</p>
+        )}
+
+        <h4>{messages.editorRenderEnvironmentIntensity}</h4>
+        <div className="environment-grid">
+          <NumberField
+            label={messages.editorRenderEnvironmentIntensity}
+            value={environmentIntensityOverride ?? 1}
+            step={0.05}
+            min={0}
+            max={4}
+            onChange={(value) => setEnvironmentIntensity(value)}
+          />
+          <button
+            type="button"
+            className="button button-ghost button-sm"
+            disabled={environmentIntensityOverride === null}
+            onClick={() => setEnvironmentIntensity(null)}
+          >
+            {messages.editorRenderEnvironmentFollow}
+          </button>
+        </div>
+
+        <h4>{messages.editorRenderPost}</h4>
+        <div className="environment-grid">
+          <label className="check-field">
+            <input
+              type="checkbox"
+              checked={postProcessing.enabled}
+              onChange={(event) =>
+                setPostProcessing({ ...postProcessing, enabled: event.target.checked })
+              }
+            />
+            <TruncatedText text={messages.editorRenderPostEnabled} />
+          </label>
+          <div className="field">
+            <TruncatedText text={messages.editorRenderPostQuality} />
+            <SelectField
+              ariaLabel={messages.editorRenderPostQuality}
+              value={postProcessing.quality}
+              options={[
+                { value: 'low', label: messages.editorRenderQualityLow },
+                { value: 'medium', label: messages.editorRenderQualityMedium },
+                { value: 'high', label: messages.editorRenderQualityHigh },
+              ]}
+              onChange={(value) =>
+                setPostProcessing({
+                  ...postProcessing,
+                  quality: value as typeof postProcessing.quality,
+                })
+              }
+            />
+          </div>
+        </div>
+
+        <div className="inspector-post-effects">
+          {POST_EFFECTS.map(({ type, labelKey }) => {
+            const effect = effectFor(type)
+            return (
+              <div className="inspector-post-effect" key={type}>
+                <label className="check-field">
+                  <input
+                    type="checkbox"
+                    checked={effect?.enabled === true}
+                    onChange={() => toggleEffect(type)}
+                  />
+                  <TruncatedText text={messages[labelKey]} />
+                </label>
+                {effect?.enabled && (
+                  <EffectParams
+                    effect={effect}
+                    onPatch={(patch) => patchEffect(type, patch)}
+                    messages={messages}
+                  />
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </div>
     </>
+  )
+}
+
+const POST_EFFECTS: Array<{
+  type: RenderProfilePostEffect['type']
+  labelKey:
+    | 'editorRenderPostBloom'
+    | 'editorRenderPostSsao'
+    | 'editorRenderPostDof'
+    | 'editorRenderPostVignette'
+    | 'editorRenderPostSmaa'
+}> = [
+  { type: 'bloom', labelKey: 'editorRenderPostBloom' },
+  { type: 'ssao', labelKey: 'editorRenderPostSsao' },
+  { type: 'dof', labelKey: 'editorRenderPostDof' },
+  { type: 'vignette', labelKey: 'editorRenderPostVignette' },
+  { type: 'smaa', labelKey: 'editorRenderPostSmaa' },
+]
+
+function createEffectDefaults(type: RenderProfilePostEffect['type']): RenderProfilePostEffect {
+  if (type === 'bloom') {
+    return {
+      type,
+      enabled: true,
+      intensity: 0.6,
+      luminanceThreshold: 0.8,
+      luminanceSmoothing: 0.2,
+    }
+  }
+  if (type === 'ssao') return { type, enabled: true, radius: 0.4, intensity: 1 }
+  if (type === 'dof') {
+    return { type, enabled: true, focusDistance: 0.02, focalLength: 0.05, bokehScale: 2 }
+  }
+  if (type === 'vignette') return { type, enabled: true, offset: 0.3, darkness: 0.6 }
+  return { type: 'smaa', enabled: true }
+}
+
+function EffectParams({
+  effect,
+  onPatch,
+  messages,
+}: {
+  effect: RenderProfilePostEffect
+  onPatch: (patch: Record<string, unknown>) => void
+  messages: ReturnType<typeof useWebPreferences>['messages']
+}) {
+  if (effect.type === 'smaa') return null
+
+  if (effect.type === 'bloom') {
+    return (
+      <div className="param-grid equal-3">
+        <NumberField
+          label={messages.editorRenderPostIntensity}
+          value={effect.intensity}
+          step={0.05}
+          min={0}
+          max={10}
+          onChange={(value) => onPatch({ intensity: value })}
+        />
+        <NumberField
+          label={messages.editorRenderPostThreshold}
+          value={effect.luminanceThreshold}
+          step={0.05}
+          min={0}
+          max={1}
+          onChange={(value) => onPatch({ luminanceThreshold: value })}
+        />
+        <NumberField
+          label={messages.editorRenderPostRadius}
+          value={effect.luminanceSmoothing}
+          step={0.05}
+          min={0}
+          max={1}
+          onChange={(value) => onPatch({ luminanceSmoothing: value })}
+        />
+      </div>
+    )
+  }
+
+  if (effect.type === 'ssao') {
+    return (
+      <div className="param-grid equal-3">
+        <NumberField
+          label={messages.editorRenderPostRadius}
+          value={effect.radius}
+          step={0.05}
+          min={0}
+          max={10}
+          onChange={(value) => onPatch({ radius: value })}
+        />
+        <NumberField
+          label={messages.editorRenderPostIntensity}
+          value={effect.intensity}
+          step={0.05}
+          min={0}
+          max={10}
+          onChange={(value) => onPatch({ intensity: value })}
+        />
+      </div>
+    )
+  }
+
+  if (effect.type === 'dof') {
+    return (
+      <div className="param-grid equal-3">
+        <NumberField
+          label={messages.editorRenderPostFocus}
+          value={effect.focusDistance}
+          step={0.005}
+          min={0}
+          max={1}
+          onChange={(value) => onPatch({ focusDistance: value })}
+        />
+        <NumberField
+          label={messages.editorRenderPostAperture}
+          value={effect.focalLength}
+          step={0.005}
+          min={0}
+          max={1}
+          onChange={(value) => onPatch({ focalLength: value })}
+        />
+        <NumberField
+          label={messages.editorRenderPostRadius}
+          value={effect.bokehScale}
+          step={0.1}
+          min={0}
+          max={10}
+          onChange={(value) => onPatch({ bokehScale: value })}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="param-grid equal-3">
+      <NumberField
+        label={messages.editorRenderPostThreshold}
+        value={effect.offset}
+        step={0.05}
+        min={0}
+        max={1}
+        onChange={(value) => onPatch({ offset: value })}
+      />
+      <NumberField
+        label={messages.editorRenderPostDarkness}
+        value={effect.darkness}
+        step={0.05}
+        min={0}
+        max={1}
+        onChange={(value) => onPatch({ darkness: value })}
+      />
+    </div>
   )
 }
 
@@ -1932,6 +2270,17 @@ export function InspectorPanel({
   const setMaterialRef = useEditorStore((state) => state.setMaterialRef)
   const setLight = useEditorStore((state) => state.setLight)
   const setCamera = useEditorStore((state) => state.setCamera)
+  const setLookThrough = useEditorStore((state) => state.setLookThrough)
+  const setActiveCamera = useEditorStore((state) => state.setActiveCamera)
+  const lookThroughId = useEditorStore((state) => state.lookThroughId)
+  const hemisphereGroundColors = useEditorRenderSettings((state) => state.hemisphereGroundColors)
+  const setHemisphereGroundColor = useEditorRenderSettings(
+    (state) => state.setHemisphereGroundColor,
+  )
+  const materialEnvMapIntensity = useEditorRenderSettings((state) => state.materialEnvMapIntensity)
+  const setMaterialEnvMapIntensity = useEditorRenderSettings(
+    (state) => state.setMaterialEnvMapIntensity,
+  )
   const setParent = useEditorStore((state) => state.setParent)
   const removeNode = useEditorStore((state) => state.removeNode)
   const duplicateNode = useEditorStore((state) => state.duplicateNode)
@@ -2443,6 +2792,16 @@ export function InspectorPanel({
               {currentMaterial && (
                 <MaterialSideField
                   materials={[currentMaterial]}
+                  envIntensity={
+                    <NumberField
+                      label={messages.editorMaterialEnvIntensity}
+                      value={materialEnvMapIntensity[materialId!] ?? 1}
+                      step={0.05}
+                      min={0}
+                      max={2}
+                      onChange={(value) => setMaterialEnvMapIntensity(materialId!, value)}
+                    />
+                  }
                   onPatch={(patch, record) =>
                     patchNodeMaterial(
                       node.id,
@@ -2481,6 +2840,56 @@ export function InspectorPanel({
                 onChange={(value) => setLight(node.id, { intensity: value }, { record: false })}
               />
             </div>
+            {(node.light.kind === 'point' || node.light.kind === 'spot') && (
+              <div className="param-grid equal-3">
+                <NumberField
+                  label={messages.editorLightDistance}
+                  value={node.light.distance ?? 0}
+                  step={1}
+                  min={0}
+                  max={200}
+                  onChange={(value) => setLight(node.id, { distance: value }, { record: false })}
+                />
+                {node.light.kind === 'spot' && (
+                  <>
+                    <NumberField
+                      label={messages.editorLightAngle}
+                      value={Number(((node.light.angle ?? Math.PI / 6) * 180) / Math.PI)}
+                      step={1}
+                      min={1}
+                      max={179}
+                      onChange={(value) =>
+                        setLight(
+                          node.id,
+                          { angle: (Math.min(179, Math.max(1, value)) * Math.PI) / 180 },
+                          { record: false },
+                        )
+                      }
+                    />
+                    <NumberField
+                      label={messages.editorLightPenumbra}
+                      value={node.light.penumbra ?? 0.3}
+                      step={0.05}
+                      min={0}
+                      max={1}
+                      onChange={(value) =>
+                        setLight(node.id, { penumbra: value }, { record: false })
+                      }
+                    />
+                  </>
+                )}
+              </div>
+            )}
+            {node.light.kind === 'hemisphere' && (
+              <label className="field">
+                <TruncatedText text={messages.editorLightGroundColor} />
+                <input
+                  type="color"
+                  value={hemisphereGroundColors[node.id] ?? '#444444'}
+                  onChange={(event) => setHemisphereGroundColor(node.id, event.target.value)}
+                />
+              </label>
+            )}
             <VectorField
               label={messages.editorLightTarget}
               value={node.light.target}
@@ -2505,14 +2914,42 @@ export function InspectorPanel({
               {messages.editorCamera} (<span className="block-title-code">{node.camera.kind}</span>)
             </h3>
             <div className="param-grid equal-3">
-              <NumberField
-                label={messages.editorCameraFov}
-                value={node.camera.fov}
-                step={1}
-                min={10}
-                max={120}
-                onChange={(value) => setCamera(node.id, { fov: value })}
-              />
+              <div className="field">
+                <TruncatedText text={messages.editorCameraKind} />
+                <SelectField
+                  ariaLabel={messages.editorCameraKind}
+                  value={node.camera.kind}
+                  options={[
+                    { value: 'perspective', label: messages.editorCameraPerspective },
+                    { value: 'orthographic', label: messages.editorCameraOrthographic },
+                  ]}
+                  onChange={(value) =>
+                    setCamera(node.id, {
+                      kind: value as 'perspective' | 'orthographic',
+                      ...(value === 'orthographic' ? { zoom: node.camera.zoom ?? 1 } : {}),
+                    })
+                  }
+                />
+              </div>
+              {node.camera.kind === 'perspective' ? (
+                <NumberField
+                  label={messages.editorCameraFov}
+                  value={node.camera.fov}
+                  step={1}
+                  min={10}
+                  max={120}
+                  onChange={(value) => setCamera(node.id, { fov: value })}
+                />
+              ) : (
+                <NumberField
+                  label={messages.editorCameraZoom}
+                  value={node.camera.zoom ?? 1}
+                  step={0.1}
+                  min={0.01}
+                  max={100}
+                  onChange={(value) => setCamera(node.id, { zoom: value })}
+                />
+              )}
               <NumberField
                 label={messages.editorCameraNear}
                 value={node.camera.near}
@@ -2533,16 +2970,44 @@ export function InspectorPanel({
               value={node.camera.target}
               onChange={(target) => setCamera(node.id, { target })}
             />
-            <button
-              type="button"
-              className="button button-ghost button-sm"
-              onClick={() => {
-                const next = { ...scene, editor: { ...scene.editor, activeCameraId: node.id } }
-                useEditorStore.getState().applyScene(next)
-              }}
-            >
-              {messages.editorCamera}
-            </button>
+            <div className="inspector-camera-actions">
+              <button
+                type="button"
+                className={
+                  lookThroughId === node.id
+                    ? 'button button-ghost button-sm is-active'
+                    : 'button button-ghost button-sm'
+                }
+                onClick={() => setLookThrough(lookThroughId === node.id ? null : node.id)}
+              >
+                {lookThroughId === node.id
+                  ? messages.editorCameraExitLookThrough
+                  : messages.editorCameraLookThrough}
+              </button>
+              <button
+                type="button"
+                className="button button-ghost button-sm"
+                onClick={() =>
+                  setCamera(node.id, {
+                    fov: 35,
+                    near: 0.1,
+                    far: 200,
+                    zoom: 1,
+                    target: [0, 0.9, 0],
+                  })
+                }
+              >
+                {messages.editorCameraReset}
+              </button>
+              <button
+                type="button"
+                className="button button-ghost button-sm"
+                disabled={scene.editor.activeCameraId === node.id}
+                onClick={() => setActiveCamera(node.id)}
+              >
+                {messages.editorCameraSetActive}
+              </button>
+            </div>
           </div>
         )}
       </div>

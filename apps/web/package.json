@@ -13,6 +13,7 @@
   "dependencies": {
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
     "@snap3d/scene": "workspace:*",
     "@snap3d/shared": "workspace:*",
     "@snap3d/ui": "workspace:*",
@@ -20,6 +21,7 @@
     "lucide-react": "^1.80.0",
     "marked": "^18.4.0",
     "next": "16.4.6",
+    "postprocessing": "^6.39.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "three": "^0.182.0",

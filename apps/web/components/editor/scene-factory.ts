@@ -196,6 +196,39 @@ export function createLightNode(
   }
 }
 
+export interface CreateCameraNodeOptions {
+  name: string
+  position: [number, number, number]
+  target: [number, number, number]
+  kind: 'perspective' | 'orthographic'
+  fov?: number
+  near?: number
+  far?: number
+  zoom?: number
+}
+
+/** D9.3：从当前编辑器视角创建一台场景相机。 */
+export function createCameraNode(options: CreateCameraNodeOptions): SceneNode {
+  const { kind } = options
+  return {
+    id: createSceneId('cam'),
+    type: 'camera',
+    name: options.name,
+    parentId: null,
+    transform: { position: options.position, rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
+    camera: {
+      kind,
+      fov: Math.min(120, Math.max(10, options.fov ?? 35)),
+      near: Math.max(0.001, options.near ?? 0.1),
+      far: Math.max(1, options.far ?? 200),
+      target: options.target,
+      ...(kind === 'orthographic' ? { zoom: Math.max(0.01, options.zoom ?? 1) } : {}),
+    },
+    visible: true,
+    locked: false,
+  }
+}
+
 export interface AssetInstantiation {
   nodes: SceneNode[]
   rootId: string

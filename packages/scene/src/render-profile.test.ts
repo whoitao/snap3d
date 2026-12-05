@@ -11,6 +11,7 @@ import {
   createDefaultScene,
   createDefaultSceneRendering,
   mapRenderProfileToGltf,
+  normalizePostProcessing,
   resolveRenderProfile,
   sceneRenderingFromProfile,
   type LightSceneNode,
@@ -80,12 +81,16 @@ describe('RenderProfile 默认值', () => {
       presetKey: 'studio.soft',
       presetFound: false,
       environmentMap: null,
+      environmentMapUrl: null,
+      environmentIntensity: 1,
       exposure: 1,
       toneMapping: 'ACESFilmic',
     })
     expect(profile.shadows).toEqual({
       enabled: true,
       mapSize: 1024,
+      type: 'pcfsoft',
+      radius: 1,
       bias: RENDER_PROFILE_SHADOW_BIAS,
       normalBias: RENDER_PROFILE_SHADOW_NORMAL_BIAS,
     })
@@ -97,7 +102,12 @@ describe('RenderProfile 默认值', () => {
       metalness: 0,
     })
     expect(profile.fog.enabled).toBe(false)
-    expect(profile.postProcessing).toEqual({ version: 1, enabled: false, effects: [] })
+    expect(profile.postProcessing).toEqual({
+      version: 1,
+      enabled: false,
+      quality: 'medium',
+      effects: [],
+    })
     expect(profile.lights).toHaveLength(2)
     expect(profile.lights.map((light) => light.id)).toEqual(['env:0', 'env:1'])
   })
@@ -419,6 +429,8 @@ describe('GLB 降级映射', () => {
       'shadows',
       'ground',
       'postProcessing',
+      'environmentMap',
+      'environmentIntensity',
     ])
     expect(mapping.notes.length).toBeGreaterThan(0)
   })
@@ -438,5 +450,86 @@ describe('灯光排序稳定性', () => {
       .filter((light) => light.source === 'scene')
       .map((light) => light.id)
     expect(sceneLightIds).toEqual(['n_aaa0000001', 'n_zzz0000001'])
+  })
+})
+
+describe('D10/D11 渲染覆盖项', () => {
+  it('白名单 HDRI 键解析为 /hdri URL，环境强度与阴影覆盖生效', () => {
+    const preset = environmentPreset({ environmentMap: 'studio', environmentIntensity: 1.5 })
+    const profile = resolveRenderProfile(
+      baseScene(),
+      { environments: [preset] },
+      {
+        environmentIntensity: 2,
+        shadows: { type: 'vsm', radius: 3 },
+      },
+    )
+
+    expect(profile.environment.environmentMap).toBe('studio')
+    expect(profile.environment.environmentMapUrl).toBe('/hdri/studio.hdr')
+    expect(profile.environment.environmentIntensity).toBe(2)
+    expect(profile.shadows.type).toBe('vsm')
+    expect(profile.shadows.radius).toBe(3)
+    expect(profile.warnings.map((warning) => warning.code)).not.toContain('environment_map_invalid')
+  })
+
+  it('非法 HDRI 与越界强度回退并告警', () => {
+    const preset = environmentPreset({ environmentMap: 'https://evil.example/x.hdr' })
+    const profile = resolveRenderProfile(
+      baseScene(),
+      { environments: [preset] },
+      { environmentIntensity: 9 },
+    )
+
+    expect(profile.environment.environmentMapUrl).toBeNull()
+    expect(profile.environment.environmentIntensity).toBe(4)
+    expect(profile.warnings.map((warning) => warning.code)).toEqual(
+      expect.arrayContaining(['environment_map_invalid', 'environment_intensity_clamped']),
+    )
+  })
+
+  it('后处理覆盖项归一化：固定顺序、丢弃未知类型、夹紧参数', () => {
+    const profile = resolveRenderProfile(
+      baseScene(),
+      {},
+      {
+        postProcessing: {
+          enabled: true,
+          quality: 'high',
+          effects: [
+            { type: 'smaa', enabled: true },
+            { type: 'unknown', enabled: true },
+            { type: 'bloom', enabled: true, intensity: 99, luminanceThreshold: -1 },
+            { type: 'bloom', enabled: false },
+          ],
+        },
+      },
+    )
+
+    expect(profile.postProcessing.enabled).toBe(true)
+    expect(profile.postProcessing.quality).toBe('high')
+    expect(profile.postProcessing.effects.map((effect) => effect.type)).toEqual(['bloom', 'smaa'])
+    expect(profile.postProcessing.effects[0]).toEqual({
+      type: 'bloom',
+      enabled: true,
+      intensity: 10,
+      luminanceThreshold: 0,
+      luminanceSmoothing: 0.1,
+    })
+  })
+
+  it('非法后处理配置回退为关闭并告警', () => {
+    const profile = resolveRenderProfile(baseScene(), {}, { postProcessing: 'on' })
+    expect(profile.postProcessing.enabled).toBe(false)
+    expect(profile.warnings.map((warning) => warning.code)).toContain('post_processing_invalid')
+  })
+
+  it('normalizePostProcessing 对空值稳定返回默认配置', () => {
+    expect(normalizePostProcessing(undefined)).toEqual({
+      version: 1,
+      enabled: false,
+      quality: 'medium',
+      effects: [],
+    })
   })
 })

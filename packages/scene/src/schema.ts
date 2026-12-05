@@ -174,7 +174,7 @@ export const sceneEditorSchema = z.strictObject({
 
 export type SceneEditorState = z.infer<typeof sceneEditorSchema>
 
-const nodeBaseShape = {
+export const nodeBaseShape = {
   name: z.string().trim().min(1, '节点名称不能为空').max(120),
   parentId: nodeIdSchema.nullable(),
   transform: transformSchema,
@@ -231,13 +231,13 @@ export interface SceneValidationLimits {
   maxBytes?: number
 }
 
-interface ResolvedSceneLimits {
+export interface ResolvedSceneLimits {
   maxNodes: number
   maxShadowLights: number
   maxBytes: number
 }
 
-function resolveSceneLimits(limits: SceneValidationLimits): ResolvedSceneLimits {
+export function resolveSceneLimits(limits: SceneValidationLimits): ResolvedSceneLimits {
   return {
     maxNodes: limits.maxNodes ?? DEFAULT_SCENE_LIMITS.maxNodes,
     maxShadowLights: limits.maxShadowLights ?? DEFAULT_SCENE_LIMITS.maxShadowLights,
@@ -258,21 +258,34 @@ function sceneTopShape(limits: ResolvedSceneLimits) {
   }
 }
 
-interface SceneRefinementInput {
-  nodes: SceneNode[]
-  materials: Record<string, SceneMaterial>
-  editor: SceneEditorState
+/**
+ * 结构校验所需的最小节点形状。v2 / v3 节点都满足：
+ * 版本差异只体现在 geometry / light / editor 的附加字段，不影响这些公共关系。
+ */
+export interface SceneRefinementNode {
+  id: string
+  type: 'group' | 'mesh' | 'light' | 'camera'
+  parentId: string | null
+  materialId?: string | null
+  camera?: { near: number; far: number }
+  light?: { castShadow: boolean }
 }
 
-/** v1 / v2 共用的结构校验：ID、父子关系、材质引用、相机与阴影灯上限。 */
-function sceneRefinement(limits: ResolvedSceneLimits) {
+export interface SceneRefinementInput {
+  nodes: SceneRefinementNode[]
+  materials: Record<string, unknown>
+  editor: { activeCameraId: string | null }
+}
+
+/** v1 / v2 / v3 共用的结构校验：ID、父子关系、材质引用、相机与阴影灯上限。 */
+export function refineSceneStructure(limits: ResolvedSceneLimits) {
   return (scene: SceneRefinementInput, ctx: z.RefinementCtx) => {
     if (JSON.stringify(scene).length > limits.maxBytes) {
       ctx.addIssue({ code: 'custom', message: '场景体积超过 2 MB', path: [] })
       return
     }
 
-    const nodeIds = new Map<string, SceneNode>()
+    const nodeIds = new Map<string, SceneRefinementNode>()
     scene.nodes.forEach((node, index) => {
       if (nodeIds.has(node.id)) {
         ctx.addIssue({
@@ -317,7 +330,7 @@ function sceneRefinement(limits: ResolvedSceneLimits) {
         }
       }
 
-      if (node.type === 'mesh' && node.materialId !== null) {
+      if (node.type === 'mesh' && node.materialId != null) {
         if (!(node.materialId in scene.materials)) {
           ctx.addIssue({
             code: 'custom',
@@ -342,7 +355,7 @@ function sceneRefinement(limits: ResolvedSceneLimits) {
         cursor = nodeIds.get(cursor)?.parentId ?? null
       }
 
-      if (node.type === 'camera') {
+      if (node.type === 'camera' && node.camera) {
         if (node.camera.far <= node.camera.near) {
           ctx.addIssue({
             code: 'custom',
@@ -365,7 +378,7 @@ function sceneRefinement(limits: ResolvedSceneLimits) {
     }
 
     const shadowLights = scene.nodes.filter(
-      (node) => node.type === 'light' && node.light.castShadow,
+      (node) => node.type === 'light' && node.light?.castShadow,
     )
     if (shadowLights.length > limits.maxShadowLights) {
       ctx.addIssue({
@@ -386,7 +399,7 @@ export function createSceneSchema(limits: SceneValidationLimits = {}) {
       schemaVersion: z.literal(SCENE_SCHEMA_VERSION),
       rendering: sceneRenderingSchema.default(() => createDefaultSceneRendering()),
     })
-    .superRefine(sceneRefinement(resolved))
+    .superRefine(refineSceneStructure(resolved))
 }
 
 /** 冻结的 v1 校验器：仅用于降级输出与历史数据对照测试，不参与运行时写入。 */
@@ -397,7 +410,7 @@ export function createLegacySceneSchema(limits: SceneValidationLimits = {}) {
       ...sceneTopShape(resolved),
       schemaVersion: z.literal(SCENE_LEGACY_SCHEMA_VERSION),
     })
-    .superRefine(sceneRefinement(resolved))
+    .superRefine(refineSceneStructure(resolved))
 }
 
 export const sceneSchema = createSceneSchema()

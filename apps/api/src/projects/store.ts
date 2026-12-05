@@ -38,7 +38,7 @@ export type RestoreVersionResult =
 
 export interface RestoreVersionInput {
   expectedRevision: number
-  /** 已通过 Schema 校验 / v1 迁移、可直接落库的 v2 场景。 */
+  /** 已按目标写入版本校验 / 迁移、可直接落库的场景（v2 或 v3）。 */
   scene: Record<string, unknown>
   schemaVersion: number
   authorName: string | null

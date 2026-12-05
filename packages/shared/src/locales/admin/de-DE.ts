@@ -371,6 +371,13 @@ const deDE: AdminMessages = {
   environmentExposureLabel: 'Belichtung',
   environmentToneMappingLabel: 'Tone Mapping',
   environmentGroundLabel: 'Boden anzeigen',
+  environmentMapLabel: 'Umgebungs-HDRI',
+  environmentMapHint: 'Nur freigegebene Presets; erzeugt Reflexionen auf Metall, Glas und Fliesen.',
+  environmentMapNone: 'Kein HDRI',
+  environmentHdriStudio: 'Studio',
+  environmentHdriOutdoor: 'Außenbereich',
+  environmentHdriNeutral: 'Neutral',
+  environmentIntensityLabel: 'Umgebungsintensität',
   environmentLightsLabel: 'Lichter-JSON',
   environmentLightsHint:
     'Fünf Lichtarten, bis zu 12 Lichter. Schattenlichter sind durch die Szenengrenzen begrenzt.',

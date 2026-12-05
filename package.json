@@ -15,6 +15,7 @@
     "test": "turbo run test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "perf:baseline": "node apps/web/scripts/perf/run.mjs",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck",
     "db:generate": "pnpm --filter @snap3d/db generate",
     "db:migrate": "pnpm --filter @snap3d/db migrate",

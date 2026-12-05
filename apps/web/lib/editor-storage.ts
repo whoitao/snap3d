@@ -55,7 +55,8 @@ const PENDING_GUEST_KEY = 's3d:guest-pending'
 export interface PendingGuestProject {
   name: string
   projectTypeId: string
-  scene: Scene
+  /** 访客认领时写入的目标版本场景（v2/v3 均可，服务端按写入口径校验）。 */
+  scene: Scene | Record<string, unknown>
   savedAt: string
 }
 

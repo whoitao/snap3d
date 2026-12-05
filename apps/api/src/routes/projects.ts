@@ -8,8 +8,17 @@ import {
   resolveLocale,
   successResponse,
   updateProjectBodySchema,
+  type FeatureFlagState,
 } from '@snap3d/shared'
 import { IMAGE_EXTENSIONS, removePublicImage, uploadProjectCover } from '@snap3d/db'
+import {
+  SCENE_V3_SCHEMA_VERSION,
+  createDefaultScene,
+  detectSceneVersionGate,
+  readSceneSchemaVersion,
+  resolveSceneWritePolicy,
+  type SceneVersionGate,
+} from '@snap3d/scene'
 import { Hono, type MiddlewareHandler } from 'hono'
 
 import type { ContentStore } from '../content/store'
@@ -34,6 +43,8 @@ export interface ProjectRouteOptions {
   requireSession: MiddlewareHandler<AppEnv>
   requireCsrf: MiddlewareHandler<AppEnv>
   maxProjects: number
+  /** Q1：保存/发布共用同一份能力开关。 */
+  featureFlags: FeatureFlagState
   /** 测试注入；默认删除公开桶 `covers/` 下的文件。 */
   removeCover?: (path: string) => Promise<void>
 }
@@ -67,6 +78,18 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
   const removeCover = options.removeCover ?? ((path) => removePublicImage(path, 'covers'))
   const router = new Hono<AppEnv>()
   const guard = [options.requireSession, options.requireCsrf] as const
+  // Q1：保存写什么版本由策略统一决定；发布跟随保存，不单独分叉。
+  const writePolicy = resolveSceneWritePolicy(options.featureFlags)
+
+  /** 场景版本高于当前写入目标：硬失败，保留原数据，提示刷新或升级。 */
+  const rejectSceneVersionGate = (c: AppContext, gate: SceneVersionGate) =>
+    fail(
+      c,
+      ERROR_CODES.INVALID_STATE,
+      409,
+      `场景版本 v${gate.currentVersion} 高于当前支持的 v${gate.supportedVersion}，请刷新或升级客户端后重试`,
+      { scene: `当前最多支持 v${gate.supportedVersion}` },
+    )
 
   /**
    * 发布失败补偿：只处理本次项目前缀下的封面，且仍未被任何版本/项目引用时才删。
@@ -127,7 +150,21 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
 
     let payload = body.data
     if (body.data.scene) {
-      const scene = validateSceneForType(body.data.scene, projectType)
+      const versionGate = detectSceneVersionGate(body.data.scene, writePolicy.saveVersion)
+      if (versionGate) return rejectSceneVersionGate(c, versionGate)
+
+      const scene = validateSceneForType(body.data.scene, projectType, writePolicy.saveVersion)
+      if (scene.ok === false) {
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, scene.message, scene.fields)
+      }
+      payload = { ...body.data, scene: scene.scene }
+    } else if (writePolicy.saveVersion >= 3) {
+      // 新项目创建默认写 v3；客户端未带场景时用项目类型默认相机生成完整 v3 场景。
+      const defaultScene = createDefaultScene({
+        projectType: projectType.code,
+        camera: projectType.config.defaultCamera,
+      })
+      const scene = validateSceneForType(defaultScene, projectType, writePolicy.saveVersion)
       if (scene.ok === false) {
         return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, scene.message, scene.fields)
       }
@@ -172,10 +209,27 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
 
     let payload = body.data
     if (body.data.scene) {
+      // 关闭 sceneV3 只回退“新写入版本”，不允许把已有 v3 项目静默覆盖成 v2：
+      // 否则 postProcessing/bookmarks 等 v3 字段会在一次普通保存中丢失。
+      if (
+        writePolicy.saveVersion < SCENE_V3_SCHEMA_VERSION &&
+        (readSceneSchemaVersion(existing.scene) ?? 0) >= SCENE_V3_SCHEMA_VERSION
+      ) {
+        return fail(
+          c,
+          ERROR_CODES.INVALID_STATE,
+          409,
+          '项目已包含 v3 场景，关闭 sceneV3 时不能覆盖保存；请开启开关或按回滚预案处理',
+        )
+      }
+
       const projectType = await contentStore.findProjectTypeById(existing.projectTypeId)
       if (!projectType) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
-      const scene = validateSceneForType(body.data.scene, projectType)
+      const versionGate = detectSceneVersionGate(body.data.scene, writePolicy.saveVersion)
+      if (versionGate) return rejectSceneVersionGate(c, versionGate)
+
+      const scene = validateSceneForType(body.data.scene, projectType, writePolicy.saveVersion)
       if (scene.ok === false) {
         return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, scene.message, scene.fields)
       }
@@ -272,6 +326,19 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
     }
 
     try {
+      // Q1：发布快照跟随保存策略；快照版本高于策略时硬失败，避免旧端发布新格式。
+      const publishGate = detectSceneVersionGate(project.scene, writePolicy.publishVersion)
+      if (publishGate) {
+        await compensateUploadedCover(id, thumbnailUrl)
+        return fail(
+          c,
+          ERROR_CODES.INVALID_STATE,
+          409,
+          `场景版本 v${publishGate.currentVersion} 高于当前发布支持的 v${publishGate.supportedVersion}，请刷新或升级后重试`,
+          { scene: '发布快照版本过新' },
+        )
+      }
+
       if (!project.name.trim()) {
         await compensateUploadedCover(id, thumbnailUrl)
         return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '发布前请填写项目名称', {
@@ -286,7 +353,13 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
       }
 
       const locale = resolveLocale(c.req.header('accept-language'))
-      const result = guardSceneForProjectType(project.scene, projectType, locale)
+      const result = guardSceneForProjectType(
+        project.scene,
+        projectType,
+        locale,
+        'publish',
+        writePolicy.publishVersion,
+      )
       if (result.ok === false) {
         await compensateUploadedCover(id, thumbnailUrl)
         return fail(c, result.code, result.status, result.message, result.fields, result.budget)

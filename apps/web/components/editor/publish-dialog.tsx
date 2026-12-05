@@ -9,7 +9,7 @@ import {
   type PublicEnvironment,
   type SceneBudgetLimits,
 } from '@snap3d/shared'
-import { computeSceneBudget, type Scene } from '@snap3d/scene'
+import { computeSceneBudget, type Scene, type SceneV3Presentation } from '@snap3d/scene'
 import { X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -24,9 +24,13 @@ interface PublishDialogProps {
   project: ProjectDetail
   /** 当前编辑器场景，用于发布前体检；缺省时跳过体检。 */
   scene?: Scene | null
+  /** 当前 v3 展示字段；发布封面与快照必须与编辑器画面一致。 */
+  presentation?: SceneV3Presentation
   /** A7：环境预设目录，与编辑器渲染保持一致。 */
   environments?: readonly PublicEnvironment[]
   limits?: SceneBudgetLimits
+  /** 发布前落库当前场景，确保发布快照 = 保存版本。 */
+  beforePublish?: () => Promise<boolean>
   onLocateNode?: (id: string) => void
   onClose: () => void
   onPublished: () => void
@@ -38,8 +42,10 @@ type BusyState = '' | 'publish' | 'share' | 'revoke' | 'unpublish'
 export function PublishDialog({
   project,
   scene,
+  presentation,
   environments = [],
   limits,
+  beforePublish,
   onLocateNode,
   onClose,
   onPublished,
@@ -103,7 +109,10 @@ export function PublishDialog({
     if (!scene) return null
     try {
       const { renderSceneThumbnail } = await import('@/lib/render-thumbnail')
-      const blob = await renderSceneThumbnail(scene, { environments })
+      const blob = await renderSceneThumbnail(scene, {
+        environments,
+        presentation,
+      })
       const form = new FormData()
       const extension = blob.type === 'image/webp' ? 'webp' : 'png'
       form.append('file', blob, `cover.${extension}`)
@@ -127,6 +136,12 @@ export function PublishDialog({
     setThumbnailNotice('')
 
     try {
+      // 先把当前场景落库，服务端发布快照只复制已保存版本，避免截图/分享落后于画面。
+      if (beforePublish) {
+        const saved = await beforePublish()
+        if (!saved) throw new Error('publish requires a successful save')
+      }
+
       const thumbnailUrl = await createThumbnail()
       const published = await apiFetch<PublishProjectResult>(`/v1/projects/${project.id}/publish`, {
         method: 'POST',

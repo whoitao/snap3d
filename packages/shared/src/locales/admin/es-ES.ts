@@ -374,6 +374,13 @@ const esES: AdminMessages = {
   environmentExposureLabel: 'Exposición',
   environmentToneMappingLabel: 'Mapeo tonal',
   environmentGroundLabel: 'Mostrar suelo',
+  environmentMapLabel: 'HDRI de entorno',
+  environmentMapHint: 'Solo preajustes permitidos; añade reflejos a metal, vidrio y azulejos.',
+  environmentMapNone: 'Sin HDRI',
+  environmentHdriStudio: 'Estudio',
+  environmentHdriOutdoor: 'Exterior',
+  environmentHdriNeutral: 'Neutro',
+  environmentIntensityLabel: 'Intensidad de entorno',
   environmentLightsLabel: 'JSON de luces',
   environmentLightsHint:
     'Cinco tipos de luz, hasta 12 luces. Las luces con sombra están limitadas por los límites de escena.',

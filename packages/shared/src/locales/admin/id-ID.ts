@@ -371,6 +371,14 @@ const idID: AdminMessages = {
   environmentExposureLabel: 'Eksposur',
   environmentToneMappingLabel: 'Pemetaan nada',
   environmentGroundLabel: 'Tampilkan tanah',
+  environmentMapLabel: 'HDRI lingkungan',
+  environmentMapHint:
+    'Hanya preset yang diizinkan; menambah pantulan pada logam, kaca, dan keramik.',
+  environmentMapNone: 'Tanpa HDRI',
+  environmentHdriStudio: 'Studio',
+  environmentHdriOutdoor: 'Luar ruangan',
+  environmentHdriNeutral: 'Netral',
+  environmentIntensityLabel: 'Intensitas lingkungan',
   environmentLightsLabel: 'JSON cahaya',
   environmentLightsHint:
     'Lima jenis cahaya, hingga 12 cahaya. Cahaya bayangan dibatasi oleh batas adegan.',

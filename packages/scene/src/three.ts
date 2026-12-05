@@ -16,6 +16,8 @@ import type { Scene, SceneMaterial, SceneNode } from './schema'
 export interface BuildSceneOptions {
   includeLights?: boolean
   includeCameras?: boolean
+  /** 材质 id → 环境反射强度（v3 `envMapIntensity` 的渲染态）。 */
+  materialEnvMapIntensity?: Record<string, number>
 }
 
 export interface BuiltScene {
@@ -163,6 +165,10 @@ export async function buildSceneGroup(
   const builtMaterials = await Promise.all(
     Object.entries(scene.materials).map(async ([materialId, material]) => {
       const built = await buildMaterial(material)
+      const intensity = options.materialEnvMapIntensity?.[materialId]
+      if (typeof intensity === 'number' && Number.isFinite(intensity)) {
+        built.envMapIntensity = Math.min(4, Math.max(0, intensity))
+      }
       return [materialId, built] as const
     }),
   )
@@ -269,6 +275,7 @@ export async function exportSceneToGlb(
   const built = await buildSceneGroup(scene, {
     includeLights: useProfileLights ? false : includeLights,
     includeCameras: options.includeCameras,
+    materialEnvMapIntensity: options.materialEnvMapIntensity,
   })
 
   if (useProfileLights && profile) {

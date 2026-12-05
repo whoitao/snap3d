@@ -11,6 +11,8 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 
 import { SceneBackground } from '@/components/scene-background'
+import { EnvironmentMap } from './environment-map'
+import { PostProcessing } from './post-processing'
 
 /**
  * 三端共享的 R3F 渲染舞台（A3）。
@@ -25,6 +27,7 @@ export interface RenderProfileStageProps {
   /** 编辑器需要地面作为拖放/取消选择的热区。 */
   interactiveGround?: boolean
   onGroundPointerDown?: (event: ThreeEvent<PointerEvent>) => void
+  onEnvironmentError?: (url: string) => void
 }
 
 export function RenderProfileStage({
@@ -32,6 +35,7 @@ export function RenderProfileStage({
   groundOffset = -0.002,
   interactiveGround = false,
   onGroundPointerDown,
+  onEnvironmentError,
 }: RenderProfileStageProps) {
   const environmentLights = useMemo(
     () => profile.lights.filter((light) => light.source === 'environment'),
@@ -43,6 +47,18 @@ export function RenderProfileStage({
       <SceneBackground background={profile.background} intensity={profile.background.intensity} />
       <RendererSettings profile={profile} />
       <ProfileFog fog={profile.fog} />
+      {profile.environment.environmentMapUrl && (
+        <EnvironmentMap
+          url={profile.environment.environmentMapUrl}
+          intensity={profile.environment.environmentIntensity}
+          onError={onEnvironmentError}
+        />
+      )}
+      <PostProcessing
+        config={profile.postProcessing}
+        toneMapping={profile.environment.toneMapping}
+        exposure={profile.environment.exposure}
+      />
 
       {environmentLights.map((light) => (
         <ProfileLight key={light.id} light={light} shadows={profile.shadows} />
@@ -70,6 +86,7 @@ export function RenderProfileStage({
 
 function RendererSettings({ profile }: { profile: RenderProfile }) {
   const gl = useThree((state) => state.gl)
+  const scene = useThree((state) => state.scene)
 
   useEffect(() => {
     const mapping: Record<RenderProfile['environment']['toneMapping'], THREE.ToneMapping> = {
@@ -84,6 +101,22 @@ function RendererSettings({ profile }: { profile: RenderProfile }) {
     gl.toneMapping = mapping[profile.environment.toneMapping] ?? THREE.ACESFilmicToneMapping
     gl.toneMappingExposure = profile.environment.exposure
   }, [gl, profile.environment.exposure, profile.environment.toneMapping])
+
+  // D10.7：阴影类型/半径实时生效；切换 VSM/PCFSoft 需重建阴影着色器。
+  useEffect(() => {
+    gl.shadowMap.enabled = profile.shadows.enabled
+    gl.shadowMap.type = profile.shadows.type === 'vsm' ? THREE.VSMShadowMap : THREE.PCFSoftShadowMap
+    gl.shadowMap.needsUpdate = true
+    scene.traverse((object) => {
+      const mesh = object as THREE.Mesh
+      const materials = Array.isArray(mesh.material)
+        ? mesh.material
+        : mesh.material
+          ? [mesh.material]
+          : []
+      for (const material of materials) material.needsUpdate = true
+    })
+  }, [gl, scene, profile.shadows.enabled, profile.shadows.type])
 
   return null
 }
@@ -116,6 +149,7 @@ function ProfileLight({
     'shadow-mapSize-height': shadows.mapSize,
     'shadow-bias': shadows.bias,
     'shadow-normalBias': shadows.normalBias,
+    'shadow-radius': shadows.radius,
   } as const
 
   if (light.kind === 'ambient') {

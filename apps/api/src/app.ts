@@ -2,8 +2,11 @@ import { getDatabase } from '@snap3d/db'
 import {
   ERROR_CODES,
   errorResponse,
+  resolveFeatureFlags,
+  resolveFeatureFlagsFromEnv,
   resolveLocale,
   successResponse,
+  type FeatureFlagOverrides,
   type HealthData,
 } from '@snap3d/shared'
 import { Hono } from 'hono'
@@ -58,6 +61,8 @@ export interface AppOptions {
   textureQuota?: TextureUsageCounter
   /** 角色未配置项目配额时的平台默认上限，默认 50（PRD S3D_MAX_PROJECTS）。 */
   maxProjects?: number
+  /** V2.1 能力开关；未提供时读取 SNAP3D_FEATURE_* 环境变量（默认全部关闭）。 */
+  featureFlags?: FeatureFlagOverrides
   /** 本地 http 调试可关闭 Secure；默认开启。 */
   secureCookies?: boolean
   /** 限流窗口时钟，测试可注入。 */
@@ -104,6 +109,8 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
     options.cookieDomain !== undefined
       ? normalizeCookieDomain(options.cookieDomain)
       : normalizeCookieDomain(process.env.COOKIE_DOMAIN)
+
+  const featureFlags = resolveFeatureFlags(options.featureFlags ?? resolveFeatureFlagsFromEnv())
 
   const store = options.store ?? createDrizzleAuthStore(getDatabase)
   const contentStore = options.contentStore ?? createDrizzleContentStore(getDatabase)
@@ -248,6 +255,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
       requireSession: requireUserSession,
       requireCsrf: requireCsrf('web'),
       maxProjects,
+      featureFlags,
       removeCover: options.projectCoverRemover,
     }),
   )
@@ -258,6 +266,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
       contentStore,
       requireSession: requireUserSession,
       requireCsrf: requireCsrf('web'),
+      featureFlags,
     }),
   )
   app.route(

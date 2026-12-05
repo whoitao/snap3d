@@ -38,6 +38,41 @@ function makeScene(): { scene: Scene; a: string; b: string } {
   }
 }
 
+describe('editor store 相机活动态', () => {
+  it('新增并设为活动相机、删除后回落默认，均可撤销', () => {
+    const { scene } = makeScene()
+    useEditorStore.getState().init(scene)
+    const originalActive = scene.editor.activeCameraId
+
+    const camera: SceneNode = {
+      id: createSceneId('cam'),
+      type: 'camera',
+      name: '测试相机',
+      parentId: null,
+      transform: createIdentityTransform([3, 2, 4]),
+      camera: { kind: 'perspective', fov: 35, near: 0.1, far: 200, target: [0, 0.9, 0] },
+      visible: true,
+      locked: false,
+    }
+
+    useEditorStore.getState().addNodes([camera], { select: camera.id })
+    useEditorStore.getState().setActiveCamera(camera.id, { record: false })
+    let current = useEditorStore.getState().scene!
+    expect(current.editor.activeCameraId).toBe(camera.id)
+    expect(getNode(current, camera.id)?.type).toBe('camera')
+
+    useEditorStore.getState().removeNodes([camera.id])
+    current = useEditorStore.getState().scene!
+    expect(getNode(current, camera.id)).toBeNull()
+    expect(current.editor.activeCameraId).toBe(originalActive)
+
+    useEditorStore.getState().undo()
+    current = useEditorStore.getState().scene!
+    expect(getNode(current, camera.id)?.type).toBe('camera')
+    expect(current.editor.activeCameraId).toBe(camera.id)
+  })
+})
+
 describe('editor store 组/解组', () => {
   beforeEach(() => {
     const { scene } = makeScene()

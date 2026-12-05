@@ -79,19 +79,19 @@ const V1_TOP_LEVEL_KEYS = new Set([
   'editor',
 ])
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** 场景数据来自 JSON，深拷贝用 structuredClone 即可；优先保留 undefined 之外的原始值。 */
-function cloneScene(value: Record<string, unknown>): Record<string, unknown> {
+export function cloneScene(value: Record<string, unknown>): Record<string, unknown> {
   if (typeof structuredClone === 'function') {
     return structuredClone(value)
   }
   return JSON.parse(JSON.stringify(value)) as Record<string, unknown>
 }
 
-function readVersion(
+export function readVersion(
   value: Record<string, unknown>,
 ): { ok: true; version: number; assumed: boolean } | { ok: false; message: string } {
   const raw = value.schemaVersion

@@ -1,14 +1,19 @@
 'use client'
 
 import {
+  composeSceneV3,
   computeSceneBudget,
+  detectSceneVersionGate,
   exportSceneToGlb,
-  normalizeScene,
   createDefaultScene,
   getNode,
+  normalizeSceneForRuntime,
   resolveRenderProfile,
+  SCENE_V3_SCHEMA_VERSION,
+  sceneV3RenderOverrides,
   type Scene,
   type SceneMaterial,
+  type SceneVersionGate as SceneVersionGateInfo,
 } from '@snap3d/scene'
 import type {
   AssetPresetView,
@@ -25,6 +30,7 @@ import type {
 import { TEXTURE_CHANNELS, formatWebMessage } from '@snap3d/shared'
 import {
   ArrowLeft,
+  Camera,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -54,6 +60,7 @@ import {
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useWebPreferences } from '@/components/preferences-provider'
+import { SceneVersionGate } from '@/components/scene-version-gate'
 import { Toast } from '@/components/toast'
 import { TruncatedText } from '@/components/truncated-text'
 import { ApiError, apiFetch } from '@/lib/api'
@@ -66,6 +73,7 @@ import {
 import { resolveSceneTextures } from '@/lib/storage'
 
 import { captureEditorCanvas, EditorCanvas } from './editor-canvas'
+import { createCameraFromCurrentView } from './camera-actions'
 import { EditorLoadingLogo } from './editor-loading-logo'
 import { copySelectionToClipboard, readClipboardPaste } from './clipboard'
 import { useEditorStore } from './editor-store'
@@ -73,6 +81,11 @@ import { HierarchyPanel } from './hierarchy-panel'
 import { InspectorPanel } from './inspector-panel'
 import { LibraryPanel, type LibraryTab } from './library-panel'
 import { PublishDialog } from './publish-dialog'
+import {
+  editorRenderSettingsFromPresentation,
+  presentationFromEditorRenderSettings,
+  useEditorRenderSettings,
+} from './render-settings'
 import {
   createLightNode,
   createPrimitiveNode,
@@ -107,6 +120,24 @@ const INSPECTOR_WIDTH = 270
 const DOCK_STRIP_WIDTH = 40
 const AUTO_CLOUD_INTERVAL_MS = 10_000
 
+/**
+ * 所有写入口（保存/副本/访客认领/离开页面/JSON 导出）统一把编辑底稿与
+ * 渲染覆盖层合成为 v3；校验失败直接抛错，禁止把半成品写进服务端。
+ */
+function composeSceneForWrite(scene: Scene) {
+  const composed = composeSceneV3(
+    scene,
+    presentationFromEditorRenderSettings(useEditorRenderSettings.getState()),
+  )
+  if (composed.success === false) {
+    const issue = composed.issues[0]
+    throw new Error(
+      `场景 v3 校验失败：${issue ? `${issue.path.join('.')} ${issue.message}` : '未知错误'}`,
+    )
+  }
+  return composed.data
+}
+
 export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps) {
   const { messages } = useWebPreferences()
   const isGuest = mode === 'guest'
@@ -124,6 +155,8 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
   const [library, setLibrary] = useState<LibraryData | null>(null)
   const [loadError, setLoadError] = useState('')
+  /** Q1 硬门槛：服务端/本地草稿版本高于当前客户端时阻断编辑器。 */
+  const [versionGate, setVersionGate] = useState<SceneVersionGateInfo | null>(null)
   const [projectName, setProjectName] = useState(project.name)
   const [revision, setRevision] = useState(project.revision)
   const [notice, setNotice] = useState('')
@@ -145,6 +178,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [hierarchyWidth, setHierarchyWidth] = useState(HIERARCHY_DEFAULT_WIDTH)
 
   const exportMenuRef = useRef<HTMLDetailsElement>(null)
+  const cameraMenuRef = useRef<HTMLDetailsElement>(null)
   const revisionRef = useRef(project.revision)
   const projectTypeRef = useRef<PublicProjectType | null>(null)
   const fallbackRef = useRef<Scene>(createDefaultScene({ projectType: project.projectTypeCode }))
@@ -158,6 +192,9 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     projectType?.unit === 'cm' ? projectType.gridSize / 100 : (projectType?.gridSize ?? 0.1)
 
   const selectedNode = scene ? getNode(scene, selectedId) : null
+  const selectedCamera = selectedNode?.type === 'camera' ? selectedNode : null
+  const cameras = scene ? scene.nodes.filter((node) => node.type === 'camera') : []
+  const activeCameraId = scene?.editor.activeCameraId ?? null
 
   const sceneLimits = projectType?.config.sceneLimits
   const deferredScene = useDeferredValue(scene)
@@ -186,6 +223,16 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
   useEffect(() => {
     let cancelled = false
+
+    // Q1：v3 场景必须在 normalize 之前拦截；本构建支持到 v3。
+    const serverGate = detectSceneVersionGate(project.scene, SCENE_V3_SCHEMA_VERSION)
+    if (serverGate) {
+      setVersionGate(serverGate)
+      return () => {
+        cancelled = true
+      }
+    }
+    setVersionGate(null)
 
     void (async () => {
       try {
@@ -228,19 +275,39 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         })
         fallbackRef.current = fallback
 
-        const serverScene = normalizeScene(project.scene, fallback)
+        const serverRuntime = normalizeSceneForRuntime(project.scene, fallback)
         const local = loadLocalDraft(project.id)
-        let initial = serverScene
+        const localGate = local
+          ? detectSceneVersionGate(local.scene, SCENE_V3_SCHEMA_VERSION)
+          : null
+        if (localGate) {
+          setVersionGate(localGate)
+          return
+        }
+
+        const localRuntime = local ? normalizeSceneForRuntime(local.scene, fallback) : null
+        let initial = serverRuntime.scene
         let initialSelection: string | null = null
+        let initialRuntime = serverRuntime
 
         if (
           local &&
+          localRuntime &&
           local.baseRevision === project.revision &&
           (isGuest || new Date(local.savedAt).getTime() >= new Date(project.updatedAt).getTime())
         ) {
-          initial = normalizeScene(local.scene, fallback)
+          initial = localRuntime.scene
+          initialRuntime = localRuntime
           initialSelection = local.selectedId
         }
+
+        // 渲染覆盖层以持久化 v3 为准；本地草稿只保存 v2 编辑底稿，不携带 v3 字段。
+        const persistedPresentation = initialRuntime.v3
+          ? initialRuntime.presentation
+          : serverRuntime.presentation
+        useEditorRenderSettings
+          .getState()
+          .attach(project.id, editorRenderSettingsFromPresentation(persistedPresentation))
 
         // 用 catalog 材质的贴图字段回填场景材质中为空的七个通道——
         // 场景创建时这些字段是 catalog 的快照副本，catalog 后续更新（如 admin 上传贴图）
@@ -307,14 +374,15 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   }, [dirty, messages.editorUnsaved])
 
   const saveCloud = useCallback(
-    async (overwrite = false, source: 'manual' | 'auto' = 'manual') => {
-      if (isGuest || !scene || savingRef.current) return
+    async (overwrite = false, source: 'manual' | 'auto' = 'manual'): Promise<boolean> => {
+      if (isGuest || !scene || savingRef.current) return false
 
       savingRef.current = true
       setSaveStatus('saving')
       setActionError('')
 
       try {
+        const sceneToSave = composeSceneForWrite(scene)
         let expected = revisionRef.current
         if (overwrite) {
           const latest = await apiFetch<ProjectDetail>(`/v1/projects/${project.id}`)
@@ -327,7 +395,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           headers: { 'If-Match': String(expected) },
           body: JSON.stringify({
             name: projectName.trim() || project.name,
-            scene,
+            scene: sceneToSave,
           }),
         })
 
@@ -347,6 +415,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           savedAt: new Date().toISOString(),
           baseRevision: saved.revision,
         })
+        return true
       } catch (caught) {
         if (caught instanceof ApiError && caught.status === 409) {
           let latestRev: number | null = null
@@ -363,6 +432,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           setSaveStatus('error')
           setActionError(caught instanceof ApiError ? caught.message : messages.editorSaveFailed)
         }
+        return false
       } finally {
         savingRef.current = false
       }
@@ -410,6 +480,12 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         baseRevision: revisionRef.current,
       })
       if (!savingRef.current) {
+        let sceneToSave: ReturnType<typeof composeSceneForWrite>
+        try {
+          sceneToSave = composeSceneForWrite(scene)
+        } catch {
+          return
+        }
         const url = `${location.origin}/v1/projects/${project.id}`
         void fetch(url, {
           method: 'PUT',
@@ -420,7 +496,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           },
           body: JSON.stringify({
             name: projectName.trim() || project.name,
-            scene,
+            scene: sceneToSave,
           }),
         })
       }
@@ -433,14 +509,23 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const discardLocal = useCallback(async () => {
     try {
       const latest = await apiFetch<ProjectDetail>(`/v1/projects/${project.id}`)
-      const restored = normalizeScene(latest.scene, fallbackRef.current)
+      const gate = detectSceneVersionGate(latest.scene, SCENE_V3_SCHEMA_VERSION)
+      if (gate) {
+        setVersionGate(gate)
+        return
+      }
+
+      const restored = normalizeSceneForRuntime(latest.scene, fallbackRef.current)
       revisionRef.current = latest.revision
       setRevision(latest.revision)
       setProjectName(latest.name)
       setConflict(false)
       setServerRevision(null)
       clearLocalDraft(project.id)
-      useEditorStore.getState().init(restored, null)
+      useEditorRenderSettings
+        .getState()
+        .adopt(project.id, editorRenderSettingsFromPresentation(restored.presentation))
+      useEditorStore.getState().init(restored.scene, null)
     } catch (caught) {
       setActionError(caught instanceof ApiError ? caught.message : messages.editorSaveFailed)
     }
@@ -449,14 +534,24 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   /** A6：恢复成功后用服务端快照刷新编辑器；历史保留，可 Cmd+Z 撤销。 */
   const handleVersionRestored = useCallback(
     (result: RestoreProjectVersionResult) => {
-      const restored = normalizeScene(result.project.scene, fallbackRef.current)
+      const gate = detectSceneVersionGate(result.project.scene, SCENE_V3_SCHEMA_VERSION)
+      if (gate) {
+        setVersionGate(gate)
+        setVersionsOpen(false)
+        return
+      }
+
+      const restored = normalizeSceneForRuntime(result.project.scene, fallbackRef.current)
       revisionRef.current = result.project.revision
       setRevision(result.project.revision)
       setProjectName(result.project.name)
       setConflict(false)
       setServerRevision(null)
       clearLocalDraft(project.id)
-      useEditorStore.getState().applyScene(restored)
+      useEditorRenderSettings
+        .getState()
+        .adopt(project.id, editorRenderSettingsFromPresentation(restored.presentation))
+      useEditorStore.getState().applyScene(restored.scene)
       useEditorStore.getState().select(null)
       useEditorStore.getState().markSaved()
       setVersionsOpen(false)
@@ -471,13 +566,14 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     if (!scene) return
 
     try {
+      const sceneToSave = composeSceneForWrite(scene)
       const copy = await apiFetch<ProjectDetail>('/v1/projects', {
         method: 'POST',
         body: JSON.stringify({
           name: `${projectName.trim() || project.name} 副本`.slice(0, 120),
           projectTypeId: project.projectTypeId,
           description: project.description,
-          scene,
+          scene: sceneToSave,
         }),
       })
 
@@ -505,11 +601,17 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     try {
       // 导出与编辑器/分享页共用 RenderProfile：profile 已合并预设灯与场景灯，
       // 作为唯一灯光来源，避免场景灯节点重复导出（背景/雾/曝光/地面按契约不导出）。
-      const profile = resolveRenderProfile(scene, { environments: library?.environments ?? [] })
+      const presentation = presentationFromEditorRenderSettings(useEditorRenderSettings.getState())
+      const profile = resolveRenderProfile(
+        scene,
+        { environments: library?.environments ?? [] },
+        sceneV3RenderOverrides(presentation),
+      )
       const glb = await exportSceneToGlb(resolveSceneTextures(scene), {
         includeLights: projectType.config.exportDefaults.includeLights,
         includeCameras: projectType.config.exportDefaults.includeCameras,
         profile,
+        materialEnvMapIntensity: presentation.materialEnvMapIntensity,
       })
 
       const buffer = new ArrayBuffer(glb.byteLength)
@@ -522,7 +624,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       link.download = filename
       link.click()
       URL.revokeObjectURL(url)
-      setNotice(messages.editorExportGlb)
+      setNotice(`${messages.editorExportGlb} · ${messages.editorExportGlbHint}`)
     } catch {
       setActionError(messages.editorExportFailed)
     } finally {
@@ -533,6 +635,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     library,
     messages.editorExportFailed,
     messages.editorExportGlb,
+    messages.editorExportGlbHint,
     projectName,
     projectType,
     scene,
@@ -596,7 +699,10 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     setActionError('')
 
     try {
-      const blob = new Blob([JSON.stringify(scene, null, 2)], { type: 'application/json' })
+      const sceneToExport = composeSceneForWrite(scene)
+      const blob = new Blob([JSON.stringify(sceneToExport, null, 2)], {
+        type: 'application/json',
+      })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       const base = (projectName.trim() || 'snap3d').replace(/[^\w\u4e00-\u9fa5-]+/g, '-')
@@ -618,13 +724,14 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     setActionError('')
 
     try {
+      const sceneToSave = composeSceneForWrite(scene)
       if (user) {
         const created = await apiFetch<ProjectDetail>('/v1/projects', {
           method: 'POST',
           body: JSON.stringify({
             name: projectName.trim() || project.name,
             projectTypeId: project.projectTypeId,
-            scene,
+            scene: sceneToSave,
           }),
         })
 
@@ -639,7 +746,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       savePendingGuestProject({
         name: projectName.trim() || project.name,
         projectTypeId: project.projectTypeId,
-        scene,
+        scene: sceneToSave as unknown as Scene,
         savedAt: new Date().toISOString(),
       })
       allowUnloadRef.current = true
@@ -848,14 +955,19 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     window.dispatchEvent(new Event('s3d:focus-selected'))
   }, [])
 
-  // 导出菜单：点击外部或 Esc 收起。
+  // 导出/相机菜单：点击外部或 Esc 收起。
   useEffect(() => {
     const onPointerDown = (event: MouseEvent) => {
-      const menu = exportMenuRef.current
-      if (menu?.open && !menu.contains(event.target as Node)) menu.open = false
+      const target = event.target as Node
+      const exportMenu = exportMenuRef.current
+      const cameraMenu = cameraMenuRef.current
+      if (exportMenu?.open && !exportMenu.contains(target)) exportMenu.open = false
+      if (cameraMenu?.open && !cameraMenu.contains(target)) cameraMenu.open = false
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && exportMenuRef.current) exportMenuRef.current.open = false
+      if (event.key !== 'Escape') return
+      if (exportMenuRef.current) exportMenuRef.current.open = false
+      if (cameraMenuRef.current) cameraMenuRef.current.open = false
     }
 
     document.addEventListener('mousedown', onPointerDown)
@@ -937,14 +1049,9 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     return () => window.removeEventListener('keydown', handler)
   }, [focusSelected, saveCloud, messages.editorNewGroup])
 
-  const statusText = useMemo(() => {
-    if (saveStatus === 'saving') return messages.editorSaving
-    if (saveStatus === 'dirty') return messages.editorUnsaved
-    if (saveStatus === 'local') return messages.editorLocalSaved
-    if (saveStatus === 'conflict') return messages.editorConflictTitle
-    if (saveStatus === 'error') return messages.editorSaveFailed
-    return messages.editorSaved
-  }, [messages, saveStatus])
+  if (versionGate) {
+    return <SceneVersionGate gate={versionGate} backTo={isGuest ? 'home' : 'workspace'} />
+  }
 
   if (loadError) {
     return (
@@ -982,6 +1089,34 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const runExport = (action: () => void) => {
     if (exportMenuRef.current) exportMenuRef.current.open = false
     action()
+  }
+
+  const closeCameraMenu = () => {
+    if (cameraMenuRef.current) cameraMenuRef.current.open = false
+  }
+
+  /** D9.3：工具栏入口与层级面板共用同一取景逻辑，创建后立即选中并设为活动相机。 */
+  const addCameraFromView = () => {
+    const camera = createCameraFromCurrentView(scene, messages.editorCamera)
+    useEditorStore.getState().addNodes([camera], { select: camera.id })
+    useEditorStore.getState().setActiveCamera(camera.id, { record: false })
+  }
+
+  const duplicateSelectedCamera = () => {
+    if (!selectedCamera) return
+    const cloneId = useEditorStore.getState().duplicateNode(selectedCamera.id)
+    if (cloneId) useEditorStore.getState().setActiveCamera(cloneId, { record: false })
+  }
+
+  const deleteSelectedCamera = () => {
+    if (!selectedCamera) return
+    useEditorStore.getState().removeNodes([selectedCamera.id])
+  }
+
+  const selectCamera = (id: string) => {
+    const state = useEditorStore.getState()
+    state.select(id)
+    state.setActiveCamera(id)
   }
 
   const showSplitter = hierarchyOpen && inspectorOpen
@@ -1034,19 +1169,154 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           />
         </div>
 
-        <Link className="editor-back" href={isGuest ? '/' : '/workspace'} title={backLabel}>
+        <Link
+          className="editor-back"
+          href={isGuest ? '/' : '/workspace'}
+          title={backLabel}
+          aria-label={backLabel}
+        >
           <ArrowLeft size={16} aria-hidden="true" />
-          <span>{backLabel}</span>
         </Link>
+
+        <div className="editor-toolbar">
+          <div className="tool-group">
+            {(
+              [
+                ['translate', messages.editorToolTranslate, 'W', Move],
+                ['rotate', messages.editorToolRotate, 'E', RotateCw],
+                ['scale', messages.editorToolScale, 'R', Scaling],
+              ] as const
+            ).map(([value, label, hint, Icon]) => (
+              <button
+                type="button"
+                key={value}
+                className={tool === value ? 'tool-button is-icon is-active' : 'tool-button is-icon'}
+                onClick={() => useEditorStore.getState().setTool(value)}
+                title={`${label} (${hint})`}
+                aria-label={label}
+              >
+                <Icon size={15} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+
+          <div className="tool-group">
+            <button
+              type="button"
+              className={
+                space === 'local' ? 'tool-button is-icon is-active' : 'tool-button is-icon'
+              }
+              onClick={() =>
+                useEditorStore.getState().setSpace(space === 'world' ? 'local' : 'world')
+              }
+              title={space === 'world' ? messages.editorSpaceWorld : messages.editorSpaceLocal}
+              aria-label={space === 'world' ? messages.editorSpaceWorld : messages.editorSpaceLocal}
+            >
+              <Globe size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={snapEnabled ? 'tool-button is-icon is-active' : 'tool-button is-icon'}
+              onClick={() => useEditorStore.getState().toggleSnap()}
+              title={messages.editorSnap}
+              aria-label={messages.editorSnap}
+            >
+              <Magnet size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={gridVisible ? 'tool-button is-icon is-active' : 'tool-button is-icon'}
+              onClick={() => useEditorStore.getState().toggleGrid()}
+              title={messages.editorGrid}
+              aria-label={messages.editorGrid}
+            >
+              <Grid3x3 size={15} aria-hidden="true" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="tool-button is-icon"
+            onClick={focusSelected}
+            title={messages.editorFocus}
+            aria-label={messages.editorFocus}
+          >
+            <Focus size={15} aria-hidden="true" />
+          </button>
+
+          <div className="editor-camera-entry">
+            <details className="editor-menu is-camera-menu" ref={cameraMenuRef}>
+              <summary
+                className="tool-button"
+                title={messages.editorCamera}
+                aria-label={messages.editorCamera}
+                aria-haspopup="menu"
+              >
+                <Camera size={15} aria-hidden="true" />
+                <ChevronDown size={12} className="editor-menu-chevron" aria-hidden="true" />
+              </summary>
+              <div
+                className="editor-menu-list"
+                role="menu"
+                style={{ maxHeight: 320, overflowY: 'auto' }}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    addCameraFromView()
+                    closeCameraMenu()
+                  }}
+                >
+                  {messages.editorCameraNew}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!selectedCamera}
+                  onClick={() => {
+                    duplicateSelectedCamera()
+                    closeCameraMenu()
+                  }}
+                >
+                  {messages.editorCameraDuplicate}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!selectedCamera}
+                  onClick={() => {
+                    deleteSelectedCamera()
+                    closeCameraMenu()
+                  }}
+                >
+                  {messages.editorDeleteNode}
+                </button>
+                {cameras.map((camera) => (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    key={camera.id}
+                    aria-current={camera.id === activeCameraId ? 'true' : undefined}
+                    onClick={() => {
+                      selectCamera(camera.id)
+                      closeCameraMenu()
+                    }}
+                  >
+                    {camera.id === activeCameraId
+                      ? `${camera.name} · ${messages.editorCameraActive}`
+                      : camera.name}
+                  </button>
+                ))}
+              </div>
+            </details>
+          </div>
+          <SelectionTools scene={scene} />
+        </div>
 
         {isGuest && <span className="editor-guest-badge">{messages.editorGuestBadge}</span>}
 
         {isGuest && <TruncatedText className="editor-guest-hint" text={messages.editorGuestHint} />}
-
-        <span className={`editor-status status-${saveStatus}`} role="status">
-          <span className="editor-status-dot" aria-hidden="true" />
-          {statusText}
-        </span>
 
         <div className="editor-topbar-actions">
           <div className="editor-icon-group">
@@ -1249,79 +1519,6 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         )}
 
         <section className="editor-viewport">
-          <div className="editor-toolbar">
-            <div className="tool-group">
-              {(
-                [
-                  ['translate', messages.editorToolTranslate, 'W', Move],
-                  ['rotate', messages.editorToolRotate, 'E', RotateCw],
-                  ['scale', messages.editorToolScale, 'R', Scaling],
-                ] as const
-              ).map(([value, label, hint, Icon]) => (
-                <button
-                  type="button"
-                  key={value}
-                  className={
-                    tool === value ? 'tool-button is-icon is-active' : 'tool-button is-icon'
-                  }
-                  onClick={() => useEditorStore.getState().setTool(value)}
-                  title={`${label} (${hint})`}
-                  aria-label={label}
-                >
-                  <Icon size={15} aria-hidden="true" />
-                </button>
-              ))}
-            </div>
-
-            <div className="tool-group">
-              <button
-                type="button"
-                className={
-                  space === 'local' ? 'tool-button is-icon is-active' : 'tool-button is-icon'
-                }
-                onClick={() =>
-                  useEditorStore.getState().setSpace(space === 'world' ? 'local' : 'world')
-                }
-                title={space === 'world' ? messages.editorSpaceWorld : messages.editorSpaceLocal}
-                aria-label={
-                  space === 'world' ? messages.editorSpaceWorld : messages.editorSpaceLocal
-                }
-              >
-                <Globe size={15} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={snapEnabled ? 'tool-button is-icon is-active' : 'tool-button is-icon'}
-                onClick={() => useEditorStore.getState().toggleSnap()}
-                title={messages.editorSnap}
-                aria-label={messages.editorSnap}
-              >
-                <Magnet size={15} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={gridVisible ? 'tool-button is-icon is-active' : 'tool-button is-icon'}
-                onClick={() => useEditorStore.getState().toggleGrid()}
-                title={messages.editorGrid}
-                aria-label={messages.editorGrid}
-              >
-                <Grid3x3 size={15} aria-hidden="true" />
-              </button>
-            </div>
-
-            <button
-              type="button"
-              className="tool-button is-icon"
-              onClick={focusSelected}
-              title={messages.editorFocus}
-              aria-label={messages.editorFocus}
-            >
-              <Focus size={15} aria-hidden="true" />
-            </button>
-
-            <SelectionTools scene={scene} />
-          </div>
-
           <EditorCanvas
             scene={scene}
             environments={library.environments}
@@ -1462,8 +1659,10 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         <PublishDialog
           project={project}
           scene={scene}
+          presentation={presentationFromEditorRenderSettings(useEditorRenderSettings.getState())}
           environments={library?.environments ?? []}
           limits={sceneLimits}
+          beforePublish={() => saveCloud(false)}
           onLocateNode={(id) => {
             selectNode(id)
             setPublishOpen(false)

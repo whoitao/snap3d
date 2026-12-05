@@ -4,7 +4,9 @@ import {
   paginationQuerySchema,
   resolveLocale,
   successResponse,
+  type FeatureFlagState,
 } from '@snap3d/shared'
+import { detectSceneVersionGate, resolveSceneWritePolicy } from '@snap3d/scene'
 import { Hono, type MiddlewareHandler } from 'hono'
 
 import type { ContentStore } from '../content/store'
@@ -22,6 +24,8 @@ export interface ProjectVersionRouteOptions {
   contentStore: ContentStore
   requireSession: MiddlewareHandler<AppEnv>
   requireCsrf: MiddlewareHandler<AppEnv>
+  /** Q1：恢复写入与保存共用同一版本策略。 */
+  featureFlags: FeatureFlagState
 }
 
 function readVersionId(c: AppContext): string | null {
@@ -34,6 +38,7 @@ export function createProjectVersionRouter(options: ProjectVersionRouteOptions):
   const { store, contentStore } = options
   const router = new Hono<AppEnv>()
   const guard = [options.requireSession, options.requireCsrf] as const
+  const writePolicy = resolveSceneWritePolicy(options.featureFlags)
 
   /** 同一项目资源在版本接口上区分：本人 → 放行，他人 → 403，不存在 → 404。 */
   const resolveProject = async (c: AppContext) => {
@@ -110,7 +115,24 @@ export function createProjectVersionRouter(options: ProjectVersionRouteOptions):
     if (!projectType) return fail(c, ERROR_CODES.NOT_FOUND, 404)
 
     const locale = resolveLocale(c.req.header('accept-language'))
-    const scene = guardSceneForProjectType(version.scene, projectType, locale, 'restore')
+    const versionGate = detectSceneVersionGate(version.scene, writePolicy.saveVersion)
+    if (versionGate) {
+      return fail(
+        c,
+        ERROR_CODES.INVALID_STATE,
+        409,
+        `场景版本 v${versionGate.currentVersion} 高于当前支持的 v${versionGate.supportedVersion}，请刷新或升级客户端后重试`,
+        { scene: `当前最多支持 v${versionGate.supportedVersion}` },
+      )
+    }
+
+    const scene = guardSceneForProjectType(
+      version.scene,
+      projectType,
+      locale,
+      'restore',
+      writePolicy.saveVersion,
+    )
     if (scene.ok === false) {
       return fail(c, scene.code, scene.status, scene.message, scene.fields, scene.budget)
     }

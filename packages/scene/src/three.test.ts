@@ -14,7 +14,8 @@ interface GlbJson {
   extensions?: {
     KHR_lights_punctual?: { lights?: Array<{ name?: string }> }
   }
-  nodes?: Array<{ name?: string; extensions?: Record<string, unknown> }>
+  nodes?: Array<{ name?: string; camera?: number; extensions?: Record<string, unknown> }>
+  cameras?: Array<{ type?: string }>
 }
 
 /** 读取 GLB 的 JSON chunk（12 字节头 + 8 字节 chunk 头），用于断言导出内容。 */
@@ -136,5 +137,17 @@ describe('GLB 导出', () => {
     const json = readGlbJson(glb)
 
     expect(json.extensions?.KHR_lights_punctual?.lights ?? []).toHaveLength(0)
+  })
+
+  it('默认包含场景相机，includeCameras=false 时移除（D9.8 查看器切换口径）', async () => {
+    const scene = createDefaultScene({ projectType: 'generic' })
+
+    const withCameras = readGlbJson(await exportSceneToGlb(scene))
+    expect(withCameras.cameras?.length ?? 0).toBeGreaterThan(0)
+    expect(withCameras.nodes?.some((node) => node.camera !== undefined)).toBe(true)
+
+    const withoutCameras = readGlbJson(await exportSceneToGlb(scene, { includeCameras: false }))
+    expect(withoutCameras.cameras ?? []).toHaveLength(0)
+    expect(withoutCameras.nodes?.some((node) => node.camera !== undefined)).toBe(false)
   })
 })

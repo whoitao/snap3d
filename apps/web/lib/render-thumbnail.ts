@@ -5,20 +5,39 @@ import {
   getNode,
   normalizeSceneBackground,
   resolveRenderProfile,
+  sceneV3RenderOverrides,
   type RenderProfile,
   type RenderProfileLight,
   type Scene,
   type SceneBackground,
+  type SceneV3Presentation,
 } from '@snap3d/scene'
 import type { AssetGeometry, PublicEnvironment, PublicMaterial } from '@snap3d/shared'
 import * as THREE from 'three'
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js'
+import {
+  BloomEffect,
+  DepthOfFieldEffect,
+  EffectComposer,
+  EffectPass,
+  NormalPass,
+  RenderPass,
+  SMAAEffect,
+  SSAOEffect,
+  ToneMappingEffect,
+  VignetteEffect,
+  type Effect,
+} from 'postprocessing'
 
 import { instantiateAsset } from '../components/editor/scene-factory'
+import { ExposureEffect, TONE_MAPPING_MODES } from './post-fx'
 import { resolveSceneTextures } from './storage'
 
 export interface RenderThumbnailOptions {
   /** 与编辑器/分享页一致的预设目录，决定环境灯组。 */
   environments?: readonly PublicEnvironment[]
+  /** v3 展示字段；缺省时按 v2/默认渲染，用于历史素材与旧草稿。 */
+  presentation?: SceneV3Presentation
   width?: number
   height?: number
 }
@@ -56,12 +75,18 @@ export async function renderSceneThumbnail(
 ): Promise<Blob> {
   const width = options.width ?? DEFAULT_WIDTH
   const height = options.height ?? DEFAULT_HEIGHT
-  const profile = resolveRenderProfile(scene, { environments: options.environments ?? [] })
+  const presentation = options.presentation
+  const profile = resolveRenderProfile(
+    scene,
+    { environments: options.environments ?? [] },
+    presentation ? sceneV3RenderOverrides(presentation) : {},
+  )
 
   // 材质贴图在库里是相对路径，离屏 TextureLoader 需要绝对公开 URL。
   const built = await buildSceneGroup(resolveSceneTextures(scene), {
     includeLights: false,
     includeCameras: false,
+    materialEnvMapIntensity: presentation?.materialEnvMapIntensity,
   })
 
   const canvas = document.createElement('canvas')
@@ -75,6 +100,8 @@ export async function renderSceneThumbnail(
     preserveDrawingBuffer: true,
   })
   const backgroundTexture = new THREE.Texture()
+  let environmentTarget: THREE.WebGLRenderTarget | null = null
+  let environmentSource: THREE.Texture | null = null
 
   try {
     renderer.setPixelRatio(1)
@@ -90,9 +117,22 @@ export async function renderSceneThumbnail(
     applyLights(root, profile.lights)
     if (profile.ground.enabled) applyGround(root, profile)
 
+    // D10.4：封面与编辑器/分享页共用同一份 HDRI 环境反射。
+    if (profile.environment.environmentMapUrl) {
+      const loader = new RGBELoader()
+      environmentSource = await loader.loadAsync(profile.environment.environmentMapUrl)
+      const pmrem = new THREE.PMREMGenerator(renderer)
+      environmentTarget = pmrem.fromEquirectangular(environmentSource)
+      root.environment = environmentTarget.texture
+      root.environmentIntensity = profile.environment.environmentIntensity
+      environmentSource.dispose()
+      environmentSource = null
+      pmrem.dispose()
+    }
+
     const camera = createCamera(scene, profile, built.group, width / height)
     root.add(built.group)
-    renderer.render(root, camera)
+    renderWithPostProcessing(root, camera, renderer, profile, width, height)
 
     return await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
@@ -118,6 +158,8 @@ export async function renderSceneThumbnail(
     })
     built.dispose()
     backgroundTexture.dispose()
+    environmentSource?.dispose()
+    environmentTarget?.dispose()
     renderer.dispose()
     renderer.forceContextLoss()
   }
@@ -263,6 +305,78 @@ function applyLights(root: THREE.Scene, lights: RenderProfileLight[]) {
     }
     root.add(light)
   }
+}
+
+/**
+ * D11.5：封面输出与编辑器共用同一后处理配置。
+ * 未启用时不额外建 composer，保持导出开销不变。
+ */
+function renderWithPostProcessing(
+  root: THREE.Scene,
+  camera: THREE.PerspectiveCamera,
+  renderer: THREE.WebGLRenderer,
+  profile: RenderProfile,
+  width: number,
+  height: number,
+) {
+  const config = profile.postProcessing
+  const effects = config.enabled ? config.effects.filter((effect) => effect.enabled) : []
+  if (effects.length === 0) {
+    renderer.render(root, camera)
+    return
+  }
+
+  const composer = new EffectComposer(renderer, {
+    frameBufferType: THREE.HalfFloatType,
+    multisampling: config.quality === 'high' ? 8 : config.quality === 'medium' ? 4 : 0,
+  })
+  composer.setSize(width, height)
+  composer.addPass(new RenderPass(root, camera))
+
+  const needsNormal = effects.some((effect) => effect.type === 'ssao')
+  const normalPass = needsNormal ? new NormalPass() : null
+  if (normalPass) composer.addPass(normalPass)
+
+  const instances: Effect[] = [new ExposureEffect({ exposure: profile.environment.exposure })]
+  for (const effect of effects) {
+    if (effect.type === 'bloom') {
+      instances.push(
+        new BloomEffect({
+          intensity: effect.intensity,
+          luminanceThreshold: effect.luminanceThreshold,
+          luminanceSmoothing: effect.luminanceSmoothing,
+        }),
+      )
+    } else if (effect.type === 'ssao' && normalPass) {
+      instances.push(
+        new SSAOEffect(camera, normalPass.texture, {
+          radius: Math.min(1, effect.radius),
+          intensity: effect.intensity,
+          samples: config.quality === 'high' ? 32 : config.quality === 'medium' ? 16 : 8,
+        }),
+      )
+    } else if (effect.type === 'dof') {
+      instances.push(
+        new DepthOfFieldEffect(camera, {
+          focusDistance: Math.max(0.01, effect.focusDistance * 100),
+          focusRange: Math.max(0.01, effect.focalLength * 100),
+          bokehScale: effect.bokehScale,
+        }),
+      )
+    } else if (effect.type === 'vignette') {
+      instances.push(new VignetteEffect({ offset: effect.offset, darkness: effect.darkness }))
+    } else if (effect.type === 'smaa') {
+      instances.push(new SMAAEffect())
+    }
+  }
+
+  instances.push(
+    new ToneMappingEffect({ mode: TONE_MAPPING_MODES[profile.environment.toneMapping] }),
+  )
+
+  if (instances.length > 0) composer.addPass(new EffectPass(camera, ...instances))
+  composer.render(0)
+  composer.dispose()
 }
 
 function applyGround(root: THREE.Scene, profile: RenderProfile) {
