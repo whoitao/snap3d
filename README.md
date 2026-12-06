@@ -4,13 +4,9 @@
 
 A ready-to-use, lightweight 3D modeling and scene composition tool. Drag basic assets, tweak parameters, and assemble 3D models and arrange scenes in minutes, then export to standard formats.
 
-## Tech Stack
+## Live Demo
 
-- pnpm workspace + Turbo
-- Next.js 16 + React 19 (admin / web)
-- Hono (api)
-- Supabase PostgreSQL + Drizzle ORM
-- Three.js / React Three Fiber
+Visit: [https://www.snap3d.top](https://www.snap3d.top)
 
 ## Structure
 
@@ -27,10 +23,6 @@ packages/
   ui/       # Design tokens
 docs/       # PRD and design documents
 ```
-
-## Live Demo
-
-Visit: [https://www.snap3d.top](https://www.snap3d.top)
 
 ## Getting Started
 
@@ -68,7 +60,7 @@ Database and Storage:
 pnpm db:bootstrap  # Migrate + seed + Storage (idempotent)
 pnpm db:generate   # Generate migrations from the schema
 pnpm db:migrate    # Run migrations + RLS / guards
-pnpm db:seed       # Roles (including regular users), super admin and M4 business data (3 types / 16 materials / 5 environments / 36 assets)
+pnpm db:seed       # Roles (including regular users), super admin and business data (3 types / 16 materials / 5 environments / 36 assets)
 pnpm db:storage    # Create covers / thumbnails / textures buckets and verify read/write
 pnpm db:backup     # Back up with pg_dump and rehearse restoring into a temp database
 pnpm db:reset      # Reset public / drizzle schemas (development only)

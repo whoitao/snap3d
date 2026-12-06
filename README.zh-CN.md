@@ -4,13 +4,9 @@
 
 开箱即用的轻量级 3D 建模与场景布置工具。通过拖拽基础素材、调整参数，在分钟级时间内完成 3D 模型组合与场景布置，并导出为标准格式。
 
-## 技术栈
+## 在线演示
 
-- pnpm workspace + Turbo
-- Next.js 16 + React 19（admin / web）
-- Hono（api）
-- Supabase PostgreSQL + Drizzle ORM
-- Three.js / React Three Fiber
+访问：[https://www.snap3d.top](https://www.snap3d.top)
 
 ## 目录
 
@@ -27,10 +23,6 @@ packages/
   ui/       # Design Token
 docs/       # PRD 与设计文档
 ```
-
-## 在线演示
-
-访问：[https://www.snap3d.top](https://www.snap3d.top)
 
 ## 本地启动
 
@@ -68,7 +60,7 @@ pnpm check         # format:check + lint + typecheck
 pnpm db:bootstrap  # 迁移 + 种子 + Storage（可重复执行）
 pnpm db:generate   # 根据 Schema 生成迁移
 pnpm db:migrate    # 执行迁移 + RLS / 守卫
-pnpm db:seed       # 角色（含普通用户）、超级管理员与 M4 业务配置（3 类型 / 16 材质 / 5 环境 / 36 素材）
+pnpm db:seed       # 角色（含普通用户）、超级管理员与业务配置（3 类型 / 16 材质 / 5 环境 / 36 素材）
 pnpm db:storage    # 创建 covers / thumbnails / textures 桶并验证读写
 pnpm db:backup     # pg_dump 备份并恢复到临时库演练
 pnpm db:reset      # 重置 public / drizzle schema（仅开发环境）

@@ -19,3 +19,4 @@ packages/db/backfill-backups/
 .screenshots/
 .trae-html-share-packages/
 .artifacts/
+.tmp-*/
