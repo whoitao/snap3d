@@ -42,13 +42,14 @@ import { useAdminPreferences } from '@/components/preferences-provider'
 import { FIXED_ACTIONS_COLUMN } from '@/components/table-actions'
 import { ThumbnailUpload } from '@/components/thumbnail-upload'
 import { ApiError, apiFetch } from '@/lib/api'
+import { storageUrl } from '@/lib/storage'
 
 interface ProjectTypeFormValues {
   code: string
   name: string
   description?: string
-  unit: 'm' | 'cm'
-  displayUnit: 'm' | 'cm'
+  unit: 'm' | 'cm' | 'mm'
+  displayUnit: 'm' | 'cm' | 'mm'
   gridSize: number
   config: ProjectTypeConfig
   defaultSceneJson: string
@@ -295,6 +296,29 @@ export function ProjectTypePanel() {
         }}
         columns={[
           {
+            title: t.projectTypeCoverLabel,
+            dataIndex: 'coverUrl',
+            width: 96,
+            render: (value: string | null) => {
+              const url = storageUrl(value)
+              return url ? (
+                <img
+                  src={url}
+                  alt=""
+                  style={{
+                    width: 64,
+                    height: 40,
+                    objectFit: 'cover',
+                    borderRadius: 4,
+                    border: '1px solid var(--oc-card-border)',
+                  }}
+                />
+              ) : (
+                <Typography.Text type="secondary">—</Typography.Text>
+              )
+            },
+          },
+          {
             title: t.projectTypeNameLabel,
             dataIndex: 'name',
             width: 180,
@@ -449,6 +473,7 @@ export function ProjectTypePanel() {
                 options={[
                   { value: 'm', label: 'm' },
                   { value: 'cm', label: 'cm' },
+                  { value: 'mm', label: 'mm' },
                 ]}
               />
             </Form.Item>
@@ -457,6 +482,7 @@ export function ProjectTypePanel() {
                 options={[
                   { value: 'm', label: 'm' },
                   { value: 'cm', label: 'cm' },
+                  { value: 'mm', label: 'mm' },
                 ]}
               />
             </Form.Item>

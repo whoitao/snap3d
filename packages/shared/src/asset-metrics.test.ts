@@ -201,6 +201,7 @@ describe('C2 computeAssetMetrics', () => {
       triangles: 0,
       materials: 0,
       textures: 0,
+      pendingModels: 0,
     })
   })
 })

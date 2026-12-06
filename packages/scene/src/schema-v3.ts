@@ -1,5 +1,6 @@
 import {
   hexColorSchema,
+  modelGeometrySchema,
   primitiveGeometrySchema,
   proceduralGeometrySchema,
   vec3Schema,
@@ -212,27 +213,8 @@ export {
   type RevolutionProfile,
 } from '@snap3d/shared'
 
-export const modelGeometrySchema = z.strictObject({
-  kind: z.literal('model'),
-  modelId: z.string().uuid(),
-  meshKey: z.string().trim().min(1).max(120),
-})
-
-export type ModelGeometry = z.infer<typeof modelGeometrySchema>
-
-/**
- * 运行时的窄化：v2 `Scene` 类型还保留 primitive/procedural 联合，
- * 但 v3 数据里的 model 分支会原样透传给渲染器，必须用结构判断而不是类型断言。
- */
-export function isModelGeometry(value: unknown): value is ModelGeometry {
-  if (!value || typeof value !== 'object') return false
-  const geometry = value as { kind?: unknown; modelId?: unknown; meshKey?: unknown }
-  return (
-    geometry.kind === 'model' &&
-    typeof geometry.modelId === 'string' &&
-    typeof geometry.meshKey === 'string'
-  )
-}
+/** C1.2：model geometry 已下沉到 shared；这里保留同名导出作为兼容别名。 */
+export { isModelGeometry, modelGeometrySchema, type ModelGeometry } from '@snap3d/shared'
 
 export const geometryV3Schema = z.union([
   primitiveGeometrySchema,

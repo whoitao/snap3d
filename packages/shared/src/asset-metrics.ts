@@ -7,8 +7,10 @@ import type {
   CompositeGeometry,
   CompositeNode,
   PrimitiveGeometry,
+  ProceduralGeometry,
 } from './content'
-import { estimateTriangles, GEOMETRY_DEFS } from './geometry-registry'
+import { fastenerPlanFromGeometry } from './fasteners'
+import { estimateTriangles, GEOMETRY_DEFS, geometryEnumFields } from './geometry-registry'
 
 type Vec3 = [number, number, number]
 type Quat = [number, number, number, number]
@@ -127,7 +129,8 @@ function param(params: Record<string, unknown>, key: string, fallback: number): 
  * 局部支撑函数：max d·p（p 属于形状、原点为几何中心，挤出量随 d 线性缩放）。
  * 坐标轴约定与 three 一致：平面位于 XY、圆环绕 Z 轴展开。
  */
-function support(geometry: PrimitiveGeometry, d: Vec3): number {
+function support(geometry: PrimitiveGeometry | ProceduralGeometry, d: Vec3): number {
+  if (geometry.kind === 'procedural') return proceduralSupport(geometry, d)
   const p = geometry.params as Record<string, unknown>
   const [dx, dy, dz] = d
   const defaults = GEOMETRY_DEFS[geometry.shape].defaults
@@ -196,9 +199,26 @@ function support(geometry: PrimitiveGeometry, d: Vec3): number {
 }
 
 /** 单节点在世界空间中的 AABB；对旋转做了精确支撑计算，而不是旋转局部包围盒的 8 个角。 */
+function proceduralSupport(geometry: ProceduralGeometry, d: Vec3): number {
+  const p = geometry.params as Record<string, unknown>
+  if (geometry.shape === 'threadedFastener') {
+    const plan = fastenerPlanFromGeometry(geometry)
+    return (
+      plan.dimensions.maxRadius * Math.hypot(d[0], d[2]) +
+      (plan.dimensions.totalHeight / 2) * Math.abs(d[1])
+    )
+  }
+  const height = param(p, 'height', 1)
+  const radiusLike =
+    geometry.shape === 'hyperbolicParaboloid'
+      ? Math.max(param(p, 'width', 1), param(p, 'depth', 1)) / 2
+      : param(p, 'radius', 0.5)
+  return radiusLike * Math.hypot(d[0], d[2]) + (height / 2) * Math.abs(d[1])
+}
+
 function expandByGeometry(
   box: { min: Vec3; max: Vec3 } | null,
-  geometry: PrimitiveGeometry,
+  geometry: PrimitiveGeometry | ProceduralGeometry,
   world: Affine,
 ): { min: Vec3; max: Vec3 } {
   const axes: Vec3[] = [
@@ -254,6 +274,26 @@ function anchorsFor({ min, max, center }: AssetBbox): AssetAnchors {
     left: [min[0], center[1], center[2]],
     right: [max[0], center[1], center[2]],
   }
+}
+
+/**
+ * B2 紧固件补充锚点：head / tip / axis。
+ * - head：螺栓/螺钉取头中心，螺母/垫圈/螺柱取顶面中心；
+ * - tip：杆端 / 底面中心；
+ * - axis：零件轴向（+Y）。schema 为 record，允许固定键之外的挂点。
+ */
+function fastenerAnchors(geometry: ProceduralGeometry, bbox: AssetBbox): AssetAnchors | null {
+  if (geometry.shape !== 'threadedFastener') return null
+  const plan = fastenerPlanFromGeometry(geometry)
+  const { center, min, max } = bbox
+  const isHeaded =
+    (geometry.partType === 'bolt' || geometry.partType === 'screw') && geometry.headType !== 'set'
+  const headY = isHeaded ? max[1] - plan.dimensions.headHeight / 2 : max[1]
+  return {
+    head: roundVec([center[0], headY, center[2]]),
+    tip: roundVec([center[0], min[1], center[2]]),
+    axis: [0, 1, 0],
+  } as AssetAnchors
 }
 
 function materialTextures(material: MaterialParams): string[] {
@@ -324,19 +364,78 @@ function compositeMaterials(
  * - anchors 是相对素材原点的局部坐标；根节点按导出约定已归零。
  * - metrics 的材质与贴图按参数去重，与编辑器实例化时的材质快照合并规则一致。
  */
+export interface AssetModelMetrics {
+  triangleCount: number
+  bbox?: AssetBbox
+}
+
+function worldPoint(world: Affine, point: Vec3): Vec3 {
+  return [
+    world.m[0] * point[0] + world.m[1] * point[1] + world.m[2] * point[2] + world.t[0],
+    world.m[3] * point[0] + world.m[4] * point[1] + world.m[5] * point[2] + world.t[1],
+    world.m[6] * point[0] + world.m[7] * point[1] + world.m[8] * point[2] + world.t[2],
+  ]
+}
+
+/** 把模型 manifest 的局部 bbox 变换到世界空间（8 个角点）。 */
+function transformBox(box: AssetBbox, world: Affine): { min: Vec3; max: Vec3 } {
+  const min: Vec3 = [Infinity, Infinity, Infinity]
+  const max: Vec3 = [-Infinity, -Infinity, -Infinity]
+  for (const x of [box.min[0], box.max[0]]) {
+    for (const y of [box.min[1], box.max[1]]) {
+      for (const z of [box.min[2], box.max[2]]) {
+        const point = worldPoint(world, [x, y, z])
+        for (let axis = 0; axis < 3; axis += 1) {
+          min[axis] = Math.min(min[axis]!, point[axis]!)
+          max[axis] = Math.max(max[axis]!, point[axis]!)
+        }
+      }
+    }
+  }
+  return { min: roundVec(min), max: roundVec(max) }
+}
+
+function unionBox(
+  box: { min: Vec3; max: Vec3 } | null,
+  next: { min: Vec3; max: Vec3 },
+): { min: Vec3; max: Vec3 } {
+  if (!box) return next
+  return {
+    min: [
+      Math.min(box.min[0], next.min[0]),
+      Math.min(box.min[1], next.min[1]),
+      Math.min(box.min[2], next.min[2]),
+    ],
+    max: [
+      Math.max(box.max[0], next.max[0]),
+      Math.max(box.max[1], next.max[1]),
+      Math.max(box.max[2], next.max[2]),
+    ],
+  }
+}
+
 export function computeAssetMetrics(
   geometry: AssetGeometry,
   material?: MaterialParams | null,
+  modelCatalog?: ReadonlyMap<string, AssetModelMetrics>,
 ): AssetMeta {
-  if (geometry.kind === 'primitive') {
+  if (geometry.kind === 'primitive' || geometry.kind === 'procedural') {
     const box = expandByGeometry(null, geometry, IDENTITY)
     const bbox = toBbox(box)
-    const estimate = estimateTriangles(geometry.shape, geometry.params as Record<string, unknown>)
+    const estimate = estimateTriangles(
+      geometry.shape,
+      geometry.params as Record<string, unknown>,
+      geometryEnumFields(geometry),
+    )
     const textures = material ? new Set(materialTextures(material)) : new Set<string>()
+    const anchors =
+      geometry.kind === 'procedural'
+        ? { ...anchorsFor(bbox), ...(fastenerAnchors(geometry, bbox) ?? {}) }
+        : anchorsFor(bbox)
 
     return {
       bbox,
-      anchors: anchorsFor(bbox),
+      anchors,
       metrics: {
         nodes: 1,
         groups: 0,
@@ -353,6 +452,7 @@ export function computeAssetMetrics(
   let groups = 0
   let meshes = 0
   let triangles = 0
+  let pendingModels = 0
 
   for (const node of geometry.nodes) {
     if (node.type === 'group') {
@@ -362,9 +462,20 @@ export function computeAssetMetrics(
 
     meshes += 1
     if (!node.geometry) continue
+    if (node.geometry.kind === 'model') {
+      const info = modelCatalog?.get(node.geometry.modelId)
+      if (info) {
+        triangles += info.triangleCount
+        if (info.bbox) box = unionBox(box, transformBox(info.bbox, world.get(node.id) ?? IDENTITY))
+      } else {
+        pendingModels += 1
+      }
+      continue
+    }
     triangles += estimateTriangles(
       node.geometry.shape,
       node.geometry.params as Record<string, unknown>,
+      geometryEnumFields(node.geometry),
     ).triangles
     box = expandByGeometry(box, node.geometry, world.get(node.id) ?? IDENTITY)
   }
@@ -382,6 +493,7 @@ export function computeAssetMetrics(
       triangles,
       materials: materialStats.materials,
       textures: materialStats.textures,
+      pendingModels,
     },
   }
 }

@@ -229,7 +229,14 @@ export function computeSceneBudget(
         ? (geometry.params as Record<string, unknown>)
         : {}
 
-    const estimate = estimateTriangles(shape, params)
+    const enumFields = geometry
+      ? {
+          partType: (geometry as { partType?: string }).partType,
+          headType: (geometry as { headType?: string }).headType,
+          threadGrade: (geometry as { threadGrade?: string }).threadGrade,
+        }
+      : {}
+    const estimate = estimateTriangles(shape, params, enumFields)
     triangles += estimate.triangles
 
     if (estimate.source === 'unknown') unknownNodeIds.push(node.id)

@@ -2,6 +2,7 @@ import {
   AUDIT_ACTIONS,
   ERROR_CODES,
   publicLibraryQuerySchema,
+  publicSceneTemplateQuerySchema,
   showcaseSlugSchema,
   successResponse,
 } from '@snap3d/shared'
@@ -107,6 +108,22 @@ export function createPublicRouter(options: PublicRouteOptions): Hono<AppEnv> {
     return c.json(
       successResponse({
         items: await store.listPublicLights(parsed.data.projectTypeId, locale, parsed.data.q),
+        locale,
+      }),
+    )
+  })
+
+  router.get('/templates', async (c) => {
+    const parsed = publicSceneTemplateQuerySchema.safeParse(c.req.query())
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0]
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, issue?.message ?? '查询参数不合法')
+    }
+
+    const { locale } = await readLocale(c, parsed.data.locale)
+    return c.json(
+      successResponse({
+        items: await store.listPublicSceneTemplates(parsed.data, locale),
         locale,
       }),
     )

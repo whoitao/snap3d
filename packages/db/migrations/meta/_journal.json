@@ -85,6 +85,20 @@
       "when": 1796659200000,
       "tag": "0011_project_models",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796526487734,
+      "tag": "0012_b1_content_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796612887734,
+      "tag": "0013_content_hygiene",
+      "breakpoints": true
     }
   ]
 }

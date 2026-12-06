@@ -144,7 +144,7 @@ async function main() {
   let nodeTotal = 0
   for (const item of valid) {
     const entry = item.entry!
-    rooms.set(entry.room, (rooms.get(entry.room) ?? 0) + 1)
+    if (entry.room) rooms.set(entry.room, (rooms.get(entry.room) ?? 0) + 1)
     for (const locale of ASSET_MANIFEST_LOCALES) {
       if (entry.name[locale]) locales.add(locale)
     }

@@ -5,11 +5,20 @@ import {
   TEXTURE_CHANNELS,
   TEXTURE_UPLOAD_MIME_TYPES,
   REVOLUTION_PROFILES,
+  FASTENER_HEAD_TYPES,
+  FASTENER_PART_TYPES,
+  FASTENER_THREAD_GRADES,
+  UNIT_TO_METERS,
   resolveTextureTransform,
   formatWebMessage,
+  visibleFastenerParamKeys,
+  fastenerPlanFromGeometry,
   getGeometryDefinition,
   type AssetPresetView,
   type EditableGeometry,
+  type FastenerHeadType,
+  type FastenerPartType,
+  type FastenerThreadGrade,
   type MaterialSide,
   type PublicEnvironment,
   type PublicMaterial,
@@ -59,7 +68,11 @@ import { TextureUploadValidationError, uploadEditorTexture } from '@/lib/texture
 
 import { buildCompositeAsset, copyToClipboard } from './composite-export'
 import { getSelectedNodes, useEditorStore } from './editor-store'
-import { buildSceneMaterialOptionSet, pinSceneMaterialOptions } from './material-options'
+import {
+  buildSceneMaterialOptionSet,
+  pinSceneMaterialOptions,
+  withMaterialThumbnails,
+} from './material-options'
 import { useEditorRenderSettings } from './render-settings'
 import { resetGeometryToDefaults } from './scene-factory'
 import { SaveAsAssetButton } from './save-as-asset'
@@ -69,6 +82,32 @@ function formatNumber(value: number): string {
   return Number.isInteger(value)
     ? String(value)
     : value.toFixed(3).replace(/0+$/, '').replace(/\.$/, '')
+}
+
+/** 长度类几何参数：属性面板按 displayUnit 换算，旋转/缩放/段数不换算。 */
+const DISPLAY_LENGTH_PARAM_KEYS = new Set([
+  'width',
+  'height',
+  'depth',
+  'radius',
+  'radiusTop',
+  'radiusBottom',
+  'tube',
+  'length',
+  'diameter',
+  'pitch',
+  'threadLength',
+])
+
+const roundLength = (value: number): number => Number(value.toFixed(6))
+
+function displayUnitOf(projectType?: PublicProjectType | null): string {
+  return projectType?.displayUnit ?? 'm'
+}
+
+/** 内部米制 → 显示单位的倍数（m = 1、cm = 100、mm = 1000）。 */
+function displayFactorOf(projectType?: PublicProjectType | null): number {
+  return 1 / UNIT_TO_METERS[projectType?.displayUnit ?? 'm']
 }
 
 type Axis = 'x' | 'y' | 'z'
@@ -1270,9 +1309,47 @@ const PARAM_LABEL_KEYS: Record<string, keyof ReturnType<typeof useWebPreferences
   vSegments: 'editorParamVSegments',
   turns: 'editorParamTurns',
   profile: 'editorParamProfile',
+  diameter: 'editorParamDiameter',
+  pitch: 'editorParamPitch',
+  threadLength: 'editorParamThreadLength',
+  acrossFlats: 'editorParamAcrossFlats',
+  nutHeight: 'editorParamNutHeight',
+  washerInner: 'editorParamWasherInner',
+  washerOuter: 'editorParamWasherOuter',
+  washerThickness: 'editorParamWasherThickness',
+  segmentsPerTurn: 'editorParamSegmentsPerTurn',
 }
 
 const SLIDER_PARAM_KEYS = new Set(['uSegments', 'vSegments', 'radialSegments', 'heightSegments'])
+
+const OPTIONAL_FASTENER_DIMENSION_KEYS = new Set([
+  'acrossFlats',
+  'nutHeight',
+  'washerInner',
+  'washerOuter',
+  'washerThickness',
+])
+
+/** 可选紧固件尺寸未落库时，按直径对应的 ISO 标准值显示，避免表单出现空值或 0。 */
+function fastenerParamFallback(
+  geometry: EditableGeometry | ModelGeometry,
+  key: string,
+  fallback: number,
+): number {
+  if (
+    !OPTIONAL_FASTENER_DIMENSION_KEYS.has(key) ||
+    geometry.kind !== 'procedural' ||
+    geometry.shape !== 'threadedFastener'
+  ) {
+    return fallback
+  }
+  const dimensions = fastenerPlanFromGeometry(geometry).dimensions as unknown as Record<
+    string,
+    number
+  >
+  const value = dimensions[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
 
 const PROFILE_LABEL_KEYS: Record<
   RevolutionProfile,
@@ -1283,6 +1360,38 @@ const PROFILE_LABEL_KEYS: Record<
   bowl: 'editorSurfaceProfileBowl',
 }
 
+const PART_TYPE_LABEL_KEYS: Record<
+  FastenerPartType,
+  keyof ReturnType<typeof useWebPreferences>['messages']
+> = {
+  bolt: 'editorPartTypeBolt',
+  screw: 'editorPartTypeScrew',
+  setScrew: 'editorPartTypeSetScrew',
+  stud: 'editorPartTypeStud',
+  nut: 'editorPartTypeNut',
+  washer: 'editorPartTypeWasher',
+}
+
+const HEAD_TYPE_LABEL_KEYS: Record<
+  FastenerHeadType,
+  keyof ReturnType<typeof useWebPreferences>['messages']
+> = {
+  hex: 'editorHeadTypeHex',
+  socket: 'editorHeadTypeSocket',
+  pan: 'editorHeadTypePan',
+  countersunk: 'editorHeadTypeCountersunk',
+  set: 'editorHeadTypeSet',
+}
+
+const THREAD_GRADE_LABEL_KEYS: Record<
+  FastenerThreadGrade,
+  keyof ReturnType<typeof useWebPreferences>['messages']
+> = {
+  L0: 'editorThreadGradeL0',
+  L1: 'editorThreadGradeL1',
+}
+
+/** B2：紧固件参数显隐统一走 shared `visibleFastenerParamKeys`。 */
 function EnvironmentForm({
   scene,
   environmentName,
@@ -1783,6 +1892,7 @@ function MultiNodeInspector({
   onCollapse?: () => void
 }) {
   const { messages } = useWebPreferences()
+  const displayFactor = displayFactorOf(projectType)
   const patchNodes = useEditorStore((state) => state.patchNodes)
   const setLockedMany = useEditorStore((state) => state.setLockedMany)
   const removeNodes = useEditorStore((state) => state.removeNodes)
@@ -1847,20 +1957,33 @@ function MultiNodeInspector({
     () => buildSceneMaterialOptionSet(scene, messages.editorMaterialUsageCount),
     [scene, messages.editorMaterialUsageCount],
   )
+  const materialThumbnails = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const item of materials) {
+      const url = item.thumbnailUrl ? storageUrl(item.thumbnailUrl) : null
+      if (url) map.set(item.id, url)
+    }
+    return map
+  }, [materials])
   const materialOptions = useMemo(
     () =>
-      pinSceneMaterialOptions(
+      withMaterialThumbnails(
         scene,
-        sceneMaterialOptionSet,
-        selectedMaterialKey ? selectedMaterialKey.split('|') : [],
-        materialMixed ? messages.editorMixedValue : messages.editorDefaultMaterial,
-        messages.editorMaterialUsageCount,
+        materialThumbnails,
+        pinSceneMaterialOptions(
+          scene,
+          sceneMaterialOptionSet,
+          selectedMaterialKey ? selectedMaterialKey.split('|') : [],
+          materialMixed ? messages.editorMixedValue : messages.editorDefaultMaterial,
+          messages.editorMaterialUsageCount,
+        ),
       ),
     [
       scene,
       sceneMaterialOptionSet,
       selectedMaterialKey,
       materialMixed,
+      materialThumbnails,
       messages.editorMixedValue,
       messages.editorDefaultMaterial,
       messages.editorMaterialUsageCount,
@@ -1952,16 +2075,21 @@ function MultiNodeInspector({
       : null
   const geometryFields =
     shape && geometryParams
-      ? (getGeometryDefinition(shape)?.params ?? []).map((param) => {
-          const aggregate = aggregateNumber(
-            meshNodes.map((node) => {
-              if (isModelGeometry(node.geometry)) return param.default
-              const params = node.geometry.params as Record<string, number>
-              return params[param.key] ?? param.default
-            }),
-          )
-          return { ...param, ...aggregate }
-        })
+      ? (getGeometryDefinition(shape)?.params ?? [])
+          .filter((param) => !fastenerVisibleKeys || fastenerVisibleKeys.has(param.key))
+          .map((param) => {
+            const aggregate = aggregateNumber(
+              meshNodes.map((node) => {
+                if (isModelGeometry(node.geometry)) return param.default
+                const params = node.geometry.params as Record<string, number>
+                return (
+                  params[param.key] ??
+                  fastenerParamFallback(node.geometry, param.key, param.default)
+                )
+              }),
+            )
+            return { ...param, ...aggregate }
+          })
       : []
   const geometryResetEnabled = meshNodes.some(
     (node) => !isModelGeometry(node.geometry) && isGeometryResettable(node.geometry),
@@ -1980,6 +2108,30 @@ function MultiNodeInspector({
     revolutionProfiles.every((profile) => profile === revolutionProfiles[0])
       ? revolutionProfiles[0]
       : null
+
+  const fastenerValues =
+    shape === 'threadedFastener'
+      ? meshNodes.map((node) =>
+          !isModelGeometry(node.geometry) && node.geometry.shape === 'threadedFastener'
+            ? {
+                partType: node.geometry.partType,
+                headType: node.geometry.headType,
+                threadGrade: node.geometry.threadGrade,
+              }
+            : null,
+        )
+      : []
+  const commonFastener =
+    fastenerValues.length > 0 &&
+    fastenerValues.every(
+      (value) => value !== null && JSON.stringify(value) === JSON.stringify(fastenerValues[0]),
+    )
+      ? fastenerValues[0]
+      : null
+  const fastenerVisibleKeys = visibleFastenerParamKeys(
+    commonFastener?.partType ?? null,
+    commonFastener?.headType ?? null,
+  )
 
   const collapseButton = onCollapse ? (
     <button
@@ -2065,11 +2217,25 @@ function MultiNodeInspector({
 
         <InspectorBlock title={messages.editorTransform}>
           <VectorField
-            label={`${messages.editorPosition} (m)`}
-            value={position.value}
+            label={`${messages.editorPosition} (${displayUnitOf(projectType)})`}
+            value={
+              position.value.map((item) => roundLength(item * displayFactor)) as [
+                number,
+                number,
+                number,
+              ]
+            }
             mixed={position.mixed}
-            onAxisChange={(index, next) => updateTransformAxis('position', index, next)}
-            onChange={(next) => updateTransform('position', next)}
+            step={0.01 * displayFactor}
+            onAxisChange={(index, next) =>
+              updateTransformAxis('position', index, roundLength(next / displayFactor))
+            }
+            onChange={(next) =>
+              updateTransform(
+                'position',
+                next.map((item) => roundLength(item / displayFactor)) as [number, number, number],
+              )
+            }
           />
           <EulerField
             label={`${messages.editorRotation}°`}
@@ -2129,44 +2295,49 @@ function MultiNodeInspector({
             }
           >
             <div className="param-grid">
-              {geometryFields.map((field) => (
-                <NumberField
-                  key={field.key}
-                  label={
-                    messages[PARAM_LABEL_KEYS[field.label] ?? 'editorParamWidth'] ?? field.label
-                  }
-                  value={field.value}
-                  step={field.step}
-                  min={field.min}
-                  max={field.max}
-                  integer={field.integer}
-                  mixed={field.mixed}
-                  slider={SLIDER_PARAM_KEYS.has(field.key)}
-                  onChange={(next) => {
-                    patchNodes(
-                      ids,
-                      (node) => {
-                        if (
-                          node.type !== 'mesh' ||
-                          isModelGeometry(node.geometry) ||
-                          node.geometry.shape !== shape
-                        ) {
-                          return null
-                        }
-                        const params = node.geometry.params as Record<string, number>
-                        return {
-                          ...node,
-                          geometry: {
-                            ...(node.geometry as EditableGeometry),
-                            params: { ...params, [field.key]: next },
-                          } as EditableGeometry,
-                        }
-                      },
-                      { record: false },
-                    )
-                  }}
-                />
-              ))}
+              {geometryFields.map((field) => {
+                const lengthField = DISPLAY_LENGTH_PARAM_KEYS.has(field.key)
+                const factor = lengthField ? displayFactor : 1
+                return (
+                  <NumberField
+                    key={field.key}
+                    label={
+                      messages[PARAM_LABEL_KEYS[field.label] ?? 'editorParamWidth'] ?? field.label
+                    }
+                    value={roundLength(field.value * factor)}
+                    step={field.step * factor}
+                    min={field.min === undefined ? undefined : field.min * factor}
+                    max={field.max === undefined ? undefined : field.max * factor}
+                    integer={field.integer}
+                    mixed={field.mixed}
+                    slider={SLIDER_PARAM_KEYS.has(field.key)}
+                    onChange={(next) => {
+                      const stored = lengthField ? roundLength(next / factor) : next
+                      patchNodes(
+                        ids,
+                        (node) => {
+                          if (
+                            node.type !== 'mesh' ||
+                            isModelGeometry(node.geometry) ||
+                            node.geometry.shape !== shape
+                          ) {
+                            return null
+                          }
+                          const params = node.geometry.params as Record<string, number>
+                          return {
+                            ...node,
+                            geometry: {
+                              ...(node.geometry as EditableGeometry),
+                              params: { ...params, [field.key]: stored },
+                            } as EditableGeometry,
+                          }
+                        },
+                        { record: false },
+                      )
+                    }}
+                  />
+                )
+              })}
               {shape === 'surfaceOfRevolution' && commonRevolutionProfile && (
                 <label className="field geometry-profile-field">
                   <TruncatedText text={messages.editorParamProfile} />
@@ -2197,6 +2368,113 @@ function MultiNodeInspector({
                     }}
                   />
                 </label>
+              )}
+              {shape === 'threadedFastener' && commonFastener && (
+                <>
+                  <label className="field geometry-profile-field">
+                    <TruncatedText text={messages.editorParamPartType} />
+                    <SelectField
+                      value={commonFastener.partType}
+                      ariaLabel={messages.editorParamPartType}
+                      options={FASTENER_PART_TYPES.map((partType) => ({
+                        value: partType,
+                        label:
+                          messages[PART_TYPE_LABEL_KEYS[partType]] ?? messages.editorParamPartType,
+                      }))}
+                      onChange={(value) => {
+                        patchNodes(ids, (node) => {
+                          if (
+                            node.type !== 'mesh' ||
+                            isModelGeometry(node.geometry) ||
+                            node.geometry.shape !== 'threadedFastener'
+                          ) {
+                            return null
+                          }
+                          return {
+                            ...node,
+                            geometry: {
+                              ...node.geometry,
+                              partType: value as FastenerPartType,
+                              headType:
+                                value === 'setScrew'
+                                  ? 'set'
+                                  : node.geometry.partType === 'setScrew' &&
+                                      node.geometry.headType === 'set'
+                                    ? 'hex'
+                                    : node.geometry.headType,
+                            },
+                          }
+                        })
+                      }}
+                    />
+                  </label>
+                  {(commonFastener.partType === 'bolt' || commonFastener.partType === 'screw') && (
+                    <label className="field geometry-profile-field">
+                      <TruncatedText text={messages.editorParamHeadType} />
+                      <SelectField
+                        value={commonFastener.headType}
+                        ariaLabel={messages.editorParamHeadType}
+                        options={FASTENER_HEAD_TYPES.map((headType) => ({
+                          value: headType,
+                          label:
+                            messages[HEAD_TYPE_LABEL_KEYS[headType]] ??
+                            messages.editorParamHeadType,
+                        }))}
+                        onChange={(value) => {
+                          patchNodes(ids, (node) => {
+                            if (
+                              node.type !== 'mesh' ||
+                              isModelGeometry(node.geometry) ||
+                              node.geometry.shape !== 'threadedFastener'
+                            ) {
+                              return null
+                            }
+                            return {
+                              ...node,
+                              geometry: {
+                                ...node.geometry,
+                                headType: value as FastenerHeadType,
+                              },
+                            }
+                          })
+                        }}
+                      />
+                    </label>
+                  )}
+                  {commonFastener.partType !== 'nut' && commonFastener.partType !== 'washer' && (
+                    <label className="field geometry-profile-field">
+                      <TruncatedText text={messages.editorParamThreadGrade} />
+                      <SelectField
+                        value={commonFastener.threadGrade}
+                        ariaLabel={messages.editorParamThreadGrade}
+                        options={FASTENER_THREAD_GRADES.map((grade) => ({
+                          value: grade,
+                          label:
+                            messages[THREAD_GRADE_LABEL_KEYS[grade]] ??
+                            messages.editorParamThreadGrade,
+                        }))}
+                        onChange={(value) => {
+                          patchNodes(ids, (node) => {
+                            if (
+                              node.type !== 'mesh' ||
+                              isModelGeometry(node.geometry) ||
+                              node.geometry.shape !== 'threadedFastener'
+                            ) {
+                              return null
+                            }
+                            return {
+                              ...node,
+                              geometry: {
+                                ...node.geometry,
+                                threadGrade: value as FastenerThreadGrade,
+                              },
+                            }
+                          })
+                        }}
+                      />
+                    </label>
+                  )}
+                </>
               )}
             </div>
           </InspectorBlock>
@@ -2490,6 +2768,7 @@ export function InspectorPanel({
 }) {
   const { messages } = useWebPreferences()
   const environmentSelected = useEditorStore((state) => state.environmentSelected)
+  const displayFactor = displayFactorOf(projectType)
   const selectedIds = useEditorStore((state) => state.selectedIds)
   const primarySelectedId = useEditorStore((state) => state.selectedId)
   const selectedNodes = useMemo(() => getSelectedNodes(scene, selectedIds), [scene, selectedIds])
@@ -2498,19 +2777,32 @@ export function InspectorPanel({
     () => buildSceneMaterialOptionSet(scene, messages.editorMaterialUsageCount),
     [scene, messages.editorMaterialUsageCount],
   )
+  const singleMaterialThumbnails = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const item of materials) {
+      const url = item.thumbnailUrl ? storageUrl(item.thumbnailUrl) : null
+      if (url) map.set(item.id, url)
+    }
+    return map
+  }, [materials])
   const singleMaterialOptions = useMemo(
     () =>
-      pinSceneMaterialOptions(
+      withMaterialThumbnails(
         scene,
-        sceneMaterialOptionSet,
-        singleMaterialId ? [singleMaterialId] : [],
-        messages.editorDefaultMaterial,
-        messages.editorMaterialUsageCount,
+        singleMaterialThumbnails,
+        pinSceneMaterialOptions(
+          scene,
+          sceneMaterialOptionSet,
+          singleMaterialId ? [singleMaterialId] : [],
+          messages.editorDefaultMaterial,
+          messages.editorMaterialUsageCount,
+        ),
       ),
     [
       scene,
       sceneMaterialOptionSet,
       singleMaterialId,
+      singleMaterialThumbnails,
       messages.editorDefaultMaterial,
       messages.editorMaterialUsageCount,
     ],
@@ -2812,10 +3104,28 @@ export function InspectorPanel({
 
         <InspectorBlock title={messages.editorTransform}>
           <VectorField
-            label={`${messages.editorPosition} (m)`}
-            value={node.transform.position}
+            label={`${messages.editorPosition} (${displayUnitOf(projectType)})`}
+            value={
+              node.transform.position.map((item) => roundLength(item * displayFactor)) as [
+                number,
+                number,
+                number,
+              ]
+            }
+            step={0.01 * displayFactor}
             onChange={(position) =>
-              setTransform(node.id, { ...node.transform, position }, { record: false })
+              setTransform(
+                node.id,
+                {
+                  ...node.transform,
+                  position: position.map((item) => roundLength(item / displayFactor)) as [
+                    number,
+                    number,
+                    number,
+                  ],
+                },
+                { record: false },
+              )
             }
           />
           <EulerField
@@ -2887,18 +3197,28 @@ export function InspectorPanel({
                   {(() => {
                     const definition = getGeometryDefinition(node.geometry.shape)
                     const params = node.geometry.params as Record<string, number>
+                    const fastenerKeys =
+                      node.geometry.kind === 'procedural' &&
+                      node.geometry.shape === 'threadedFastener'
+                        ? visibleFastenerParamKeys(node.geometry.partType, node.geometry.headType)
+                        : null
 
                     const fields = definition
-                      ? definition.params.map((param) => ({
-                          key: param.key,
-                          label: param.label,
-                          value: params[param.key] ?? param.default,
-                          step: param.step,
-                          min: param.min,
-                          max: param.max,
-                          integer: param.integer,
-                          slider: SLIDER_PARAM_KEYS.has(param.key),
-                        }))
+                      ? definition.params
+                          .filter((param) => !fastenerKeys || fastenerKeys.has(param.key))
+                          .map((param) => ({
+                            key: param.key,
+                            label: param.label,
+                            value:
+                              params[param.key] !== undefined
+                                ? params[param.key]!
+                                : fastenerParamFallback(node.geometry, param.key, param.default),
+                            step: param.step,
+                            min: param.min,
+                            max: param.max,
+                            integer: param.integer,
+                            slider: SLIDER_PARAM_KEYS.has(param.key),
+                          }))
                       : Object.entries(params).map(([key, value]) => ({
                           key,
                           label: key,
@@ -2913,6 +3233,8 @@ export function InspectorPanel({
                     return fields.map((field) => {
                       // 楔形纹理角度作为派生控件单独展示（与高度/顶点角联动）。
                       if (field.key === 'uvRotation') return null
+                      const lengthField = DISPLAY_LENGTH_PARAM_KEYS.has(field.key)
+                      const factor = lengthField ? displayFactor : 1
                       return (
                         <NumberField
                           key={field.key}
@@ -2920,14 +3242,15 @@ export function InspectorPanel({
                             messages[PARAM_LABEL_KEYS[field.label] ?? 'editorParamWidth'] ??
                             field.label
                           }
-                          value={field.value}
-                          step={field.step}
-                          min={field.min}
-                          max={field.max}
+                          value={roundLength(field.value * factor)}
+                          step={field.step * factor}
+                          min={field.min === undefined ? undefined : field.min * factor}
+                          max={field.max === undefined ? undefined : field.max * factor}
                           integer={field.integer}
                           slider={field.slider}
                           onChange={(next) => {
-                            const nextParams = { ...params, [field.key]: next }
+                            const stored = lengthField ? roundLength(next / factor) : next
+                            const nextParams = { ...params, [field.key]: stored }
                             setGeometry(
                               node.id,
                               {
@@ -3011,6 +3334,97 @@ export function InspectorPanel({
                         }}
                       />
                     </label>
+                  )}
+                  {node.geometry.shape === 'threadedFastener' && (
+                    <>
+                      <label className="field geometry-profile-field">
+                        <TruncatedText text={messages.editorParamPartType} />
+                        <SelectField
+                          value={node.geometry.partType}
+                          ariaLabel={messages.editorParamPartType}
+                          options={FASTENER_PART_TYPES.map((partType) => ({
+                            value: partType,
+                            label:
+                              messages[PART_TYPE_LABEL_KEYS[partType]] ??
+                              messages.editorParamPartType,
+                          }))}
+                          onChange={(value) => {
+                            if (
+                              isModelGeometry(node.geometry) ||
+                              node.geometry.shape !== 'threadedFastener'
+                            ) {
+                              return
+                            }
+                            setGeometry(node.id, {
+                              ...node.geometry,
+                              partType: value as FastenerPartType,
+                              headType:
+                                value === 'setScrew'
+                                  ? 'set'
+                                  : node.geometry.partType === 'setScrew' &&
+                                      node.geometry.headType === 'set'
+                                    ? 'hex'
+                                    : node.geometry.headType,
+                            })
+                          }}
+                        />
+                      </label>
+                      {(node.geometry.partType === 'bolt' ||
+                        node.geometry.partType === 'screw') && (
+                        <label className="field geometry-profile-field">
+                          <TruncatedText text={messages.editorParamHeadType} />
+                          <SelectField
+                            value={node.geometry.headType}
+                            ariaLabel={messages.editorParamHeadType}
+                            options={FASTENER_HEAD_TYPES.map((headType) => ({
+                              value: headType,
+                              label:
+                                messages[HEAD_TYPE_LABEL_KEYS[headType]] ??
+                                messages.editorParamHeadType,
+                            }))}
+                            onChange={(value) => {
+                              if (
+                                isModelGeometry(node.geometry) ||
+                                node.geometry.shape !== 'threadedFastener'
+                              ) {
+                                return
+                              }
+                              setGeometry(node.id, {
+                                ...node.geometry,
+                                headType: value as FastenerHeadType,
+                              })
+                            }}
+                          />
+                        </label>
+                      )}
+                      {node.geometry.partType !== 'nut' && node.geometry.partType !== 'washer' && (
+                        <label className="field geometry-profile-field">
+                          <TruncatedText text={messages.editorParamThreadGrade} />
+                          <SelectField
+                            value={node.geometry.threadGrade}
+                            ariaLabel={messages.editorParamThreadGrade}
+                            options={FASTENER_THREAD_GRADES.map((grade) => ({
+                              value: grade,
+                              label:
+                                messages[THREAD_GRADE_LABEL_KEYS[grade]] ??
+                                messages.editorParamThreadGrade,
+                            }))}
+                            onChange={(value) => {
+                              if (
+                                isModelGeometry(node.geometry) ||
+                                node.geometry.shape !== 'threadedFastener'
+                              ) {
+                                return
+                              }
+                              setGeometry(node.id, {
+                                ...node.geometry,
+                                threadGrade: value as FastenerThreadGrade,
+                              })
+                            }}
+                          />
+                        </label>
+                      )}
+                    </>
                   )}
                 </div>
               )}

@@ -54,6 +54,7 @@ const PROCEDURAL_NAME_KEYS: Record<ProceduralShape, AdminMessageKey> = {
   hyperboloidTwoSheet: 'geometrySurfaceHyperboloidTwoSheet',
   helicoid: 'geometrySurfaceHelicoid',
   surfaceOfRevolution: 'geometrySurfaceRevolution',
+  threadedFastener: 'geometrySurfaceThreadedFastener',
 }
 
 const PROCEDURAL_DESCRIPTION_KEYS: Record<ProceduralShape, AdminMessageKey> = {
@@ -62,6 +63,7 @@ const PROCEDURAL_DESCRIPTION_KEYS: Record<ProceduralShape, AdminMessageKey> = {
   hyperboloidTwoSheet: 'geometrySurfaceHyperboloidTwoSheetDesc',
   helicoid: 'geometrySurfaceHelicoidDesc',
   surfaceOfRevolution: 'geometrySurfaceRevolutionDesc',
+  threadedFastener: 'geometrySurfaceThreadedFastenerDesc',
 }
 
 const PROFILE_KEYS: Record<RevolutionProfile, AdminMessageKey> = {

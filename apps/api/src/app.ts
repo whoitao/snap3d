@@ -24,6 +24,7 @@ import { createDrizzleAuthStore, type AuthStore } from './auth/store'
 import { normalizeCookieDomain } from './auth/session'
 import { createAdminRouter } from './routes/admin'
 import { createApiKeyRouter } from './routes/api-keys'
+import { createAssetModelRouter } from './routes/asset-models'
 import { createAuthRouter } from './routes/auth'
 import { createContentRouter } from './routes/content'
 import { createLanguageRouter } from './routes/languages'
@@ -34,6 +35,9 @@ import { createModelRouter } from './routes/models'
 import { createUploadRouter } from './routes/uploads'
 import { createPublicRouter } from './routes/public'
 import { createDrizzleContentStore, type ContentStore } from './content/store'
+import { createDrizzleAssetModelStore, type AssetModelStore } from './models/asset-store'
+import { createThumbnailJobRouter } from './routes/thumbnail-jobs'
+import { createDrizzleThumbnailJobStore, type ThumbnailJobStore } from './thumbnails/store'
 import { createDrizzleModelStore, type ModelStore } from './models/store'
 import { createDrizzleProjectStore, type ProjectStore } from './projects/store'
 import type { TextureUsageCounter } from './uploads/quota'
@@ -63,6 +67,10 @@ export interface AppOptions {
   textureQuota?: TextureUsageCounter
   /** D12 导入模型台账；默认按 `project_models` 统计。 */
   modelStore?: ModelStore
+  /** C1.3 公共模型素材台账；默认按 `asset_models` 统计。 */
+  assetModelStore?: AssetModelStore
+  /** C1.6 缩略图任务与覆盖率；测试可注入内存实现。 */
+  thumbnailJobStore?: ThumbnailJobStore
   /** 角色未配置项目配额时的平台默认上限，默认 50（PRD S3D_MAX_PROJECTS）。 */
   maxProjects?: number
   /** V2.1 能力开关；未提供时读取 SNAP3D_FEATURE_* 环境变量（默认全部关闭）。 */
@@ -120,6 +128,8 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
   const contentStore = options.contentStore ?? createDrizzleContentStore(getDatabase)
   const projectStore = options.projectStore ?? createDrizzleProjectStore(getDatabase)
   const modelStore = options.modelStore ?? createDrizzleModelStore(getDatabase)
+  const assetModelStore = options.assetModelStore ?? createDrizzleAssetModelStore(getDatabase)
+  const thumbnailJobStore = options.thumbnailJobStore ?? createDrizzleThumbnailJobStore(getDatabase)
   const loginLimiter = createLoginRateLimiter(options.now)
   const apiLimiter = createApiRateLimiter(options.now)
 
@@ -251,7 +261,19 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
 
   app.route('/v1/admin', createAdminRouter({ store, contentStore, modelStore, requireSession }))
   app.route('/v1/admin', createContentRouter({ store: contentStore, requireSession }))
+  app.route(
+    '/v1/admin',
+    createAssetModelRouter({ store: assetModelStore, contentStore, requireSession }),
+  )
   app.route('/v1/admin', createLanguageRouter({ store: contentStore, requireSession }))
+  app.route(
+    '/v1/admin',
+    createThumbnailJobRouter({
+      store: thumbnailJobStore,
+      auditStore: store,
+      requireSession,
+    }),
+  )
   app.route(
     '/v1',
     createProjectRouter({
@@ -286,7 +308,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
       modelStore,
     }),
   )
-  app.route('/v1', createModelRouter({ store: modelStore }))
+  app.route('/v1', createModelRouter({ store: modelStore, assetStore: assetModelStore }))
   app.route(
     '/v1',
     createLibraryUserRouter({

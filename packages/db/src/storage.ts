@@ -241,6 +241,33 @@ export async function uploadProjectModel(
   return { bucket: config.bucket, path }
 }
 
+/** C1.3：素材模型复用公开模型桶，路径 `models/assets/<uuid>.<ext>` 与项目私有模型隔离。 */
+export async function uploadAssetModel(
+  bytes: ArrayBuffer,
+  format: ModelFormat,
+): Promise<{ bucket: string; path: string }> {
+  const config = readModelStorageConfig()
+  await ensureBucket(config, config.bucket, 25 * 1024 * 1024, MODEL_ALLOWED_MIME_TYPES)
+  const path = `models/assets/${randomUUID()}.${MODEL_EXTENSIONS[format]}`
+  const response = await fetch(
+    `${config.url}/storage/v1/object/${encodeURIComponent(config.bucket)}/${path}`,
+    {
+      method: 'POST',
+      headers: {
+        ...authHeaders(config),
+        'Content-Type': MODEL_MIME_TYPES[format],
+        'Cache-Control': 'max-age=31536000',
+        'x-upsert': 'true',
+      },
+      body: bytes,
+    },
+  )
+  if (!response.ok) {
+    throw new Error(`上传材质模型失败：${await readError(response)}`)
+  }
+  return { bucket: config.bucket, path }
+}
+
 /** 删除模型对象；只允许 `models/` 前缀，用于上传落库失败时回滚。 */
 export async function removeProjectModel(path: string): Promise<void> {
   const normalized = path.trim()

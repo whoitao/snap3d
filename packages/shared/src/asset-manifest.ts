@@ -5,6 +5,7 @@ import {
   catalogKeySchema,
   compositeNodeSchema,
   primitiveGeometrySchema,
+  proceduralGeometrySchema,
   projectTypeCodeSchema,
   type AssetGeometry,
   type AssetPresetView,
@@ -139,6 +140,7 @@ export const assetManifestCompositeGeometrySchema = z
 
 export const assetManifestGeometrySchema = z.union([
   primitiveGeometrySchema,
+  proceduralGeometrySchema,
   assetManifestCompositeGeometrySchema,
 ])
 
@@ -149,13 +151,17 @@ export const assetManifestEntrySchema = z
     schemaVersion: z.literal(1).default(1),
     key: catalogKeySchema,
     projectType: projectTypeCodeSchema,
-    room: assetManifestRoomSchema,
+    /** 工业/工具类素材没有房间概念；室内清单继续写 room。 */
+    room: assetManifestRoomSchema.optional(),
     category: z.string().trim().min(1).max(40),
     sortOrder: z.number().int().min(0).max(9999).default(0),
     source: z.enum(['system', 'manual']).default('manual'),
     isSystem: z.literal(true).default(true),
     reviewStatus: z.literal('approved').default('approved'),
     materialKey: catalogKeySchema,
+    /** C1.4：可选族与变体参数，导入后原样落库。 */
+    familyKey: z.string().trim().min(1).max(120).nullable().default(null),
+    variantParams: z.record(z.string(), z.unknown()).default({}),
     name: manifestNameSchema,
     tags: manifestTagsSchema,
     geometry: assetManifestGeometrySchema,
@@ -217,7 +223,9 @@ export function materializeAssetManifestGeometry(
   geometry: AssetManifestGeometry,
   resolveMaterial?: (key: string) => CompositeNodeMaterial | null,
 ): AssetGeometry {
-  if (geometry.kind === 'primitive') return assetGeometrySchema.parse(geometry)
+  if (geometry.kind === 'primitive' || geometry.kind === 'procedural') {
+    return assetGeometrySchema.parse(geometry)
+  }
 
   const nodes = geometry.nodes.map((node) => {
     if (node.type === 'group') {

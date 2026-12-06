@@ -262,6 +262,8 @@ export const AUDIT_ACTIONS = {
   ENVIRONMENT_UPDATE: 'environment.update',
   LIGHT_CREATE: 'light.create',
   LIGHT_UPDATE: 'light.update',
+  SCENE_TEMPLATE_CREATE: 'scene_template.create',
+  SCENE_TEMPLATE_UPDATE: 'scene_template.update',
   PROJECT_CREATE: 'project.create',
   PROJECT_UPDATE: 'project.update',
   PROJECT_DELETE: 'project.delete',

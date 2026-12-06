@@ -5,6 +5,8 @@ import {
 } from '@snap3d/shared'
 import * as THREE from 'three'
 
+import { buildThreadedFastenerGeometry } from './geometry/threaded-fastener'
+
 /**
  * D8.2 程序化曲面几何
  * ===================
@@ -261,6 +263,8 @@ export function createProceduralGeometryObject(
       return buildHelicoid(params)
     case 'surfaceOfRevolution':
       return buildSurfaceOfRevolution(geometry, params)
+    case 'threadedFastener':
+      return buildThreadedFastenerGeometry(geometry, params)
     default: {
       const shape = (geometry as { shape?: string }).shape
       throw new Error(`未注册的程序化曲面: ${shape ?? 'unknown'}`)

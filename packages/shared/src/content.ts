@@ -1,10 +1,23 @@
 import { z } from 'zod'
 
 import { languageCodeSchema, languageDirectionSchema } from './languages'
+import { modelGeometrySchema } from './model-geometry'
 import { paginationQuerySchema } from './pagination'
 
 /** M4 冻结的 3D 内容配置契约：Admin 写入与公开读取共用同一份 Zod。 */
 export const CONTENT_SCHEMA_VERSION = 1
+
+/** C1.1：项目类型单位。mm 只给工业类型使用，m/cm 行为保持不变。 */
+export const PROJECT_TYPE_UNITS = ['m', 'cm', 'mm'] as const
+export const projectTypeUnitSchema = z.enum(PROJECT_TYPE_UNITS)
+export type ProjectTypeUnit = z.infer<typeof projectTypeUnitSchema>
+
+/** 显示单位 → 米制换算；属性面板/网格/导出共用同一张表。 */
+export const UNIT_TO_METERS: Record<ProjectTypeUnit, number> = {
+  m: 1,
+  cm: 0.01,
+  mm: 0.001,
+}
 
 export const hexColorSchema = z
   .string()
@@ -187,9 +200,21 @@ export const PROCEDURAL_SHAPES = [
   'hyperboloidTwoSheet',
   'helicoid',
   'surfaceOfRevolution',
+  'threadedFastener',
 ] as const
 
 export type ProceduralShape = (typeof PROCEDURAL_SHAPES)[number]
+
+/** B2 紧固件：零件类型决定整体轮廓，头型与螺纹等级为枚举字段（与 surfaceOfRevolution.profile 同模式）。 */
+export const FASTENER_PART_TYPES = ['bolt', 'screw', 'setScrew', 'stud', 'nut', 'washer'] as const
+export type FastenerPartType = (typeof FASTENER_PART_TYPES)[number]
+
+export const FASTENER_HEAD_TYPES = ['hex', 'socket', 'pan', 'countersunk', 'set'] as const
+export type FastenerHeadType = (typeof FASTENER_HEAD_TYPES)[number]
+
+/** L0 为低模螺纹（粗分段），L1 为简化螺旋脊；L2（贴图/GLB）留给内容管线。 */
+export const FASTENER_THREAD_GRADES = ['L0', 'L1'] as const
+export type FastenerThreadGrade = (typeof FASTENER_THREAD_GRADES)[number]
 
 /** 旋转体只做 Q8-A 的 3 个预设母线，不做自由曲线编辑。 */
 export const REVOLUTION_PROFILES = ['vase', 'lampshade', 'bowl'] as const
@@ -240,6 +265,41 @@ export const surfaceOfRevolutionParamsSchema = z.strictObject({
   height: positiveSize.default(1),
   radialSegments: radialSegmentsSchema,
   heightSegments: heightSegmentsSchema,
+})
+
+/**
+ * 紧固件参数（B2 · C2.1/C2.2）。
+ *
+ * 长度类参数（diameter / pitch / length / threadLength）沿用素材单位：industrial
+ * 素材存 mm（M8×30 = 8 / 1.25 / 30），实例化时 `scaleGeometryParams` 统一换算成米，
+ * 因此 schema 里不能写死 M3–M12 的绝对值。越界校验由 API 按项目类型单位完成（422）。
+ *
+ * length 的语义随 partType 变化，避免出现无效参数：
+ * - bolt / screw / setScrew / stud：杆长；
+ * - nut：旧数据的螺母高度（新数据优先用 nutHeight）；
+ * - washer：旧数据的垫圈厚度（新数据优先用 washerThickness）。
+ *
+ * 对边与垫圈三径是可选的覆盖参数：缺省时按直径查 ISO 标准表，
+ * 这样旧数据（只有 length）无需迁移，新表单也能直接编辑绝对尺寸。
+ */
+export const threadedFastenerParamsSchema = z.strictObject({
+  diameter: positiveSize.default(8),
+  pitch: positiveSize.default(1.25),
+  // 不再给 length 设默认值：螺母/垫圈未填 height/thickness 时要能回落到 ISO 标准值。
+  length: z.number().nonnegative('长度不能为负').max(10000).optional(),
+  threadLength: z.number().nonnegative('螺纹长度不能为负').max(10000).default(22),
+  radialSegments: z.number().int().min(6).max(64).default(24),
+  segmentsPerTurn: z.number().int().min(2).max(24).default(8),
+  /** 六角对边 s；螺母与六角头共用，缺省取 ISO 标准值。 */
+  acrossFlats: z.number().positive('对边必须大于 0').max(10000).optional(),
+  /** 螺母高度；缺省继续用旧 length，再缺省取 ISO 标准值。 */
+  nutHeight: z.number().positive('螺母高度必须大于 0').max(10000).optional(),
+  /** 垫圈内径；缺省取 ISO 标准值。 */
+  washerInner: z.number().positive('垫圈内径必须大于 0').max(10000).optional(),
+  /** 垫圈外径；缺省取 ISO 标准值。 */
+  washerOuter: z.number().positive('垫圈外径必须大于 0').max(10000).optional(),
+  /** 垫圈厚度；缺省继续用旧 length，再缺省取 ISO 标准值。 */
+  washerThickness: z.number().positive('垫圈厚度必须大于 0').max(10000).optional(),
 })
 
 export const proceduralGeometrySchema = z.discriminatedUnion('shape', [
@@ -296,6 +356,21 @@ export const proceduralGeometrySchema = z.discriminatedUnion('shape', [
       heightSegments: 16,
     }),
   }),
+  z.strictObject({
+    kind: z.literal('procedural').default('procedural'),
+    shape: z.literal('threadedFastener'),
+    partType: z.enum(FASTENER_PART_TYPES).default('bolt'),
+    headType: z.enum(FASTENER_HEAD_TYPES).default('hex'),
+    threadGrade: z.enum(FASTENER_THREAD_GRADES).default('L1'),
+    params: threadedFastenerParamsSchema.default({
+      diameter: 8,
+      pitch: 1.25,
+      length: 30,
+      threadLength: 22,
+      radialSegments: 24,
+      segmentsPerTurn: 8,
+    }),
+  }),
 ])
 
 export type ProceduralGeometry = z.infer<typeof proceduralGeometrySchema>
@@ -306,9 +381,22 @@ export const DEFAULT_PROCEDURAL_PARAMS = {
   hyperboloidTwoSheet: { radius: 0.35, height: 1.2, radialSegments: 32, heightSegments: 12 },
   helicoid: { radius: 0.6, height: 1, turns: 1.5, radialSegments: 32, heightSegments: 24 },
   surfaceOfRevolution: { radius: 0.5, height: 1, radialSegments: 32, heightSegments: 16 },
+  threadedFastener: {
+    diameter: 8,
+    pitch: 1.25,
+    length: 30,
+    threadLength: 22,
+    radialSegments: 24,
+    segmentsPerTurn: 8,
+  },
 } satisfies Record<ProceduralShape, Record<string, number>>
 
 export const DEFAULT_REVOLUTION_PROFILE: RevolutionProfile = 'vase'
+
+/** B2 紧固件默认枚举值（新建程序化节点时使用）。 */
+export const DEFAULT_FASTENER_PART_TYPE: FastenerPartType = 'bolt'
+export const DEFAULT_FASTENER_HEAD_TYPE: FastenerHeadType = 'hex'
+export const DEFAULT_FASTENER_THREAD_GRADE: FastenerThreadGrade = 'L1'
 
 /** 编辑器可编辑几何：v2 primitive + v3 procedural（model 分支留给 D12）。 */
 export type EditableGeometry = PrimitiveGeometry | ProceduralGeometry
@@ -455,6 +543,15 @@ export const compositeNodeMaterialSchema = z.strictObject({
 
 export type CompositeNodeMaterial = z.infer<typeof compositeNodeMaterialSchema>
 
+/** 组合素材内可出现的几何：primitive、procedural 与 model 引用。 */
+export const compositeNodeGeometrySchema = z.union([
+  primitiveGeometrySchema,
+  proceduralGeometrySchema,
+  modelGeometrySchema,
+])
+
+export type CompositeNodeGeometry = z.infer<typeof compositeNodeGeometrySchema>
+
 /** 组合素材使用 Scene Schema 的节点子集，避免后台保存编辑器读不懂的结构。 */
 export const compositeNodeSchema = z.strictObject({
   id: z
@@ -477,7 +574,7 @@ export const compositeNodeSchema = z.strictObject({
       rotation: [0, 0, 0, 1],
       scale: [1, 1, 1],
     }),
-  geometry: primitiveGeometrySchema.optional(),
+  geometry: compositeNodeGeometrySchema.optional(),
   material: compositeNodeMaterialSchema.optional(),
   visible: z.boolean().default(true),
   castShadow: z.boolean().default(true),
@@ -572,9 +669,22 @@ export const compositeGeometrySchema = z
 
 export type CompositeGeometry = z.infer<typeof compositeGeometrySchema>
 
-export const assetGeometrySchema = z.union([primitiveGeometrySchema, compositeGeometrySchema])
+export const assetGeometrySchema = z.union([
+  primitiveGeometrySchema,
+  proceduralGeometrySchema,
+  compositeGeometrySchema,
+])
 
 export type AssetGeometry = z.infer<typeof assetGeometrySchema>
+
+/** 素材 kind 与 geometry.kind 一一对应；model 不单独立 kind，多网格包装为 composite。 */
+export const ASSET_KINDS = ['primitive', 'procedural', 'composite'] as const
+export const assetKindSchema = z.enum(ASSET_KINDS)
+export type AssetKind = z.infer<typeof assetKindSchema>
+
+/** C1.2：公开素材列表兼容旧客户端的 geometry 能力过滤。 */
+export const ASSET_SUPPORT_KEYS = ASSET_KINDS
+export type AssetSupportKey = (typeof ASSET_SUPPORT_KEYS)[number]
 
 // —— 素材元数据（C2）：来源、审核状态、包围盒、挂点与自动指标 ——
 /** system：随代码/种子内置；manual：后台手工录入；editor：编辑器「存为素材」。 */
@@ -618,6 +728,8 @@ export const assetMetricsSchema = z.strictObject({
   materials: z.number().int().nonnegative(),
   /** 去重后的非空贴图路径数。 */
   textures: z.number().int().nonnegative(),
+  /** C1.2：引用 model 节点但缺少 manifest 统计的网格数量（待补指标）。 */
+  pendingModels: z.number().int().nonnegative().optional(),
 })
 export type AssetMetrics = z.infer<typeof assetMetricsSchema>
 
@@ -630,6 +742,11 @@ export const ASSET_THUMBNAIL_MAX_DATA_URL_LENGTH =
 export const projectTypeAssetCategorySchema = z.strictObject({
   key: catalogKeySchema,
   name: z.string().trim().min(1, '分类名称不能为空').max(40),
+  /**
+   * C1.9：分类名随项目类型 config（jsonb）走 14 语言，不新增分类表。
+   * `name` 仍作默认语言/兼容字段；缺省时回退 `name`。
+   */
+  translations: z.record(languageCodeSchema, z.string().trim().min(1).max(40)).optional(),
 })
 
 export const defaultCameraConfigSchema = z.strictObject({
@@ -886,6 +1003,7 @@ export const translationEntityTypeSchema = z.enum([
   'material',
   'environment',
   'light',
+  'scene_template',
 ])
 
 export type TranslationEntityType = z.infer<typeof translationEntityTypeSchema>
@@ -948,8 +1066,8 @@ export const projectTypeViewSchema = z.strictObject({
   code: z.string(),
   name: z.string(),
   description: z.string().nullable(),
-  unit: z.enum(['m', 'cm']),
-  displayUnit: z.enum(['m', 'cm']),
+  unit: projectTypeUnitSchema,
+  displayUnit: projectTypeUnitSchema,
   gridSize: z.number(),
   config: projectTypeConfigSchema,
   defaultScene: projectTypeDefaultSceneSchema,
@@ -966,6 +1084,7 @@ export type ProjectTypeView = z.infer<typeof projectTypeViewSchema>
 export type AssetCategoryOption = {
   key: string
   name: string
+  translations?: Record<string, string>
 }
 
 type AssetCategorySource = {
@@ -990,10 +1109,22 @@ export function collectAssetCategoryOptions(
     for (const category of type.config.assetCategories) {
       if (seen.has(category.key)) continue
       seen.add(category.key)
-      options.push({ key: category.key, name: category.name })
+      options.push({
+        key: category.key,
+        name: category.name,
+        ...(category.translations ? { translations: { ...category.translations } } : {}),
+      })
     }
   }
   return options
+}
+
+/** 按 locale 解析分类名；未命中时回退默认 name。 */
+export function resolveAssetCategoryName(
+  category: Pick<AssetCategoryOption, 'name' | 'translations'>,
+  locale?: string | null,
+): string {
+  return (locale ? category.translations?.[locale] : null) ?? category.name
 }
 
 export const publicProjectTypeSchema = projectTypeViewSchema
@@ -1010,17 +1141,32 @@ export const publicProjectTypeSchema = projectTypeViewSchema
 
 export type PublicProjectType = z.infer<typeof publicProjectTypeSchema>
 
+/**
+ * C1.8：素材标签只允许受控小写英文 `domain:value`。
+ * 例：`material:metal`、`appliance:washer`；用于筛选与内容运营对齐。
+ */
+export const ASSET_TAG_PATTERN = /^[a-z0-9][a-z0-9._-]*:[a-z0-9][a-z0-9._-]*$/
+export const assetTagSchema = z
+  .string()
+  .trim()
+  .min(3)
+  .max(40)
+  .regex(ASSET_TAG_PATTERN, '标签格式必须为 domain:value（小写英文）')
+
 export const assetPresetViewSchema = z.strictObject({
   id: z.string().uuid(),
   key: z.string(),
   projectTypeId: z.string().uuid().nullable(),
   category: z.string(),
   name: z.string(),
-  kind: z.enum(['primitive', 'composite']),
+  kind: assetKindSchema,
   geometry: assetGeometrySchema,
   materialId: z.string().uuid().nullable(),
   thumbnailUrl: z.string().nullable(),
   triangleCount: z.number().int().nullable(),
+  /** C1.4：同族素材共享 familyKey；变体参数只做展示与派生，不参与渲染。 */
+  familyKey: z.string().nullable(),
+  variantParams: z.record(z.string(), z.unknown()),
   tags: z.array(z.string()),
   isSystem: z.boolean(),
   isActive: z.boolean(),
@@ -1167,6 +1313,263 @@ export const publicLightSchema = lightViewSchema
 
 export type PublicLight = z.infer<typeof publicLightSchema>
 
+// —— C1.5 场景模板：可管理的新建项目起点，名称走翻译表 ——
+/** 模板 scene 允许 v2（历史代码模板）与 v3（含 procedural/model 节点）。 */
+export const SCENE_TEMPLATE_SCHEMA_VERSIONS = [2, 3] as const
+export const sceneTemplateSchemaVersionSchema = z.union([z.literal(2), z.literal(3)])
+
+export const sceneTemplateViewSchema = z.strictObject({
+  id: z.string().uuid(),
+  key: z.string(),
+  projectTypeId: z.string().uuid(),
+  name: z.string(),
+  description: z.string().nullable(),
+  scene: z.record(z.string(), z.unknown()),
+  schemaVersion: z.number().int(),
+  thumbnailUrl: z.string().nullable(),
+  isDefault: z.boolean(),
+  isActive: z.boolean(),
+  sortOrder: z.number().int(),
+  translations: translationStatsSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export type SceneTemplateView = z.infer<typeof sceneTemplateViewSchema>
+
+export const publicSceneTemplateSchema = sceneTemplateViewSchema
+  .omit({
+    isDefault: true,
+    isActive: true,
+    translations: true,
+    createdAt: true,
+    updatedAt: true,
+  })
+  .extend({
+    isDefault: z.boolean(),
+    locale: z.string(),
+    translated: z.boolean(),
+  })
+
+export type PublicSceneTemplate = z.infer<typeof publicSceneTemplateSchema>
+
+export const sceneTemplateListQuerySchema = paginationQuerySchema.extend({
+  q: z.string().trim().max(120).optional(),
+  projectTypeId: z.string().uuid().optional(),
+  status: z.enum(['all', 'active', 'inactive']).default('all'),
+  locale: z.string().trim().max(15).optional(),
+})
+
+export type SceneTemplateListQuery = z.infer<typeof sceneTemplateListQuerySchema>
+
+const sceneTemplateFields = {
+  key: catalogKeySchema,
+  projectTypeId: z.string().uuid(),
+  name: z.string().trim().min(1, '名称不能为空').max(120),
+  description: z.string().trim().max(2000).nullable().default(null),
+  scene: z.record(z.string(), z.unknown()),
+  schemaVersion: sceneTemplateSchemaVersionSchema.default(3),
+  thumbnailUrl: z.string().trim().max(2048).nullable().default(null),
+  isDefault: z.boolean().default(false),
+  isActive: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(9999).default(0),
+}
+
+export const createSceneTemplateBodySchema = z.strictObject(sceneTemplateFields)
+export type CreateSceneTemplateBody = z.infer<typeof createSceneTemplateBodySchema>
+
+export const updateSceneTemplateBodySchema = z
+  .strictObject({
+    key: catalogKeySchema.optional(),
+    projectTypeId: z.string().uuid().optional(),
+    name: z.string().trim().min(1, '名称不能为空').max(120).optional(),
+    description: z.string().trim().max(2000).nullable().optional(),
+    scene: z.record(z.string(), z.unknown()).optional(),
+    schemaVersion: sceneTemplateSchemaVersionSchema.optional(),
+    thumbnailUrl: z.string().trim().max(2048).nullable().optional(),
+    isDefault: z.boolean().optional(),
+    isActive: z.boolean().optional(),
+    sortOrder: z.number().int().min(0).max(9999).optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个可更新字段' })
+
+export type UpdateSceneTemplateBody = z.infer<typeof updateSceneTemplateBodySchema>
+
+export const publicSceneTemplateQuerySchema = z.strictObject({
+  projectTypeId: z.string().uuid().optional(),
+  code: z.string().trim().max(40).optional(),
+  locale: z.string().trim().max(15).optional(),
+})
+
+export type PublicSceneTemplateQuery = z.infer<typeof publicSceneTemplateQuerySchema>
+
+// —— C1.3 公共模型素材台账：与项目私有 project_models 分开 ——
+export const assetModelMeshSchema = z.strictObject({
+  meshKey: z.string().trim().min(1).max(120),
+  name: z.string().trim().min(1).max(120),
+  position: vec3Schema,
+  rotation: quaternionSchema,
+  scale: vec3Schema,
+  triangleCount: z.number().int().nonnegative().default(0),
+})
+
+export type AssetModelMesh = z.infer<typeof assetModelMeshSchema>
+
+export const assetModelManifestSchema = z.strictObject({
+  format: z.enum(['glb', 'gltf', 'obj', 'stl']),
+  triangleCount: z.number().int().nonnegative(),
+  vertexCount: z.number().int().nonnegative(),
+  meshCount: z.number().int().nonnegative(),
+  nodes: z.array(assetModelMeshSchema).max(200),
+})
+
+export type AssetModelManifest = z.infer<typeof assetModelManifestSchema>
+
+export const assetModelViewSchema = z.strictObject({
+  id: z.string().uuid(),
+  key: z.string(),
+  name: z.string(),
+  format: z.enum(['glb', 'gltf', 'obj', 'stl']),
+  path: z.string(),
+  bytes: z.number().int().nonnegative(),
+  triangleCount: z.number().int().nonnegative(),
+  vertexCount: z.number().int().nonnegative(),
+  meshCount: z.number().int().nonnegative(),
+  manifest: assetModelManifestSchema,
+  thumbnailUrl: z.string().nullable(),
+  license: z.string().nullable(),
+  licenseUrl: z.string().nullable(),
+  vendor: z.string().nullable(),
+  isActive: z.boolean(),
+  createdBy: z.string().uuid().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export type AssetModelView = z.infer<typeof assetModelViewSchema>
+
+export const publicAssetModelSchema = assetModelViewSchema.omit({
+  createdBy: true,
+  isActive: true,
+  createdAt: true,
+  updatedAt: true,
+})
+
+export type PublicAssetModel = z.infer<typeof publicAssetModelSchema>
+
+export const assetModelListQuerySchema = paginationQuerySchema.extend({
+  q: z.string().trim().max(120).optional(),
+  format: z.enum(['all', 'glb', 'gltf', 'obj', 'stl']).default('all'),
+  status: z.enum(['all', 'active', 'inactive']).default('all'),
+})
+
+export type AssetModelListQuery = z.infer<typeof assetModelListQuerySchema>
+
+export const createAssetModelBodySchema = z.strictObject({
+  key: catalogKeySchema,
+  name: z.string().trim().min(1, '名称不能为空').max(160),
+  license: z.string().trim().max(80).nullable().default(null),
+  licenseUrl: z.string().trim().max(2048).nullable().default(null),
+  vendor: z.string().trim().max(160).nullable().default(null),
+  isActive: z.boolean().default(true),
+  /** 可选：上传时由客户端解析的完整 manifest；缺省时服务端从文件解析。 */
+  manifest: assetModelManifestSchema.optional(),
+})
+
+export type CreateAssetModelBody = z.infer<typeof createAssetModelBodySchema>
+
+export const updateAssetModelBodySchema = z
+  .strictObject({
+    key: catalogKeySchema.optional(),
+    name: z.string().trim().min(1, '名称不能为空').max(160).optional(),
+    license: z.string().trim().max(80).nullable().optional(),
+    licenseUrl: z.string().trim().max(2048).nullable().optional(),
+    vendor: z.string().trim().max(160).nullable().optional(),
+    thumbnailUrl: z.string().trim().max(2048).nullable().optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个可更新字段' })
+
+export type UpdateAssetModelBody = z.infer<typeof updateAssetModelBodySchema>
+
+/** C1.3：上传响应；draftAsset 为自动生成的组合素材草稿（已有同 key 时为 null）。 */
+export const assetModelUploadResultSchema = z.strictObject({
+  model: assetModelViewSchema,
+  draftAsset: assetPresetViewSchema.nullable(),
+})
+
+export type AssetModelUploadResult = z.infer<typeof assetModelUploadResultSchema>
+
+// —— C1.6 缩略图任务：同一实体只允许一个 queued/running ——
+export const THUMBNAIL_ENTITY_TYPES = [
+  'asset',
+  'material',
+  'environment',
+  'light',
+  'template',
+  'project_type',
+] as const
+export const thumbnailEntityTypeSchema = z.enum(THUMBNAIL_ENTITY_TYPES)
+export type ThumbnailEntityType = z.infer<typeof thumbnailEntityTypeSchema>
+
+export const THUMBNAIL_JOB_STATUSES = ['queued', 'running', 'done', 'failed'] as const
+export const thumbnailJobStatusSchema = z.enum(THUMBNAIL_JOB_STATUSES)
+export type ThumbnailJobStatus = z.infer<typeof thumbnailJobStatusSchema>
+
+export const thumbnailJobViewSchema = z.strictObject({
+  id: z.string().uuid(),
+  entityType: thumbnailEntityTypeSchema,
+  entityId: z.string().uuid(),
+  status: thumbnailJobStatusSchema,
+  attempts: z.number().int().nonnegative(),
+  lastError: z.string().nullable(),
+  requestedBy: z.string().uuid().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  completedAt: z.string().nullable(),
+})
+
+export type ThumbnailJobView = z.infer<typeof thumbnailJobViewSchema>
+
+export const thumbnailJobListQuerySchema = paginationQuerySchema.extend({
+  status: z.enum(['all', ...THUMBNAIL_JOB_STATUSES]).default('all'),
+  entityType: z.enum(['all', ...THUMBNAIL_ENTITY_TYPES]).default('all'),
+})
+
+export type ThumbnailJobListQuery = z.infer<typeof thumbnailJobListQuerySchema>
+
+export const createThumbnailJobsBodySchema = z.strictObject({
+  entityType: thumbnailEntityTypeSchema,
+  ids: z.array(z.string().uuid()).min(1).max(200),
+})
+
+export type CreateThumbnailJobsBody = z.infer<typeof createThumbnailJobsBodySchema>
+
+export const updateThumbnailJobBodySchema = z.strictObject({
+  status: z.enum(['running', 'done', 'failed']),
+  error: z.string().trim().max(1000).nullable().optional(),
+})
+
+export type UpdateThumbnailJobBody = z.infer<typeof updateThumbnailJobBodySchema>
+
+export const thumbnailCoverageItemSchema = z.strictObject({
+  entityType: thumbnailEntityTypeSchema,
+  total: z.number().int().nonnegative(),
+  withThumb: z.number().int().nonnegative(),
+  missing: z.number().int().nonnegative(),
+  queued: z.number().int().nonnegative(),
+  running: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+})
+
+export type ThumbnailCoverageItem = z.infer<typeof thumbnailCoverageItemSchema>
+
+export const thumbnailCoverageSchema = z.strictObject({
+  items: z.array(thumbnailCoverageItemSchema),
+})
+
+export type ThumbnailCoverage = z.infer<typeof thumbnailCoverageSchema>
+
 export const projectStatusSchema = z.enum(['draft', 'published', 'archived'])
 export const projectVisibilitySchema = z.enum(['private', 'unlisted', 'public'])
 
@@ -1226,8 +1629,8 @@ export const publicShowcaseSchema = z.strictObject({
     id: z.string().uuid(),
     code: z.string(),
     name: z.string(),
-    unit: z.enum(['m', 'cm']),
-    displayUnit: z.enum(['m', 'cm']),
+    unit: projectTypeUnitSchema,
+    displayUnit: projectTypeUnitSchema,
     gridSize: z.number(),
     config: projectTypeConfigSchema,
   }),
@@ -1277,7 +1680,7 @@ export const textureUploadResultSchema = z.strictObject({
 export type TextureUploadResult = z.infer<typeof textureUploadResultSchema>
 
 // —— 请求契约 ——
-const displayUnitSchema = z.enum(['m', 'cm'])
+const displayUnitSchema = projectTypeUnitSchema
 
 export const projectTypeListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(120).optional(),
@@ -1292,7 +1695,7 @@ export const createProjectTypeBodySchema = z.strictObject({
   code: projectTypeCodeSchema,
   name: z.string().trim().min(1, '名称不能为空').max(80),
   description: z.string().trim().max(1000).nullable().default(null),
-  unit: z.enum(['m', 'cm']).default('m'),
+  unit: projectTypeUnitSchema.default('m'),
   displayUnit: displayUnitSchema.default('m'),
   gridSize: z.number().positive('网格必须大于 0').max(1000).default(0.1),
   config: projectTypeConfigSchema.default(DEFAULT_PROJECT_TYPE_CONFIG),
@@ -1308,7 +1711,7 @@ export const updateProjectTypeBodySchema = z
   .strictObject({
     name: z.string().trim().min(1, '名称不能为空').max(80).optional(),
     description: z.string().trim().max(1000).nullable().optional(),
-    unit: z.enum(['m', 'cm']).optional(),
+    unit: projectTypeUnitSchema.optional(),
     displayUnit: displayUnitSchema.optional(),
     gridSize: z.number().positive('网格必须大于 0').max(1000).optional(),
     config: projectTypeConfigSchema.optional(),
@@ -1328,7 +1731,10 @@ export const assetPresetListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(120).optional(),
   projectTypeId: optionalUuid.optional(),
   category: z.string().trim().max(40).optional(),
-  kind: z.enum(['primitive', 'composite']).optional(),
+  kind: assetKindSchema.optional(),
+  /** C1.2：公开列表按客户端支持的几何种类过滤，如 `primitive,composite`。 */
+  supports: z.string().trim().max(120).optional(),
+  familyKey: z.string().trim().max(120).optional(),
   status: listStatusSchema,
   reviewStatus: assetReviewStatusSchema.optional(),
   locale: z.string().trim().max(15).optional(),
@@ -1345,13 +1751,15 @@ const assetPresetFields = {
   materialId: optionalUuid.nullable().default(null),
   thumbnailUrl: z.string().trim().max(2048).nullable().default(null),
   triangleCount: z.number().int().min(0).max(10_000_000).nullable().default(null),
-  tags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+  familyKey: z.string().trim().min(1).max(120).nullable().default(null),
+  variantParams: z.record(z.string(), z.unknown()).default({}),
+  tags: z.array(assetTagSchema).max(20).default([]),
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(9999).default(0),
 }
 
 function refineAssetKind(
-  value: { kind?: 'primitive' | 'composite'; geometry?: AssetGeometry },
+  value: { kind?: AssetKind; geometry?: AssetGeometry },
   ctx: z.RefinementCtx,
 ) {
   // createAssetPresetBodySchema 两个字段必填，updateAssetPresetBodySchema 两个 optional。
@@ -1372,7 +1780,7 @@ function refineAssetKind(
 export const createAssetPresetBodySchema = z
   .strictObject({
     ...assetPresetFields,
-    kind: z.enum(['primitive', 'composite']),
+    kind: assetKindSchema,
   })
   .superRefine(refineAssetKind)
 
@@ -1384,12 +1792,14 @@ export const updateAssetPresetBodySchema = z
     projectTypeId: optionalUuid.nullable().optional(),
     category: z.string().trim().min(1, '分类不能为空').max(40).optional(),
     name: z.string().trim().min(1, '名称不能为空').max(120).optional(),
-    kind: z.enum(['primitive', 'composite']).optional(),
+    kind: assetKindSchema.optional(),
     geometry: assetGeometrySchema.optional(),
     materialId: optionalUuid.nullable().optional(),
     thumbnailUrl: z.string().trim().max(2048).nullable().optional(),
     triangleCount: z.number().int().min(0).max(10_000_000).nullable().optional(),
-    tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    familyKey: z.string().trim().min(1).max(120).nullable().optional(),
+    variantParams: z.record(z.string(), z.unknown()).optional(),
+    tags: z.array(assetTagSchema).max(20).optional(),
     isActive: z.boolean().optional(),
     sortOrder: z.number().int().min(0).max(9999).optional(),
     /** C1b：审核动作与普通编辑共用 PATCH，但权限不同。 */
@@ -1594,6 +2004,17 @@ export const publicLibraryQuerySchema = z.strictObject({
   q: z.string().trim().max(120).optional(),
   locale: z.string().trim().max(15).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(100),
+  /** C1.2：旧客户端可传 `supports=primitive,composite` 过滤掉不认识的 procedural。 */
+  supports: z.preprocess(
+    (value) =>
+      typeof value === 'string'
+        ? value
+            .split(',')
+            .map((item) => item.trim())
+            .filter(Boolean)
+        : value,
+    z.array(assetKindSchema).min(1).optional(),
+  ),
 })
 
 export type PublicLibraryQuery = z.infer<typeof publicLibraryQuerySchema>

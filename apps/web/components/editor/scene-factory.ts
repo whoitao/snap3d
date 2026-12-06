@@ -1,4 +1,7 @@
 import {
+  DEFAULT_FASTENER_HEAD_TYPE,
+  DEFAULT_FASTENER_PART_TYPE,
+  DEFAULT_FASTENER_THREAD_GRADE,
   DEFAULT_MATERIAL_PARAMS,
   DEFAULT_PROCEDURAL_PARAMS,
   DEFAULT_REVOLUTION_PROFILE,
@@ -95,6 +98,16 @@ export function createProceduralGeometry(shape: ProceduralShape): ProceduralGeom
       shape,
       profile: DEFAULT_REVOLUTION_PROFILE,
       params: { ...DEFAULT_PROCEDURAL_PARAMS.surfaceOfRevolution },
+    }
+  }
+  if (shape === 'threadedFastener') {
+    return {
+      kind: 'procedural',
+      shape,
+      partType: DEFAULT_FASTENER_PART_TYPE,
+      headType: DEFAULT_FASTENER_HEAD_TYPE,
+      threadGrade: DEFAULT_FASTENER_THREAD_GRADE,
+      params: { ...DEFAULT_PROCEDURAL_PARAMS.threadedFastener },
     }
   }
   return {
@@ -352,6 +365,21 @@ export function instantiateAsset(options: InstantiateAssetOptions): AssetInstant
       materialId: getPresetMaterialId(),
       unitScale,
       rotation: asset.geometry.shape === 'plane' ? [-0.7071068, 0, 0, 0.7071068] : undefined,
+      geometry: asset.geometry,
+    })
+
+    if (!options.ground) root.transform.position[1] = drop[1]
+
+    return { nodes: [root], rootId: root.id, materials: generated }
+  }
+
+  if (asset.geometry.kind === 'procedural') {
+    const root = createProceduralNode({
+      shape: asset.geometry.shape,
+      name: asset.name,
+      position: drop,
+      materialId: getPresetMaterialId(),
+      unitScale,
       geometry: asset.geometry,
     })
 

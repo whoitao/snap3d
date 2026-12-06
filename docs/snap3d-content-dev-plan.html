@@ -687,10 +687,10 @@ create unique index if not exists thumbnail_jobs_pending_uniq
     <div class="task-grid">
       <div class="task-field"><b>目标</b><p>新增 <code>threadedFastener</code> 程序化几何：支持六角头、内六角、盘头、沉头、紧定；参数覆盖 M3–M12、螺距、长度、螺纹等级 L0/L1；单件 L1 ≤4k 三角。</p></div>
       <div class="task-field"><b>改动范围</b><ul><li>新增 <code>packages/scene/src/geometry/threaded-fastener.ts</code> + 注册表</li><li><code>packages/shared/src/content.ts</code>：<code>threadedFastenerGeometrySchema</code></li><li><code>apps/web/components/editor/scene-factory.ts</code>：实例化</li><li><code>apps/admin/components/asset-preset-panel.tsx</code>：参数表单</li><li><code>apps/web/lib/render-thumbnail.ts</code>：程序化缩略图</li></ul></div>
-      <div class="task-field"><b>接口 / 契约</b><p><code>shape:'threadedFastener'</code>；参数：<code>partType</code>（bolt/screw/stud/nut/washer）、<code>headType</code>、<code>diameter</code>、<code>pitch</code>、<code>length</code>、<code>threadGrade</code>（L0/L1）、<code>materialKey</code>。L0 用螺纹贴图/法线，L1 用简化螺旋脊；L2 走 GLB。</p></div>
+      <div class="task-field"><b>接口 / 契约</b><p><code>shape:'threadedFastener'</code>；参数：<code>partType</code>（bolt/screw/setScrew/stud/nut/washer）、<code>headType</code>、<code>diameter</code>、<code>pitch</code>、<code>length</code>、<code>threadGrade</code>（L0/L1）、<code>materialKey</code>；可选覆盖 <code>acrossFlats</code>、<code>nutHeight</code>、<code>washerInner</code>、<code>washerOuter</code>、<code>washerThickness</code>。L0 与 L1 都用低模牙型（L0 减少螺纹径向/纵向分段），不依赖螺纹贴图或法线；L2 走 GLB。</p></div>
       <div class="task-field"><b>数据迁移</b><p>无 DDL；<code>kind=procedural</code> 已在 0012。素材行由 C2.4 创建；参数表进素材 <code>variant_params</code>。</p></div>
       <div class="task-field"><b>依赖</b><p>C1.2 顶层 procedural 契约；C1.4 变体字段。</p></div>
-      <div class="task-field"><b>验收标准</b><ul><li>M8×30：长度 30 mm、螺距 1.25；导出 GLB 0.03 m</li><li>L1 单件 ≤4k 三角；10 个 M8 螺栓 + 螺母垫圈 &lt; 50k 三角</li><li>5 种头型轮廓正确；螺纹方向/收尾无破面；bbox 与锚点（head/tip/axis）正确</li><li>参数越界（M2/M14、长度 0）返回 422；旧 primitive 不受影响</li></ul></div>
+      <div class="task-field"><b>验收标准</b><ul><li>M8×30：名义杆长 30 mm、螺距 1.25；导出 GLB 杆长 0.03 m（含头包围盒 0.0353 m 仅作说明，不作为 gate）</li><li>L1 单件 ≤4k 三角；10 个 M8 螺栓 + 螺母垫圈 &lt; 50k 三角</li><li>5 种头型轮廓正确；螺纹方向/收尾无破面；bbox 与锚点（head/tip/axis）正确</li><li>参数越界（M2/M14、长度 0）返回 422；旧 primitive 不受影响</li></ul></div>
       <div class="task-field full"><b>可演示</b><p>后台调 M8×30 六角螺栓 → 切内六角/沉头 → 改长度 → 预览缩略图 → 插入场景 → 导出量长度。</p></div>
     </div>
   </div>
@@ -703,10 +703,10 @@ create unique index if not exists thumbnail_jobs_pending_uniq
     <div class="task-grid">
       <div class="task-field"><b>目标</b><p>复用同一套螺纹/六角参数，补齐 <code>partType</code> 的 nut / washer / stud / setScrew；保证同规格螺栓+螺母+垫圈能装配，不出现尺寸错位。</p></div>
       <div class="task-field"><b>改动范围</b><ul><li><code>threaded-fastener.ts</code> 增加 partType 分支</li><li><code>packages/shared</code> 参数 schema 与预设</li><li>后台参数表单按 partType 显隐字段</li><li>内容清单参数表</li></ul></div>
-      <div class="task-field"><b>接口 / 契约</b><p>同一 shape，<code>partType</code> 决定几何；nut 参数：对边/高度/倒角；washer：内径/外径/厚度；stud：两端螺纹长度；setScrew：全长螺纹/内六角。</p></div>
+      <div class="task-field"><b>接口 / 契约</b><p>同一 shape，<code>partType</code> 决定几何；nut 参数：对边/螺母高度/倒角；washer：内径/外径/厚度；stud：两端螺纹长度；setScrew：全长螺纹/内六角。对边、螺母高度、垫圈三径均为可选覆盖参数，缺省取 ISO 标准值；旧数据的 nut/washer <code>length</code> 继续作为高度/厚度兼容读取，旧 <code>screw + headType:'set'</code> 继续按紧定螺钉处理。</p></div>
       <div class="task-field"><b>数据迁移</b><p>无 DDL；素材行走 C2.4 内容清单。</p></div>
       <div class="task-field"><b>依赖</b><p>C2.1 的螺纹与头型基础。</p></div>
-      <div class="task-field"><b>验收标准</b><ul><li>M8 螺栓 + M8 螺母 + M8 垫圈装配后轴向无穿插；对边 13 mm、垫圈外径 16 mm</li><li>M8×60 双头螺柱两端螺纹长度正确；M6×10 紧定螺钉内六角可见</li><li>单件面数与 bbox 在预算内；导出尺寸正确</li></ul></div>
+      <div class="task-field"><b>验收标准</b><ul><li>M8 螺栓 + M8 螺母 + M8 垫圈装配后轴向无穿插；对边 13 mm、垫圈外径 16 mm</li><li>M8×60 双头螺柱两端螺纹长度正确；M6×10 紧定螺钉内六角可见</li><li>新枚举 <code>setScrew</code> 贯通 schema/API/后台；旧 <code>screw + set</code> 数据仍正常显示与导出</li><li>对边/螺母高度/垫圈三径可改且范围校验生效；单件面数与 bbox 在预算内；导出尺寸正确</li></ul></div>
       <div class="task-field full"><b>可演示</b><p>同一场景插入 M8 螺栓、螺母、垫圈，旋转观察装配关系；导出 GLB。</p></div>
     </div>
   </div>
@@ -738,7 +738,7 @@ create unique index if not exists thumbnail_jobs_pending_uniq
       <div class="task-field"><b>接口 / 契约</b><p>key 规范：<code>industrial.fasteners.&lt;family&gt;.m8x30</code>；<code>variant_params</code> 记录 diameter/length/pitch/headType/standard；默认材质按钢/不锈钢。</p></div>
       <div class="task-field"><b>数据迁移</b><p>无 DDL；内容清单幂等导入。M3–M12 长度系列不全量建行，精选 24 个代表 SKU，其余参数生成。</p></div>
       <div class="task-field"><b>依赖</b><p>C2.1 螺栓、C2.2 螺母垫圈、C2.3 材质。</p></div>
-      <div class="task-field"><b>验收标准</b><ul><li>24/24 active + approved + 有缩略图；0 个缺 bbox/锚点/翻译</li><li>M8×30 长度/螺距/导出 0.03 m；M12×50 对边/头高符合参数表</li><li>同族变体后台折叠；搜索 <code>M8</code> / <code>hex</code> 能命中</li><li>默认材质在 industrial 白名单内</li></ul></div>
+      <div class="task-field"><b>验收标准</b><ul><li>24/24 active + approved + 有缩略图；0 个缺 bbox/锚点/翻译</li><li>M8×30 杆长/螺距/导出 0.03 m；M12×50 对边/头高符合参数表</li><li>同族变体后台折叠；搜索 <code>M8</code> / <code>hex</code> 能命中</li><li>默认材质在 industrial 白名单内</li></ul></div>
       <div class="task-field full"><b>可演示</b><p>打开工业素材库 fasteners 分类，24 个缩略图成组展示；点 M8×30 看参数与装配示例。</p></div>
     </div>
   </div>
@@ -751,10 +751,10 @@ create unique index if not exists thumbnail_jobs_pending_uniq
     <div class="task-grid">
       <div class="task-field"><b>目标</b><p>交付单件检视台、齿轮箱爆炸（占位齿轮）、型材框架（占位型材）三套模板；单件台必须完全可用，另两套在 B3 替换真实资产。</p></div>
       <div class="task-field"><b>改动范围</b><ul><li><code>scene_templates</code> 3 行 + 14 语言名称</li><li>模板 scene JSON、相机、环境、灯光</li><li>模板缩略图</li><li>单件台转台/三点光/尺寸参考</li></ul></div>
-      <div class="task-field"><b>接口 / 契约</b><p>沿用 C1.5 模板 API；<code>is_default</code> 只给单件检视台；占位节点在 <code>variant_params</code> 标 <code>placeholder:true</code>，B3 替换。</p></div>
+      <div class="task-field"><b>接口 / 契约</b><p>沿用 C1.5 模板 API；<code>is_default</code> 只给单件检视台；占位节点用“节点名包含「占位」+ <code>variantParams.placeholder:true</code>”标记，B3 替换。该标记只是约定，不是机器可读字段，前端不得依赖它做业务判断。</p></div>
       <div class="task-field"><b>数据迁移</b><p>无 DDL；3 行模板数据走内容清单；缩略图走 C1.6 任务。</p></div>
       <div class="task-field"><b>依赖</b><p>C1.5 模板表与新建接线；C2.4 紧固件素材。</p></div>
-      <div class="task-field"><b>验收标准</b><ul><li>3 套模板新建成功，无缺失素材/材质/环境</li><li>单件台插入 M8×30 后相机、灯光、转台正常；导出 GLB</li><li>爆炸/框架模板节点数 ≤60，占位节点清晰标记</li><li>模板缩略图 1280×720 可辨认</li></ul></div>
+      <div class="task-field"><b>验收标准</b><ul><li>3 套模板新建成功，无缺失素材/材质/环境</li><li>单件台插入 M8×30 后相机、灯光、转台正常；导出 GLB</li><li>爆炸/框架模板节点数 ≤60，占位节点名含「占位」且 variantParams 标记齐全</li><li>模板缩略图 1280×720 可辨认</li></ul></div>
       <div class="task-field full"><b>可演示</b><p>工业类型 → 单件检视台 → 插入 M8×30 → 转台旋转 → 导出；另两套展示占位结构。</p></div>
     </div>
   </div>
@@ -770,7 +770,7 @@ create unique index if not exists thumbnail_jobs_pending_uniq
       <div class="task-field"><b>接口 / 契约</b><p>不新增；验收脚本记录 M8×30 的 bbox、面数、导出长度。</p></div>
       <div class="task-field"><b>数据迁移</b><p>无新迁移；确认 0012 的 kind 约束与 0014 模板表在隔离库可用。</p></div>
       <div class="task-field"><b>依赖</b><p>B2 全部任务。</p></div>
-      <div class="task-field"><b>验收标准</b><ul><li>24/24 紧固件有图；10 个 M8 + 螺母垫圈 &lt;50k 面</li><li>M8×30 导出 0.03 m；L1 单件 ≤4k 面</li><li>3 套模板可新建、可分享、可导出；单件台 ≥60 FPS</li><li>lint / typecheck / test 全绿；无预算 422</li></ul></div>
+      <div class="task-field"><b>验收标准</b><ul><li>24/24 紧固件有图；10 个 M8 + 螺母垫圈 &lt;50k 面</li><li>M8×30 杆长 0.03 m（含头 bbox 0.0353 m 仅说明）；L1 单件 ≤4k 面</li><li>3 套模板可新建、可分享、可导出；单件台 ≥60 FPS</li><li>lint / typecheck / test 全绿；无预算 422</li></ul></div>
       <div class="task-field full"><b>可演示</b><p>5 分钟：工业类型 → 单件台 → M8×30 → 改头型/长度 → 导出 → 分享链接。</p></div>
     </div>
   </div>
@@ -1038,7 +1038,7 @@ create unique index if not exists thumbnail_jobs_pending_uniq
     <table>
       <thead><tr><th>族</th><th>数量</th><th>精选 SKU</th><th>关键参数</th><th>验收</th></tr></thead>
       <tbody>
-        <tr><td>六角螺栓</td><td>7</td><td>M3×12 / M4×16 / M5×20 / M6×25 / M8×30 / M10×40 / M12×50</td><td>d、螺距、长度、头高、对边</td><td>M8×30 长度 30 mm、螺距 1.25、导出 0.03 m</td></tr>
+        <tr><td>六角螺栓</td><td>7</td><td>M3×12 / M4×16 / M5×20 / M6×25 / M8×30 / M10×40 / M12×50</td><td>d、螺距、长度、头高、对边</td><td>M8×30 杆长 30 mm、螺距 1.25、导出 0.03 m</td></tr>
         <tr><td>内六角圆柱头</td><td>4</td><td>M5×20 / M6×25 / M8×30 / M10×40</td><td>d、长度、头径、六角孔</td><td>六角孔可见，头径/头高符合参数</td></tr>
         <tr><td>盘头</td><td>2</td><td>M4×16 / M6×20</td><td>d、长度、头径、十字槽</td><td>槽型清晰，L1 ≤4k 面</td></tr>
         <tr><td>沉头</td><td>2</td><td>M5×20 / M8×30</td><td>d、长度、头角 90°</td><td>沉头角正确，头面齐平</td></tr>
@@ -1050,7 +1050,7 @@ create unique index if not exists thumbnail_jobs_pending_uniq
       </tbody>
     </table>
   </div>
-  <p class="small muted">L0 = 螺纹贴图/法线，适合目录与远景；L1 = 简化螺旋脊，适合 1:1 检视；L2 = GLB，只给 3–5 个英雄 SKU（M8×30、M12×50 等）做近景特写。不要给 24 个 SKU 全做 L2。</p>
+  <p class="small muted">L0 = 低模牙型（光杆 + 低分段螺纹轮廓，不依赖贴图/法线），适合目录与远景；L1 = 简化螺旋脊，适合 1:1 检视；L2 = GLB，只给 3–5 个英雄 SKU（M8×30、M12×50 等）做近景特写。不要给 24 个 SKU 全做 L2。</p>
 
   <h3>5.4 工业 · transmission 16 / bearings 10 / profiles 14 / fixtures 8</h3>
   <div class="table-wrap">
@@ -1369,7 +1369,7 @@ select status, count(*) from thumbnail_jobs group by status;</code></pre>
     <li>190 个素材：generic 18 / appliance 40 / interior 60 / industrial 72；全部七项检查通过。</li>
     <li>190/190 素材图；25 材质、8 环境、5 灯光、11 模板、4 类型封面全部有图。</li>
     <li>11 套模板全部从表新建，API 失败可回退代码模板。</li>
-    <li>M3–M12 紧固件参数可用；M8×30 导出 0.03 m；直齿 m/z/α 可用，中心距正确。</li>
+    <li>M3–M12 紧固件参数可用；M8×30 杆长 0.03 m；直齿 m/z/α 可用，中心距正确。</li>
     <li>轴承 10 个（6 GLB + 4 兜底）；型材 2020/3030/4040 长度可用。</li>
     <li>工业单件/齿轮箱/空间客厅 ≥60 FPS；无 300k 预算 422。</li>
     <li>公开接口只出 approved + active（B4 起加有图）；0 rejected、0 缺授权 GLB。</li>

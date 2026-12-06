@@ -21,6 +21,8 @@ interface BuildStarterSceneOptions {
   camera?: DefaultCameraInput
   assets?: PublicAssetPreset[]
   unitScale?: number
+  /** C1.5：后台模板表返回的 scene；缺省时回退代码内置模板。 */
+  templateScene?: Record<string, unknown> | null
 }
 
 function collectSubtreeIds(nodes: SceneNode[], rootId: string): Set<string> {
@@ -39,6 +41,11 @@ function collectSubtreeIds(nodes: SceneNode[], rootId: string): Set<string> {
 }
 
 export function buildStarterScene(code: string, options: BuildStarterSceneOptions = {}): Scene {
+  // 读表模板优先：后台已按 v2/v3 校验，直接作为起点，不再套用代码模板的家具体换。
+  if (options.templateScene) {
+    return options.templateScene as unknown as Scene
+  }
+
   const scene = createTemplateScene(code, { camera: options.camera })
 
   if (code !== 'interior' || !options.assets?.length) return scene

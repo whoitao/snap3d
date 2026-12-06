@@ -79,6 +79,7 @@ export function LightPanel({ registerTabAction }: LightPanelProps) {
   const [projectTypes, setProjectTypes] = useState<ProjectTypeView[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [generatingId, setGeneratingId] = useState<string | null>(null)
   const [editor, setEditor] = useState<Editor>(null)
   const [activeTab, setActiveTab] = useState<'basic' | 'translations'>('basic')
   const [page, setPage] = useState(1)
@@ -188,6 +189,37 @@ export function LightPanel({ registerTabAction }: LightPanelProps) {
   const projectTypeMap = useMemo(
     () => new Map(projectTypes.map((type) => [type.id, type.name])),
     [projectTypes],
+  )
+
+  const generateThumbnail = useCallback(
+    async (record: LightView) => {
+      setGeneratingId(record.id)
+      try {
+        const { renderLightThumbnail, uploadThumbnailBlob } =
+          await import('@/lib/library-thumbnails')
+        const blob = await renderLightThumbnail(record)
+        const path = await uploadThumbnailBlob(blob, record.key)
+        const updated = await apiFetch<LightView>(`/v1/admin/library/lights/${record.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ thumbnailUrl: path }),
+        })
+        setResult((current) =>
+          current
+            ? {
+                ...current,
+                items: current.items.map((item) => (item.id === updated.id ? updated : item)),
+              }
+            : current,
+        )
+        message.success(t.assetModelThumbnailSuccess)
+      } catch (caught) {
+        console.error('[snap3d-admin] light thumbnail failed', caught)
+        message.error(caught instanceof ApiError ? caught.message : t.assetModelThumbnailFailed)
+      } finally {
+        setGeneratingId(null)
+      }
+    },
+    [message, t],
   )
 
   const applyKindDefaults = (nextKind: LightKind) => {
@@ -436,13 +468,23 @@ export function LightPanel({ registerTabAction }: LightPanelProps) {
                   key: 'actions',
                   ...FIXED_ACTIONS_COLUMN,
                   render: (_: unknown, record: LightView) => (
-                    <Button
-                      type="link"
-                      size="small"
-                      onClick={() => setEditor({ mode: 'edit', record })}
-                    >
-                      {t.edit}
-                    </Button>
+                    <Space size={4}>
+                      <Button
+                        type="link"
+                        size="small"
+                        onClick={() => setEditor({ mode: 'edit', record })}
+                      >
+                        {t.edit}
+                      </Button>
+                      <Button
+                        type="link"
+                        size="small"
+                        loading={generatingId === record.id}
+                        onClick={() => void generateThumbnail(record)}
+                      >
+                        {t.assetModelGenerateThumbnail}
+                      </Button>
+                    </Space>
                   ),
                 },
               ]

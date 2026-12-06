@@ -117,8 +117,8 @@ export const projectTypes = pgTable(
   (table) => [
     uniqueIndex('project_types_code_unique').on(table.code),
     index('project_types_active_sort_idx').on(table.isActive, table.sortOrder),
-    check('project_types_unit_check', sql`${table.unit} in ('m', 'cm')`),
-    check('project_types_display_unit_check', sql`${table.displayUnit} in ('m', 'cm')`),
+    check('project_types_unit_check', sql`${table.unit} in ('m', 'cm', 'mm')`),
+    check('project_types_display_unit_check', sql`${table.displayUnit} in ('m', 'cm', 'mm')`),
     check('project_types_grid_size_check', sql`${table.gridSize} > 0`),
   ],
 )
@@ -349,6 +349,11 @@ export const assetPresets = pgTable(
     materialId: uuid('material_id').references(() => materials.id, { onDelete: 'set null' }),
     thumbnailUrl: text('thumbnail_url'),
     triangleCount: integer('triangle_count'),
+    /** C1.4：同族素材分组；变体参数只做展示与派生，不参与渲染。 */
+    familyKey: varchar('family_key', { length: 120 }),
+    variantParams: jsonb('variant_params')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     tags: text('tags')
       .array()
       .notNull()
@@ -377,7 +382,13 @@ export const assetPresets = pgTable(
     index('asset_presets_active_sort_idx').on(table.isActive, table.sortOrder),
     index('asset_presets_review_status_idx').on(table.reviewStatus),
     index('asset_presets_created_by_idx').on(table.createdBy),
-    check('asset_presets_kind_check', sql`${table.kind} in ('primitive', 'composite')`),
+    index('asset_presets_family_idx')
+      .on(table.projectTypeId, table.familyKey)
+      .where(sql`${table.familyKey} is not null`),
+    check(
+      'asset_presets_kind_check',
+      sql`${table.kind} in ('primitive', 'procedural', 'composite')`,
+    ),
     check('asset_presets_source_check', sql`${table.source} in ('system', 'manual', 'editor')`),
     check(
       'asset_presets_review_status_check',
@@ -484,6 +495,118 @@ export const assetPresetTranslations = pgTable(
   (table) => [
     primaryKey({ columns: [table.assetPresetId, table.locale] }),
     index('asset_preset_translations_locale_idx').on(table.locale),
+  ],
+)
+
+/** C1.3 公共模型素材台账：与项目私有 project_models 分离，文件在独立公开桶。 */
+export const assetModels = pgTable(
+  'asset_models',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    key: varchar('key', { length: 120 }).notNull(),
+    name: varchar('name', { length: 160 }).notNull(),
+    format: varchar('format', { length: 16 }).notNull(),
+    path: text('path').notNull(),
+    bytes: bigint('bytes', { mode: 'number' }).notNull().default(0),
+    triangleCount: integer('triangle_count').notNull().default(0),
+    vertexCount: integer('vertex_count').notNull().default(0),
+    meshCount: integer('mesh_count').notNull().default(0),
+    manifest: jsonb('manifest')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    thumbnailUrl: text('thumbnail_url'),
+    license: varchar('license', { length: 80 }),
+    licenseUrl: text('license_url'),
+    vendor: varchar('vendor', { length: 160 }),
+    isActive: boolean('is_active').notNull().default(true),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    ...auditColumns,
+  },
+  (table) => [
+    uniqueIndex('asset_models_key_unique').on(table.key),
+    index('asset_models_active_idx').on(table.isActive),
+    check('asset_models_format_check', sql`${table.format} in ('glb', 'gltf', 'obj', 'stl')`),
+  ],
+)
+
+/** C1.5 场景模板：新建项目起点；每类型最多一个默认模板。 */
+export const sceneTemplates = pgTable(
+  'scene_templates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    key: varchar('key', { length: 120 }).notNull(),
+    projectTypeId: uuid('project_type_id')
+      .notNull()
+      .references(() => projectTypes.id, { onDelete: 'cascade' }),
+    scene: jsonb('scene')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    schemaVersion: integer('schema_version').notNull().default(3),
+    thumbnailUrl: text('thumbnail_url'),
+    isDefault: boolean('is_default').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    ...auditColumns,
+  },
+  (table) => [
+    uniqueIndex('scene_templates_key_unique').on(table.key),
+    uniqueIndex('scene_templates_default_per_type')
+      .on(table.projectTypeId)
+      .where(sql`${table.isDefault}`),
+    index('scene_templates_project_type_sort_idx').on(table.projectTypeId, table.sortOrder),
+    index('scene_templates_active_idx').on(table.isActive),
+    check('scene_templates_schema_version_check', sql`${table.schemaVersion} in (2, 3)`),
+  ],
+)
+
+export const sceneTemplateTranslations = pgTable(
+  'scene_template_translations',
+  {
+    templateId: uuid('template_id')
+      .notNull()
+      .references(() => sceneTemplates.id, { onDelete: 'cascade' }),
+    locale: varchar('locale', { length: 15 })
+      .notNull()
+      .references(() => languages.code, { onDelete: 'restrict' }),
+    ...translationColumns,
+  },
+  (table) => [
+    primaryKey({ columns: [table.templateId, table.locale] }),
+    index('scene_template_translations_locale_idx').on(table.locale),
+  ],
+)
+
+/** C1.6 缩略图任务：同实体只允许一个 queued/running，支持重试与暂停。 */
+export const thumbnailJobs = pgTable(
+  'thumbnail_jobs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entityType: varchar('entity_type', { length: 24 }).notNull(),
+    entityId: uuid('entity_id').notNull(),
+    status: varchar('status', { length: 16 }).notNull().default('queued'),
+    attempts: integer('attempts').notNull().default(0),
+    lastError: text('last_error'),
+    requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('thumbnail_jobs_pending_uniq')
+      .on(table.entityType, table.entityId)
+      .where(sql`${table.status} in ('queued', 'running')`),
+    index('thumbnail_jobs_status_idx').on(table.status),
+    index('thumbnail_jobs_entity_idx').on(table.entityType, table.entityId),
+    check(
+      'thumbnail_jobs_entity_type_check',
+      sql`${table.entityType} in ('asset', 'material', 'environment', 'light', 'template', 'project_type')`,
+    ),
+    check(
+      'thumbnail_jobs_status_check',
+      sql`${table.status} in ('queued', 'running', 'done', 'failed')`,
+    ),
+    check('thumbnail_jobs_attempts_check', sql`${table.attempts} >= 0`),
   ],
 )
 
@@ -600,6 +723,9 @@ export type Material = typeof materials.$inferSelect
 export type Environment = typeof environments.$inferSelect
 export type AssetPreset = typeof assetPresets.$inferSelect
 export type Light = typeof lights.$inferSelect
+export type AssetModel = typeof assetModels.$inferSelect
+export type SceneTemplate = typeof sceneTemplates.$inferSelect
+export type ThumbnailJob = typeof thumbnailJobs.$inferSelect
 export type ProjectShare = typeof projectShares.$inferSelect
 export type ApiKey = typeof apiKeys.$inferSelect
 export type ExportJob = typeof exportJobs.$inferSelect

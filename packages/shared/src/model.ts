@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { assetModelManifestSchema } from './content'
 import { paginationQuerySchema } from './pagination'
 
 /**
@@ -80,7 +81,9 @@ export type ModelUsage = z.infer<typeof modelUsageSchema>
 /** 上传/公开查询返回的模型清单；`path` 是存储相对路径，由客户端拼公开 URL。 */
 export const modelManifestSchema = z.strictObject({
   id: z.string().uuid(),
-  projectId: z.string().uuid(),
+  /** C1.3：公共模型素材没有所属项目；旧项目模型继续返回 projectId。 */
+  projectId: z.string().uuid().nullable().default(null),
+  scope: z.enum(['project', 'asset']).default('project'),
   name: z.string().trim().min(1),
   format: modelFormatSchema,
   path: z.string().trim().min(1),
@@ -88,6 +91,8 @@ export const modelManifestSchema = z.strictObject({
   triangleCount: z.number().int().nonnegative(),
   vertexCount: z.number().int().nonnegative(),
   meshCount: z.number().int().nonnegative(),
+  /** 公共模型素材的 mesh 清单；项目模型缺省。 */
+  manifest: assetModelManifestSchema.optional(),
   createdAt: z.string().nullable().optional(),
 })
 
@@ -164,10 +169,27 @@ interface GltfPrimitive {
   attributes?: Record<string, unknown>
 }
 
+interface GltfNode {
+  name?: unknown
+  mesh?: unknown
+  children?: unknown[]
+  translation?: unknown
+  rotation?: unknown
+  scale?: unknown
+  matrix?: unknown
+}
+
+interface GltfScene {
+  nodes?: unknown[]
+}
+
 interface GltfDocument {
   asset?: { version?: unknown }
   accessors?: GltfAccessor[]
-  meshes?: Array<{ primitives?: GltfPrimitive[] }>
+  meshes?: Array<{ name?: unknown; primitives?: GltfPrimitive[] }>
+  nodes?: GltfNode[]
+  scenes?: GltfScene[]
+  scene?: unknown
   animations?: unknown[]
   skins?: unknown[]
   buffers?: Array<{ uri?: unknown; byteLength?: unknown }>
@@ -364,6 +386,281 @@ function inspectStl(bytes: Uint8Array): ModelFileInfo {
     throw new ModelValidationError('damaged', 'STL 中没有三角面')
   }
   return { triangleCount: count, vertexCount: count * 3, meshCount: 1 }
+}
+
+export interface ModelMeshNodeInfo {
+  meshKey: string
+  name: string
+  position: [number, number, number]
+  rotation: [number, number, number, number]
+  scale: [number, number, number]
+  triangleCount: number
+}
+
+export interface ModelManifestInfo extends ModelFileInfo {
+  nodes: ModelMeshNodeInfo[]
+}
+
+type Mat4 = [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+]
+
+const IDENTITY_MATRIX: Mat4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+
+function multiplyMatrix(a: Mat4, b: Mat4): Mat4 {
+  const out = new Array<number>(16).fill(0)
+  for (let col = 0; col < 4; col += 1) {
+    for (let row = 0; row < 4; row += 1) {
+      let value = 0
+      for (let k = 0; k < 4; k += 1) value += a[k * 4 + row]! * b[col * 4 + k]!
+      out[col * 4 + row] = value
+    }
+  }
+  return out as Mat4
+}
+
+function nodeMatrix(node: GltfNode): Mat4 {
+  const matrix = node.matrix
+  if (Array.isArray(matrix) && matrix.length === 16 && matrix.every((v) => typeof v === 'number')) {
+    return matrix as Mat4
+  }
+  const t =
+    Array.isArray(node.translation) && node.translation.length === 3 ? node.translation : [0, 0, 0]
+  const r =
+    Array.isArray(node.rotation) && node.rotation.length === 4 ? node.rotation : [0, 0, 0, 1]
+  const s = Array.isArray(node.scale) && node.scale.length === 3 ? node.scale : [1, 1, 1]
+  const [x, y, z, w] = r.map((v) => (typeof v === 'number' ? v : 0)) as [
+    number,
+    number,
+    number,
+    number,
+  ]
+  const [sx, sy, sz] = s.map((v) => (typeof v === 'number' ? v : 1)) as [number, number, number]
+  const xx = x * x
+  const yy = y * y
+  const zz = z * z
+  const xy = x * y
+  const xz = x * z
+  const yz = y * z
+  const wx = w * x
+  const wy = w * y
+  const wz = w * z
+  return [
+    (1 - 2 * (yy + zz)) * sx,
+    2 * (xy + wz) * sx,
+    2 * (xz - wy) * sx,
+    0,
+    2 * (xy - wz) * sy,
+    (1 - 2 * (xx + zz)) * sy,
+    2 * (yz + wx) * sy,
+    0,
+    2 * (xz + wy) * sz,
+    2 * (yz - wx) * sz,
+    (1 - 2 * (xx + yy)) * sz,
+    0,
+    typeof t[0] === 'number' ? t[0] : 0,
+    typeof t[1] === 'number' ? t[1] : 0,
+    typeof t[2] === 'number' ? t[2] : 0,
+    1,
+  ]
+}
+
+function decomposeMatrix(m: Mat4): Pick<ModelMeshNodeInfo, 'position' | 'rotation' | 'scale'> {
+  const sx = Math.hypot(m[0], m[1], m[2]) || 1
+  const sy = Math.hypot(m[4], m[5], m[6]) || 1
+  const sz = Math.hypot(m[8], m[9], m[10]) || 1
+  const det =
+    m[0] * (m[5] * m[10] - m[6] * m[9]) -
+    m[4] * (m[1] * m[10] - m[2] * m[9]) +
+    m[8] * (m[1] * m[6] - m[2] * m[5])
+  const sign = det < 0 ? -1 : 1
+  const r00 = m[0] / (sx * sign)
+  const r01 = m[1] / (sx * sign)
+  const r02 = m[2] / (sx * sign)
+  const r10 = m[4] / sy
+  const r11 = m[5] / sy
+  const r12 = m[6] / sy
+  const r20 = m[8] / sz
+  const r21 = m[9] / sz
+  const r22 = m[10] / sz
+
+  const trace = r00 + r11 + r22
+  let x = 0
+  let y = 0
+  let z = 0
+  let w = 1
+  if (trace > 0) {
+    const s = Math.sqrt(trace + 1) * 2
+    w = s / 4
+    x = (r21 - r12) / s
+    y = (r02 - r20) / s
+    z = (r10 - r01) / s
+  } else if (r00 > r11 && r00 > r22) {
+    const s = Math.sqrt(1 + r00 - r11 - r22) * 2
+    w = (r21 - r12) / s
+    x = s / 4
+    y = (r01 + r10) / s
+    z = (r02 + r20) / s
+  } else if (r11 > r22) {
+    const s = Math.sqrt(1 + r11 - r00 - r22) * 2
+    w = (r02 - r20) / s
+    x = (r01 + r10) / s
+    y = s / 4
+    z = (r12 + r21) / s
+  } else {
+    const s = Math.sqrt(1 + r22 - r00 - r11) * 2
+    w = (r10 - r01) / s
+    x = (r02 + r20) / s
+    y = (r12 + r21) / s
+    z = s / 4
+  }
+  const length = Math.hypot(x, y, z, w) || 1
+  return {
+    position: [m[12], m[13], m[14]],
+    rotation: [x / length, y / length, z / length, w / length],
+    scale: [sx * sign, sy, sz],
+  }
+}
+
+function deriveServerMeshKey(base: string, used: Set<string>, index: number): string {
+  const normalized = base
+    .trim()
+    .replace(/\s+/g, '_')
+    .replace(/[^\w\u4e00-\u9fa5.-]/g, '')
+    .slice(0, 100)
+  const root = normalized || `mesh_${index + 1}`
+  if (!used.has(root)) {
+    used.add(root)
+    return root
+  }
+  let suffix = 2
+  while (used.has(`${root}#${suffix}`)) suffix += 1
+  const key = `${root}#${suffix}`.slice(0, 120)
+  used.add(key)
+  return key
+}
+
+function primitiveTriangles(document: GltfDocument, primitive: GltfPrimitive): number {
+  const mode = typeof primitive.mode === 'number' ? primitive.mode : 4
+  if (mode !== 4 && mode !== 5) return 0
+  const indices = accessorCount(document, primitive.indices)
+  if (indices > 0) return Math.floor(indices / 3)
+  if (primitive.attributes && typeof primitive.attributes.POSITION === 'number') {
+    return Math.floor(accessorCount(document, primitive.attributes.POSITION) / 3)
+  }
+  return 0
+}
+
+/** 从 glTF/GLB JSON 中提取 mesh 节点（名称/世界变换/面数），与服务端统计一致。 */
+export function extractGltfMeshNodes(document: GltfDocument): ModelMeshNodeInfo[] {
+  const nodes = Array.isArray(document.nodes) ? document.nodes : []
+  if (nodes.length === 0) return []
+  const used = new Set<string>()
+  const result: ModelMeshNodeInfo[] = []
+  let meshIndex = 0
+
+  const sceneIndex = typeof document.scene === 'number' && document.scene >= 0 ? document.scene : 0
+  const sceneNodes = document.scenes?.[sceneIndex]?.nodes
+  const rootIndices = Array.isArray(sceneNodes)
+    ? sceneNodes.filter((v): v is number => typeof v === 'number')
+    : nodes
+        .map((_, index) => index)
+        .filter(
+          (index) =>
+            !nodes.some((node) => Array.isArray(node.children) && node.children.includes(index)),
+        )
+
+  const visit = (index: number, parent: Mat4, visited: Set<number>): void => {
+    if (visited.has(index)) return
+    const node = nodes[index]
+    if (!node) return
+    visited.add(index)
+    const world = multiplyMatrix(parent, nodeMatrix(node))
+    if (typeof node.mesh === 'number') {
+      const mesh = document.meshes?.[node.mesh]
+      if (mesh) {
+        const primitives = Array.isArray(mesh.primitives) ? mesh.primitives : []
+        const baseName =
+          (typeof mesh.name === 'string' && mesh.name.trim()) ||
+          (typeof node.name === 'string' && node.name.trim()) ||
+          `mesh_${meshIndex + 1}`
+        primitives.forEach((primitive, primitiveIndex) => {
+          const name = primitives.length > 1 ? `${baseName}_${primitiveIndex}` : baseName
+          const meshKey = deriveServerMeshKey(name, used, meshIndex)
+          const transform = decomposeMatrix(world)
+          result.push({
+            meshKey,
+            name: name.slice(0, 120),
+            position: transform.position,
+            rotation: transform.rotation,
+            scale: transform.scale,
+            triangleCount: primitiveTriangles(document, primitive),
+          })
+          meshIndex += 1
+        })
+        if (primitives.length === 0) meshIndex += 1
+      }
+    }
+    for (const child of Array.isArray(node.children) ? node.children : []) {
+      if (typeof child === 'number') visit(child, world, visited)
+    }
+  }
+
+  const visited = new Set<number>()
+  for (const index of rootIndices) visit(index, IDENTITY_MATRIX, visited)
+  // 场景未覆盖的游离节点也按根处理，避免 manifest 漏 mesh。
+  nodes.forEach((_, index) => {
+    if (!visited.has(index)) visit(index, IDENTITY_MATRIX, visited)
+  })
+
+  return result
+}
+
+/** 服务端/inspection 的完整 manifest：统计 + mesh 节点。 */
+export function inspectModelManifest(bytes: Uint8Array, format: ModelFormat): ModelManifestInfo {
+  const info = inspectModelBytes(bytes, format)
+  if (format === 'glb' || format === 'gltf') {
+    let json: unknown
+    try {
+      json = format === 'glb' ? readGlbJson(bytes) : JSON.parse(decodeText(bytes))
+    } catch {
+      json = null
+    }
+    if (json) {
+      const document = readGltfDocument(json)
+      const nodes = extractGltfMeshNodes(document)
+      if (nodes.length > 0) return { ...info, nodes }
+    }
+  }
+
+  return {
+    ...info,
+    nodes: [
+      {
+        meshKey: 'mesh_1',
+        name: format.toUpperCase(),
+        position: [0, 0, 0],
+        rotation: [0, 0, 0, 1],
+        scale: [1, 1, 1],
+        triangleCount: info.triangleCount,
+      },
+    ],
+  }
 }
 
 /**

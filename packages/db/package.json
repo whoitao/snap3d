@@ -20,9 +20,12 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
     "backfill:assets": "tsx scripts/backfill-assets.ts",
-    "import:manifest": "tsx scripts/import-manifest.ts"
+    "import:manifest": "tsx scripts/import-manifest.ts",
+    "seed:b1": "tsx scripts/seed-b1-content.ts",
+    "seed:b2": "tsx scripts/seed-b2-content.ts"
   },
   "dependencies": {
+    "@snap3d/scene": "workspace:*",
     "@snap3d/shared": "workspace:*",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1"

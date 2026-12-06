@@ -5,6 +5,8 @@ import type { Scene, SceneMaterial } from '@snap3d/scene'
 export interface SceneMaterialSelectOption {
   value: string
   label: string
+  /** 目录材质缩略图，供下拉选项展示材质球预览。 */
+  preview?: string
 }
 
 export interface SceneMaterialOptionEntry {
@@ -140,4 +142,23 @@ export function pinSceneMaterialOptions(
     ...pinned,
     ...set.entries.filter((entry) => !removedEntryIds.has(entry.id)).map((entry) => entry.option),
   ]
+}
+
+/**
+ * 给下拉选项补目录材质缩略图：场景材质通过 sourceMaterialId 找到目录材质。
+ * 没有缩略图或内嵌材质保持原样，不影响既有选项顺序与 value。
+ */
+export function withMaterialThumbnails(
+  scene: Scene,
+  thumbnails: ReadonlyMap<string, string>,
+  options: readonly SceneMaterialSelectOption[],
+): SceneMaterialSelectOption[] {
+  return options.map((option) => {
+    const material = option.value ? scene.materials[option.value] : null
+    const sourceId = material?.sourceMaterialId
+    const thumbnail = sourceId ? thumbnails.get(sourceId) : undefined
+    return thumbnail
+      ? { ...option, preview: `url("${thumbnail}") center / cover no-repeat` }
+      : option
+  })
 }

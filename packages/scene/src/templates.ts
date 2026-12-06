@@ -456,3 +456,369 @@ export function createTemplateScene(code: string, options: CreateTemplateSceneOp
     editor: { ...base.editor, activeCameraId: CAMERA_ID },
   }
 }
+
+// —— B2：工业模板（单件检视台 / 齿轮箱爆炸 / 型材框架） ——
+
+export type IndustrialTemplateVariant = 'inspection' | 'gearbox' | 'profile'
+
+const INDUSTRIAL_MATERIAL_IDS = {
+  steel: 'mat_indsteel0001',
+  darkSteel: 'mat_inddark00001',
+  brass: 'mat_indbrass0001',
+  aluminum: 'mat_indalu000001',
+} as const
+
+function industrialMaterials(): Record<string, SceneMaterial> {
+  return {
+    [INDUSTRIAL_MATERIAL_IDS.steel]: material('精钢', {
+      baseColor: '#c3c8cf',
+      metalness: 0.88,
+      roughness: 0.34,
+    }),
+    [INDUSTRIAL_MATERIAL_IDS.darkSteel]: material('发黑钢', {
+      baseColor: '#2b2f35',
+      metalness: 0.8,
+      roughness: 0.46,
+    }),
+    [INDUSTRIAL_MATERIAL_IDS.brass]: material('黄铜', {
+      baseColor: '#b08d57',
+      metalness: 0.9,
+      roughness: 0.3,
+    }),
+    [INDUSTRIAL_MATERIAL_IDS.aluminum]: material('阳极氧化铝', {
+      baseColor: '#aeb5bd',
+      metalness: 0.72,
+      roughness: 0.42,
+    }),
+  }
+}
+
+/** M8×30 六角螺栓（场景单位：米）。 */
+const M8_BOLT = {
+  kind: 'procedural' as const,
+  shape: 'threadedFastener' as const,
+  partType: 'bolt' as const,
+  headType: 'hex' as const,
+  threadGrade: 'L1' as const,
+  params: {
+    diameter: 0.008,
+    pitch: 0.00125,
+    length: 0.03,
+    threadLength: 0.022,
+    radialSegments: 24,
+    segmentsPerTurn: 8,
+  },
+}
+
+function inspectionNodes(): SceneNode[] {
+  const station = group('n_inspectstation', '检视台', [0, 0, 0])
+  const nodes: SceneNode[] = [
+    mesh({
+      id: 'n_inspectturntab',
+      name: '转台',
+      parentId: station.id,
+      position: [0, 0.002, 0],
+      geometry: cylinder(0.035, 0.004),
+      materialId: INDUSTRIAL_MATERIAL_IDS.darkSteel,
+    }),
+    mesh({
+      id: 'n_inspecttablerim',
+      name: '转台刻度环',
+      parentId: station.id,
+      position: [0, 0.0045, 0],
+      geometry: torus(0.034, 0.0012),
+      materialId: INDUSTRIAL_MATERIAL_IDS.brass,
+    }),
+    mesh({
+      id: 'n_inspectbolt001',
+      name: 'M8×30 六角螺栓',
+      parentId: station.id,
+      // 杆长 0.03 + 头高 0.0053，半高 0.01765，置于转台面 0.004 之上。
+      position: [0, 0.02165, 0],
+      geometry: M8_BOLT,
+      materialId: INDUSTRIAL_MATERIAL_IDS.steel,
+    }),
+    mesh({
+      id: 'n_inspectruler01',
+      name: '尺寸参考尺',
+      parentId: station.id,
+      position: [0.062, 0.0012, 0],
+      geometry: box(0.05, 0.0012, 0.006),
+      materialId: INDUSTRIAL_MATERIAL_IDS.aluminum,
+      castShadow: false,
+    }),
+  ]
+
+  for (let index = 0; index < 6; index += 1) {
+    nodes.push(
+      mesh({
+        id: `n_inspecttick${String(index).padStart(2, '0')}`,
+        name: `标尺刻度 ${index * 10} mm`,
+        parentId: station.id,
+        position: [0.042 + index * 0.008, 0.0022, 0],
+        geometry: box(0.0012, 0.0012, 0.008),
+        materialId: INDUSTRIAL_MATERIAL_IDS.darkSteel,
+        castShadow: false,
+      }),
+    )
+  }
+
+  return [station, ...nodes]
+}
+
+function gearPlaceholder(
+  parentId: string,
+  idPrefix: string,
+  name: string,
+  position: [number, number, number],
+  radius: number,
+  teeth: number,
+  materialId: string,
+): SceneNode[] {
+  const hub = mesh({
+    id: `${idPrefix}hub`,
+    name: `${name} 轮毂`,
+    parentId,
+    position,
+    geometry: cylinder(radius, 0.008),
+    materialId,
+  })
+  const nodes: SceneNode[] = [hub]
+  for (let index = 0; index < teeth; index += 1) {
+    const angle = (index / teeth) * Math.PI * 2
+    nodes.push(
+      mesh({
+        id: `${idPrefix}t${String(index).padStart(2, '0')}`,
+        name: `${name} 齿 ${index + 1}`,
+        parentId,
+        position: [
+          position[0] + Math.cos(angle) * radius * 0.92,
+          position[1],
+          position[2] + Math.sin(angle) * radius * 0.92,
+        ],
+        geometry: box(radius * 0.34, 0.008, radius * 0.2),
+        materialId,
+        rotation: rotationY((-angle * 180) / Math.PI),
+      }),
+    )
+  }
+  return nodes
+}
+
+function gearboxNodes(): SceneNode[] {
+  const gearbox = group('n_gearbox000001', '齿轮箱（占位齿轮，B3 替换）', [0, 0, 0])
+  const nodes: SceneNode[] = [
+    mesh({
+      id: 'n_gearboxshaft01',
+      name: '输入轴',
+      parentId: gearbox.id,
+      position: [-0.07, 0.045, 0],
+      geometry: cylinder(0.004, 0.2),
+      materialId: INDUSTRIAL_MATERIAL_IDS.steel,
+      rotation: rotationX(90),
+    }),
+    mesh({
+      id: 'n_gearboxshaft02',
+      name: '输出轴',
+      parentId: gearbox.id,
+      position: [0.08, 0.045, 0],
+      geometry: cylinder(0.006, 0.3),
+      materialId: INDUSTRIAL_MATERIAL_IDS.steel,
+      rotation: rotationX(90),
+    }),
+    mesh({
+      id: 'n_gearboxplate01',
+      name: '底板',
+      parentId: gearbox.id,
+      position: [0, 0.005, 0],
+      geometry: box(0.28, 0.01, 0.16),
+      materialId: INDUSTRIAL_MATERIAL_IDS.darkSteel,
+    }),
+    mesh({
+      id: 'n_gearboxcover01',
+      name: '上盖',
+      parentId: gearbox.id,
+      position: [0, 0.11, 0],
+      geometry: box(0.26, 0.008, 0.14),
+      materialId: INDUSTRIAL_MATERIAL_IDS.aluminum,
+    }),
+  ]
+
+  nodes.push(
+    ...gearPlaceholder(
+      gearbox.id,
+      'n_gearA',
+      '[占位] 高速齿轮',
+      [-0.07, 0.045, 0],
+      0.045,
+      12,
+      INDUSTRIAL_MATERIAL_IDS.brass,
+    ),
+    ...gearPlaceholder(
+      gearbox.id,
+      'n_gearB',
+      '[占位] 中间齿轮',
+      [0.02, 0.045, 0],
+      0.032,
+      9,
+      INDUSTRIAL_MATERIAL_IDS.steel,
+    ),
+    ...gearPlaceholder(
+      gearbox.id,
+      'n_gearC',
+      '[占位] 低速齿轮',
+      [0.08, 0.045, 0],
+      0.06,
+      16,
+      INDUSTRIAL_MATERIAL_IDS.darkSteel,
+    ),
+  )
+
+  return [gearbox, ...nodes]
+}
+
+function profileNodes(): SceneNode[] {
+  const frame = group('n_profileframe01', '型材框架（占位型材，B3 替换）', [0, 0, 0])
+  const nodes: SceneNode[] = []
+  const halfX = 0.18
+  const halfZ = 0.12
+  const lowY = 0.02
+  const highY = 0.34
+  const post = box(0.02, highY - lowY, 0.02)
+  const railX = box(halfX * 2 + 0.02, 0.02, 0.02)
+  const railZ = box(0.02, 0.02, halfZ * 2 + 0.02)
+
+  const corners: Array<[number, number]> = [
+    [-halfX, -halfZ],
+    [halfX, -halfZ],
+    [-halfX, halfZ],
+    [halfX, halfZ],
+  ]
+  corners.forEach(([x, z], index) => {
+    nodes.push(
+      mesh({
+        id: `n_profilepost0${index + 1}`,
+        name: `立柱 ${index + 1}`,
+        parentId: frame.id,
+        position: [x, (lowY + highY) / 2, z],
+        geometry: post,
+        materialId: INDUSTRIAL_MATERIAL_IDS.aluminum,
+      }),
+    )
+  })
+
+  for (const y of [lowY, highY]) {
+    const label = y === lowY ? '下' : '上'
+    nodes.push(
+      mesh({
+        id: `n_profilerailx${label === '下' ? 'low' : 'top'}n`,
+        name: `${label}横梁 北`,
+        parentId: frame.id,
+        position: [0, y, -halfZ],
+        geometry: railX,
+        materialId: INDUSTRIAL_MATERIAL_IDS.aluminum,
+      }),
+      mesh({
+        id: `n_profilerailx${label === '下' ? 'low' : 'top'}s`,
+        name: `${label}横梁 南`,
+        parentId: frame.id,
+        position: [0, y, halfZ],
+        geometry: railX,
+        materialId: INDUSTRIAL_MATERIAL_IDS.aluminum,
+      }),
+      mesh({
+        id: `n_profilerailz${label === '下' ? 'low' : 'top'}w`,
+        name: `${label}横梁 西`,
+        parentId: frame.id,
+        position: [-halfX, y, 0],
+        geometry: railZ,
+        materialId: INDUSTRIAL_MATERIAL_IDS.aluminum,
+      }),
+      mesh({
+        id: `n_profilerailz${label === '下' ? 'low' : 'top'}e`,
+        name: `${label}横梁 东`,
+        parentId: frame.id,
+        position: [halfX, y, 0],
+        geometry: railZ,
+        materialId: INDUSTRIAL_MATERIAL_IDS.aluminum,
+      }),
+    )
+  }
+
+  nodes.push(
+    mesh({
+      id: 'n_profileplate01',
+      name: '安装板',
+      parentId: frame.id,
+      position: [0, 0.09, 0],
+      geometry: box(halfX * 2 - 0.02, 0.006, halfZ * 2 - 0.02),
+      materialId: INDUSTRIAL_MATERIAL_IDS.darkSteel,
+    }),
+  )
+
+  return [frame, ...nodes]
+}
+
+function industrialNodes(variant: IndustrialTemplateVariant): SceneNode[] {
+  if (variant === 'inspection') return inspectionNodes()
+  if (variant === 'gearbox') return gearboxNodes()
+  return profileNodes()
+}
+
+const INDUSTRIAL_CAMERAS: Record<IndustrialTemplateVariant, DefaultCameraInput> = {
+  inspection: { position: [0.07, 0.05, 0.11], target: [0, 0.022, 0], fov: 32 },
+  gearbox: { position: [0.28, 0.2, 0.32], target: [0, 0.05, 0], fov: 35 },
+  profile: { position: [0.42, 0.3, 0.5], target: [0, 0.14, 0], fov: 38 },
+}
+
+const INDUSTRIAL_ENVIRONMENTS: Record<
+  IndustrialTemplateVariant,
+  {
+    environmentId: string
+    background: Scene['environment']['background']
+    exposure: number
+    toneMapping: Scene['environment']['toneMapping']
+  }
+> = {
+  inspection: {
+    environmentId: 'studio.inspection',
+    background: { type: 'color', color: '#c9ccd1', from: '#c9ccd1', to: '#e4e6e9' },
+    exposure: 1,
+    toneMapping: 'Neutral',
+  },
+  gearbox: {
+    environmentId: 'studio.darkmetal',
+    background: { type: 'gradient', color: '#0b0c0e', from: '#0b0c0e', to: '#1b1e23' },
+    exposure: 0.95,
+    toneMapping: 'ACESFilmic',
+  },
+  profile: {
+    environmentId: 'studio.workshop',
+    background: { type: 'gradient', color: '#8fa4b8', from: '#8fa4b8', to: '#dfe7ee' },
+    exposure: 1.1,
+    toneMapping: 'AgX',
+  },
+}
+
+/**
+ * B2 工业模板：单件检视台 / 齿轮箱爆炸 / 型材框架。
+ * 返回编辑器底稿（v2 结构 + procedural 几何），保存时由调用方 composeSceneV3。
+ */
+export function createIndustrialTemplateScene(
+  variant: IndustrialTemplateVariant,
+  options: CreateTemplateSceneOptions = {},
+): Scene {
+  const base = createDefaultScene({
+    projectType: 'industrial',
+    camera: options.camera ?? INDUSTRIAL_CAMERAS[variant],
+    environment: INDUSTRIAL_ENVIRONMENTS[variant],
+    now: options.now,
+  })
+
+  return {
+    ...base,
+    materials: industrialMaterials(),
+    nodes: [...base.nodes, ...industrialNodes(variant)],
+    editor: { ...base.editor, activeCameraId: CAMERA_ID },
+  }
+}

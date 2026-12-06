@@ -51,7 +51,7 @@ describe('C4 首期内容包 manifest', () => {
       expect(meta.metrics.nodes).toBeLessThanOrEqual(200)
       expect(meta.metrics.triangles).toBeLessThanOrEqual(20_000)
 
-      rooms[entry.room] += 1
+      if (entry.room) rooms[entry.room] += 1
     }
 
     expect(rooms).toEqual({ living: 8, bedroom: 6, kitchen: 4, bath: 2 })

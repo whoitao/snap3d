@@ -115,7 +115,7 @@ const ALL_ENVIRONMENT_KEYS = [
   'outdoor.daylight',
 ]
 
-const PROJECT_TYPE_SEEDS: ProjectTypeSeed[] = [
+export const PROJECT_TYPE_SEEDS: ProjectTypeSeed[] = [
   {
     code: 'generic',
     name: '通用场景',

@@ -16,6 +16,7 @@ import {
   parseProjectTypeConfig,
   type AssetAnchors,
   type AssetBbox,
+  type AssetKind,
   type AssetGeometry,
   type AssetManifestEntry,
   type AssetManifestImportResult,
@@ -40,6 +41,8 @@ interface ExistingAsset {
   kind: string
   geometry: unknown
   materialId: string | null
+  familyKey: string | null
+  variantParams: unknown
   tags: string[]
   sortOrder: number
   source: string
@@ -61,9 +64,11 @@ interface ManifestPlan {
   values?: {
     projectTypeId: string
     category: string
-    kind: 'primitive' | 'composite'
+    kind: AssetKind
     geometry: AssetGeometry
     materialId: string
+    familyKey: string | null
+    variantParams: Record<string, unknown>
     tags: string[]
     sortOrder: number
     source: 'system' | 'manual'
@@ -213,6 +218,8 @@ export async function importAssetManifests(
             kind: assetPresets.kind,
             geometry: assetPresets.geometry,
             materialId: assetPresets.materialId,
+            familyKey: assetPresets.familyKey,
+            variantParams: assetPresets.variantParams,
             tags: assetPresets.tags,
             sortOrder: assetPresets.sortOrder,
             source: assetPresets.source,
@@ -316,12 +323,14 @@ export async function importAssetManifests(
     }
     if (errors.length > 0) return { key: entry.key, action: 'error', errors }
 
-    const values: ManifestPlan['values'] = {
+    const values: NonNullable<ManifestPlan['values']> = {
       projectTypeId: projectType.id,
       category: entry.category,
       kind: geometry.kind,
       geometry,
       materialId: material.id,
+      familyKey: entry.familyKey,
+      variantParams: entry.variantParams,
       tags: entry.tags[defaultLocale] ?? entry.tags['zh-CN'] ?? Object.values(entry.tags)[0],
       sortOrder: entry.sortOrder,
       source: entry.source,
@@ -342,6 +351,8 @@ export async function importAssetManifests(
       existing.category === values.category &&
       existing.kind === values.kind &&
       existing.materialId === values.materialId &&
+      existing.familyKey === values.familyKey &&
+      sameJson(existing.variantParams, values.variantParams) &&
       existing.sortOrder === values.sortOrder &&
       existing.source === values.source &&
       existing.isSystem &&
@@ -410,6 +421,8 @@ export async function importAssetManifests(
             kind: values.kind,
             geometry: values.geometry,
             materialId: values.materialId,
+            familyKey: values.familyKey,
+            variantParams: values.variantParams,
             tags: values.tags,
             isSystem: true,
             isActive: true,
@@ -451,6 +464,8 @@ export async function importAssetManifests(
           kind: values.kind,
           geometry: values.geometry,
           materialId: values.materialId,
+          familyKey: values.familyKey,
+          variantParams: values.variantParams,
           tags: values.tags,
           sortOrder: values.sortOrder,
           source: values.source,

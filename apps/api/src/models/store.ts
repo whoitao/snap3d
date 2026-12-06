@@ -53,6 +53,7 @@ function toManifest(row: ModelRow): ModelManifest {
   return {
     id: row.id,
     projectId: row.projectId,
+    scope: 'project',
     name: row.name,
     format: row.format as ModelManifest['format'],
     path: row.path,

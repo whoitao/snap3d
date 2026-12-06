@@ -848,7 +848,7 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
     <table>
       <thead><tr><th>级别</th><th>做法</th><th>三角面/件</th><th>适用</th><th>缺点</th></tr></thead>
       <tbody>
-        <tr><td><strong>L0 贴图螺纹</strong></td><td>光杆 + 倒角 + 法线/凹凸贴图模拟螺纹；螺距只影响贴图 UV</td><td>200–600</td><td>目录、列表、远景、批量装配</td><td>近景侧视穿帮；无法真实啮合</td></tr>
+        <tr><td><strong>L0 低模牙型</strong></td><td>光杆 + 倒角 + 低分段螺纹轮廓/牙圈；螺距决定牙距，不依赖贴图或法线</td><td>200–600</td><td>目录、列表、远景、批量装配</td><td>近景能看出低模；无法真实啮合</td></tr>
         <tr><td><strong>L1 简化螺旋</strong></td><td>新增程序化 <code>threadedFastener</code>，用低分段三角截面沿螺旋扫掠；牙型简化</td><td>2k–4k</td><td>单品主图、近景、爆炸视图</td><td>牙型不精确；高倍特写仍有限</td></tr>
         <tr><td><strong>L2 真实螺纹/GLB</strong></td><td>高分段螺旋扫掠或外部 CAD 导出 GLB；完整牙型与收尾</td><td>20k–40k</td><td>3–5 个英雄 SKU、特写、印刷渲染</td><td>面数高、文件大、制作成本高</td></tr>
       </tbody>
@@ -986,7 +986,7 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
       <thead><tr><th>零件</th><th>实现</th><th>参数</th><th>建议</th></tr></thead>
       <tbody>
         <tr><td>垫圈 ISO 7089</td><td>程序化圆环</td><td>内径、外径、厚度</td><td>与螺栓同族，L0 即可</td></tr>
-        <tr><td>螺母 ISO 4032</td><td>程序化六角柱 + 内孔 + 倒角</td><td>规格、对边、高度、螺纹贴图</td><td>L0/L1</td></tr>
+        <tr><td>螺母 ISO 4032</td><td>程序化六角柱 + 内孔 + 倒角</td><td>规格、对边、螺母高度</td><td>L0/L1</td></tr>
         <tr><td>圆柱销 ISO 2338</td><td>圆柱 + 倒角</td><td>直径、长度、公差</td><td>L0</td></tr>
         <tr><td>平键 DIN 6885</td><td>圆角长方体</td><td>宽、高、长</td><td>L0</td></tr>
         <tr><td>压缩弹簧</td><td>螺旋扫掠</td><td>线径、外径、自由长度、圈数</td><td>程序化；高圈数注意面数</td></tr>
@@ -1086,8 +1086,8 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
     </div>
     <h4>任务清单</h4>
     <ul>
-      <li>新增 <code>threadedFastener</code> 程序化形状：L0 贴图螺纹 + L1 简化螺旋；头型 hex/socket/pan/countersunk/set。</li>
-      <li>螺母、垫圈、双头螺柱、紧定螺钉；共享螺纹/六角参数。</li>
+      <li>新增 <code>threadedFastener</code> 程序化形状：L0 低模牙型 + L1 简化螺旋（均不依赖螺纹贴图/法线）；头型 hex/socket/pan/countersunk/set。</li>
+      <li>螺母、垫圈、双头螺柱、紧定螺钉；共享螺纹/六角参数；<code>setScrew</code> 为新枚举，兼容旧 <code>screw + set</code>；对边、螺母高度、垫圈三径可选覆盖并回落 ISO 标准值。</li>
       <li>24 个精选紧固件素材：M3–M12，每规格 3–4 个常用长度；其余按参数生成。</li>
       <li>工业材质 5 个：铸件、发黑钢、阳极氧化铝、POM、NBR；加入 industrial 白名单。</li>
       <li>工业环境 3 个：棚拍中性、暗调轮廓、浅灰高调。</li>
@@ -1096,7 +1096,7 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
     </ul>
     <h4>验收</h4>
     <ul>
-      <li>M8×30 长度 30 mm、螺距 1.25；导出 GLB 0.03 m；L1 面数 ≤ 4k。</li>
+      <li>M8×30 杆长 30 mm、螺距 1.25；导出 GLB 杆长 0.03 m（含头 bbox 约 0.0353 m 仅作说明）；L1 面数 ≤ 4k。</li>
       <li>10 个螺栓 + 螺母垫圈装配 &lt; 50k 面；缩略图清晰可辨。</li>
       <li>3 套模板可新建、可分享、可导出。</li>
     </ul>
@@ -1167,7 +1167,7 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
       <thead><tr><th>风险</th><th>影响</th><th>概率</th><th>应对</th></tr></thead>
       <tbody>
         <tr><td>R1 模型型素材改造拖慢</td><td>B1 延期，B2/B3 连带</td><td>中</td><td>先支持 GLB 单文件 + 公开桶 + 缩略图，不做 OBJ/STL 素材化；OBJ/STL 继续仅项目导入</td></tr>
-        <tr><td>R2 螺纹面数爆炸</td><td>10 个螺栓就超预算</td><td>高</td><td>L0 贴图 + L1 简化螺旋；L2 只给 3–5 个英雄 SKU；设置每件面数上限</td></tr>
+        <tr><td>R2 螺纹面数爆炸</td><td>10 个螺栓就超预算</td><td>高</td><td>L0 低模牙型 + L1 简化螺旋；L2 只给 3–5 个英雄 SKU；设置每件面数上限</td></tr>
         <tr><td>R3 齿轮渐开线实现偏差</td><td>齿形不对、啮合穿模</td><td>中</td><td>先做直齿 m/z/α 三参数；用中心距与齿顶圆验收；斜齿/锥齿后置或 GLB</td></tr>
         <tr><td>R4 GLB 授权不清</td><td>商用风险、下架返工</td><td>中</td><td>建立授权台账；优先自建/CC0；品牌模型只做内部演示；公开库只收可商用素材</td></tr>
         <tr><td>R5 缩略图渲染成本</td><td>批量回填占浏览器、耗时长</td><td>中</td><td>50 个一批、可暂停/重试；离线批量在后台标签页；服务端队列作为 P1</td></tr>
@@ -1204,7 +1204,7 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
     <li>190 个素材：appliance 40、interior 60、industrial 72、generic 18。</li>
     <li>190/190 素材缩略图；25 材质、8 环境、5 灯光、11 模板、4 类型封面全部有图。</li>
     <li>11 套模板全部可新建、可分享、可导出；新建不依赖代码硬编码。</li>
-    <li>M3–M12 紧固件参数可用；M8×30 导出 0.03 m；直齿轮 m/z/α 参数可用，中心距正确。</li>
+    <li>M3–M12 紧固件参数可用；M8×30 杆长 0.03 m；直齿轮 m/z/α 参数可用，中心距正确。</li>
     <li>工业模板 500 节点/300k 面内 ≥ 60 FPS；无预算 422。</li>
     <li>公开接口只返回 approved + active + 有缩略图的素材；rejected 不可见。</li>
     <li>素材/分类/类型 14 语言翻译 100%；tags 使用受控英文词表。</li>

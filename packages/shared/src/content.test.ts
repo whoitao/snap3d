@@ -5,10 +5,12 @@ import {
   assetGeometrySchema,
   assetPresetListQuerySchema,
   collectAssetCategoryOptions,
+  createAssetPresetBodySchema,
   createProjectTypeBodySchema,
   environmentConfigSchema,
   materialParamsSchema,
   projectTypeConfigSchema,
+  updateAssetPresetBodySchema,
 } from './content'
 
 describe('M4 内容配置契约', () => {
@@ -172,6 +174,78 @@ describe('素材分类筛选', () => {
       { key: 'appliance', name: '电器' },
     ])
     expect(collectAssetCategoryOptions(projectTypes, 'missing')).toEqual([])
+  })
+
+  it('C1.4 素材族：列表可按 familyKey 过滤、创建缺省为 null、变体参数必须是对象', () => {
+    const query = assetPresetListQuerySchema.safeParse({ familyKey: '  sofa-modern  ' })
+    expect(query.success).toBe(true)
+    if (query.success) expect(query.data.familyKey).toBe('sofa-modern')
+
+    const create = createAssetPresetBodySchema.safeParse({
+      key: 'sofa-modern-3s',
+      category: 'furniture',
+      name: '现代沙发 3 座',
+      kind: 'primitive',
+      geometry: { kind: 'primitive', shape: 'box', params: {} },
+      familyKey: ' sofa-modern ',
+      variantParams: { seats: 3, fabric: 'linen' },
+    })
+    expect(create.success).toBe(true)
+    if (create.success) {
+      expect(create.data.familyKey).toBe('sofa-modern')
+      expect(create.data.variantParams).toEqual({ seats: 3, fabric: 'linen' })
+    }
+
+    const defaults = createAssetPresetBodySchema.parse({
+      key: 'chair-plain',
+      category: 'furniture',
+      name: '椅子',
+      kind: 'primitive',
+      geometry: { kind: 'primitive', shape: 'box', params: {} },
+    })
+    expect(defaults.familyKey).toBeNull()
+    expect(defaults.variantParams).toEqual({})
+
+    const arrayParams = createAssetPresetBodySchema.safeParse({
+      key: 'chair-bad',
+      category: 'furniture',
+      name: '椅子',
+      kind: 'primitive',
+      geometry: { kind: 'primitive', shape: 'box', params: {} },
+      variantParams: [1, 2],
+    })
+    expect(arrayParams.success).toBe(false)
+
+    const update = updateAssetPresetBodySchema.safeParse({
+      familyKey: null,
+      variantParams: { seats: 2 },
+    })
+    expect(update.success).toBe(true)
+  })
+
+  it('C1.8 素材标签只允许小写 domain:value', () => {
+    const base = {
+      key: 'washer-front',
+      category: 'appliance',
+      name: '前开门洗衣机',
+      kind: 'primitive' as const,
+      geometry: { kind: 'primitive' as const, shape: 'box' as const, params: {} },
+    }
+
+    const ok = createAssetPresetBodySchema.safeParse({
+      ...base,
+      tags: ['appliance:washer', 'material:metal'],
+    })
+    expect(ok.success).toBe(true)
+    if (ok.success) expect(ok.data.tags).toEqual(['appliance:washer', 'material:metal'])
+
+    for (const tag of ['Appliance:Washer', 'washer', 'a b:c', ':value']) {
+      const parsed = createAssetPresetBodySchema.safeParse({ ...base, tags: [tag] })
+      expect(parsed.success).toBe(false)
+    }
+
+    const update = updateAssetPresetBodySchema.safeParse({ tags: ['color:white'] })
+    expect(update.success).toBe(true)
   })
 
   it('素材列表查询支持 category 与现有条件组合', () => {

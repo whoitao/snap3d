@@ -4,6 +4,7 @@ import {
   type ProjectDetail,
   type PublicAssetPreset,
   type PublicProjectType,
+  type PublicSceneTemplate,
   type PublicShowcase,
 } from '@snap3d/shared'
 
@@ -52,14 +53,17 @@ export default async function NewEditorPage({ searchParams }: NewEditorPageProps
         .data
     : null
 
-  const assets =
+  const [assets, templates] = await Promise.all([
     projectType.code === 'interior'
-      ? ((
-          await serverApiFetch<{ items: PublicAssetPreset[] }>(
-            `/v1/library/assets?projectTypeId=${encodeURIComponent(projectType.id)}&limit=200`,
-          )
-        ).data?.items ?? [])
-      : []
+      ? serverApiFetch<{ items: PublicAssetPreset[] }>(
+          `/v1/library/assets?projectTypeId=${encodeURIComponent(projectType.id)}&limit=200`,
+        ).then((result) => result.data?.items ?? [])
+      : Promise.resolve([]),
+    // C1.5：新建起点优先读模板表；接口失败时 items 为空，自动回退代码模板。
+    serverApiFetch<{ items: PublicSceneTemplate[] }>(
+      `/v1/templates?projectTypeId=${encodeURIComponent(projectType.id)}&locale=${encodeURIComponent(preferences.locale)}`,
+    ).then((result) => result.data?.items ?? []),
+  ])
 
   const now = new Date().toISOString()
   const scene =
@@ -68,6 +72,7 @@ export default async function NewEditorPage({ searchParams }: NewEditorPageProps
       camera: projectType.config.defaultCamera,
       unitScale: projectType.config.exportDefaults.unitScale,
       assets,
+      templateScene: templates[0]?.scene ?? null,
     })
 
   const project: ProjectDetail = {

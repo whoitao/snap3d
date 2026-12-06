@@ -236,9 +236,14 @@ describe('V2.1.2 · 程序化曲面注册表', () => {
       expect(createDefaultGeometryParams(shape)).toEqual(DEFAULT_PROCEDURAL_PARAMS[shape])
 
       for (const param of definition!.params) {
-        expect(param.required, `${shape}.${param.key}`).toBe(true)
         expect(param.min, `${shape}.${param.key}`).toBeLessThan(param.max)
         expect(param.step).toBeGreaterThan(0)
+        if (!param.required) {
+          // 可选覆盖参数不参与默认参数对象，缺省由几何计划按 ISO 计算。
+          expect(param.default).toBe(0)
+          continue
+        }
+        expect(param.required, `${shape}.${param.key}`).toBe(true)
         expect(param.default).toBe(
           (DEFAULT_PROCEDURAL_PARAMS[shape] as Record<string, number>)[param.key],
         )
@@ -254,6 +259,39 @@ describe('V2.1.2 · 程序化曲面注册表', () => {
           .success,
         shape,
       ).toBe(true)
+    }
+  })
+
+  it('紧固件可选覆盖尺寸不进入默认参数，缺省时由计划回落 ISO', () => {
+    const definition = getGeometryDefinition('threadedFastener')!
+    const optionalKeys = definition.params
+      .filter((param) => !param.required)
+      .map((param) => param.key)
+    expect(optionalKeys).toEqual([
+      'acrossFlats',
+      'nutHeight',
+      'washerInner',
+      'washerOuter',
+      'washerThickness',
+    ])
+
+    const defaults = createDefaultGeometryParams('threadedFastener')
+    expect(defaults).toEqual(DEFAULT_PROCEDURAL_PARAMS.threadedFastener)
+    expect(defaults).not.toHaveProperty('acrossFlats')
+
+    const omitted = validateGeometryParams('threadedFastener', defaults)
+    expect(omitted.success).toBe(true)
+    if (omitted.success) expect(omitted.params).not.toHaveProperty('nutHeight')
+
+    const overridden = validateGeometryParams('threadedFastener', {
+      ...defaults,
+      acrossFlats: 14,
+      nutHeight: 7.5,
+    })
+    expect(overridden.success).toBe(true)
+    if (overridden.success) {
+      expect(overridden.params.acrossFlats).toBe(14)
+      expect(overridden.params.nutHeight).toBe(7.5)
     }
   })
 

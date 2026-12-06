@@ -12,11 +12,14 @@ import {
   createLightBodySchema,
   createMaterialBodySchema,
   createProjectTypeBodySchema,
+  createSceneTemplateBodySchema,
   environmentListQuerySchema,
   hasPermission,
+  inferFastenerUnit,
   lightListQuerySchema,
   materialListQuerySchema,
   projectTypeListQuerySchema,
+  sceneTemplateListQuerySchema,
   successResponse,
   unpublishProjectBodySchema,
   updateAssetPresetBodySchema,
@@ -24,8 +27,12 @@ import {
   updateLightBodySchema,
   updateMaterialBodySchema,
   updateProjectTypeBodySchema,
+  updateSceneTemplateBodySchema,
   upsertTranslationBodySchema,
+  validateFastenerGeometry,
   type AdminPermission,
+  type AssetGeometry,
+  type FastenerValidationIssue,
   type TranslationEntityType,
 } from '@snap3d/shared'
 import {
@@ -43,6 +50,7 @@ import { resolveContentLocale } from '../content/locale'
 import { fail, forbidden, readClientIp, readJson, type AppContext } from '../http'
 import type { AppEnv } from '../types'
 import type { ContentStore, TranslationMutationStatus } from '../content/store'
+import { validateSceneForType } from '../projects/scene-guard'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
@@ -114,6 +122,36 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
   async function ensureProjectType(projectTypeId: string | null | undefined) {
     if (!projectTypeId) return true
     return (await store.findProjectTypeById(projectTypeId)) !== null
+  }
+
+  /**
+   * B2：紧固件素材入库校验。直径按项目类型内部单位换算为 mm 后须为 M3–M12；
+   * 螺栓/螺钉/螺柱要求杆长 > 0，非螺柱的螺纹长度不超过杆长；螺母/垫圈的
+   * 高度/厚度与覆盖尺寸可缺省，缺省时按 ISO 标准值生成。越界返回 422。
+   */
+  async function validateFastenerAsset(
+    geometry: AssetGeometry,
+    projectTypeId: string | null | undefined,
+  ): Promise<FastenerValidationIssue | null> {
+    const geometries =
+      geometry.kind === 'composite'
+        ? geometry.nodes.flatMap((node) =>
+            node.geometry?.kind === 'procedural' && node.geometry.shape === 'threadedFastener'
+              ? [node.geometry]
+              : [],
+          )
+        : geometry.kind === 'procedural' && geometry.shape === 'threadedFastener'
+          ? [geometry]
+          : []
+    if (geometries.length === 0) return null
+
+    const projectType = projectTypeId ? await store.findProjectTypeById(projectTypeId) : null
+    for (const fastener of geometries) {
+      const unit = projectType?.unit ?? inferFastenerUnit(fastener.params.diameter)
+      const issue = validateFastenerGeometry(fastener, unit)
+      if (issue) return issue
+    }
+    return null
   }
 
   // —— 项目类型 ——
@@ -225,6 +263,12 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
         materialId: '默认材质不存在',
       })
     }
+    const fastenerIssue = await validateFastenerAsset(body.data.geometry, body.data.projectTypeId)
+    if (fastenerIssue) {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 422, fastenerIssue.message, {
+        [fastenerIssue.field]: fastenerIssue.message,
+      })
+    }
 
     try {
       const created = await store.createAsset(body.data, await readDisplayLocale(c))
@@ -297,6 +341,15 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
       ) {
         return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '默认材质不存在', {
           materialId: '默认材质不存在',
+        })
+      }
+      const fastenerIssue = await validateFastenerAsset(
+        nextGeometry,
+        patch.projectTypeId !== undefined ? patch.projectTypeId : existing.projectTypeId,
+      )
+      if (fastenerIssue) {
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 422, fastenerIssue.message, {
+          [fastenerIssue.field]: fastenerIssue.message,
         })
       }
 
@@ -680,6 +733,138 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
     },
   )
 
+  // —— C1.5 场景模板：新建项目起点，scene 写入前按 v2/v3 校验 ——
+  router.get('/scene-templates', requirePermission(ADMIN_PERMISSIONS.LIBRARY_READ), async (c) => {
+    const query = readQuery(c, sceneTemplateListQuerySchema)
+    if (query.ok === false) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, query.message)
+
+    const { page, limit } = query.data
+    const { items, total } = await store.listSceneTemplates(query.data, await readDisplayLocale(c))
+
+    return c.json(successResponse({ items, pagination: buildPagination(page, limit, total) }))
+  })
+
+  router.post('/scene-templates', requirePermission(ADMIN_PERMISSIONS.LIBRARY_WRITE), async (c) => {
+    const body = await readJson(c, createSceneTemplateBodySchema)
+    if (body.ok === false)
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+
+    const input = body.data
+    const projectType = await store.findProjectTypeById(input.projectTypeId)
+    if (!projectType) {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '项目类型不存在', {
+        projectTypeId: '项目类型不存在',
+      })
+    }
+
+    const checked = validateSceneForType(input.scene, projectType, input.schemaVersion)
+    if (checked.ok === false) {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, checked.message, checked.fields)
+    }
+
+    if (await store.findSceneTemplateByKey(input.key)) {
+      return fail(c, ERROR_CODES.INVALID_STATE, 409, '模板键已存在', { key: '模板键已存在' })
+    }
+
+    try {
+      const created = await store.createSceneTemplate(
+        { ...input, scene: checked.scene },
+        await readDisplayLocale(c),
+      )
+      await recordAudit(store, {
+        ...auditContext(c),
+        action: AUDIT_ACTIONS.SCENE_TEMPLATE_CREATE,
+        targetType: 'scene_template',
+        targetId: created.id,
+        metadata: { key: created.key, projectTypeId: created.projectTypeId },
+      })
+      return c.json(successResponse(created), 201)
+    } catch (error) {
+      if (pgErrorCode(error) === '23505') {
+        return fail(c, ERROR_CODES.INVALID_STATE, 409, '模板键或默认模板冲突：该类型已有默认模板', {
+          isDefault: '该类型已有默认模板',
+        })
+      }
+      console.error('[snap3d-api] create scene template failed', error)
+      return fail(c, ERROR_CODES.INTERNAL_ERROR, 500)
+    }
+  })
+
+  router.patch(
+    '/scene-templates/:id',
+    requirePermission(ADMIN_PERMISSIONS.LIBRARY_WRITE),
+    async (c) => {
+      const id = readId(c)
+      if (!id) return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, 'id 必须是 UUID')
+
+      const existing = await store.findSceneTemplateById(id)
+      if (!existing) return fail(c, ERROR_CODES.NOT_FOUND, 404)
+
+      const body = await readJson(c, updateSceneTemplateBodySchema)
+      if (body.ok === false)
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+      const patch = body.data
+
+      if (patch.key !== undefined) {
+        const duplicate = await store.findSceneTemplateByKey(patch.key)
+        if (duplicate && duplicate.id !== id) {
+          return fail(c, ERROR_CODES.INVALID_STATE, 409, '模板键已存在', {
+            key: '模板键已存在',
+          })
+        }
+      }
+
+      const projectTypeId = patch.projectTypeId ?? existing.projectTypeId
+      const projectType = await store.findProjectTypeById(projectTypeId)
+      if (!projectType) {
+        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '项目类型不存在', {
+          projectTypeId: '项目类型不存在',
+        })
+      }
+
+      let scene = patch.scene
+      if (scene !== undefined) {
+        const schemaVersion = patch.schemaVersion ?? existing.schemaVersion
+        const checked = validateSceneForType(scene, projectType, schemaVersion)
+        if (checked.ok === false) {
+          return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, checked.message, checked.fields)
+        }
+        scene = checked.scene
+      }
+
+      try {
+        const updated = await store.updateSceneTemplate(
+          id,
+          scene ? { ...patch, scene } : patch,
+          await readDisplayLocale(c),
+        )
+        if (!updated) return fail(c, ERROR_CODES.NOT_FOUND, 404)
+
+        await recordAudit(store, {
+          ...auditContext(c),
+          action: AUDIT_ACTIONS.SCENE_TEMPLATE_UPDATE,
+          targetType: 'scene_template',
+          targetId: id,
+          metadata: { key: updated.key, fields: Object.keys(patch) },
+        })
+
+        return c.json(successResponse(updated))
+      } catch (error) {
+        if (pgErrorCode(error) === '23505') {
+          return fail(
+            c,
+            ERROR_CODES.INVALID_STATE,
+            409,
+            '模板键或默认模板冲突：该类型已有默认模板',
+            { isDefault: '该类型已有默认模板' },
+          )
+        }
+        console.error('[snap3d-api] update scene template failed', error)
+        return fail(c, ERROR_CODES.INTERNAL_ERROR, 500)
+      }
+    },
+  )
+
   // —— 项目治理：只读检索与下架 ——
   router.get('/projects', requirePermission(ADMIN_PERMISSIONS.PROJECTS_READ_ALL), async (c) => {
     const query = readQuery(c, adminProjectListQuerySchema)
@@ -964,6 +1149,12 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
   registerTranslationRoutes(
     '/library/lights',
     'light',
+    ADMIN_PERMISSIONS.LIBRARY_READ,
+    ADMIN_PERMISSIONS.LIBRARY_WRITE,
+  )
+  registerTranslationRoutes(
+    '/scene-templates',
+    'scene_template',
     ADMIN_PERMISSIONS.LIBRARY_READ,
     ADMIN_PERMISSIONS.LIBRARY_WRITE,
   )

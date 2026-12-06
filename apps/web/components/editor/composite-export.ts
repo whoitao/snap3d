@@ -3,7 +3,9 @@ import {
   type CompositeGeometry,
   type CompositeNode,
   type CompositeNodeMaterial,
+  type ModelGeometry,
   type PrimitiveGeometry,
+  type ProceduralGeometry,
 } from '@snap3d/shared'
 import { createSceneId, type Scene, type SceneMaterial, type SceneNode } from '@snap3d/scene'
 
@@ -56,7 +58,10 @@ export function buildCompositeAsset(scene: Scene, rootId: string): CompositeExpo
       (node) =>
         node.type === 'light' ||
         node.type === 'camera' ||
-        (node.type === 'mesh' && node.geometry.kind !== 'primitive'),
+        (node.type === 'mesh' &&
+          node.geometry.kind !== 'primitive' &&
+          node.geometry.kind !== 'procedural' &&
+          node.geometry.kind !== 'model'),
     )
   ) {
     return { ok: false, reason: 'unsupported' }
@@ -87,17 +92,38 @@ export function buildCompositeAsset(scene: Scene, rootId: string): CompositeExpo
       visible: node.visible,
     }
 
-    if (node.type === 'mesh' && node.geometry.kind === 'primitive') {
-      const params = Object.fromEntries(
-        Object.entries(node.geometry.params).map(([key, value]) => [key, round(value)]),
-      ) as PrimitiveGeometry['params']
+    if (node.type === 'mesh') {
+      const geometry = node.geometry
+      const material = toMaterialSnapshot(
+        node.materialId ? scene.materials[node.materialId] : undefined,
+      )
+
+      if (geometry.kind === 'primitive' || geometry.kind === 'procedural') {
+        const params = Object.fromEntries(
+          Object.entries(geometry.params).map(([key, value]) => [
+            key,
+            typeof value === 'number' ? round(value) : value,
+          ]),
+        )
+        const serialized =
+          geometry.kind === 'primitive'
+            ? ({ ...geometry, params } as PrimitiveGeometry)
+            : ({ ...geometry, params } as ProceduralGeometry)
+        return {
+          ...base,
+          type: 'mesh',
+          geometry: serialized,
+          material,
+          castShadow: node.castShadow,
+          receiveShadow: node.receiveShadow,
+        }
+      }
+
       return {
         ...base,
         type: 'mesh',
-        geometry: { ...node.geometry, params } as PrimitiveGeometry,
-        material: toMaterialSnapshot(
-          node.materialId ? scene.materials[node.materialId] : undefined,
-        ),
+        geometry: geometry as ModelGeometry,
+        material,
         castShadow: node.castShadow,
         receiveShadow: node.receiveShadow,
       }

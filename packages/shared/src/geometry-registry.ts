@@ -3,9 +3,13 @@ import {
   DEFAULT_PROCEDURAL_PARAMS,
   PRIMITIVE_SHAPES,
   PROCEDURAL_SHAPES,
+  type FastenerHeadType,
+  type FastenerPartType,
+  type FastenerThreadGrade,
   type PrimitiveShape,
   type ProceduralShape,
 } from './content'
+import { fastenerPlanFromGeometry } from './fasteners'
 
 /**
  * 几何注册表（纯数据 + 纯函数，不依赖 three / React）。
@@ -57,6 +61,14 @@ export interface TriangleEstimate {
 
 export type GeometryShape = PrimitiveShape | ProceduralShape
 
+/** 部分程序化形状的几何还依赖枚举字段（旋转体 profile、紧固件 partType/headType/threadGrade）。 */
+export interface GeometryEnumFields {
+  profile?: string
+  partType?: string
+  headType?: string
+  threadGrade?: string
+}
+
 interface GeometryDefinitionBase<S extends GeometryShape> {
   shape: S
   /** i18n 键后缀（与 shape 同名）。 */
@@ -64,11 +76,14 @@ interface GeometryDefinitionBase<S extends GeometryShape> {
   params: readonly GeometryParamDefinition[]
   defaults: Readonly<Record<string, number>>
   /** 落地时沿 Y 轴的抬升量（未乘节点缩放）。 */
-  groundOffset: (params: Readonly<Record<string, number>>) => number
+  groundOffset: (params: Readonly<Record<string, number>>, fields?: GeometryEnumFields) => number
   /** 编辑器是否绘制真实棱边（大尺寸板件）。 */
   edgeHighlight: boolean
   /** 三角面估算；source 标记是否精确。 */
-  estimate: (params: Readonly<Record<string, number>>) => TriangleEstimate
+  estimate: (
+    params: Readonly<Record<string, number>>,
+    fields?: GeometryEnumFields,
+  ) => TriangleEstimate
 }
 
 export interface PrimitiveGeometryDefinition extends GeometryDefinitionBase<PrimitiveShape> {
@@ -119,6 +134,24 @@ function countParam(key: string, defaultValue: number, min: number, max: number)
     integer: true,
     required: true,
     default: defaultValue,
+  }
+}
+
+/** 可选长度覆盖：缺省时由紧固件计划按 ISO 标准表计算，不写进参数。 */
+function optionalLengthParam(
+  key: string,
+  options: { min?: number; max?: number; step?: number } = {},
+): GeometryParamDefinition {
+  return {
+    key,
+    label: key,
+    valueType: 'length',
+    min: options.min ?? 0.0001,
+    max: options.max ?? 10000,
+    step: options.step ?? 0.1,
+    integer: false,
+    required: false,
+    default: 0,
   }
 }
 
@@ -508,6 +541,43 @@ export const PROCEDURAL_GEOMETRY_DEFS = {
         'heightSegments',
       ),
   },
+  threadedFastener: {
+    kind: 'procedural',
+    shape: 'threadedFastener',
+    label: 'threadedFastener',
+    params: [
+      lengthParam('diameter', PROCEDURAL_DEFAULTS.threadedFastener.diameter, { step: 0.1 }),
+      lengthParam('pitch', PROCEDURAL_DEFAULTS.threadedFastener.pitch, { step: 0.05 }),
+      lengthParam('length', PROCEDURAL_DEFAULTS.threadedFastener.length),
+      lengthParam('threadLength', PROCEDURAL_DEFAULTS.threadedFastener.threadLength, { min: 0 }),
+      optionalLengthParam('acrossFlats'),
+      optionalLengthParam('nutHeight'),
+      optionalLengthParam('washerInner'),
+      optionalLengthParam('washerOuter'),
+      optionalLengthParam('washerThickness'),
+      countParam('radialSegments', PROCEDURAL_DEFAULTS.threadedFastener.radialSegments, 6, 64),
+      countParam('segmentsPerTurn', PROCEDURAL_DEFAULTS.threadedFastener.segmentsPerTurn, 2, 24),
+    ],
+    defaults: PROCEDURAL_DEFAULTS.threadedFastener,
+    // 零件沿 Y 从 0 长到 totalHeight，抬升半个总高即贴地（螺母/垫圈取其自身高度）。
+    groundOffset: (params, fields) =>
+      fastenerPlanFromGeometry({
+        params,
+        partType: fields?.partType as FastenerPartType | undefined,
+        headType: fields?.headType as FastenerHeadType | undefined,
+        threadGrade: fields?.threadGrade as FastenerThreadGrade | undefined,
+      }).dimensions.totalHeight / 2,
+    edgeHighlight: false,
+    estimate: (params, fields) => {
+      const plan = fastenerPlanFromGeometry({
+        params,
+        partType: fields?.partType as FastenerPartType | undefined,
+        headType: fields?.headType as FastenerHeadType | undefined,
+        threadGrade: fields?.threadGrade as FastenerThreadGrade | undefined,
+      })
+      return { triangles: plan.triangles, source: 'exact' }
+    },
+  },
 } satisfies Record<ProceduralShape, ProceduralGeometryDefinition>
 
 /** 注册表顺序（与 PRIMITIVE_SHAPES 一致，测试保证）。 */
@@ -538,7 +608,9 @@ export function createDefaultGeometryParams(shape: GeometryShape): Record<string
   const def = getGeometryDefinition(shape)
   if (!def) return {}
   const params: Record<string, number> = {}
-  for (const param of def.params) params[param.key] = param.default
+  for (const param of def.params) {
+    if (param.required) params[param.key] = param.default
+  }
   return params
 }
 
@@ -598,7 +670,7 @@ export function validateGeometryParams(
   for (const param of def.params) {
     const raw = input[param.key]
     if (raw === undefined) {
-      params[param.key] = param.default
+      if (param.required) params[param.key] = param.default
       continue
     }
     if (typeof raw !== 'number' || !Number.isFinite(raw)) {
@@ -651,6 +723,24 @@ export function previewSegmentCount(segments: number): number {
   return Math.min(PREVIEW_SEGMENT_MAX, Math.max(PREVIEW_SEGMENT_MIN, Math.round(segments / 2)))
 }
 
+/** 从任意几何对象中取注册表关心的枚举字段，避免把整个几何对象当字段表传。 */
+export function geometryEnumFields(geometry: unknown): GeometryEnumFields {
+  const source = geometry as {
+    profile?: unknown
+    partType?: unknown
+    headType?: unknown
+    threadGrade?: unknown
+  }
+  const pick = (value: unknown): string | undefined =>
+    typeof value === 'string' ? value : undefined
+  return {
+    profile: pick(source.profile),
+    partType: pick(source.partType),
+    headType: pick(source.headType),
+    threadGrade: pick(source.threadGrade),
+  }
+}
+
 /** 只缩小分段参数，不改尺寸/圈数；返回新对象，绝不修改场景参数。 */
 export function previewGeometryParams(
   params: Readonly<Record<string, number>>,
@@ -671,6 +761,7 @@ export function previewGeometryParams(
 export function estimateTriangles(
   shape: string,
   params: Readonly<Record<string, unknown>> = {},
+  fields: GeometryEnumFields = {},
 ): TriangleEstimate {
   const def = getGeometryDefinition(shape)
   if (!def) {
@@ -682,5 +773,5 @@ export function estimateTriangles(
     const raw = params[param.key]
     resolved[param.key] = typeof raw === 'number' && Number.isFinite(raw) ? raw : param.default
   }
-  return def.estimate(resolved)
+  return def.estimate(resolved, fields)
 }

@@ -20,6 +20,12 @@ import {
 } from './v3-presentation'
 
 type ParamCase = { label: string; params: Readonly<Record<string, number>> }
+type SurfaceShape = Exclude<ProceduralShape, 'threadedFastener'>
+
+/** 本文件只覆盖网格化曲面；B2 紧固件走独立测试（三角面/包围盒口径不同）。 */
+const SURFACE_SHAPES = PROCEDURAL_SHAPES.filter(
+  (shape): shape is SurfaceShape => shape !== 'threadedFastener',
+)
 
 function asProcedural(
   shape: ProceduralShape,
@@ -38,17 +44,17 @@ function triangleCount(geometry: THREE.BufferGeometry): number {
   return (geometry.index?.count ?? geometry.attributes.position.count) / 3
 }
 
-function segmentKeys(shape: ProceduralShape): [string, string] {
+function segmentKeys(shape: SurfaceShape): [string, string] {
   return shape === 'hyperbolicParaboloid'
     ? ['uSegments', 'vSegments']
     : ['radialSegments', 'heightSegments']
 }
 
-function sheetsOf(shape: ProceduralShape): number {
+function sheetsOf(shape: SurfaceShape): number {
   return shape === 'hyperboloidTwoSheet' ? 2 : 1
 }
 
-const CASES: Record<ProceduralShape, ParamCase[]> = {
+const CASES: Record<SurfaceShape, ParamCase[]> = {
   hyperbolicParaboloid: [
     { label: 'default', params: DEFAULT_PROCEDURAL_PARAMS.hyperbolicParaboloid },
     {
@@ -119,7 +125,7 @@ function expectFiniteAttributes(geometry: THREE.BufferGeometry): void {
 
 describe('V2.1.2 · 程序化曲面几何', () => {
   it('五种曲面均生成索引几何，顶点/索引数量与注册表公式严格一致', () => {
-    for (const shape of PROCEDURAL_SHAPES) {
+    for (const shape of SURFACE_SHAPES) {
       for (const { label, params } of CASES[shape]) {
         const geometry = createProceduralGeometryObject(asProcedural(shape, params))
         const [uKey, vKey] = segmentKeys(shape)
@@ -145,7 +151,7 @@ describe('V2.1.2 · 程序化曲面几何', () => {
   })
 
   it('预览按一半分段并 clamp 到 8–64，入库参数不受影响', () => {
-    for (const shape of PROCEDURAL_SHAPES) {
+    for (const shape of SURFACE_SHAPES) {
       const params: Record<string, number> = { ...DEFAULT_PROCEDURAL_PARAMS[shape] }
       const [uKey, vKey] = segmentKeys(shape)
       const preview = previewGeometryParams(params)

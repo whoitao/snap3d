@@ -403,6 +403,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@snap3d/scene':
+        specifier: workspace:*
+        version: link:../scene
       '@snap3d/shared':
         specifier: workspace:*
         version: link:../shared

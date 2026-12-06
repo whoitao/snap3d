@@ -27,6 +27,8 @@ function buildManifest(name: string): AssetManifestEntry {
     isSystem: true,
     reviewStatus: 'approved',
     materialKey: MATERIAL_KEY,
+    familyKey: null,
+    variantParams: {},
     name: Object.fromEntries(ASSET_MANIFEST_LOCALES.map((locale) => [locale, name])),
     tags: Object.fromEntries(ASSET_MANIFEST_LOCALES.map((locale) => [locale, ['测试']])),
     geometry: {

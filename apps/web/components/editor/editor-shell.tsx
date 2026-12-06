@@ -25,7 +25,7 @@ import type {
   RestoreProjectVersionResult,
   SessionUser,
 } from '@snap3d/shared'
-import { TEXTURE_CHANNELS, formatWebMessage } from '@snap3d/shared'
+import { TEXTURE_CHANNELS, UNIT_TO_METERS, formatWebMessage } from '@snap3d/shared'
 import {
   ArrowLeft,
   Camera,
@@ -195,8 +195,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
   const projectType = projectTypeRef.current
   const unitScale = projectType?.config.exportDefaults.unitScale ?? 1
-  const gridStep =
-    projectType?.unit === 'cm' ? projectType.gridSize / 100 : (projectType?.gridSize ?? 0.1)
+  const gridStep = projectType ? projectType.gridSize * UNIT_TO_METERS[projectType.unit] : 0.1
 
   const selectedNode = scene ? getNode(scene, selectedId) : null
   const selectedCamera = selectedNode?.type === 'camera' ? selectedNode : null
@@ -808,6 +807,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         hyperboloidTwoSheet: messages.editorSurfaceHyperboloidTwoSheet,
         helicoid: messages.editorSurfaceHelicoid,
         surfaceOfRevolution: messages.editorSurfaceRevolution,
+        threadedFastener: messages.editorSurfaceThreadedFastener,
       }
 
       const node = createProceduralNode({

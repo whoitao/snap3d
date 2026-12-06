@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 
 import { useAdminPreferences } from '@/components/preferences-provider'
+import { resolveAdminModelGeometry } from '@/lib/model-loader'
 import { storageUrl } from '@/lib/storage'
 
 const TEXTURE_CHANNELS = [
@@ -99,7 +100,7 @@ function buildPreviewScene(asset: AssetPresetView, material: MaterialView | unde
     return defaultMaterialId
   }
 
-  if (asset.geometry.kind === 'primitive') {
+  if (asset.geometry.kind === 'primitive' || asset.geometry.kind === 'procedural') {
     nodes.push({
       id: 'n_preview0000',
       type: 'mesh',
@@ -189,6 +190,7 @@ export async function renderAssetThumbnail(
   const built = await buildSceneGroup(buildPreviewScene(asset, material), {
     includeLights: false,
     includeCameras: false,
+    resolveModel: resolveAdminModelGeometry,
   })
 
   const canvas = document.createElement('canvas')
@@ -286,6 +288,7 @@ export function AssetPreview({ asset, material, height = 360 }: AssetPreviewProp
     void buildSceneGroup(buildPreviewScene(asset, material), {
       includeLights: false,
       includeCameras: false,
+      resolveModel: resolveAdminModelGeometry,
     })
       .then((result) => {
         if (disposed) {

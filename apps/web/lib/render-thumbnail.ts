@@ -188,6 +188,8 @@ export async function renderAssetThumbnail(
     materialId: options.material?.id ?? null,
     thumbnailUrl: null,
     triangleCount: null,
+    familyKey: null,
+    variantParams: {},
     tags: [],
     sortOrder: 0,
     locale: 'en-US',

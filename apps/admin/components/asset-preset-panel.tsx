@@ -4,21 +4,37 @@ import type {
   AdminMessageKey,
   AssetPresetView,
   CreateAssetPresetBody,
+  FastenerHeadType,
+  FastenerPartType,
+  FastenerThreadGrade,
   MaterialView,
   PaginatedData,
   PrimitiveShape,
+  ProceduralShape,
   ProjectTypeView,
+  RevolutionProfile,
   UpdateAssetPresetBody,
 } from '@snap3d/shared'
 import {
   ADMIN_PERMISSIONS,
   DEFAULT_PAGE_LIMIT,
+  DEFAULT_FASTENER_HEAD_TYPE,
+  DEFAULT_FASTENER_PART_TYPE,
+  DEFAULT_FASTENER_THREAD_GRADE,
   DEFAULT_PRIMITIVE_PARAMS,
+  DEFAULT_PROCEDURAL_PARAMS,
+  DEFAULT_REVOLUTION_PROFILE,
+  FASTENER_HEAD_TYPES,
+  FASTENER_PART_TYPES,
+  FASTENER_THREAD_GRADES,
   PRIMITIVE_SHAPES,
+  PROCEDURAL_SHAPES,
+  REVOLUTION_PROFILES,
   assetGeometrySchema,
   collectAssetCategoryOptions,
   getGeometryDefinition,
   hasPermission,
+  visibleFastenerParamKeys,
 } from '@snap3d/shared'
 import {
   App,
@@ -72,7 +88,25 @@ const PARAM_LABEL_KEYS: Record<string, AdminMessageKey> = {
   length: 'paramLength',
   capSegments: 'paramCapSegments',
   segments: 'paramSegments',
+  diameter: 'paramDiameter',
+  pitch: 'paramPitch',
+  threadLength: 'paramThreadLength',
+  segmentsPerTurn: 'paramSegmentsPerTurn',
+  acrossFlats: 'paramAcrossFlats',
+  nutHeight: 'paramNutHeight',
+  washerInner: 'paramWasherInner',
+  washerOuter: 'paramWasherOuter',
+  washerThickness: 'paramWasherThickness',
 }
+
+/** 这些可选尺寸在下面用带 ISO 默认提示的独立输入框渲染，避免通用参数区重复。 */
+const DEDICATED_FASTENER_PARAM_KEYS = new Set([
+  'acrossFlats',
+  'nutHeight',
+  'washerInner',
+  'washerOuter',
+  'washerThickness',
+])
 
 const SHAPE_LABEL_KEYS: Record<PrimitiveShape, AdminMessageKey> = {
   box: 'assetShapeBox',
@@ -86,17 +120,45 @@ const SHAPE_LABEL_KEYS: Record<PrimitiveShape, AdminMessageKey> = {
   roundedBox: 'assetShapeRoundedBox',
 }
 
+const PART_TYPE_LABEL_KEYS: Record<FastenerPartType, AdminMessageKey> = {
+  bolt: 'fastenerPartTypeBolt',
+  screw: 'fastenerPartTypeScrew',
+  setScrew: 'fastenerPartTypeSetScrew',
+  stud: 'fastenerPartTypeStud',
+  nut: 'fastenerPartTypeNut',
+  washer: 'fastenerPartTypeWasher',
+}
+
+const HEAD_TYPE_LABEL_KEYS: Record<FastenerHeadType, AdminMessageKey> = {
+  hex: 'fastenerHeadTypeHex',
+  socket: 'fastenerHeadTypeSocket',
+  pan: 'fastenerHeadTypePan',
+  countersunk: 'fastenerHeadTypeCountersunk',
+  set: 'fastenerHeadTypeSet',
+}
+
+const THREAD_GRADE_LABEL_KEYS: Record<FastenerThreadGrade, AdminMessageKey> = {
+  L0: 'fastenerThreadGradeL0',
+  L1: 'fastenerThreadGradeL1',
+}
+
 interface AssetFormValues {
   key: string
   projectTypeId: string
   category: string
-  kind: 'primitive' | 'composite'
-  shape: PrimitiveShape
+  kind: 'primitive' | 'procedural' | 'composite'
+  shape: PrimitiveShape | ProceduralShape
+  profile: RevolutionProfile
+  partType: FastenerPartType
+  headType: FastenerHeadType
+  threadGrade: FastenerThreadGrade
   params: Record<string, number>
   geometryJson: string
   materialId: string
   thumbnailUrl?: string | null
   triangleCount?: number | null
+  familyKey: string
+  variantParamsJson: string
   tags: string[]
   isActive: boolean
   sortOrder: number
@@ -129,6 +191,78 @@ const COMPOSITE_TEMPLATE = JSON.stringify(
   2,
 )
 
+function numericParams(
+  params: Readonly<Record<string, number | null | undefined>>,
+): Record<string, number> {
+  const next: Record<string, number> = {}
+  for (const [key, value] of Object.entries(params)) {
+    if (typeof value === 'number' && Number.isFinite(value)) next[key] = value
+  }
+  return next
+}
+
+/** 打开旧螺母/垫圈时把遗留 length 映射到新字段，避免编辑时丢高度/厚度。 */
+function fastenerFormParams(geometry: AssetPresetView['geometry']): Record<string, number> {
+  const params =
+    geometry.kind === 'primitive' || geometry.kind === 'procedural'
+      ? numericParams(geometry.params)
+      : {}
+  if (geometry.kind !== 'procedural' || geometry.shape !== 'threadedFastener') return params
+  if (
+    geometry.partType === 'nut' &&
+    params.nutHeight === undefined &&
+    params.length !== undefined
+  ) {
+    params.nutHeight = params.length
+    delete params.length
+  }
+  if (
+    geometry.partType === 'washer' &&
+    params.washerThickness === undefined &&
+    params.length !== undefined
+  ) {
+    params.washerThickness = params.length
+    delete params.length
+  }
+  return params
+}
+
+/** 提交时去掉与 partType 冲突的遗留参数；空值由 schema/计划回落到 ISO 标准。 */
+function sanitizeFastenerParams(
+  params: Readonly<Record<string, number>>,
+  partType: FastenerPartType,
+  headType: FastenerHeadType,
+): Record<string, number> {
+  const next = { ...params }
+  if (partType === 'nut') {
+    delete next.length
+    delete next.threadLength
+    delete next.washerInner
+    delete next.washerOuter
+    delete next.washerThickness
+  } else if (partType === 'washer') {
+    delete next.length
+    delete next.threadLength
+    delete next.acrossFlats
+    delete next.nutHeight
+  } else if (partType === 'setScrew') {
+    delete next.threadLength
+    delete next.acrossFlats
+    delete next.nutHeight
+    delete next.washerInner
+    delete next.washerOuter
+    delete next.washerThickness
+  } else {
+    // 从螺母/垫圈切回螺栓/螺钉/螺柱时清掉不适用的尺寸。
+    delete next.nutHeight
+    delete next.washerInner
+    delete next.washerOuter
+    delete next.washerThickness
+    if (partType === 'stud' || headType !== 'hex') delete next.acrossFlats
+  }
+  return next
+}
+
 export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
   const { message, modal } = App.useApp()
   const { messages: t, locale } = useAdminPreferences()
@@ -138,7 +272,9 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
 
   const [form] = Form.useForm<AssetFormValues>()
   const kind = Form.useWatch('kind', form) ?? 'primitive'
-  const shape = (Form.useWatch('shape', form) ?? 'box') as PrimitiveShape
+  const shape = (Form.useWatch('shape', form) ?? 'box') as PrimitiveShape | ProceduralShape
+  const partType = Form.useWatch('partType', form) as FastenerPartType | undefined
+  const headType = Form.useWatch('headType', form) as FastenerHeadType | undefined
   const projectTypeId = Form.useWatch('projectTypeId', form)
 
   const [result, setResult] = useState<PaginatedData<AssetPresetView> | null>(null)
@@ -156,6 +292,9 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
   const [typeFilter, setTypeFilter] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
   const [query, setQuery] = useState('')
+  const [familyFilter, setFamilyFilter] = useState('')
+  const [groupFamilies, setGroupFamilies] = useState(false)
+  const [deriveRecord, setDeriveRecord] = useState<AssetPresetView | null>(null)
   const [previewAsset, setPreviewAsset] = useState<AssetPresetView | null>(null)
   const [rejecting, setRejecting] = useState<AssetPresetView | null>(null)
   const [rejectNote, setRejectNote] = useState('')
@@ -165,7 +304,13 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
   const createAction = useMemo(
     () =>
       canWrite ? (
-        <Button type="primary" onClick={() => setEditor({ mode: 'create' })}>
+        <Button
+          type="primary"
+          onClick={() => {
+            setDeriveRecord(null)
+            setEditor({ mode: 'create' })
+          }}
+        >
           {t.createAsset}
         </Button>
       ) : null,
@@ -185,6 +330,7 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
       if (query.trim()) params.set('q', query.trim())
       if (typeFilter) params.set('projectTypeId', typeFilter)
       if (categoryFilter) params.set('category', categoryFilter)
+      if (familyFilter.trim()) params.set('familyKey', familyFilter.trim())
       if (reviewStatus !== 'all') params.set('reviewStatus', reviewStatus)
       params.set('locale', locale)
 
@@ -202,6 +348,7 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
     reviewStatus,
     typeFilter,
     categoryFilter,
+    familyFilter,
     query,
     message,
     locale,
@@ -238,11 +385,64 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
     form.resetFields()
 
     if (editor.mode === 'create') {
+      if (deriveRecord) {
+        form.setFieldsValue({
+          projectTypeId: deriveRecord.projectTypeId ?? '',
+          category: deriveRecord.category,
+          kind: deriveRecord.kind,
+          shape:
+            deriveRecord.geometry.kind === 'primitive' ||
+            deriveRecord.geometry.kind === 'procedural'
+              ? deriveRecord.geometry.shape
+              : 'box',
+          profile:
+            deriveRecord.geometry.kind === 'procedural' &&
+            deriveRecord.geometry.shape === 'surfaceOfRevolution'
+              ? deriveRecord.geometry.profile
+              : DEFAULT_REVOLUTION_PROFILE,
+          partType:
+            deriveRecord.geometry.kind === 'procedural' &&
+            deriveRecord.geometry.shape === 'threadedFastener'
+              ? (deriveRecord.geometry.partType ?? DEFAULT_FASTENER_PART_TYPE)
+              : DEFAULT_FASTENER_PART_TYPE,
+          headType:
+            deriveRecord.geometry.kind === 'procedural' &&
+            deriveRecord.geometry.shape === 'threadedFastener'
+              ? (deriveRecord.geometry.headType ?? DEFAULT_FASTENER_HEAD_TYPE)
+              : DEFAULT_FASTENER_HEAD_TYPE,
+          threadGrade:
+            deriveRecord.geometry.kind === 'procedural' &&
+            deriveRecord.geometry.shape === 'threadedFastener'
+              ? (deriveRecord.geometry.threadGrade ?? DEFAULT_FASTENER_THREAD_GRADE)
+              : DEFAULT_FASTENER_THREAD_GRADE,
+          params:
+            deriveRecord.geometry.kind === 'primitive' ||
+            deriveRecord.geometry.kind === 'procedural'
+              ? fastenerFormParams(deriveRecord.geometry)
+              : { ...DEFAULT_PRIMITIVE_PARAMS.box },
+          geometryJson: JSON.stringify(deriveRecord.geometry, null, 2),
+          materialId: deriveRecord.materialId ?? '',
+          thumbnailUrl: deriveRecord.thumbnailUrl,
+          triangleCount: deriveRecord.triangleCount,
+          familyKey: deriveRecord.familyKey ?? '',
+          variantParamsJson: JSON.stringify(deriveRecord.variantParams ?? {}, null, 2),
+          tags: deriveRecord.tags,
+          isActive: deriveRecord.isActive,
+          sortOrder: deriveRecord.sortOrder,
+        })
+        return
+      }
       form.setFieldsValue({
         kind: 'primitive',
         shape: 'box',
+        profile: DEFAULT_REVOLUTION_PROFILE,
+        partType: DEFAULT_FASTENER_PART_TYPE,
+        headType: DEFAULT_FASTENER_HEAD_TYPE,
+        threadGrade: DEFAULT_FASTENER_THREAD_GRADE,
         params: { ...DEFAULT_PRIMITIVE_PARAMS.box },
         geometryJson: COMPOSITE_TEMPLATE,
+        familyKey: '',
+        variantParamsJson: '{}',
         tags: [],
         isActive: true,
         sortOrder: 0,
@@ -256,20 +456,41 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
       projectTypeId: record.projectTypeId ?? '',
       category: record.category,
       kind: record.kind,
-      shape: record.geometry.kind === 'primitive' ? record.geometry.shape : 'box',
+      shape:
+        record.geometry.kind === 'primitive' || record.geometry.kind === 'procedural'
+          ? record.geometry.shape
+          : 'box',
+      profile:
+        record.geometry.kind === 'procedural' && record.geometry.shape === 'surfaceOfRevolution'
+          ? record.geometry.profile
+          : DEFAULT_REVOLUTION_PROFILE,
+      partType:
+        record.geometry.kind === 'procedural' && record.geometry.shape === 'threadedFastener'
+          ? (record.geometry.partType ?? DEFAULT_FASTENER_PART_TYPE)
+          : DEFAULT_FASTENER_PART_TYPE,
+      headType:
+        record.geometry.kind === 'procedural' && record.geometry.shape === 'threadedFastener'
+          ? (record.geometry.headType ?? DEFAULT_FASTENER_HEAD_TYPE)
+          : DEFAULT_FASTENER_HEAD_TYPE,
+      threadGrade:
+        record.geometry.kind === 'procedural' && record.geometry.shape === 'threadedFastener'
+          ? (record.geometry.threadGrade ?? DEFAULT_FASTENER_THREAD_GRADE)
+          : DEFAULT_FASTENER_THREAD_GRADE,
       params:
-        record.geometry.kind === 'primitive'
-          ? record.geometry.params
+        record.geometry.kind === 'primitive' || record.geometry.kind === 'procedural'
+          ? fastenerFormParams(record.geometry)
           : { ...DEFAULT_PRIMITIVE_PARAMS.box },
       geometryJson: JSON.stringify(record.geometry, null, 2),
       materialId: record.materialId ?? '',
       thumbnailUrl: record.thumbnailUrl,
       triangleCount: record.triangleCount,
+      familyKey: record.familyKey ?? '',
+      variantParamsJson: JSON.stringify(record.variantParams ?? {}, null, 2),
       tags: record.tags,
       isActive: record.isActive,
       sortOrder: record.sortOrder,
     })
-  }, [editor, form])
+  }, [editor, form, deriveRecord])
 
   const projectTypeMap = useMemo(
     () => new Map(projectTypes.map((type) => [type.id, type.name])),
@@ -304,6 +525,37 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
     [projectTypes, typeFilter],
   )
 
+  type AssetRow = AssetPresetView & { children?: AssetRow[] }
+
+  const tableRows = useMemo<AssetRow[]>(() => {
+    const items = result?.items ?? []
+    if (!groupFamilies) return items
+
+    const groups = new Map<string, AssetPresetView[]>()
+    for (const item of items) {
+      const key = item.familyKey
+      if (!key) continue
+      const list = groups.get(key) ?? []
+      list.push(item)
+      groups.set(key, list)
+    }
+
+    const groupedIds = new Set(
+      Array.from(groups.values())
+        .filter((list) => list.length > 1)
+        .flatMap((list) => list.slice(1).map((item) => item.id)),
+    )
+
+    return items
+      .filter((item) => !groupedIds.has(item.id))
+      .map((item) => {
+        const key = item.familyKey
+        const list = key ? groups.get(key) : undefined
+        if (!key || !list || list.length < 2) return item
+        return { ...item, children: list.slice(1) }
+      })
+  }, [result, groupFamilies])
+
   const submit = async () => {
     let values: AssetFormValues
     try {
@@ -319,6 +571,28 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
         shape: values.shape,
         params: values.params,
       }
+    } else if (values.kind === 'procedural') {
+      const partType = values.partType ?? DEFAULT_FASTENER_PART_TYPE
+      const headType =
+        partType === 'setScrew' ? 'set' : (values.headType ?? DEFAULT_FASTENER_HEAD_TYPE)
+      geometry = {
+        kind: 'procedural',
+        shape: values.shape,
+        params:
+          values.shape === 'threadedFastener'
+            ? sanitizeFastenerParams(numericParams(values.params), partType, headType)
+            : values.params,
+        ...(values.shape === 'surfaceOfRevolution'
+          ? { profile: values.profile ?? DEFAULT_REVOLUTION_PROFILE }
+          : {}),
+        ...(values.shape === 'threadedFastener'
+          ? {
+              partType,
+              headType,
+              threadGrade: values.threadGrade ?? DEFAULT_FASTENER_THREAD_GRADE,
+            }
+          : {}),
+      }
     } else {
       const parsed = parseJsonText(values.geometryJson)
       if (!parsed.ok) {
@@ -331,7 +605,12 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
     const parsedGeometry = assetGeometrySchema.safeParse(geometry)
     if (!parsedGeometry.success) {
       const issue = parsedGeometry.error.issues[0]
-      const field = values.kind === 'composite' ? 'geometryJson' : 'params'
+      const field =
+        values.kind === 'composite'
+          ? 'geometryJson'
+          : values.kind === 'procedural'
+            ? 'params'
+            : 'params'
       form.setFields([{ name: field, errors: [issue?.message ?? t.requestFailed] }])
       return
     }
@@ -341,11 +620,27 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
       return
     }
 
+    const parsedVariants = parseJsonText((values.variantParamsJson ?? '').trim() || '{}')
+    if (!parsedVariants.ok) {
+      form.setFields([{ name: 'variantParamsJson', errors: [parsedVariants.message] }])
+      return
+    }
+    if (
+      !parsedVariants.value ||
+      typeof parsedVariants.value !== 'object' ||
+      Array.isArray(parsedVariants.value)
+    ) {
+      form.setFields([{ name: 'variantParamsJson', errors: [t.assetVariantParamsInvalid] }])
+      return
+    }
+
     const base = {
       projectTypeId: values.projectTypeId || null,
       category: values.category.trim(),
       kind: values.kind,
       geometry: parsedGeometry.data,
+      familyKey: values.familyKey?.trim() || null,
+      variantParams: parsedVariants.value as Record<string, unknown>,
       materialId: values.materialId || null,
       thumbnailUrl: values.thumbnailUrl ?? null,
       triangleCount: values.triangleCount ?? null,
@@ -497,15 +792,28 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
             { value: 'rejected', label: t.assetReviewRejected },
           ]}
         />
+        <Input.Search
+          allowClear
+          placeholder={t.assetFamilyFilterPlaceholder}
+          style={{ width: 220 }}
+          onSearch={(value) => {
+            setFamilyFilter(value)
+            setPage(1)
+          }}
+        />
+        <Space size={6}>
+          <Switch checked={groupFamilies} onChange={setGroupFamilies} />
+          <Typography.Text>{t.assetGroupByFamily}</Typography.Text>
+        </Space>
         {canWrite ? (
           <Button onClick={() => setImportOpen(true)}>{t.assetImportAction}</Button>
         ) : null}
       </div>
 
-      <AdminTable<AssetPresetView>
+      <AdminTable<AssetRow>
         rowKey="id"
         loading={loading}
-        dataSource={result?.items ?? []}
+        dataSource={tableRows}
         pagination={{
           current: page,
           pageSize: DEFAULT_PAGE_LIMIT,
@@ -533,6 +841,11 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   {record.key}
                 </Typography.Text>
+                {record.familyKey ? (
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {t.assetFamilyKeyLabel}: {record.familyKey}
+                  </Typography.Text>
+                ) : null}
               </Space>
             ),
           },
@@ -572,9 +885,15 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
             title: t.assetKindLabel,
             dataIndex: 'kind',
             width: 110,
-            render: (value: 'primitive' | 'composite') => (
-              <Tag color={value === 'primitive' ? 'blue' : 'purple'}>
-                {value === 'primitive' ? t.assetKindPrimitive : t.assetKindComposite}
+            render: (value: 'primitive' | 'procedural' | 'composite') => (
+              <Tag
+                color={value === 'primitive' ? 'blue' : value === 'procedural' ? 'cyan' : 'purple'}
+              >
+                {value === 'primitive'
+                  ? t.assetKindPrimitive
+                  : value === 'procedural'
+                    ? t.assetKindProcedural
+                    : t.assetKindComposite}
               </Tag>
             ),
           },
@@ -657,6 +976,18 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                     onClick={() => setEditor({ mode: 'edit', record })}
                   >
                     {t.edit}
+                  </Button>
+                ) : null}
+                {canWrite ? (
+                  <Button
+                    type="link"
+                    size="small"
+                    onClick={() => {
+                      setDeriveRecord(record)
+                      setEditor({ mode: 'create' })
+                    }}
+                  >
+                    {t.assetDeriveAction}
                   </Button>
                 ) : null}
                 {canReview && !record.isSystem && record.reviewStatus !== 'approved' ? (
@@ -804,6 +1135,16 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                     <Form.Item name="tags" label={t.assetTagsLabel}>
                       <Select mode="tags" tokenSeparators={[',']} />
                     </Form.Item>
+                    <Form.Item name="familyKey" label={t.assetFamilyKeyLabel}>
+                      <Input placeholder="industrial.fasteners.hex_bolt" />
+                    </Form.Item>
+                    <Form.Item
+                      name="variantParamsJson"
+                      label={t.assetVariantParamsLabel}
+                      style={{ gridColumn: '1 / -1' }}
+                    >
+                      <Input.TextArea rows={3} style={{ fontFamily: 'monospace' }} />
+                    </Form.Item>
                     <Form.Item name="sortOrder" label={t.assetSortLabel}>
                       <InputNumber min={0} max={9999} style={{ width: '100%' }} />
                     </Form.Item>
@@ -815,49 +1156,219 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                       <Select
                         options={[
                           { value: 'primitive', label: t.assetKindPrimitive },
+                          { value: 'procedural', label: t.assetKindProcedural },
                           { value: 'composite', label: t.assetKindComposite },
                         ]}
+                        onChange={(value: 'primitive' | 'procedural' | 'composite') => {
+                          form.setFieldValue('profile', DEFAULT_REVOLUTION_PROFILE)
+                          form.setFieldValue(
+                            'shape',
+                            value === 'procedural' ? PROCEDURAL_SHAPES[0] : 'box',
+                          )
+                          form.setFieldValue(
+                            'params',
+                            value === 'procedural'
+                              ? { ...DEFAULT_PROCEDURAL_PARAMS[PROCEDURAL_SHAPES[0]] }
+                              : { ...DEFAULT_PRIMITIVE_PARAMS.box },
+                          )
+                        }}
                       />
                     </Form.Item>
                   </div>
 
-                  {kind === 'primitive' ? (
+                  {kind === 'primitive' || kind === 'procedural' ? (
                     <>
                       <Form.Item name="shape" label={t.assetShapeLabel}>
-                        <Select
-                          options={PRIMITIVE_SHAPES.map((value) => ({
-                            value,
-                            label: t[SHAPE_LABEL_KEYS[value]],
-                          }))}
-                          onChange={(value: PrimitiveShape) => {
+                        <Select<PrimitiveShape | ProceduralShape>
+                          options={
+                            kind === 'primitive'
+                              ? PRIMITIVE_SHAPES.map((value) => ({
+                                  value,
+                                  label: t[SHAPE_LABEL_KEYS[value]],
+                                }))
+                              : PROCEDURAL_SHAPES.map((value) => ({
+                                  value,
+                                  label: getGeometryDefinition(value)?.label ?? value,
+                                }))
+                          }
+                          onChange={(value: PrimitiveShape | ProceduralShape) => {
                             form.setFieldValue('shape', value)
-                            form.setFieldValue('params', { ...DEFAULT_PRIMITIVE_PARAMS[value] })
+                            form.setFieldValue('profile', DEFAULT_REVOLUTION_PROFILE)
+                            form.setFieldValue('partType', DEFAULT_FASTENER_PART_TYPE)
+                            form.setFieldValue('headType', DEFAULT_FASTENER_HEAD_TYPE)
+                            form.setFieldValue('threadGrade', DEFAULT_FASTENER_THREAD_GRADE)
+                            form.setFieldValue(
+                              'params',
+                              kind === 'primitive'
+                                ? { ...DEFAULT_PRIMITIVE_PARAMS[value as PrimitiveShape] }
+                                : { ...DEFAULT_PROCEDURAL_PARAMS[value as ProceduralShape] },
+                            )
                           }}
                         />
                       </Form.Item>
+                      {kind === 'procedural' && shape === 'surfaceOfRevolution' ? (
+                        <Form.Item name="profile" label={t.assetSurfaceProfileLabel}>
+                          <Select
+                            options={REVOLUTION_PROFILES.map((value) => ({
+                              value,
+                              label: value,
+                            }))}
+                          />
+                        </Form.Item>
+                      ) : null}
+                      {kind === 'procedural' && shape === 'threadedFastener' ? (
+                        <>
+                          <Form.Item name="partType" label={t.assetFastenerPartTypeLabel}>
+                            <Select
+                              options={FASTENER_PART_TYPES.map((value) => ({
+                                value,
+                                label: t[PART_TYPE_LABEL_KEYS[value]],
+                              }))}
+                              onChange={(value: FastenerPartType) => {
+                                const current = (form.getFieldValue('params') ?? {}) as Record<
+                                  string,
+                                  number
+                                >
+                                const next = { ...current }
+                                if (value === 'nut' || value === 'washer') {
+                                  delete next.length
+                                } else if (typeof next.length !== 'number') {
+                                  next.length = DEFAULT_PROCEDURAL_PARAMS.threadedFastener.length
+                                }
+                                form.setFieldValue('params', next)
+                                form.setFieldValue(
+                                  'headType',
+                                  value === 'setScrew'
+                                    ? 'set'
+                                    : value === 'nut' || value === 'washer' || headType === 'set'
+                                      ? DEFAULT_FASTENER_HEAD_TYPE
+                                      : (headType ?? DEFAULT_FASTENER_HEAD_TYPE),
+                                )
+                              }}
+                            />
+                          </Form.Item>
+                          <Form.Item name="headType" label={t.assetFastenerHeadTypeLabel}>
+                            <Select
+                              disabled={
+                                partType === 'nut' ||
+                                partType === 'washer' ||
+                                partType === 'setScrew'
+                              }
+                              options={FASTENER_HEAD_TYPES.map((value) => ({
+                                value,
+                                label: t[HEAD_TYPE_LABEL_KEYS[value]],
+                              }))}
+                            />
+                          </Form.Item>
+                          <Form.Item name="threadGrade" label={t.assetFastenerThreadGradeLabel}>
+                            <Select
+                              options={FASTENER_THREAD_GRADES.map((value) => ({
+                                value,
+                                label: t[THREAD_GRADE_LABEL_KEYS[value]],
+                              }))}
+                            />
+                          </Form.Item>
+                        </>
+                      ) : null}
 
                       <div className="oc-user-editor__grid">
-                        {(getGeometryDefinition(shape)?.params ?? []).map((param) => (
-                          <Form.Item
-                            key={param.key}
-                            name={['params', param.key]}
-                            label={
-                              PARAM_LABEL_KEYS[param.key]
-                                ? t[PARAM_LABEL_KEYS[param.key] as AdminMessageKey]
-                                : param.label
+                        {(getGeometryDefinition(shape)?.params ?? [])
+                          .filter((param) => {
+                            if (
+                              shape === 'threadedFastener' &&
+                              DEDICATED_FASTENER_PARAM_KEYS.has(param.key)
+                            ) {
+                              return false
                             }
-                            rules={[{ required: param.required, message: t.requiredField }]}
-                          >
+                            const visible =
+                              shape === 'threadedFastener'
+                                ? visibleFastenerParamKeys(partType ?? null, headType ?? null)
+                                : null
+                            return !visible || visible.has(param.key)
+                          })
+                          .map((param) => (
+                            <Form.Item
+                              key={param.key}
+                              name={['params', param.key]}
+                              label={
+                                PARAM_LABEL_KEYS[param.key]
+                                  ? t[PARAM_LABEL_KEYS[param.key] as AdminMessageKey]
+                                  : param.label
+                              }
+                              rules={[{ required: param.required, message: t.requiredField }]}
+                            >
+                              <InputNumber
+                                min={param.min}
+                                max={param.max}
+                                step={param.step}
+                                precision={param.integer ? 0 : undefined}
+                                style={{ width: '100%' }}
+                              />
+                            </Form.Item>
+                          ))}
+                      </div>
+
+                      {shape === 'threadedFastener' &&
+                      (partType === 'nut' ||
+                        (headType === 'hex' && (partType === 'bolt' || partType === 'screw'))) ? (
+                        <div className="oc-user-editor__grid">
+                          <Form.Item name={['params', 'acrossFlats']} label={t.paramAcrossFlats}>
                             <InputNumber
-                              min={param.min}
-                              max={param.max}
-                              step={param.step}
-                              precision={param.integer ? 0 : undefined}
+                              min={0.001}
+                              max={10000}
+                              step={0.1}
+                              placeholder={t.fastenerIsoDefaultHint}
                               style={{ width: '100%' }}
                             />
                           </Form.Item>
-                        ))}
-                      </div>
+                          {partType === 'nut' ? (
+                            <Form.Item name={['params', 'nutHeight']} label={t.paramNutHeight}>
+                              <InputNumber
+                                min={0.001}
+                                max={10000}
+                                step={0.1}
+                                placeholder={t.fastenerIsoDefaultHint}
+                                style={{ width: '100%' }}
+                              />
+                            </Form.Item>
+                          ) : null}
+                        </div>
+                      ) : null}
+
+                      {shape === 'threadedFastener' && partType === 'washer' ? (
+                        <div className="oc-user-editor__grid">
+                          <Form.Item name={['params', 'washerInner']} label={t.paramWasherInner}>
+                            <InputNumber
+                              min={0.001}
+                              max={10000}
+                              step={0.1}
+                              placeholder={t.fastenerIsoDefaultHint}
+                              style={{ width: '100%' }}
+                            />
+                          </Form.Item>
+                          <Form.Item name={['params', 'washerOuter']} label={t.paramWasherOuter}>
+                            <InputNumber
+                              min={0.001}
+                              max={10000}
+                              step={0.1}
+                              placeholder={t.fastenerIsoDefaultHint}
+                              style={{ width: '100%' }}
+                            />
+                          </Form.Item>
+                          <Form.Item
+                            name={['params', 'washerThickness']}
+                            label={t.paramWasherThickness}
+                          >
+                            <InputNumber
+                              min={0.001}
+                              max={10000}
+                              step={0.1}
+                              placeholder={t.fastenerIsoDefaultHint}
+                              style={{ width: '100%' }}
+                            />
+                          </Form.Item>
+                        </div>
+                      ) : null}
                     </>
                   ) : (
                     <Form.Item
@@ -918,6 +1429,9 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
       >
         <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
           {t.assetReviewNotePlaceholder}
+        </Typography.Paragraph>
+        <Typography.Paragraph type="warning" style={{ marginTop: 0, fontSize: 12 }}>
+          {t.assetRejectDeactivateHint}
         </Typography.Paragraph>
         <Input.TextArea
           rows={4}

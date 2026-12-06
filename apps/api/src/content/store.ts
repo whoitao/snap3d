@@ -3,12 +3,14 @@ import type {
   AdminProjectView,
   AssetPresetListQuery,
   AssetPresetView,
+  AssetKind,
   CreateAssetPresetBody,
   CreateEnvironmentBody,
   CreateLanguageBody,
   CreateLightBody,
   CreateMaterialBody,
   CreateProjectTypeBody,
+  CreateSceneTemplateBody,
   CompositeGeometry,
   EnvironmentListQuery,
   EnvironmentView,
@@ -26,8 +28,12 @@ import type {
   PublicLight,
   PublicMaterial,
   PublicProjectType,
+  PublicSceneTemplate,
+  PublicSceneTemplateQuery,
   PublicSharedShowcase,
   PublicShowcase,
+  SceneTemplateListQuery,
+  SceneTemplateView,
   ShowcaseVisitsStats,
   UpdateAssetPresetBody,
   AssetManifestImportResult,
@@ -40,6 +46,7 @@ import type {
   TranslationStats,
   UpdateMaterialBody,
   UpdateProjectTypeBody,
+  UpdateSceneTemplateBody,
   UpsertTranslationBody,
   UserAssetListQuery,
 } from '@snap3d/shared'
@@ -70,9 +77,11 @@ import {
   projectShares,
   projectVersions,
   projects,
+  sceneTemplateTranslations,
+  sceneTemplates,
   users,
 } from '@snap3d/db'
-import { and, asc, desc, eq, exists, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, gt, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 
@@ -114,6 +123,7 @@ export interface PublicAssetQuery {
   category?: string
   q?: string
   limit: number
+  supports?: AssetKind[]
 }
 
 /** C1a：素材数据已通过路由校验后传给 store；key 与审核字段由服务端生成。 */
@@ -145,6 +155,24 @@ export interface ContentStore {
     patch: UpdateProjectTypeBody,
     locale?: string,
   ): Promise<ProjectTypeView | null>
+
+  /** C1.5：场景模板（新建项目起点），名称/描述走翻译表。 */
+  listSceneTemplates(
+    params: SceneTemplateListQuery,
+    locale?: string,
+  ): Promise<PageResult<SceneTemplateView>>
+  findSceneTemplateById(id: string, locale?: string): Promise<SceneTemplateView | null>
+  findSceneTemplateByKey(key: string): Promise<SceneTemplateView | null>
+  createSceneTemplate(input: CreateSceneTemplateBody, locale?: string): Promise<SceneTemplateView>
+  updateSceneTemplate(
+    id: string,
+    patch: UpdateSceneTemplateBody,
+    locale?: string,
+  ): Promise<SceneTemplateView | null>
+  listPublicSceneTemplates(
+    query: PublicSceneTemplateQuery,
+    locale: string,
+  ): Promise<PublicSceneTemplate[]>
 
   listAssets(params: AssetPresetListQuery, locale?: string): Promise<PageResult<AssetPresetView>>
   findAssetById(id: string, locale?: string): Promise<AssetPresetView | null>
@@ -266,6 +294,7 @@ type AssetPresetRow = typeof assetPresets.$inferSelect
 type MaterialRow = typeof materials.$inferSelect
 type EnvironmentRow = typeof environments.$inferSelect
 type LightRow = typeof lights.$inferSelect
+type SceneTemplateRow = typeof sceneTemplates.$inferSelect
 type LanguageRow = typeof languages.$inferSelect
 
 function toLanguageView(row: LanguageRow): LanguageView {
@@ -328,6 +357,10 @@ function createUserAssetKey(name: string): string {
   return `user.${slug || 'asset'}.${randomUUID().replace(/-/g, '')}`
 }
 
+function normalizeProjectTypeUnit(value: string): 'm' | 'cm' | 'mm' {
+  return value === 'cm' ? 'cm' : value === 'mm' ? 'mm' : 'm'
+}
+
 function toProjectTypeView(
   row: ProjectTypeRow,
   translations: TranslationStats = EMPTY_TRANSLATION_STATS,
@@ -338,8 +371,8 @@ function toProjectTypeView(
     code: row.code,
     name: translation?.name ?? '',
     description: translation?.description ?? null,
-    unit: row.unit === 'cm' ? 'cm' : 'm',
-    displayUnit: row.displayUnit === 'cm' ? 'cm' : 'm',
+    unit: normalizeProjectTypeUnit(row.unit),
+    displayUnit: normalizeProjectTypeUnit(row.displayUnit),
     gridSize: Number(row.gridSize),
     config: parseProjectTypeConfig(row.config),
     defaultScene: parseDefaultScene(row.defaultScene),
@@ -358,12 +391,52 @@ function toPublicProjectType(row: ProjectTypeRow, text: TranslationText): Public
     code: row.code,
     name: text.name,
     description: text.description,
-    unit: row.unit === 'cm' ? 'cm' : 'm',
-    displayUnit: row.displayUnit === 'cm' ? 'cm' : 'm',
+    unit: normalizeProjectTypeUnit(row.unit),
+    displayUnit: normalizeProjectTypeUnit(row.displayUnit),
     gridSize: Number(row.gridSize),
     config: parseProjectTypeConfig(row.config),
     defaultScene: parseDefaultScene(row.defaultScene),
     coverUrl: row.coverUrl,
+    sortOrder: row.sortOrder,
+    locale: text.locale,
+    translated: text.translated,
+  }
+}
+
+function toSceneTemplateView(
+  row: SceneTemplateRow,
+  translations: TranslationStats = EMPTY_TRANSLATION_STATS,
+  translation?: TranslationRecord,
+): SceneTemplateView {
+  return {
+    id: row.id,
+    key: row.key,
+    projectTypeId: row.projectTypeId,
+    name: translation?.name ?? '',
+    description: translation?.description ?? null,
+    scene: (row.scene ?? {}) as Record<string, unknown>,
+    schemaVersion: row.schemaVersion,
+    thumbnailUrl: row.thumbnailUrl,
+    isDefault: row.isDefault,
+    isActive: row.isActive,
+    sortOrder: row.sortOrder,
+    translations,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }
+}
+
+function toPublicSceneTemplate(row: SceneTemplateRow, text: TranslationText): PublicSceneTemplate {
+  return {
+    id: row.id,
+    key: row.key,
+    projectTypeId: row.projectTypeId,
+    name: text.name,
+    description: text.description,
+    scene: (row.scene ?? {}) as Record<string, unknown>,
+    schemaVersion: row.schemaVersion,
+    thumbnailUrl: row.thumbnailUrl,
+    isDefault: row.isDefault,
     sortOrder: row.sortOrder,
     locale: text.locale,
     translated: text.translated,
@@ -381,11 +454,18 @@ function toAssetPresetView(
     projectTypeId: row.projectTypeId,
     category: row.category,
     name: translation?.name ?? '',
-    kind: row.kind === 'composite' ? 'composite' : 'primitive',
+    kind:
+      row.kind === 'procedural'
+        ? 'procedural'
+        : row.kind === 'composite'
+          ? 'composite'
+          : 'primitive',
     geometry: parseAssetGeometry(row.geometry),
     materialId: row.materialId,
     thumbnailUrl: row.thumbnailUrl,
     triangleCount: row.triangleCount,
+    familyKey: row.familyKey,
+    variantParams: (row.variantParams ?? {}) as Record<string, unknown>,
     tags: row.tags,
     isSystem: row.isSystem,
     isActive: row.isActive,
@@ -416,11 +496,18 @@ function toPublicAsset(row: AssetPresetRow, text: TranslationText): PublicAssetP
     category: row.category,
     name: text.name,
     description: text.description,
-    kind: row.kind === 'composite' ? 'composite' : 'primitive',
+    kind:
+      row.kind === 'procedural'
+        ? 'procedural'
+        : row.kind === 'composite'
+          ? 'composite'
+          : 'primitive',
     geometry: parseAssetGeometry(row.geometry),
     materialId: row.materialId,
     thumbnailUrl: row.thumbnailUrl,
     triangleCount: row.triangleCount,
+    familyKey: row.familyKey,
+    variantParams: (row.variantParams ?? {}) as Record<string, unknown>,
     tags: row.tags,
     sortOrder: row.sortOrder,
     locale: text.locale,
@@ -712,6 +799,14 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           .limit(1)
         return Boolean(row)
       }
+      case 'scene_template': {
+        const [row] = await db
+          .select({ id: sceneTemplates.id })
+          .from(sceneTemplates)
+          .where(eq(sceneTemplates.id, id))
+          .limit(1)
+        return Boolean(row)
+      }
     }
 
     throw new Error(`unsupported translation entity: ${entity}`)
@@ -795,6 +890,20 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
             updatedAt: lightTranslations.updatedAt,
           })
           .from(lightTranslations)
+          .where(and(...conditions))
+      }
+      case 'scene_template': {
+        const conditions = [inArray(sceneTemplateTranslations.templateId, ids)]
+        if (locales) conditions.push(inArray(sceneTemplateTranslations.locale, locales))
+        return db
+          .select({
+            entityId: sceneTemplateTranslations.templateId,
+            locale: sceneTemplateTranslations.locale,
+            name: sceneTemplateTranslations.name,
+            description: sceneTemplateTranslations.description,
+            updatedAt: sceneTemplateTranslations.updatedAt,
+          })
+          .from(sceneTemplateTranslations)
           .where(and(...conditions))
       }
     }
@@ -953,6 +1062,20 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
             set: { name: input.name, description: input.description, updatedAt },
           })
         return
+      case 'scene_template':
+        await db
+          .insert(sceneTemplateTranslations)
+          .values({
+            templateId: entityId,
+            locale,
+            name: input.name,
+            description: input.description,
+          })
+          .onConflictDoUpdate({
+            target: [sceneTemplateTranslations.templateId, sceneTemplateTranslations.locale],
+            set: { name: input.name, description: input.description, updatedAt },
+          })
+        return
     }
   }
 
@@ -1035,6 +1158,24 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       loadDisplayTranslations('light', [id], locale),
     ])
     return toLightView(row, stats.get(id), display.get(id))
+  }
+
+  async function findSceneTemplateView(
+    id: string,
+    locale?: string,
+  ): Promise<SceneTemplateView | null> {
+    const [row] = await getDb()
+      .select()
+      .from(sceneTemplates)
+      .where(eq(sceneTemplates.id, id))
+      .limit(1)
+    if (!row) return null
+
+    const [stats, display] = await Promise.all([
+      loadTranslationStats('scene_template', [id]),
+      loadDisplayTranslations('scene_template', [id], locale),
+    ])
+    return toSceneTemplateView(row, stats.get(id), display.get(id))
   }
 
   async function findProjectById(id: string): Promise<AdminProjectView | null> {
@@ -1168,8 +1309,197 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       return findProjectTypeById(id, locale)
     },
 
+    async listSceneTemplates({ page, limit, q, projectTypeId, status }, locale) {
+      const conditions = []
+      if (projectTypeId) conditions.push(eq(sceneTemplates.projectTypeId, projectTypeId))
+      if (status === 'active') conditions.push(eq(sceneTemplates.isActive, true))
+      if (status === 'inactive') conditions.push(eq(sceneTemplates.isActive, false))
+      if (q) {
+        const pattern = `%${q}%`
+        conditions.push(
+          or(
+            ilike(sceneTemplates.key, pattern),
+            exists(
+              getDb()
+                .select({ value: sql`1` })
+                .from(sceneTemplateTranslations)
+                .where(
+                  and(
+                    eq(sceneTemplateTranslations.templateId, sceneTemplates.id),
+                    ilike(sceneTemplateTranslations.name, pattern),
+                  ),
+                ),
+            ),
+          ),
+        )
+      }
+
+      const where = conditions.length > 0 ? and(...conditions) : undefined
+      const db = getDb()
+      const [rows, totalRows] = await Promise.all([
+        db
+          .select()
+          .from(sceneTemplates)
+          .where(where)
+          .orderBy(
+            desc(sceneTemplates.isDefault),
+            asc(sceneTemplates.sortOrder),
+            asc(sceneTemplates.key),
+          )
+          .limit(limit)
+          .offset((page - 1) * limit),
+        db
+          .select({ value: sql<number>`count(*)::int` })
+          .from(sceneTemplates)
+          .where(where),
+      ])
+
+      const ids = rows.map((row) => row.id)
+      const [stats, display] = await Promise.all([
+        loadTranslationStats('scene_template', ids),
+        loadDisplayTranslations('scene_template', ids, locale),
+      ])
+
+      return {
+        items: rows.map((row) => toSceneTemplateView(row, stats.get(row.id), display.get(row.id))),
+        total: totalRows[0]?.value ?? 0,
+      }
+    },
+
+    findSceneTemplateById: findSceneTemplateView,
+
+    async findSceneTemplateByKey(key) {
+      const [row] = await getDb()
+        .select()
+        .from(sceneTemplates)
+        .where(eq(sceneTemplates.key, key))
+        .limit(1)
+      return row ? toSceneTemplateView(row) : null
+    },
+
+    async createSceneTemplate(input, locale) {
+      const db = getDb()
+      if (input.isDefault) {
+        await db
+          .update(sceneTemplates)
+          .set({ isDefault: false, updatedAt: new Date() })
+          .where(
+            and(
+              eq(sceneTemplates.projectTypeId, input.projectTypeId),
+              eq(sceneTemplates.isDefault, true),
+            ),
+          )
+      }
+
+      const [inserted] = await db
+        .insert(sceneTemplates)
+        .values({
+          key: input.key,
+          projectTypeId: input.projectTypeId,
+          scene: input.scene,
+          schemaVersion: input.schemaVersion,
+          thumbnailUrl: input.thumbnailUrl,
+          isDefault: input.isDefault,
+          isActive: input.isActive,
+          sortOrder: input.sortOrder,
+        })
+        .returning({ id: sceneTemplates.id })
+
+      if (!inserted) throw new Error('failed to create scene template')
+      await syncDefaultTranslation('scene_template', inserted.id, input.name, input.description)
+      const created = await findSceneTemplateView(inserted.id, locale)
+      if (!created) throw new Error('created scene template not found')
+      return created
+    },
+
+    async updateSceneTemplate(id, patch, locale) {
+      const [existing] = await getDb()
+        .select()
+        .from(sceneTemplates)
+        .where(eq(sceneTemplates.id, id))
+        .limit(1)
+      if (!existing) return null
+
+      const db = getDb()
+      const targetTypeId = patch.projectTypeId ?? existing.projectTypeId
+      const wantsDefault = patch.isDefault ?? existing.isDefault
+      if (wantsDefault && (patch.isDefault === true || patch.projectTypeId !== undefined)) {
+        await db
+          .update(sceneTemplates)
+          .set({ isDefault: false, updatedAt: new Date() })
+          .where(
+            and(
+              eq(sceneTemplates.projectTypeId, targetTypeId),
+              eq(sceneTemplates.isDefault, true),
+              ne(sceneTemplates.id, id),
+            ),
+          )
+      }
+
+      const set: Partial<typeof sceneTemplates.$inferInsert> = { updatedAt: new Date() }
+      if (patch.key !== undefined) set.key = patch.key
+      if (patch.projectTypeId !== undefined) set.projectTypeId = patch.projectTypeId
+      if (patch.scene !== undefined) set.scene = patch.scene
+      if (patch.schemaVersion !== undefined) set.schemaVersion = patch.schemaVersion
+      if (patch.thumbnailUrl !== undefined) set.thumbnailUrl = patch.thumbnailUrl
+      if (patch.isDefault !== undefined) set.isDefault = patch.isDefault
+      if (patch.isActive !== undefined) set.isActive = patch.isActive
+      if (patch.sortOrder !== undefined) set.sortOrder = patch.sortOrder
+
+      await db.update(sceneTemplates).set(set).where(eq(sceneTemplates.id, id))
+
+      if (patch.name !== undefined || patch.description !== undefined) {
+        const current = (await loadDisplayTranslations('scene_template', [id])).get(id)
+        await syncDefaultTranslation(
+          'scene_template',
+          id,
+          patch.name ?? current?.name ?? '',
+          patch.description !== undefined ? patch.description : (current?.description ?? null),
+        )
+      }
+
+      return findSceneTemplateView(id, locale)
+    },
+
+    async listPublicSceneTemplates(query, locale) {
+      let projectTypeId = query.projectTypeId
+      if (!projectTypeId && query.code) {
+        const [row] = await getDb()
+          .select({ id: projectTypes.id })
+          .from(projectTypes)
+          .where(eq(projectTypes.code, query.code))
+          .limit(1)
+        if (!row) return []
+        projectTypeId = row.id
+      }
+
+      const conditions = [eq(sceneTemplates.isActive, true)]
+      if (projectTypeId) conditions.push(eq(sceneTemplates.projectTypeId, projectTypeId))
+
+      const rows = await getDb()
+        .select()
+        .from(sceneTemplates)
+        .where(and(...conditions))
+        .orderBy(
+          desc(sceneTemplates.isDefault),
+          asc(sceneTemplates.sortOrder),
+          asc(sceneTemplates.key),
+        )
+
+      const defaultLocale = (await readDefaultLocale()) ?? locale
+      const texts = await loadTranslationTexts(
+        'scene_template',
+        rows.map((row) => row.id),
+        [locale, defaultLocale],
+      )
+
+      return rows.map((row) =>
+        toPublicSceneTemplate(row, resolveTranslationText(texts, row.id, locale, defaultLocale)),
+      )
+    },
+
     async listAssets(
-      { page, limit, q, projectTypeId, category, kind, status, reviewStatus },
+      { page, limit, q, projectTypeId, category, kind, familyKey, status, reviewStatus },
       locale,
     ) {
       const conditions = []
@@ -1195,6 +1525,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       if (projectTypeId) conditions.push(eq(assetPresets.projectTypeId, projectTypeId))
       if (category) conditions.push(eq(assetPresets.category, category))
       if (kind) conditions.push(eq(assetPresets.kind, kind))
+      if (familyKey) conditions.push(eq(assetPresets.familyKey, familyKey))
       if (status === 'active') conditions.push(eq(assetPresets.isActive, true))
       if (status === 'inactive') conditions.push(eq(assetPresets.isActive, false))
       if (reviewStatus) conditions.push(eq(assetPresets.reviewStatus, reviewStatus))
@@ -1254,6 +1585,8 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           materialId: input.materialId,
           thumbnailUrl: input.thumbnailUrl,
           triangleCount: input.triangleCount ?? meta.metrics.triangles,
+          familyKey: input.familyKey,
+          variantParams: input.variantParams,
           tags: input.tags,
           isSystem: true,
           isActive: input.isActive,
@@ -1283,11 +1616,15 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       if (patch.materialId !== undefined) set.materialId = patch.materialId
       if (patch.thumbnailUrl !== undefined) set.thumbnailUrl = patch.thumbnailUrl
       if (patch.triangleCount !== undefined) set.triangleCount = patch.triangleCount
+      if (patch.familyKey !== undefined) set.familyKey = patch.familyKey
+      if (patch.variantParams !== undefined) set.variantParams = patch.variantParams
       if (patch.tags !== undefined) set.tags = patch.tags
       if (patch.isActive !== undefined) set.isActive = patch.isActive
       if (patch.sortOrder !== undefined) set.sortOrder = patch.sortOrder
       if (patch.reviewStatus !== undefined) {
         set.reviewStatus = patch.reviewStatus
+        // C1.8：驳回即下架，避免“rejected 但仍 active”继续出现在公开端。
+        if (patch.reviewStatus === 'rejected') set.isActive = false
         // 通过后清空历史驳回理由；驳回理由由 schema 保证非空。
         set.reviewNote =
           patch.reviewStatus === 'rejected' ? (patch.reviewNote?.trim() ?? null) : null
@@ -1876,14 +2213,11 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       )
     },
 
-    async listPublicAssets({ projectTypeId, category, q, limit }, locale) {
-      // C1b：系统素材直接可见；用户投稿必须审核通过。
-      const published = or(
-        eq(assetPresets.isSystem, true),
-        and(eq(assetPresets.isSystem, false), eq(assetPresets.reviewStatus, 'approved')),
-      )
+    async listPublicAssets({ projectTypeId, category, q, limit, supports }, locale) {
+      // C1.8：公开素材 = 启用 + 系统素材或审核通过；rejected/待审不可见。
+      const visible = or(eq(assetPresets.isSystem, true), eq(assetPresets.reviewStatus, 'approved'))
       const conditions = [eq(assetPresets.isActive, true)]
-      if (published) conditions.push(published)
+      if (visible) conditions.push(visible)
       let categoryWhitelist: string[] | null = null
       if (projectTypeId) {
         const scope = or(
@@ -1901,6 +2235,7 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         if (categoryWhitelist) conditions.push(inArray(assetPresets.category, categoryWhitelist))
       }
       if (category) conditions.push(eq(assetPresets.category, category))
+      if (supports && supports.length > 0) conditions.push(inArray(assetPresets.kind, supports))
       if (q) {
         const pattern = catalogSearchPattern(q)
         const search = or(
@@ -2147,8 +2482,8 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
           id: row.projectTypeId,
           code: row.projectTypeCode,
           name: resolveTranslationText(texts, row.projectTypeId, locale, defaultLocale).name,
-          unit: row.unit === 'cm' ? 'cm' : 'm',
-          displayUnit: row.displayUnit === 'cm' ? 'cm' : 'm',
+          unit: normalizeProjectTypeUnit(row.unit),
+          displayUnit: normalizeProjectTypeUnit(row.displayUnit),
           gridSize: Number(row.gridSize),
           config: parseProjectTypeConfig(row.projectTypeConfig),
         },
@@ -2225,8 +2560,8 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
             id: row.projectTypeId,
             code: row.projectTypeCode,
             name: resolveTranslationText(texts, row.projectTypeId, locale, defaultLocale).name,
-            unit: row.unit === 'cm' ? 'cm' : 'm',
-            displayUnit: row.displayUnit === 'cm' ? 'cm' : 'm',
+            unit: normalizeProjectTypeUnit(row.unit),
+            displayUnit: normalizeProjectTypeUnit(row.displayUnit),
             gridSize: Number(row.gridSize),
             config: parseProjectTypeConfig(row.projectTypeConfig),
           },

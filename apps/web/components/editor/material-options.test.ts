@@ -5,6 +5,7 @@ import {
   buildSceneMaterialOptionSet,
   pinSceneMaterialOptions,
   sceneMaterialFingerprint,
+  withMaterialThumbnails,
 } from './material-options'
 
 function material(name: string, sourceMaterialId: string | null, baseColor: string): SceneMaterial {
@@ -126,5 +127,35 @@ describe('pinSceneMaterialOptions', () => {
     const options = pinSceneMaterialOptions(sceneValue, set, ['mat_a', 'mat_b'], '多个值', COUNT)
 
     expect(options.map((option) => option.label)).toEqual(['多个值', '橡木', '大理石'])
+  })
+})
+
+describe('withMaterialThumbnails', () => {
+  it('按 sourceMaterialId 给选项补缩略图预览，占位项与缺失图保持原样', () => {
+    const sceneValue = scene(
+      {
+        mat_a: material('橡木', 'source-1', '#aa0000'),
+        mat_b: material('内嵌', null, '#111111'),
+      },
+      [mesh('n1', 'mat_a'), mesh('n2', 'mat_b')],
+    )
+    const options = [
+      { value: '', label: '默认材质' },
+      { value: 'mat_a', label: '橡木' },
+      { value: 'mat_b', label: '内嵌' },
+    ]
+    const result = withMaterialThumbnails(
+      sceneValue,
+      new Map([['source-1', 'https://cdn.example/wood.webp']]),
+      options,
+    )
+
+    expect(result[0]).toEqual({ value: '', label: '默认材质' })
+    expect(result[1]).toEqual({
+      value: 'mat_a',
+      label: '橡木',
+      preview: 'url("https://cdn.example/wood.webp") center / cover no-repeat',
+    })
+    expect(result[2]).toEqual({ value: 'mat_b', label: '内嵌' })
   })
 })

@@ -85,6 +85,7 @@ export function MaterialPanel({ registerTabAction }: MaterialPanelProps) {
   const [projectTypes, setProjectTypes] = useState<ProjectTypeView[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [generatingId, setGeneratingId] = useState<string | null>(null)
   const [editor, setEditor] = useState<Editor>(null)
   const [activeTab, setActiveTab] = useState<'basic' | 'translations'>('basic')
   const [page, setPage] = useState(1)
@@ -173,6 +174,37 @@ export function MaterialPanel({ registerTabAction }: MaterialPanelProps) {
   const projectTypeMap = useMemo(
     () => new Map(projectTypes.map((type) => [type.id, type.name])),
     [projectTypes],
+  )
+
+  const generateThumbnail = useCallback(
+    async (record: MaterialView) => {
+      setGeneratingId(record.id)
+      try {
+        const { renderMaterialThumbnail, uploadThumbnailBlob } =
+          await import('@/lib/library-thumbnails')
+        const blob = await renderMaterialThumbnail(record)
+        const path = await uploadThumbnailBlob(blob, record.key)
+        const updated = await apiFetch<MaterialView>(`/v1/admin/library/materials/${record.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ thumbnailUrl: path }),
+        })
+        setResult((current) =>
+          current
+            ? {
+                ...current,
+                items: current.items.map((item) => (item.id === updated.id ? updated : item)),
+              }
+            : current,
+        )
+        message.success(t.assetModelThumbnailSuccess)
+      } catch (caught) {
+        console.error('[snap3d-admin] material thumbnail failed', caught)
+        message.error(caught instanceof ApiError ? caught.message : t.assetModelThumbnailFailed)
+      } finally {
+        setGeneratingId(null)
+      }
+    },
+    [message, t],
   )
 
   const submit = async () => {
@@ -399,13 +431,23 @@ export function MaterialPanel({ registerTabAction }: MaterialPanelProps) {
                   key: 'actions',
                   ...FIXED_ACTIONS_COLUMN,
                   render: (_: unknown, record: MaterialView) => (
-                    <Button
-                      type="link"
-                      size="small"
-                      onClick={() => setEditor({ mode: 'edit', record })}
-                    >
-                      {t.edit}
-                    </Button>
+                    <Space size={4}>
+                      <Button
+                        type="link"
+                        size="small"
+                        onClick={() => setEditor({ mode: 'edit', record })}
+                      >
+                        {t.edit}
+                      </Button>
+                      <Button
+                        type="link"
+                        size="small"
+                        loading={generatingId === record.id}
+                        onClick={() => void generateThumbnail(record)}
+                      >
+                        {t.assetModelGenerateThumbnail}
+                      </Button>
+                    </Space>
                   ),
                 },
               ]

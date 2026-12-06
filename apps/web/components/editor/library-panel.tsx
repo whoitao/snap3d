@@ -114,6 +114,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
     hyperboloidTwoSheet: messages.editorSurfaceHyperboloidTwoSheet,
     helicoid: messages.editorSurfaceHelicoid,
     surfaceOfRevolution: messages.editorSurfaceRevolution,
+    threadedFastener: messages.editorSurfaceThreadedFastener,
   }
 
   const proceduralDescriptions: Record<ProceduralShape, string> = {
@@ -122,6 +123,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
     hyperboloidTwoSheet: messages.editorSurfaceHyperboloidTwoSheetDesc,
     helicoid: messages.editorSurfaceHelicoidDesc,
     surfaceOfRevolution: messages.editorSurfaceRevolutionDesc,
+    threadedFastener: messages.editorSurfaceThreadedFastenerDesc,
   }
 
   const keyword = normalizeSearch(query)
