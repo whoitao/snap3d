@@ -46,7 +46,17 @@ BEGIN
           CASE
             WHEN lower(btrim(tag)) ~ '^[a-z0-9][a-z0-9._-]*:[a-z0-9][a-z0-9._-]*$'
               THEN lower(btrim(tag))
-            ELSE 'legacy:' || regexp_replace(lower(btrim(tag)), '[^a-z0-9._-]+', '-', 'g')
+            ELSE 'legacy:' || COALESCE(
+              NULLIF(
+                regexp_replace(
+                  regexp_replace(lower(btrim(tag)), '[^a-z0-9._-]+', '-', 'g'),
+                  '^[^a-z0-9]+',
+                  ''
+                ),
+                ''
+              ),
+              substr(md5(lower(btrim(tag))), 1, 12)
+            )
           END,
           40
         ) AS normalized_tag
