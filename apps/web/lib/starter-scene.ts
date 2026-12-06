@@ -41,14 +41,21 @@ function collectSubtreeIds(nodes: SceneNode[], rootId: string): Set<string> {
 }
 
 export function buildStarterScene(code: string, options: BuildStarterSceneOptions = {}): Scene {
-  // 读表模板优先：后台已按 v2/v3 校验，直接作为起点，不再套用代码模板的家具体换。
-  if (options.templateScene) {
-    return options.templateScene as unknown as Scene
-  }
-
-  const scene = createTemplateScene(code, { camera: options.camera })
+  // 读表模板优先：后台已按 v2/v3 校验，直接作为起点。
+  const scene = options.templateScene
+    ? (options.templateScene as unknown as Scene)
+    : createTemplateScene(code, { camera: options.camera })
 
   if (code !== 'interior' || !options.assets?.length) return scene
+
+  // 模板表里的客厅仍带内置简易家具（沙发/茶几节点）时，同样换成素材库组合家具；
+  // 后台若已自定义这两件家具（节点被删改），则尊重模板内容不动。
+  if (
+    !scene.nodes.some((node) => node.id === TEMPLATE_SOFA_ID) ||
+    !scene.nodes.some((node) => node.id === TEMPLATE_TABLE_ID)
+  ) {
+    return scene
+  }
 
   const sofa = options.assets.find((asset) => asset.key === INTERIOR_ASSET_KEYS.sofa)
   const table = options.assets.find((asset) => asset.key === INTERIOR_ASSET_KEYS.table)
