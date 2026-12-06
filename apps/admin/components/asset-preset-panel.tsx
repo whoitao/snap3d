@@ -97,6 +97,20 @@ const PARAM_LABEL_KEYS: Record<string, AdminMessageKey> = {
   outerDiameter: 'paramOuterDiameter',
   ballCount: 'paramBallCount',
   ballDiameter: 'paramBallDiameter',
+  module: 'paramModule',
+  teeth: 'paramTeeth',
+  pressureAngle: 'paramPressureAngle',
+  faceWidth: 'paramFaceWidth',
+  keywayWidth: 'paramKeywayWidth',
+  keywayDepth: 'paramKeywayDepth',
+  helixAngle: 'paramHelixAngle',
+  samplesPerFlank: 'paramSamplesPerFlank',
+  rollerDiameter: 'paramRollerDiameter',
+  thickness: 'paramThickness',
+  size: 'paramSize',
+  chamfer: 'paramChamfer',
+  capStart: 'paramCapStart',
+  capEnd: 'paramCapEnd',
   pitch: 'paramPitch',
   threadLength: 'paramThreadLength',
   segmentsPerTurn: 'paramSegmentsPerTurn',
@@ -852,7 +866,6 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
         <Input.Search
           allowClear
           placeholder={t.assetFamilyFilterPlaceholder}
-          style={{ width: 220 }}
           onSearch={(value) => {
             setFamilyFilter(value)
             setPage(1)
@@ -1223,11 +1236,7 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                     <Form.Item name="sortOrder" label={t.assetSortLabel}>
                       <InputNumber min={0} max={9999} style={{ width: '100%' }} />
                     </Form.Item>
-                    <Form.Item
-                      name="kind"
-                      label={t.assetKindLabel}
-                      style={{ gridColumn: '1 / -1' }}
-                    >
+                    <Form.Item name="kind" label={t.assetKindLabel}>
                       <Select
                         options={[
                           { value: 'primitive', label: t.assetKindPrimitive },
@@ -1249,10 +1258,7 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                         }}
                       />
                     </Form.Item>
-                  </div>
-
-                  {kind === 'primitive' || kind === 'procedural' ? (
-                    <>
+                    {kind === 'primitive' || kind === 'procedural' ? (
                       <Form.Item name="shape" label={t.assetShapeLabel}>
                         <Select<PrimitiveShape | ProceduralShape>
                           options={
@@ -1282,6 +1288,11 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                           }}
                         />
                       </Form.Item>
+                    ) : null}
+                  </div>
+
+                  {kind === 'primitive' || kind === 'procedural' ? (
+                    <>
                       {kind === 'procedural' && shape === 'surfaceOfRevolution' ? (
                         <Form.Item name="profile" label={t.assetSurfaceProfileLabel}>
                           <Select

@@ -102,6 +102,20 @@ const PARAM_LABEL_KEYS: Record<string, AdminMessageKey> = {
   uSegments: 'paramUSegments',
   vSegments: 'paramVSegments',
   turns: 'paramTurns',
+  module: 'paramModule',
+  teeth: 'paramTeeth',
+  pressureAngle: 'paramPressureAngle',
+  faceWidth: 'paramFaceWidth',
+  keywayWidth: 'paramKeywayWidth',
+  keywayDepth: 'paramKeywayDepth',
+  helixAngle: 'paramHelixAngle',
+  samplesPerFlank: 'paramSamplesPerFlank',
+  rollerDiameter: 'paramRollerDiameter',
+  thickness: 'paramThickness',
+  size: 'paramSize',
+  chamfer: 'paramChamfer',
+  capStart: 'paramCapStart',
+  capEnd: 'paramCapEnd',
 }
 
 /** 内部 shape id 直接展示，避免翻译后无法和代码/接口对齐。 */
