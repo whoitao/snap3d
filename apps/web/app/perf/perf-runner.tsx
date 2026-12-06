@@ -5,6 +5,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   createThreeGeometry,
   isModelGeometry,
+  planStaticRender,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
   resolveRenderProfile,
   type LightSceneNode,
@@ -18,7 +19,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 
 import { RenderProfileStage } from '@/components/scene/render-profile-stage'
-import { buildPerfFixture, type PerfFixture } from './fixture'
+import { collectSharePlacements, OptimizedMeshLayer } from '@/components/share/optimized-mesh-layer'
+import { buildPerfFixture, type PerfFixture, type PerfGeometryMode } from './fixture'
 import { measureGlbExport, measurePngExport } from './measure'
 
 declare global {
@@ -27,6 +29,8 @@ declare global {
     __SNAP3D_PERF_DONE__?: boolean
   }
 }
+
+export type PerfRenderMode = 'raw' | 'optimized'
 
 interface PerfMetrics {
   ok: true
@@ -37,6 +41,16 @@ interface PerfMetrics {
     nodeCount: number
     meshCount: number
     triangles: number
+    geometryMode: PerfGeometryMode
+    renderMode: PerfRenderMode
+    /** 走优化层时实际规划的实例化/合批/单例数量，用于证明测到的是目标路径。 */
+    optimizedPlan: {
+      instancedGroups: number
+      instancedItems: number
+      batchGroups: number
+      batchItems: number
+      singles: number
+    } | null
     grid: PerfFixture['grid']
     sphereSegments: PerfFixture['sphereSegments']
     /** D10.8：本次采样是否启用 HDRI，以及使用的白名单键。 */
@@ -126,14 +140,20 @@ export function PerfRunner({
   durationSeconds,
   warmupSeconds,
   hdri = null,
+  renderMode = 'raw',
+  geometryMode = 'shared',
+  autoRotate = true,
 }: {
   nodes: number
   durationSeconds: number
   warmupSeconds: number
   hdri?: string | null
+  renderMode?: PerfRenderMode
+  geometryMode?: PerfGeometryMode
+  autoRotate?: boolean
 }) {
   const fixture = useMemo(() => {
-    const base = buildPerfFixture(nodes)
+    const base = buildPerfFixture(nodes, { geometryMode })
     if (!hdri) return base
     // D10.8：把白名单 HDRI 键写进场景环境，再由下面的目录解析为 environmentMapUrl。
     return {
@@ -143,7 +163,7 @@ export function PerfRunner({
         environment: { ...base.scene.environment, environmentId: hdri },
       },
     }
-  }, [nodes, hdri])
+  }, [nodes, hdri, geometryMode])
 
   // 与环境预设目录解耦：无 HDRI 时固定空目录走 DEFAULT_ENVIRONMENT_CONFIG；
   // 开 HDRI 时注入一条同键目录，灯光/背景仍保持默认，只额外加载环境贴图。
@@ -164,6 +184,21 @@ export function PerfRunner({
     [fixture, environments],
   )
 
+  // 只读镜像 OptimizedMeshLayer 的规划结果，写进结果文件证明当前采样确实
+  // 经过实例化 / 静态合批，而不是普通 mesh 路径。
+  const optimizedPlan = useMemo(() => {
+    if (renderMode !== 'optimized') return null
+    const placements = collectSharePlacements(fixture.scene, false)
+    const plan = planStaticRender(placements.map((placement) => placement.item))
+    return {
+      instancedGroups: plan.instanced.length,
+      instancedItems: plan.instanced.reduce((total, group) => total + group.items.length, 0),
+      batchGroups: plan.batches.length,
+      batchItems: plan.batches.reduce((total, group) => total + group.items.length, 0),
+      singles: plan.singles.length,
+    }
+  }, [fixture, renderMode])
+
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#000' }}>
       <Canvas
@@ -181,10 +216,23 @@ export function PerfRunner({
         {fixture.scene.nodes
           .filter((node) => node.parentId === null)
           .map((node) => (
-            <PerfNode key={node.id} node={node} scene={fixture.scene} shadows={profile.shadows} />
+            <PerfNode
+              key={node.id}
+              node={node}
+              scene={fixture.scene}
+              shadows={profile.shadows}
+              skipMeshes={renderMode === 'optimized'}
+            />
           ))}
+        {renderMode === 'optimized' && (
+          <OptimizedMeshLayer
+            scene={fixture.scene}
+            lodEnabled={false}
+            materialEnvMapIntensity={{}}
+          />
+        )}
         <OrbitControls
-          autoRotate
+          autoRotate={autoRotate}
           autoRotateSpeed={2}
           enableDamping={false}
           target={fixture.camera.target}
@@ -193,6 +241,8 @@ export function PerfRunner({
           fixture={fixture}
           profile={profile}
           hdri={hdri}
+          renderMode={renderMode}
+          optimizedPlan={optimizedPlan}
           durationMs={durationSeconds * 1000}
           warmupMs={warmupSeconds * 1000}
         />
@@ -208,7 +258,7 @@ export function PerfRunner({
         }}
       >
         V2.1.0 perf · {fixture.nodeCount} nodes · {fixture.triangles.toLocaleString()} tris ·{' '}
-        {durationSeconds}s{hdri ? ` · HDRI ${hdri}` : ' · no HDRI'}
+        {renderMode}/{geometryMode} · {durationSeconds}s{hdri ? ` · HDRI ${hdri}` : ' · no HDRI'}
       </div>
     </div>
   )
@@ -219,10 +269,12 @@ function PerfNode({
   node,
   scene,
   shadows,
+  skipMeshes = false,
 }: {
   node: SceneNode
   scene: Scene
   shadows: RenderProfileShadows
+  skipMeshes?: boolean
 }) {
   const children = scene.nodes.filter((child) => child.parentId === node.id)
 
@@ -233,10 +285,16 @@ function PerfNode({
       quaternion={node.transform.rotation}
       scale={node.transform.scale}
     >
-      {node.type === 'mesh' && <PerfMesh node={node} scene={scene} />}
+      {node.type === 'mesh' && !skipMeshes && <PerfMesh node={node} scene={scene} />}
       {node.type === 'light' && <PerfLight node={node} shadows={shadows} />}
       {children.map((child) => (
-        <PerfNode key={child.id} node={child} scene={scene} shadows={shadows} />
+        <PerfNode
+          key={child.id}
+          node={child}
+          scene={scene}
+          shadows={shadows}
+          skipMeshes={skipMeshes}
+        />
       ))}
     </group>
   )
@@ -344,12 +402,16 @@ function PerfRecorder({
   fixture,
   profile,
   hdri,
+  renderMode,
+  optimizedPlan,
   durationMs,
   warmupMs,
 }: {
   fixture: PerfFixture
   profile: RenderProfile
   hdri: string | null
+  renderMode: PerfRenderMode
+  optimizedPlan: PerfMetrics['fixture']['optimizedPlan']
   durationMs: number
   warmupMs: number
 }) {
@@ -410,6 +472,9 @@ function PerfRecorder({
           nodeCount: fixture.nodeCount,
           meshCount: fixture.meshCount,
           triangles: fixture.triangles,
+          geometryMode: fixture.geometryMode,
+          renderMode,
+          optimizedPlan,
           grid: fixture.grid,
           sphereSegments: fixture.sphereSegments,
           hdri,

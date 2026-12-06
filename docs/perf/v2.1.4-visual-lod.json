@@ -1,0 +1,45 @@
+{
+  "schema": "snap3d.visual-check",
+  "version": 1,
+  "generatedAt": "2026-12-06T01:34:06.832Z",
+  "scenario": "lod",
+  "nodes": null,
+  "viewport": {
+    "width": 1280,
+    "height": 800,
+    "devicePixelRatio": 1
+  },
+  "captures": {
+    "a": {
+      "label": "full",
+      "url": "http://localhost:3002/perf/lod?preview=0",
+      "path": "/Users/whoitao/cyber/github/snap3d/docs/perf/screenshots/lod-full.png"
+    },
+    "b": {
+      "label": "preview",
+      "url": "http://localhost:3002/perf/lod?preview=1",
+      "path": "/Users/whoitao/cyber/github/snap3d/docs/perf/screenshots/lod-preview.png"
+    }
+  },
+  "diff": {
+    "width": 1280,
+    "height": 800,
+    "meanAbsDiffPerChannel": 0.055400390625,
+    "maxChannelSum": 453,
+    "changedPixels": 2455,
+    "changedRatio": 0.0023974609375
+  },
+  "lod": {
+    "a": {
+      "preview": false,
+      "triangles": 6144,
+      "vertices": 3185
+    },
+    "b": {
+      "preview": true,
+      "triangles": 1536,
+      "vertices": 825
+    }
+  },
+  "method": "同一固定相机距离下，全精度与预览档各加载一次；按 canvas 截图逐像素比较，差异只来自几何细分。"
+}

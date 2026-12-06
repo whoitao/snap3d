@@ -1538,7 +1538,7 @@ function EnvironmentForm({
 
       <InspectorBlock
         title={messages.editorRenderPost}
-        defaultOpen={false}
+        defaultOpen={true}
         action={
           <button
             type="button"

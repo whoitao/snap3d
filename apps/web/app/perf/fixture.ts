@@ -15,12 +15,15 @@ import {
  * - 网格用球体并按尺寸选择分段，使 200 节点约 10 万三角面、500 节点约 30 万；
  * - 所有节点共享一个默认材质、同一套变换与阴影设置，保证重复运行可比。
  */
+export type PerfGeometryMode = 'shared' | 'unique'
+
 export interface PerfFixture {
   scene: Scene
   requestedNodes: number
   nodeCount: number
   meshCount: number
   triangles: number
+  geometryMode: PerfGeometryMode
   grid: { columns: number; rows: number; spacing: number }
   sphereSegments: { widthSegments: number; heightSegments: number }
   camera: {
@@ -64,13 +67,17 @@ function createLight(
   }
 }
 
-export function buildPerfFixture(requestedNodes: number): PerfFixture {
+export function buildPerfFixture(
+  requestedNodes: number,
+  options: { geometryMode?: PerfGeometryMode } = {},
+): PerfFixture {
   const totalNodes = Math.min(500, Math.max(10, Math.round(requestedNodes)))
   const meshCount = totalNodes - 4
+  const geometryMode = options.geometryMode ?? 'shared'
   const scene = createDefaultScene({ projectType: 'generic' })
 
   const segments = sphereSegmentsFor(totalNodes)
-  const geometry = {
+  const sharedGeometry = {
     kind: 'primitive' as const,
     shape: 'sphere' as const,
     params: {
@@ -89,6 +96,15 @@ export function buildPerfFixture(requestedNodes: number): PerfFixture {
   for (let index = 0; index < meshCount; index += 1) {
     const column = index % columns
     const row = Math.floor(index / columns)
+    // unique 模式给每个网格一个极小半径差异，geometryCacheKey 因此互不相同；
+    // 三角面数量不变，只用来隔离「静态合批」路径（实例化要求重复几何）。
+    const geometry =
+      geometryMode === 'shared'
+        ? sharedGeometry
+        : {
+            ...sharedGeometry,
+            params: { ...sharedGeometry.params, radius: 0.5 + index * 0.0001 },
+          }
     meshes.push({
       id: `n_perfmesh${index.toString().padStart(5, '0')}`,
       type: 'mesh',
@@ -135,7 +151,7 @@ export function buildPerfFixture(requestedNodes: number): PerfFixture {
     cameraNode.camera.far = far
   }
 
-  const perMesh = estimateTriangles('sphere', geometry.params).triangles
+  const perMesh = estimateTriangles('sphere', sharedGeometry.params).triangles
   const triangles = perMesh * meshCount
 
   return {
@@ -144,6 +160,7 @@ export function buildPerfFixture(requestedNodes: number): PerfFixture {
     nodeCount: scene.nodes.length,
     meshCount,
     triangles,
+    geometryMode,
     grid: { columns, rows, spacing: SPACING },
     sphereSegments: segments,
     camera: {

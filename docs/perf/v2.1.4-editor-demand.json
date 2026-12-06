@@ -1,0 +1,57 @@
+{
+  "schema": "snap3d.editor-demand",
+  "version": 1,
+  "generatedAt": "2026-12-06T01:35:30.892Z",
+  "url": "http://localhost:3002/editor/new?type=generic",
+  "idleSeconds": 30,
+  "interactionSeconds": 5,
+  "environment": {
+    "os": "darwin 27.2.0",
+    "arch": "arm64",
+    "cpu": "Apple M5 Pro",
+    "node": "v24.22.3",
+    "chrome": "Chrome/158.0.8127.108",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "hardwareConcurrency": 15
+  },
+  "idle": {
+    "elapsedMs": 30003,
+    "rafCallbacks": 0,
+    "drawCalls": 0,
+    "rafCallbacksPerSecond": 0,
+    "taskDurationMs": 25.116000000000028,
+    "scriptDurationMs": 0,
+    "cpuPercent": 0.08371162883711639
+  },
+  "interaction": {
+    "elapsedMs": 10075,
+    "rafCallbacks": 605,
+    "drawCalls": 10285,
+    "fps": 60.049627791563275,
+    "drawCallsPerFrame": 17,
+    "taskDurationMs": 715.9609999999999,
+    "scriptDurationMs": 421.39700000000005,
+    "cpuPercent": 7.106312655086848
+  },
+  "settled": {
+    "rafCallbacks": 0,
+    "drawCalls": 0,
+    "screenshotAHash": "fc1dc6597645a11cb5d7f8f1dcff24a731c64dff9e6c345a5753600b77860752",
+    "screenshotBHash": "fc1dc6597645a11cb5d7f8f1dcff24a731c64dff9e6c345a5753600b77860752",
+    "screenshotsIdentical": true,
+    "pixelDiff": {
+      "width": 1280,
+      "height": 722,
+      "meanAbsDiffPerChannel": 0,
+      "maxChannelSum": 0,
+      "changedPixels": 0,
+      "changedRatio": 0
+    }
+  },
+  "method": {
+    "page": "/editor/new?type=generic（免登录模板编辑器，frameloop=\"demand\"）",
+    "probe": "Page.addScriptToEvaluateOnNewDocument 包装 requestAnimationFrame 与 WebGL draw*，统计页面内实际渲染回调与 draw calls",
+    "cpu": "CDP Performance.getMetrics 的 TaskDuration / ScriptDuration 增量；cpuPercent = TaskDuration / elapsed",
+    "screenshot": "Page.captureScreenshot 按 canvas 包围盒裁剪；阻尼结束空转 2s 后间隔 1s 取两张，逐像素比较"
+  }
+}

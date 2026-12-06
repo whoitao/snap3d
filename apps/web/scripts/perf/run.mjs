@@ -12,6 +12,7 @@
  *   node apps/web/scripts/perf/run.mjs
  *   node apps/web/scripts/perf/run.mjs --nodes=50,200,500 --reps=3 --duration=10 --warmup=2
  *   node apps/web/scripts/perf/run.mjs --out=docs/perf/baseline-v2.0.json
+ *   node apps/web/scripts/perf/run.mjs --render=optimized --geometry=shared --out=docs/perf/instancing.json
  *
  * 环境变量：
  *   CHROME_PATH   Chrome 可执行文件路径（默认 macOS 安装路径）
@@ -41,6 +42,9 @@ function parseArgs(argv) {
     out: 'docs/perf/baseline-v2.0.json',
     hdri: null,
     label: null,
+    render: 'raw',
+    geometry: 'shared',
+    autoRotate: 1,
     baseUrl: process.env.PERF_BASE_URL ?? 'http://localhost:3002',
     chrome: process.env.CHROME_PATH ?? DEFAULT_CHROME,
     keepOpen: false,
@@ -71,6 +75,23 @@ function parseArgs(argv) {
         break
       case 'label':
         options.label = value || null
+        break
+      case 'render':
+        if (value !== 'raw' && value !== 'optimized') {
+          throw new Error('--render 只支持 raw 或 optimized')
+        }
+        options.render = value
+        break
+      case 'geometry':
+        if (value !== 'shared' && value !== 'unique') {
+          throw new Error('--geometry 只支持 shared 或 unique')
+        }
+        options.geometry = value
+        break
+      case 'autorotate':
+        if (value === undefined || value === '1' || value === 'true') options.autoRotate = 1
+        else if (value === '0' || value === 'false') options.autoRotate = 0
+        else throw new Error('--autorotate 只支持 0 或 1')
         break
       case 'hdri':
         if (!value || !/^[a-z0-9-]+$/.test(value)) {
@@ -329,7 +350,13 @@ const METRIC_READERS = {
 }
 
 /** 文档 §9.3 的硬指标；首帧/导出受 JIT 影响更大，只记录不参与硬告警。 */
-const CORE_METRICS = new Set(['fpsAvg', 'fpsP1Low'])
+const CORE_METRICS = new Set([
+  'fpsAvg',
+  'fpsP1Low',
+  'frameTimeP50Ms',
+  'frameTimeP99Ms',
+  'drawCalls',
+])
 
 function aggregate(reps) {
   const aggregateMetrics = {}
@@ -472,10 +499,13 @@ async function main() {
       const url =
         `${baseUrl}/perf?nodes=${nodes}` +
         `&duration=${options.duration}&warmup=${options.warmup}` +
+        `&render=${options.render}&geometry=${options.geometry}` +
+        `&autorotate=${options.autoRotate}` +
         (options.hdri ? `&hdri=${options.hdri}` : '')
 
       console.log(
-        `[perf] ${nodes} nodes${options.hdri ? ` · HDRI ${options.hdri}` : ''} · 预热导航（丢弃）`,
+        `[perf] ${nodes} nodes · ${options.render}/${options.geometry}` +
+          `${options.hdri ? ` · HDRI ${options.hdri}` : ''} · 预热导航（丢弃）`,
       )
       await navigateAndMeasure(client, url, 180_000)
 
@@ -503,6 +533,9 @@ async function main() {
       console.log(
         `[perf] ${nodes} nodes：avg ${summary.median.fpsAvg.toFixed(1)} FPS · ` +
           `1% low ${summary.median.fpsP1Low.toFixed(1)} FPS · ` +
+          `P50 ${summary.median.frameTimeP50Ms.toFixed(1)} ms · ` +
+          `P99 ${summary.median.frameTimeP99Ms.toFixed(1)} ms · ` +
+          `draw calls ${summary.median.drawCalls} · ` +
           `first frame ${summary.median.firstFrameMs.toFixed(0)} ms · ` +
           `GLB ${summary.median.glbMs.toFixed(0)} ms · PNG ${summary.median.pngMs.toFixed(0)} ms · ` +
           `最大偏差 ${summary.maxDeviationPercent.toFixed(1)}%`,
@@ -526,12 +559,16 @@ async function main() {
         (options.hdri ? `D10.8 IBL (${options.hdri})` : 'V2.0 baseline (V2.1.0 T0.3)'),
       sceneVersion: first?.fixture?.schemaVersion ?? null,
       hdri: options.hdri,
+      renderMode: options.render,
+      geometryMode: options.geometry,
+      autoRotate: options.autoRotate === 1,
       generatedAt: new Date().toISOString(),
       method: {
         tool: 'apps/web/scripts/perf/run.mjs (raw CDP, no puppeteer)',
         page:
           '/perf（确定性的球体网格阵列 fixture，共享单材质，单方向光投影' +
           (options.hdri ? `；额外启用 HDRI ${options.hdri} 环境反射` : '；未启用 HDRI') +
+          `；render=${options.render}，geometry=${options.geometry}，autoRotate=${options.autoRotate}` +
           '）',
         viewport: { width: 1280, height: 800, devicePixelRatio: 1 },
         durationSeconds: options.duration,

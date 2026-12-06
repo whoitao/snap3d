@@ -1,0 +1,34 @@
+{
+  "schema": "snap3d.visual-check",
+  "version": 1,
+  "generatedAt": "2026-12-06T01:32:24.842Z",
+  "scenario": "batch",
+  "nodes": 500,
+  "viewport": {
+    "width": 1280,
+    "height": 800,
+    "devicePixelRatio": 1
+  },
+  "captures": {
+    "a": {
+      "label": "raw",
+      "url": "http://localhost:3002/perf?nodes=500&duration=3&warmup=0&geometry=unique&autorotate=0&render=raw",
+      "path": "/Users/whoitao/cyber/github/snap3d/docs/perf/screenshots/batch-500-raw.png"
+    },
+    "b": {
+      "label": "optimized",
+      "url": "http://localhost:3002/perf?nodes=500&duration=3&warmup=0&geometry=unique&autorotate=0&render=optimized",
+      "path": "/Users/whoitao/cyber/github/snap3d/docs/perf/screenshots/batch-500-optimized.png"
+    }
+  },
+  "diff": {
+    "width": 1280,
+    "height": 800,
+    "meanAbsDiffPerChannel": 0.013763346354166667,
+    "maxChannelSum": 263,
+    "changedPixels": 279,
+    "changedRatio": 0.0002724609375
+  },
+  "lod": null,
+  "method": "同一 fixture、固定相机（autorotate=0）；raw 走 PerfMesh，optimized 走 OptimizedMeshLayer；按 canvas 截图逐像素比较。"
+}

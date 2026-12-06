@@ -1,0 +1,34 @@
+{
+  "schema": "snap3d.visual-check",
+  "version": 1,
+  "generatedAt": "2026-12-06T01:50:12.329Z",
+  "scenario": "instancing",
+  "nodes": 200,
+  "viewport": {
+    "width": 1280,
+    "height": 800,
+    "devicePixelRatio": 1
+  },
+  "captures": {
+    "a": {
+      "label": "raw",
+      "url": "http://localhost:3002/perf?nodes=200&duration=3&warmup=0&geometry=shared&autorotate=0&render=raw",
+      "path": "/Users/whoitao/cyber/github/snap3d/docs/perf/screenshots/instancing-200-raw.png"
+    },
+    "b": {
+      "label": "optimized",
+      "url": "http://localhost:3002/perf?nodes=200&duration=3&warmup=0&geometry=shared&autorotate=0&render=optimized",
+      "path": "/Users/whoitao/cyber/github/snap3d/docs/perf/screenshots/instancing-200-optimized.png"
+    }
+  },
+  "diff": {
+    "width": 1280,
+    "height": 800,
+    "meanAbsDiffPerChannel": 0.008127278645833333,
+    "maxChannelSum": 262,
+    "changedPixels": 144,
+    "changedRatio": 0.000140625
+  },
+  "lod": null,
+  "method": "同一 fixture、固定相机（autorotate=0）；raw 走 PerfMesh，optimized 走 OptimizedMeshLayer；按 canvas 截图逐像素比较。"
+}

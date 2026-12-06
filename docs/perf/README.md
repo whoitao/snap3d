@@ -25,6 +25,9 @@ node apps/web/scripts/perf/run.mjs \
 | `--duration` | `10` | 每轮采样秒数（不含预热） |
 | `--warmup` | `2` | 每轮丢弃的预热秒数 |
 | `--out` | `docs/perf/baseline-v2.0.json` | 输出 JSON 路径 |
+| `--render` | `raw` | `raw` 直接渲染每个 mesh；`optimized` 经 `OptimizedMeshLayer`（实例化/静态合批） |
+| `--geometry` | `shared` | `shared` 所有 mesh 共享几何（走实例化）；`unique` 每 mesh 独立几何（走静态合批） |
+| `--autorotate` | `1` | `0` 关闭自动旋转，便于截图对比 |
 | `--base-url` | `http://localhost:3002` | 复用已启动的服务 |
 | `--chrome` | macOS 默认 Chrome 路径 | 或设置 `CHROME_PATH` |
 | `--keep-open` | 关 | 保留 Chrome 供人工检查 |
@@ -182,3 +185,60 @@ node apps/web/scripts/perf/compare.mjs \
 
 报告中的「Scene 版本（fixture schemaVersion）」为 `/perf` fixture 自身的场景版本；
 该 fixture 是 v2 底稿的只读查看器路径，不覆盖 v3 写入/迁移逻辑。
+
+## V2.1.4 验收实测（2026-12-06）
+
+在 HEAD `f7a4d48` 上补齐 D13.1/D13.3/D13.4/D13.5/D13.6/D13.8 的实测证据。
+只改了 perf fixture/测试脚本与报告，未改编辑器/分享页产品行为。
+
+### 实例化 / 静态合批 / 视觉一致性
+
+```bash
+# 四个性能场景（raw/optimized × shared/unique），每档 3 次重复
+node apps/web/scripts/perf/run.mjs --nodes=50,200,500 --reps=3 \
+  --duration=10 --warmup=2 --render=optimized --geometry=shared \
+  --out=docs/perf/v2.1.4-acceptance-optimized-shared.json
+
+# 固定相机截取 raw vs optimized 画布，逐像素比较
+pnpm perf:visual -- --scenario=instancing --nodes=500
+pnpm perf:visual -- --scenario=batch --nodes=500
+```
+
+- `instancing`：`geometry=shared`，验证实例化路径；50/200/500 的 draw calls
+  47/197/497 → 2/2/2。
+- `batch`：`geometry=unique`，实例化不成立，验证静态合批；draw calls 同样降到 2。
+- 视觉差异均 <0.03% 像素（500 节点 0.027%），集中在校边缘单像素采样差。
+
+### LOD 切档视觉
+
+```bash
+pnpm perf:visual -- --scenario=lod
+```
+
+`/perf/lod?preview=0|1` 固定相机对比：全精度 6,144 三角面 / 3,185 顶点，
+预览档 1,536 / 825（-75%）；像素变化 0.24%，轮廓与位置无跳变。
+
+### 编辑器按需渲染
+
+```bash
+pnpm perf:demand
+# 等价于
+node apps/web/scripts/perf/editor-demand.mjs --idle=30 --interaction=5 \
+  --out=docs/perf/v2.1.4-editor-demand.json
+```
+
+探针包装 `requestAnimationFrame` 与 WebGL `draw*`，分别采集空闲 30s、轨道拖拽、
+阻尼结束后的空转：
+
+| 阶段 | rAF | Draw calls | 结果 |
+| --- | ---: | ---: | --- |
+| 空闲 30s | 0 | 0 | CPU 0.084%，按需渲染完全停止 |
+| 拖拽交互 | 605 | 10,285 | 60.05 FPS，17 draw/帧 |
+| 阻尼后空转 2s | 0 | 0 | 两张画布截图 SHA-256 一致 |
+
+### 验收报告
+
+- [`v2.1.4-acceptance-2026-12-06.md`](./v2.1.4-acceptance-2026-12-06.md)：
+  含四场景总表、逐项重复偏差、LOD/视觉结论与限制。
+- 核心指标（FPS/1% low/P99/draw calls）3 次重复最大偏差 4.73%，均 ≤10%；
+  GLB/PNG/首帧为毫秒级噪声项，单独标注。

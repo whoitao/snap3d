@@ -1700,6 +1700,7 @@ html[data-theme='dark'] .button-primary {
 
 .pager {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
@@ -1710,6 +1711,46 @@ html[data-theme='dark'] .button-primary {
   color: var(--s3d-text-muted);
   font-size: var(--s3d-font-xs);
   white-space: nowrap;
+}
+
+.pager-pages {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pager-page {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: var(--s3d-surface);
+  color: var(--s3d-text);
+  font-size: var(--s3d-font-sm);
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.pager-page:hover {
+  border-color: var(--s3d-brand);
+  color: var(--s3d-brand-strong);
+}
+
+.pager-page.is-active {
+  border-color: var(--s3d-brand);
+  background: var(--s3d-brand);
+  color: #fff;
+}
+
+.pager-ellipsis {
+  padding: 0 2px;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-sm);
+  user-select: none;
 }
 
 .pending-note {
@@ -2397,6 +2438,10 @@ html[data-theme='dark'] .button-primary {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.editor-topbar-actions .button.button--icon {
+  padding-inline: 7px;
 }
 
 .editor-icon-group {

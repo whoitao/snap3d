@@ -17,6 +17,8 @@
     "format:check": "prettier --check .",
     "perf:baseline": "node apps/web/scripts/perf/run.mjs",
     "perf:compare": "node apps/web/scripts/perf/compare.mjs",
+    "perf:visual": "node apps/web/scripts/perf/visual-check.mjs",
+    "perf:demand": "node apps/web/scripts/perf/editor-demand.mjs",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck",
     "db:generate": "pnpm --filter @snap3d/db generate",
     "db:migrate": "pnpm --filter @snap3d/db migrate",

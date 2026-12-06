@@ -1383,12 +1383,12 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
             <>
               <button
                 type="button"
-                className="button button-ghost button-sm"
+                className="button button-ghost button-sm button--icon"
                 title={messages.editorVersions}
+                aria-label={messages.editorVersions}
                 onClick={() => setVersionsOpen(true)}
               >
                 <History size={14} aria-hidden="true" />
-                <span className="button-label">{messages.editorVersions}</span>
               </button>
               <button
                 type="button"
@@ -1417,9 +1417,12 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           )}
 
           <details className="editor-menu" ref={exportMenuRef}>
-            <summary className="button button-ghost button-sm">
+            <summary
+              className="button button-ghost button-sm button--icon"
+              title={messages.editorExport}
+              aria-label={messages.editorExport}
+            >
               <Download size={14} aria-hidden="true" />
-              <span className="button-label">{messages.editorExport}</span>
               <ChevronDown size={14} className="editor-menu-chevron" aria-hidden="true" />
             </summary>
             <div className="editor-menu-list" role="menu">

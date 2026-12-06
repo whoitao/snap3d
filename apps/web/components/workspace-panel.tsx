@@ -28,6 +28,24 @@ type StatusFilter = 'all' | 'draft' | 'published' | 'archived'
 
 const PAGE_SIZE = 10
 
+/** 生成分页页码序列：页数少时全量展示，页数多时展示首尾 + 当前页附近，中间用省略号。 */
+function getPageNumbers(current: number, total: number): (number | 'ellipsis')[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, index) => index + 1)
+  }
+
+  const pages: (number | 'ellipsis')[] = [1]
+  const start = Math.max(2, current - 1)
+  const end = Math.min(total - 1, current + 1)
+
+  if (start > 2) pages.push('ellipsis')
+  for (let page = start; page <= end; page += 1) pages.push(page)
+  if (end < total - 1) pages.push('ellipsis')
+
+  pages.push(total)
+  return pages
+}
+
 /** A7：项目封面；无图或加载失败时回退占位图标。 */
 function ProjectCover({ path, name }: { path: string | null; name: string }) {
   const [failed, setFailed] = useState(false)
@@ -502,6 +520,25 @@ export function WorkspacePanel() {
           >
             {messages.paginationPrev}
           </button>
+          <div className="pager-pages">
+            {getPageNumbers(pagination.page, pagination.totalPages).map((item, index) =>
+              item === 'ellipsis' ? (
+                <span key={`ellipsis-${index}`} className="pager-ellipsis" aria-hidden="true">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  className={`pager-page${item === pagination.page ? ' is-active' : ''}`}
+                  aria-current={item === pagination.page ? 'page' : undefined}
+                  onClick={() => setPage(item)}
+                >
+                  {item}
+                </button>
+              ),
+            )}
+          </div>
           <span className="pager-status">
             {formatWebMessage(messages.paginationPage, {
               page: pagination.page,
