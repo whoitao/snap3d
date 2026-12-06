@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light" />
+<title>Snap3D 项目类型与素材库 · 详细开发计划</title>
+<style>
+:root{
+  --bg:#f3f6fb; --panel:#ffffff; --panel2:#f8fafd; --ink:#0b1526; --muted:#5d6f85;
+  --line:#dde6f0; --line2:#eaf0f7; --accent:#4f46e5; --accent2:#0891b2;
+  --ok:#0f766e; --warn:#b45309; --danger:#b42318; --soft:#eef2ff; --soft2:#ecfeff;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --radius:16px; --shadow:0 14px 40px rgba(15,23,42,.06);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{
+  margin:0;color:var(--ink);background:var(--bg);overflow-x:hidden;
+  font:15px/1.78 var(--sans);-webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(900px 520px at 4% -4%,rgba(79,70,229,.075),transparent 62%),
+    radial-gradient(860px 540px at 98% 6%,rgba(8,145,178,.07),transparent 62%);
+}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,h3,h4,h5{color:var(--ink);line-height:1.3;margin:0}
+h1{font-size:54px;line-height:1.02;letter-spacing:-2px;color:#fff;margin:16px 0 14px}
+h1 span{background:linear-gradient(118deg,#7dd3fc 8%,#a5b4fc 92%);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:30px;letter-spacing:-.7px;margin:0 0 6px}
+h3{font-size:19px;letter-spacing:-.2px;margin:34px 0 10px}
+h4{font-size:14px;margin:16px 0 4px;color:var(--ink)}
+h5{font-size:12.5px;margin:0 0 4px;color:var(--ink)}
+p{margin:10px 0}
+ul,ol{padding-left:22px}
+li{margin:5px 0}
+p,li,td,th{overflow-wrap:anywhere}
+strong{color:var(--ink);font-weight:700}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+.nowrap{white-space:nowrap}
+mark.key{background:none;color:var(--accent);font-weight:600}
+code{
+  font-family:var(--mono);font-size:.87em;background:#eef3fa;color:#1e4f8a;
+  padding:1px 5px;border-radius:5px;word-break:break-word;overflow-wrap:anywhere;
+}
+pre{
+  background:#0b1424;color:#d6e6f7;border:1px solid #1e2f49;border-radius:14px;
+  padding:16px 18px;overflow:auto;font:12.5px/1.72 var(--mono);margin:14px 0;
+  box-shadow:0 12px 30px rgba(2,8,23,.18);
+}
+pre code{background:none;color:inherit;padding:0;font:inherit;overflow-wrap:normal;word-break:normal}
+.hero{position:relative;overflow:hidden;color:#dbeaf8;background:linear-gradient(135deg,#060b18 0%,#0d1830 54%,#092a40 100%)}
+.hero::before{
+  content:"";position:absolute;inset:0;opacity:.5;
+  background-image:linear-gradient(rgba(125,211,252,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(125,211,252,.07) 1px,transparent 1px);
+  background-size:52px 52px;
+  mask-image:radial-gradient(ellipse at 68% 42%,#000 18%,transparent 76%);
+}
+.hero-inner{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:54px 32px 38px;display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:40px;align-items:start}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:9px;padding:5px 12px;border-radius:99px;
+  border:1px solid rgba(125,211,252,.28);background:rgba(8,30,52,.62);
+  font:11px/1.4 var(--mono);letter-spacing:.13em;text-transform:uppercase;color:#9fd8ef;
+}
+.eyebrow i{width:6px;height:6px;border-radius:50%;background:#5eead4;box-shadow:0 0 12px #5eead4}
+.lede{max-width:720px;color:#b9d2e5;font-size:16px;line-height:1.8;margin:0}
+.lede b,.lede strong{color:#e9f5ff}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chip{padding:4px 11px;border-radius:99px;border:1px solid rgba(157,216,239,.22);font:11px/1.6 var(--mono);color:#9fd8ef;background:rgba(10,26,44,.5)}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:20px;color:#7f9bb5;font-size:12px}
+.hero-meta b{color:#c9ddee;font-weight:500}
+.hero-meta span{min-width:0;overflow-wrap:anywhere}
+.snapshot{border:1px solid rgba(125,211,252,.22);background:rgba(7,20,35,.72);border-radius:18px;padding:18px 20px;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+.snap-kicker{margin:0 0 4px;font:10.5px/1.5 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#61d4ec}
+.snapshot h3{color:#eef8ff;font-size:16px;margin:0 0 12px;letter-spacing:0}
+.snap-row{display:grid;grid-template-columns:62px 1fr;gap:10px;padding:9px 0;border-top:1px solid rgba(125,211,252,.12);font-size:12px;line-height:1.65}
+.snap-row span{font-family:var(--mono);color:#7dd3fc;font-size:10.5px;padding-top:1px}
+.snap-row b{color:#c6d9e9;font-weight:400}
+.snap-note{margin:12px 0 0;padding-top:11px;border-top:1px dashed rgba(125,211,252,.18);color:#8ca9c2;font-size:11.5px;line-height:1.7}
+.hero-stats{position:relative;z-index:1;border-top:1px solid rgba(157,216,239,.16);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:1280px;margin:0 auto;padding:0 32px}
+.hero-stat{padding:16px 22px 18px;border-right:1px solid rgba(157,216,239,.12)}
+.hero-stat:last-child{border-right:none}
+.hero-stat b{display:block;font-size:27px;line-height:1.1;letter-spacing:-.5px;color:#fff}
+.hero-stat b em{font-style:normal;font-size:12px;color:#7dd3fc;margin-left:4px;letter-spacing:0}
+.hero-stat span{display:block;margin-top:4px;color:#809cb6;font-size:11.5px}
+.layout{max-width:1280px;margin:0 auto;padding:30px 32px 80px;display:grid;grid-template-columns:232px minmax(0,1fr);gap:30px;align-items:start}
+.layout > main{min-width:0}
+.toc{position:sticky;top:20px;border-left:1px solid var(--line);padding-left:18px;min-width:0}
+.toc-title{margin:0 0 8px;font:10.5px/1.5 var(--mono);letter-spacing:.15em;text-transform:uppercase;color:#94a3b8}
+.toc a{display:flex;gap:10px;padding:6px 0;color:var(--muted);font-size:12.5px;line-height:1.5;border-radius:6px}
+.toc a i{font-style:normal;font-family:var(--mono);font-size:10px;color:#9aaabc;padding-top:2px;flex:none}
+.toc a:hover{text-decoration:none;color:var(--accent)}
+.toc a.active{color:var(--accent);font-weight:600}
+.toc a.active i{color:var(--accent)}
+.section{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:34px 36px;margin-bottom:24px;box-shadow:var(--shadow);scroll-margin-top:20px;min-width:0}
+.section-head{display:flex;align-items:center;gap:9px}
+.section-num{font:10.5px/1.4 var(--mono);letter-spacing:.13em;color:var(--accent);text-transform:uppercase}
+.section-rule{height:2px;width:86px;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--accent2),transparent);margin:12px 0 20px}
+.lead{font-size:16px;color:#40536a;line-height:1.82;margin:0 0 12px}
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;min-width:0}
+.grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;min-width:0}
+.grid-2 > *,.grid-3 > *,.grid-4 > *{min-width:0}
+.card{background:var(--panel2);border:1px solid var(--line2);border-radius:14px;padding:16px 18px;min-width:0}
+.card h4{margin:0 0 6px;font-size:14px}
+.card p{margin:0;color:var(--muted);font-size:13.2px;line-height:1.75}
+.card .metric{font-size:28px;line-height:1.15;letter-spacing:-.6px;color:var(--accent);font-weight:750;margin:2px 0 4px}
+.card .metric span{font-size:12px;color:var(--muted);font-weight:400;letter-spacing:0;margin-left:3px}
+.callout{border-left:3px solid var(--accent);background:#f5f7ff;border-radius:0 12px 12px 0;padding:12px 16px;margin:16px 0;font-size:13.8px;line-height:1.8}
+.callout b{display:block;margin-bottom:2px;color:var(--ink)}
+.callout.warn{border-left-color:var(--warn);background:#fffbeb}
+.callout.ok{border-left-color:var(--ok);background:#f0fdfa}
+.callout.danger{border-left-color:var(--danger);background:#fef2f2}
+.callout p{margin:3px 0 0}
+pre{max-width:100%}
+.table-wrap{overflow-x:auto;margin:14px 0;border:1px solid var(--line);border-radius:12px;background:#fff;max-width:100%}
+table{width:100%;border-collapse:collapse;font-size:12.8px;line-height:1.7;min-width:760px}
+th{background:#f7f9fd;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-size:11.5px;color:#52677e;font-weight:650;white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid var(--line2);vertical-align:top;overflow-wrap:anywhere}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#fbfcff}
+td code{white-space:normal}
+.tag{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font:10px/1.65 var(--mono);white-space:nowrap;border:1px solid transparent}
+.p0{background:#eef2ff;color:#4338ca;border-color:#c7d2fe}
+.p1{background:#ecfeff;color:#0e7490;border-color:#a5f3fc}
+.p2{background:#f8fafc;color:#475569;border-color:#e2e8f0}
+.ok{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
+.half{background:#fffbeb;color:#b45309;border-color:#fde68a}
+.gap{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
+.s{background:#f0fdf4;color:#15803d;border-color:#bbf7d0}
+.m{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+.l{background:#fdf4ff;color:#a21caf;border-color:#f5d0fe}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0;min-width:0}
+.flow > *{min-width:0}
+.flow-top{grid-column:1/-1;border:1px solid #c7d2fe;background:#eef2ff;border-radius:12px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.flow-top b{font-size:13px}
+.flow-top span{font:10.5px/1.5 var(--mono);color:#6366f1}
+.flow-node{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel2);font-size:12.2px;line-height:1.7}
+.flow-node h5{font-size:12px;margin:0 0 5px;display:flex;align-items:center;gap:6px}
+.flow-node p{margin:0;color:var(--muted)}
+.flow-node.bad{border-color:#fecaca;background:#fff7f7}
+.flow-node.bad h5{color:#b42318}
+.flow-node.warn{border-color:#fde68a;background:#fffdf5}
+.flow-node.warn h5{color:#b45309}
+.flow-node.ok{border-color:#a7f3d0;background:#f7fffc}
+.flow-node.ok h5{color:#047857}
+.stack{display:grid;gap:8px;margin:14px 0}
+.layer{display:grid;grid-template-columns:148px minmax(0,1fr);gap:12px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--panel2);font-size:12.5px}
+.layer b{font-family:var(--mono);font-size:11px;color:var(--accent);padding-top:2px}
+.layer span{color:var(--muted)}
+ol.recs{counter-reset:rec;list-style:none;padding:0;margin:12px 0}
+ol.recs li{counter-increment:rec;position:relative;padding:10px 0 10px 44px;border-bottom:1px dashed var(--line)}
+ol.recs li:last-child{border-bottom:none}
+ol.recs li::before{content:counter(rec);position:absolute;left:0;top:11px;display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--soft);color:var(--accent);font:700 11px/1 var(--mono)}
+ol.recs b{display:block;font-size:14px;margin-bottom:1px}
+ol.recs span{display:block;color:var(--muted);font-size:13px;line-height:1.7}
+ol.steps{counter-reset:step;list-style:none;padding:0;margin:12px 0}
+ol.steps li{counter-increment:step;position:relative;padding:9px 0 9px 42px;border-bottom:1px dashed var(--line);font-size:13.2px}
+ol.steps li:last-child{border-bottom:none}
+ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:#e2e8f0;color:#334155;font:700 10.5px/1 var(--mono)}
+.checklist{list-style:none;padding:0;margin:12px 0}
+.checklist li{position:relative;padding-left:26px;margin:7px 0;font-size:13.2px;color:#334155}
+.checklist li::before{content:"✓";position:absolute;left:0;top:0;color:var(--ok);font-weight:700}
+.checklist li.no::before{content:"×";color:var(--danger)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 0;font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.dot.a{background:var(--accent)} .dot.b{background:var(--accent2)} .dot.c{background:var(--warn)} .dot.d{background:var(--danger)}
+.kpi-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0;min-width:0}
+.kpi-strip > *{min-width:0}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff}
+.kpi b{display:block;font-size:22px;line-height:1.2;color:var(--accent);letter-spacing:-.4px}
+.kpi span{display:block;margin-top:2px;color:var(--muted);font-size:11.5px;line-height:1.5}
+.footer{max-width:1280px;margin:0 auto;padding:0 32px 46px;color:#7b8da1;font-size:11.5px;display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.top-link{position:fixed;right:22px;bottom:22px;z-index:9;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#0b1526;color:#dbeaf8;box-shadow:0 10px 24px rgba(15,23,42,.22);font-size:15px}
+.top-link:hover{text-decoration:none;background:#1e293b}
+.quick-nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.quick-nav a{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);font-size:12px;color:#40536a}
+.quick-nav a:hover{border-color:#c7d2fe;color:var(--accent);text-decoration:none}
+.quick-nav a code{background:none;color:var(--accent);padding:0;font-size:10.5px}
+.wp{border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin:20px 0;background:linear-gradient(180deg,#fbfcff 0%,#ffffff 100%);min-width:0}
+.wp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+.wp-head h3{margin:0;font-size:21px;letter-spacing:-.3px}
+.wp-sub{margin:4px 0 0;color:var(--muted);font-size:12.5px}
+.wp-meta{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.wp-meta .tag{font-size:10.5px}
+.wp h4{margin:16px 0 5px;font-size:13.5px;color:#334155}
+.wp p{font-size:13.5px}
+.wp ul{font-size:13.2px}
+.task{border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:14px 0;background:#fff;min-width:0}
+.task-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:9px;border-bottom:1px dashed var(--line)}
+.task-id{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:700;letter-spacing:-.2px}
+.task-id code{font-size:11px;background:var(--soft);color:var(--accent);padding:2px 7px}
+.task-meta{display:flex;flex-wrap:wrap;gap:6px}
+.task-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;margin-top:10px}
+.task-field{border-top:1px dashed var(--line2);padding:8px 0 9px;min-width:0}
+.task-field b{display:block;margin-bottom:2px;font:10.5px/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#7c8da3}
+.task-field p,.task-field ul{margin:0;font-size:12.8px;line-height:1.75;color:#334155}
+.task-field ul{padding-left:18px}
+.task-field li{margin:2px 0}
+.task-field.full{grid-column:1/-1}
+.task-field.ok b{color:var(--ok)}
+.task-field.warn b{color:var(--warn)}
+@media (max-width:1080px){
+  .hero-inner{grid-template-columns:1fr;gap:26px}
+  .snapshot{max-width:560px}
+  .layout{grid-template-columns:1fr;gap:18px}
+  .toc{position:static;border-left:none;border-bottom:1px solid var(--line);padding:0 0 12px;display:flex;flex-wrap:wrap;gap:2px 16px}
+  .toc-title{width:100%;margin-bottom:2px}
+  .toc a{padding:4px 0}
+  .flow{grid-template-columns:1fr}
+  .flow-top{grid-column:auto}
+  .grid-4,.kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  h1{font-size:40px;letter-spacing:-1.2px}
+  .hero-inner{padding:40px 20px 30px}
+  .hero-stats{grid-template-columns:repeat(2,minmax(0,1fr));padding:0 20px}
+  .hero-stat{border-right:none;border-bottom:1px solid rgba(157,216,239,.12);padding:13px 10px}
+  .layout{padding:22px 16px 60px}
+  .section{padding:24px 20px;border-radius:14px}
+  h2{font-size:25px}
+  .grid-2,.grid-3,.grid-4,.kpi-strip{grid-template-columns:1fr}
+  .layer{grid-template-columns:1fr;gap:3px}
+  .task-grid{grid-template-columns:1fr}
+  .task-field.full{grid-column:auto}
+  .footer{padding:0 20px 34px}
+  .wp{padding:16px 14px}
+  .wp-head h3{font-size:18px}
+  .wp-meta{justify-content:flex-start}
+}
+@media print{
+  body{background:#fff;font-size:10.5pt}
+  body::before,.toc,.top-link{display:none}
+  .hero{background:#0b1526 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .hero-inner{padding:24px 0}
+  .layout{display:block;max-width:none;padding:0}
+  .section{box-shadow:none;border-color:#dbe3ee;break-inside:auto;padding:20px 0;border-left:none;border-right:none;border-radius:0}
+  .wp,.task{break-inside:avoid;box-shadow:none}
+  .table-wrap{overflow:visible}
+  table{min-width:0;font-size:9pt}
+  tr{break-inside:avoid}
+  h2,h3,h4,.section-head,.section-rule{break-after:avoid}
+  pre{white-space:pre-wrap}
+}
+</style>
+</head>
+<body id="top">
+
+<header class="hero">
+  <div class="hero-inner">
+    <div>
+      <div class="eyebrow"><i></i>Development Plan · 2026-12-06 · 基线 01a59db</div>
+      <h1>项目类型与素材库<br><span>详细开发计划</span></h1>
+      <p class="lede">这份文档把《完善项目类型与素材库》从方向拆成<strong>可执行、可验收的工程任务</strong>：每个任务写清改动范围、接口契约、迁移编号、依赖、验收和人日。计划仍然<strong>不写业务代码、不建数据、不改数据库、不提交 git</strong>；所有迁移编号都是建议，落地前需按当时的 journal 再核对一次。</p>
+      <div class="chips">
+        <span class="chip">29 个任务 · 4 批</span>
+        <span class="chip">4 类型 · 190 素材 · 11 模板</span>
+        <span class="chip">87 人日（工程 57.5 + 内容 29.5）</span>
+        <span class="chip">迁移建议 0012–0016</span>
+      </div>
+      <div class="hero-meta">
+        <span>范围 <b>类型 / 几何契约 / 模型素材 / 模板 / 缩略图 / 内容 / 验收</b></span>
+        <span>交付 <b>docs/snap3d-content-dev-plan.html</b></span>
+        <span>约束 <b>只出计划；迁移仅建议；生产库只读</b></span>
+      </div>
+    </div>
+    <aside class="snapshot" aria-label="计划快照">
+      <p class="snap-kicker">Plan snapshot</p>
+      <h3>先修生产线，再灌内容</h3>
+      <div class="snap-row"><span>B1</span><b>类型/单位、素材几何、模型台账、模板表、缩略图任务、数据卫生</b></div>
+      <div class="snap-row"><span>B2</span><b>螺纹紧固件最小闭环：M3–M12、24 个精选 SKU、3 套工业模板</b></div>
+      <div class="snap-row"><span>B3</span><b>齿轮/轴承/型材 + 家电 40、空间 60、通用 18</b></div>
+      <div class="snap-row"><span>B4</span><b>190/190 缩略图、14 语言、性能、授权与最终验收</b></div>
+      <div class="snap-row"><span>关键路径</span><b>C1.2 → C1.3 → C1.6 → C2.1 → C3.1 → C3.5 → C4.1 → C4.5</b></div>
+      <p class="snap-note">详细拆解比内容计划的 60–76 人日上浮约 11 人日，主要来自<strong>模型素材台账、模板表、缩略图任务队列和 mm 单位显示</strong>；第 1 节给出守住 76 人日的裁剪方案。</p>
+    </aside>
+  </div>
+  <div class="hero-stats">
+    <div class="hero-stat"><b>29<em>个</em></b><span>编号任务；B1 10 / B2 6 / B3 8 / B4 5</span></div>
+    <div class="hero-stat"><b>87<em>人日</em></b><span>工程 57.5 + 内容 29.5；含自测</span></div>
+    <div class="hero-stat"><b>190<em>素材</em></b><span>72 工业 / 40 家电 / 60 空间 / 18 通用</span></div>
+    <div class="hero-stat"><b>11<em>模板</em></b><span>代码内置 → 可管理模板表</span></div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc" aria-label="目录">
+    <p class="toc-title">Contents</p>
+    <a href="#s1"><i>01</i>计划总览</a>
+    <a href="#s2"><i>02</i>数据模型与迁移</a>
+    <a href="#s3"><i>03</i>任务拆解 B1–B2</a>
+    <a href="#s4"><i>04</i>任务拆解 B3–B4</a>
+    <a href="#s5"><i>05</i>内容生产清单</a>
+    <a href="#s6"><i>06</i>缩略图与质检</a>
+    <a href="#s7"><i>07</i>里程碑与 gate</a>
+    <a href="#s8"><i>08</i>风险、回滚与 V2.2</a>
+  </nav>
+
+  <main>
+
+<section class="section" id="s1">
+  <div class="section-head"><span class="section-num">01 / Overview</span></div>
+  <h2>计划总览</h2>
+  <div class="section-rule"></div>
+  <p class="lead">目标不是“再加几个素材”，而是把类型、几何、模型、模板、缩略图、审核六件事连成一条可重复的生产线。B1 修地基，B2 用一颗螺丝跑通工业闭环，B3 填满四条产品线，B4 收口覆盖率与验收。每一批都以“可演示 + 可核对数据”结束，不以“代码写完”结束。</p>
+
+  <h3>1.1 目标指标</h3>
+  <div class="kpi-strip">
+    <div class="kpi"><b>4</b><span>项目类型：generic / appliance / interior / industrial</span></div>
+    <div class="kpi"><b>190</b><span>素材：现 58，净增 132；全部可直接用于场景</span></div>
+    <div class="kpi"><b>11</b><span>模板：通用 1 / 家电 3 / 空间 4 / 工业 3</span></div>
+    <div class="kpi"><b>100%</b><span>素材、材质、环境、灯光、模板、类型封面缩略图覆盖</span></div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>指标</th><th>当前</th><th>目标</th><th>验收口径</th></tr></thead>
+      <tbody>
+        <tr><td>项目类型</td><td>3（generic / appliance / interior）</td><td><strong>4</strong>，新增 industrial</td><td>类型可建项目、可导出、有封面与默认模板</td></tr>
+        <tr><td>素材总数</td><td>58</td><td><strong>190</strong></td><td>active + approved，且通过“可直接用于场景”七项检查</td></tr>
+        <tr><td>素材缩略图</td><td>27/58</td><td><strong>190/190</strong></td><td>640×480、WebP 优先、≤512 KB、无空图/黑图</td></tr>
+        <tr><td>材质 / 环境 / 灯光</td><td>19 / 5 / 5，缩略图 0</td><td><strong>25 / 8 / 5</strong>，缩略图 100%</td><td>编辑器选择器可见缩略图；工业白名单 12/3</td></tr>
+        <tr><td>模板</td><td>3 套代码内置</td><td><strong>11 套</strong>可管理模板</td><td>新建项目读表；模板可预览、排序、启停</td></tr>
+        <tr><td>模型型素材</td><td>0</td><td><strong>≥ 10</strong> 个 GLB 素材（轴承为主）</td><td>上传、缩略图、插入、公开 manifest、授权字段齐全</td></tr>
+        <tr><td>程序化形状</td><td>9 primitive + 5 曲面</td><td><strong>+3 类</strong>：紧固件、渐开线齿轮、型材拉伸</td><td>参数可调、面数预算内、可保存为素材</td></tr>
+        <tr><td>单位</td><td>m / cm</td><td><strong>+mm</strong>（industrial）</td><td>M8×30 导出 0.03 m；20 齿 m2 齿轮外径 44 mm</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>1.2 批次、人日与节奏</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>批次</th><th>目标</th><th>任务数</th><th>工程</th><th>内容</th><th>合计</th><th>依赖</th><th>可演示成果</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tag p0">B1</span></td><td>类型与数据地基</td><td>10</td><td>24.5</td><td>2.0</td><td><strong>26.5</strong></td><td>无</td><td>industrial 可建项目；模型素材、模板表、缩略图看板可用</td></tr>
+        <tr><td><span class="tag p0">B2</span></td><td>紧固件与工业模板</td><td>6</td><td>12.0</td><td>8.0</td><td><strong>20.0</strong></td><td>B1</td><td>M8×30、24 个紧固件、3 套工业模板</td></tr>
+        <tr><td><span class="tag p1">B3</span></td><td>传动/轴承/型材 + 存量扩容</td><td>8</td><td>14.0</td><td>18.5</td><td><strong>32.5</strong></td><td>B1/B2</td><td>齿轮副、轴承、型材框架；家电 40 / 空间 60 / 通用 18</td></tr>
+        <tr><td><span class="tag p1">B4</span></td><td>缩略图/翻译/性能/授权/验收</td><td>5</td><td>7.0</td><td>1.0</td><td><strong>8.0</strong></td><td>B1–B3</td><td>190/190 缩略图；四类项目各新建一次；验收报告</td></tr>
+        <tr><td colspan="2"><strong>合计</strong></td><td><strong>29</strong></td><td><strong>57.5</strong></td><td><strong>29.5</strong></td><td><strong>87.0</strong></td><td>—</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>1.3 排期假设</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>配置</th><th>工程日历</th><th>内容日历</th><th>整体日历</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td><strong>1 全栈 + 1 内容</strong></td><td>约 11.5 周</td><td>约 6 周</td><td><strong>12–14 周</strong></td><td>推荐；内容可在 B1 后半段提前介入</td></tr>
+        <tr><td><strong>2 全栈 + 1 内容</strong></td><td>约 6–7 周</td><td>约 6 周</td><td><strong>8–10 周</strong></td><td>B1 的 schema/API 与 Web/Admin 可拆两条线</td></tr>
+        <tr><td><strong>单人全包</strong></td><td colspan="2">87 人日</td><td><strong>17–18 周</strong></td><td>不建议；内容与工程会互相阻塞</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted">按每周 5 人日、1 人日 6 小时有效工作估算；含自测与联调，不含评审等待、外部 GLB 采购/授权谈判、生产变更窗口。所有批次可独立停在一个可演示状态。</p>
+
+  <div class="callout warn">
+    <b>与内容计划 60–76 人日的差异</b>
+    <p>详细拆解后为 <strong>87 人日</strong>，上浮约 11 人日。原因不是内容变多，而是原估算把四件基础设施当成了“顺手做”：<code>asset_models</code> 模型台账与 GLB 入库（+5）、<code>scene_templates</code> 模板表与后台（+3）、<code>thumbnail_jobs</code> 任务队列与覆盖率（+2）、mm 单位在属性面板的显示换算（+2）。同时复用了 Scene v3 的 model geometry 与现有离屏缩略图管线（−1）。</p>
+    <p><strong>若必须守住 76 人日</strong>：把模型型素材（轴承 GLB）与模板后台管理延后到 V2.2，工业先交付 48 个程序化紧固件/齿轮/型材；家电/空间各少 8 个素材。这样总量约 160 素材、7 套模板、72–76 人日，但工业方向会缺“真实轴承”和运营自助模板。</p>
+  </div>
+
+  <h3>1.4 关键路径</h3>
+  <div class="stack">
+    <div class="layer"><b>关键路径</b><span>C1.2 素材几何契约 → C1.3 模型台账 → C1.6 缩略图任务 → C2.1 螺纹几何 → C3.1 齿轮几何 → C3.5 工业内容 → C4.1 全量缩略图 → C4.5 最终验收</span></div>
+    <div class="layer"><b>并行线</b><span>C1.1 单位与类型 ∥ C1.2 几何契约；C1.4 变体 ∥ C1.5 模板表；C1.7 非素材缩略图 ∥ C1.8 数据卫生；B2 内容可在 B1 后半段预制参数表；B3 家电/空间内容 ∥ 工业几何</span></div>
+    <div class="layer"><b>最大阻塞</b><span>模型素材必须等 C1.3；齿轮内容必须等 C3.1；全量缩略图必须等 C1.6 与全部内容；因此 B1 的 C1.2/C1.3/C1.6 不允许并行压缩</span></div>
+    <div class="layer"><b>可回退点</b><span>B1 结束、B2 结束、B3 结束各有独立可演示状态；模板表失败可回退代码模板，模型素材失败可隐藏 GLB 素材，缩略图任务失败可回退手工上传</span></div>
+  </div>
+</section>
+
+<section class="section" id="s2">
+  <div class="section-head"><span class="section-num">02 / Data Model</span></div>
+  <h2>数据模型与迁移清单</h2>
+  <div class="section-rule"></div>
+  <p class="lead">迁移只做<strong>加法</strong>：加列、加表、放宽枚举、加索引；不删列、不改已有数据语义。建议编号从 <code>0012</code> 开始（仓库与生产当前到 <code>0011</code>），落地前必须再核对 <code>packages/db/migrations/meta/_journal.json</code> 与生产迁移记录，不能直接把本文编号当成事实。</p>
+
+  <h3>2.1 逐项决策</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>变更</th><th>表 / 字段</th><th>迁移</th><th>是否必需</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>M1</td><td>项目类型支持 mm</td><td><code>project_types.unit</code> / <code>display_unit</code> 检查约束</td><td><code>0012_project_type_mm.sql</code></td><td><span class="tag p0">必需</span></td><td>drop/recreate check，加入 <code>mm</code>；旧 m/cm 行不变</td></tr>
+        <tr><td>M2</td><td>素材支持程序化</td><td><code>asset_presets.kind</code> 检查约束</td><td><code>0012</code></td><td><span class="tag p0">必需</span></td><td>枚举扩为 <code>primitive / procedural / composite</code>；模型不新增 kind，走组合内 model 节点</td></tr>
+        <tr><td>M3</td><td>素材族 / 变体</td><td><code>asset_presets.family_key</code>、<code>variant_params</code></td><td><code>0012</code></td><td><span class="tag p0">必需</span></td><td>可空；<code>variant_params jsonb default '{}'</code>；按 <code>(project_type_id, family_key)</code> 建部分索引</td></tr>
+        <tr><td>M4</td><td>模型素材台账</td><td>新表 <code>asset_models</code></td><td><code>0013_asset_models.sql</code></td><td><span class="tag p0">必需</span></td><td>存 GLB/OBJ/STL 文件、manifest、面数、授权、缩略图；与项目私有的 <code>project_models</code> 分开</td></tr>
+        <tr><td>M5</td><td>模板表</td><td>新表 <code>scene_templates</code> + <code>scene_template_translations</code></td><td><code>0014_scene_templates.sql</code></td><td><span class="tag p0">必需</span></td><td>scene jsonb、schema_version、is_default、is_active、sort_order；每类型最多一个默认模板</td></tr>
+        <tr><td>M6</td><td>缩略图任务</td><td>新表 <code>thumbnail_jobs</code></td><td><code>0015_thumbnail_jobs.sql</code></td><td><span class="tag p1">建议</span></td><td>实体类型 + 状态 + 重试次数 + 错误；同一实体只允许一个 queued/running</td></tr>
+        <tr><td>M7</td><td>数据卫生</td><td>rejected 仍 active、公开过滤、标签词表</td><td><code>0016_content_hygiene.sql</code></td><td><span class="tag p1">建议</span></td><td>仅数据修复；先 SELECT 出影响行，再事务 UPDATE；可拆成脚本不建迁移</td></tr>
+        <tr><td>M8</td><td>项目类型行</td><td><code>project_types</code> 新增 industrial</td><td>无 DDL；幂等 seed</td><td><span class="tag p1">建议</span></td><td><code>on conflict (code) do nothing</code>；不覆盖已有配置；封面走内容任务</td></tr>
+        <tr><td>M9</td><td>默认场景</td><td><code>project_types.default_scene</code></td><td>无迁移</td><td><span class="tag p2">保留</span></td><td>保留兼容；新建项目改读 <code>scene_templates</code>，后台默认场景 JSON 标为只读/弃用</td></tr>
+        <tr><td>M10</td><td>材质 / 环境</td><td>仅新增行</td><td>无 DDL；内容清单</td><td><span class="tag p1">建议</span></td><td>25 材质 / 8 环境通过幂等清单导入；不重跑全量 seed</td></tr>
+        <tr><td>M11</td><td>缩略图字段</td><td>各表已有 <code>thumbnail_url</code></td><td>无迁移</td><td><span class="tag p2">复用</span></td><td>材质、环境、灯光、模板、类型均有或可加列；不新建重复字段</td></tr>
+        <tr><td>M12</td><td>素材授权</td><td><code>asset_models.license</code> / <code>license_url</code> / <code>vendor</code></td><td><code>0013</code></td><td><span class="tag p1">建议</span></td><td>只对 GLB 素材强制台账；程序化/组合素材走内部来源</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>2.2 建议 DDL 轮廓</h3>
+  <pre><code>-- 0012_project_type_mm.sql
+alter table project_types drop constraint project_types_unit_check;
+alter table project_types add constraint project_types_unit_check
+  check (unit in ('m', 'cm', 'mm'));
+alter table project_types drop constraint project_types_display_unit_check;
+alter table project_types add constraint project_types_display_unit_check
+  check (display_unit in ('m', 'cm', 'mm'));
+
+alter table asset_presets drop constraint asset_presets_kind_check;
+alter table asset_presets add constraint asset_presets_kind_check
+  check (kind in ('primitive', 'procedural', 'composite'));
+alter table asset_presets add column if not exists family_key varchar(120);
+alter table asset_presets add column if not exists variant_params jsonb not null default '{}'::jsonb;
+create index if not exists asset_presets_family_idx
+  on asset_presets (project_type_id, family_key)
+  where family_key is not null;</code></pre>
+  <pre><code>-- 0013_asset_models.sql
+create table if not exists asset_models (
+  id uuid primary key default gen_random_uuid(),
+  key varchar(120) not null unique,
+  name varchar(160) not null,
+  format varchar(16) not null check (format in ('glb','gltf','obj','stl')),
+  path text not null,
+  bytes bigint not null default 0,
+  triangle_count integer not null default 0,
+  vertex_count integer not null default 0,
+  mesh_count integer not null default 0,
+  manifest jsonb not null,
+  thumbnail_url text,
+  license varchar(80),
+  license_url text,
+  vendor varchar(160),
+  is_active boolean not null default true,
+  created_by uuid references users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists asset_models_active_idx on asset_models (is_active);</code></pre>
+  <pre><code>-- 0014_scene_templates.sql
+create table if not exists scene_templates (
+  id uuid primary key default gen_random_uuid(),
+  key varchar(120) not null unique,
+  project_type_id uuid not null references project_types(id) on delete cascade,
+  scene jsonb not null,
+  schema_version integer not null default 3,
+  thumbnail_url text,
+  is_default boolean not null default false,
+  is_active boolean not null default true,
+  sort_order integer not null default 0,
+  created_by uuid references users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists scene_templates_default_per_type
+  on scene_templates (project_type_id) where is_default;
+create table if not exists scene_template_translations (
+  template_id uuid not null references scene_templates(id) on delete cascade,
+  locale varchar(16) not null,
+  name varchar(160) not null,
+  description text,
+  primary key (template_id, locale)
+);</code></pre>
+  <pre><code>-- 0015_thumbnail_jobs.sql
+create table if not exists thumbnail_jobs (
+  id uuid primary key default gen_random_uuid(),
+  entity_type varchar(24) not null
+    check (entity_type in ('asset','material','environment','light','template','project_type')),
+  entity_id uuid not null,
+  status varchar(16) not null default 'queued'
+    check (status in ('queued','running','done','failed')),
+  attempts integer not null default 0,
+  last_error text,
+  requested_by uuid references users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  completed_at timestamptz
+);
+create unique index if not exists thumbnail_jobs_pending_uniq
+  on thumbnail_jobs (entity_type, entity_id)
+  where status in ('queued','running');</code></pre>
+
+  <div class="callout danger">
+    <b>迁移纪律</b>
+    <p>不改已有迁移文件；不重跑全量 seed；不在生产直接跑 <code>drizzle-kit push</code>。每个迁移先在隔离库用当前生产结构副本跑一遍，记录行数、约束名与回滚方式；数据修复（0016）必须先用只读 SQL 列出受影响行，再事务内更新并回查。迁移编号只是建议，落地前以 repository 的 journal 为准。</p>
+  </div>
+
+  <h3>2.3 契约变更清单</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>包 / 端</th><th>文件</th><th>变更</th><th>兼容策略</th></tr></thead>
+      <tbody>
+        <tr><td><code>packages/shared</code></td><td><code>src/content.ts</code></td><td>unit/displayUnit 加 mm；kind 加 procedural；assetGeometry 加 procedural；compositeNode 加 procedural/model；family/variant 字段</td><td>旧值继续合法；旧客户端不认识 procedural，公开接口按 <code>supports</code> 过滤</td></tr>
+        <tr><td><code>packages/shared</code></td><td><code>src/asset-manifest.ts</code></td><td>kind/geometry 扩展；<code>room</code> 改为可选；模型节点引用</td><td>旧清单仍可导入；工业清单不写 room</td></tr>
+        <tr><td><code>packages/shared</code></td><td>新增 <code>src/model-geometry.ts</code></td><td>把 model geometry 结构下沉，scene-v3 复用</td><td>避免 shared ↔ scene 循环依赖；保留旧导出别名</td></tr>
+        <tr><td><code>packages/scene</code></td><td><code>src/schema-v3.ts</code></td><td>modelGeometrySchema 改从 shared 导入/再导出</td><td>schema 版本仍为 3，不改写旧场景</td></tr>
+        <tr><td><code>apps/api</code></td><td><code>routes/content.ts</code>、<code>routes/public.ts</code>、<code>models/*</code></td><td>类型/素材/模型/模板/缩略图任务接口</td><td>旧接口保留；新增 query 参数与路由</td></tr>
+        <tr><td><code>apps/admin</code></td><td><code>project-type-panel</code>、<code>asset-preset-panel</code>、新增 <code>template-panel</code>/<code>model-panel</code>/<code>coverage</code></td><td>mm、procedural/model、族分组、模板、覆盖率</td><td>旧面板继续工作；新字段可空</td></tr>
+        <tr><td><code>apps/web</code></td><td><code>scene-factory</code>、<code>composite-export</code>、<code>starter-scene</code>、<code>render-thumbnail</code>、<code>inspector-panel</code></td><td>实例化 procedural/model；模板读表；mm 显示；缩略图</td><td>旧 primitive/composite 路径保留；模板 API 失败回退代码模板</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="s3">
+  <div class="section-head"><span class="section-num">03 / Tasks B1–B2</span></div>
+  <h2>任务拆解：B1–B2</h2>
+  <div class="section-rule"></div>
+  <p class="lead">任务编号按批次固定：<code>C1.x</code> 是地基，<code>C2.x</code> 是工业最小闭环。每个任务都标了“工程/内容”与依赖；没有前置任务的任务可以并行，但同一文件范围的改动不要并发提交，避免迁移与契约交叉。</p>
+
+  <h3>3.1 B1 · 类型与数据地基（10 任务 / 24.5 工程 + 2 内容）</h3>
+  <p>B1 不追求素材数量，只交付“后面三批不用返工”的生产线。完成标志是：industrial 类型能建项目、程序化/模型素材能进库、模板能读表、缩略图能排队、公开数据干净。</p>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C1.1</code> 工业类型与 mm 单位契约</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 3.0</span><span class="tag p2">无前置</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>让 <code>industrial</code> 以 mm/mm、grid 5、unitScale 0.001 建项目，并保证属性面板、网格、导出三处单位一致；旧 m/cm 类型行为不变。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li><code>packages/shared/src/content.ts</code>：unit/displayUnit 枚举、view/create/update schema</li><li><code>packages/db/src/schema.ts</code>：两个 check 约束</li><li><code>packages/db/migrations/0012_project_type_mm.sql</code></li><li><code>apps/api/src/routes/content.ts</code>、<code>src/content/store.ts</code></li><li><code>apps/admin/components/project-type-panel.tsx</code></li><li><code>apps/web/components/editor/editor-shell.tsx</code>（网格）、<code>inspector-panel.tsx</code>（位置显示）、<code>export-dialog.tsx</code>（单位选项）</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p><code>unit</code>、<code>displayUnit</code>：<code>'m' | 'cm' | 'mm'</code>；后台 <code>POST/PATCH /v1/admin/project-types</code> 接受 mm；编辑器配置透传 <code>gridSize</code> 与 <code>exportDefaults.unitScale</code>。属性面板仅位置/尺寸做显示换算，旋转/缩放不变。</p></div>
+      <div class="task-field"><b>数据迁移</b><p><code>0012</code>：drop/recreate <code>project_types_unit_check</code> 与 <code>project_types_display_unit_check</code>。无 seed；industrial 行由 C1.9 幂等写入。</p></div>
+      <div class="task-field"><b>依赖</b><p>无。可与 C1.2 并行，但都改 <code>content.ts</code> 时需按文件分段合并。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>创建 industrial：unit=mm、displayUnit=mm、grid=5、unitScale=0.001，API 201</li><li>新建项目网格 5 mm；位置输入 30 显示 0.03 m 的内部值，再切回显示 30 mm</li><li>M8×30 导出 GLB 长度 0.03 m；旧 cm 家电 1.8 m 冰箱仍导出 1.8 m</li><li>m/cm 类型无 UI 行为变化；typecheck 通过</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>后台新建 industrial 类型 → 打开空项目 → 属性面板输入 30 mm → 导出 GLB 并在外部查看 0.03 m。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C1.2</code> 素材几何契约：程序化 + 组合内模型</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 4.0</span><span class="tag p2">无前置</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>素材不再只能 primitive/composite：顶层支持程序化几何，组合节点允许 procedural 与 model，打通预览、实例化、metrics、缩略图、导出校验；旧素材完全兼容。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li><code>packages/shared/src/content.ts</code>：kind、assetGeometry、compositeNode、view/body schema</li><li><code>packages/shared/src/asset-manifest.ts</code>：kind/geometry、room 可选</li><li>新增 <code>packages/shared/src/model-geometry.ts</code>；<code>packages/scene/src/schema-v3.ts</code> 复用</li><li><code>apps/web/components/editor/scene-factory.ts</code>、<code>composite-export.ts</code>、<code>lib/render-thumbnail.ts</code></li><li><code>apps/admin/components/asset-preview.tsx</code>、<code>asset-preset-panel.tsx</code></li><li><code>apps/api/src/routes/content.ts</code>、<code>public.ts</code> 的 kind 过滤</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p><code>kind: primitive | procedural | composite</code>；顶层 <code>assetGeometry = primitive | procedural | composite</code>；组合节点 <code>geometry = primitive | procedural | model</code>。模型不新增 kind，多网格 GLB 包装为 composite。公开列表加 <code>supports=primitive,composite</code> 兼容参数。</p></div>
+      <div class="task-field"><b>数据迁移</b><p><code>0012</code>：<code>asset_presets_kind_check</code> 加 <code>procedural</code>。geometry 是 jsonb，无列约束；组合内 model 只改 Zod，不需要 DDL。</p></div>
+      <div class="task-field"><b>依赖</b><p>无。C1.3 依赖本任务的 model 节点契约。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>用现有 <code>helicoid</code> 建一个 procedural 素材：后台预览、编辑器插入、640×480 缩略图成功</li><li>组合素材含 1 个 model 节点与 1 个 primitive 节点：能保存、能预览、能实例化</li><li>旧 primitive/composite 素材 JSON 全部 parse 通过；旧场景 v2/v3 不受影响</li><li>metrics：程序化按估算面数，模型按 manifest 面数；缺 manifest 时标记待补而非报错</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>后台同时打开一个 helicoid 程序化素材和一个“primitive + model”组合素材，插入同一场景并生成缩略图。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C1.3</code> 模型素材台账与 GLB 入库</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 4.0</span><span class="tag p2">依赖 C1.2</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>建立与项目私有模型分离的 <code>asset_models</code> 台账：后台可上传 GLB，服务端解析 manifest，自动生成 composite 素材草稿；公开端可读取模型 manifest，编辑器可插入。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li><code>packages/db/src/schema.ts</code> + <code>0013_asset_models.sql</code></li><li><code>packages/shared</code>：<code>assetModelSchema</code>、manifest 类型、创建/更新 body</li><li><code>apps/api/src/models/asset-store.ts</code>、<code>routes/models.ts</code>、<code>routes/uploads.ts</code> 或新增 admin 路由</li><li><code>apps/admin/components/asset-model-panel.tsx</code>、<code>asset-preset-panel.tsx</code></li><li><code>apps/web/lib/render-thumbnail.ts</code>、<code>scene-factory.ts</code> 的模型解析</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>新增 <code>POST /v1/admin/asset-models</code>（multipart，25 MB、150k 三角、50 mesh）；返回 <code>assetModel</code> + <code>manifest</code>；<code>GET /v1/library/models/:id</code> 先查 <code>asset_models</code>，未命中再查 <code>project_models</code>；manifest 响应带 <code>scope: 'asset' | 'project'</code>。</p></div>
+      <div class="task-field"><b>数据迁移</b><p><code>0013</code> 建表 + active 索引。无 seed；模型文件存公开资产桶，路径进 <code>asset_models.path</code>。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.2 的 model geometry 与组合节点契约。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>上传 5–8k 面轴承 GLB：解析成功，生成 composite 草稿（每个 mesh 一个节点，保留变换）</li><li>后台生成缩略图；插入场景后模型可见；公开 manifest 可拉取</li><li>超 25 MB / 150k 面 / 50 mesh 返回 422 且不落库</li><li>旧 <code>project_models</code> 接口、配额与清理逻辑不变</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>上传一个轴承 GLB → 自动出现素材草稿 → 生成缩略图 → 插入场景 → 打开分享页看到模型。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C1.4</code> 素材族 / 变体字段与后台分组</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 2.0</span><span class="tag p2">依赖 C1.2</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>用“族 + 精选变体”避免 M3–M12 × 多长度 × 多头型把素材表撑爆：同族可分组、可筛选、可派生；变体参数可追溯。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li><code>0012</code> 加 <code>family_key</code>、<code>variant_params</code>、部分索引</li><li><code>packages/shared/src/content.ts</code>：view/create/update/import schema</li><li><code>apps/api/src/routes/content.ts</code>：列表筛选、创建/更新透传</li><li><code>apps/admin/components/asset-preset-panel.tsx</code>：族分组、变体参数 JSON、派生按钮</li><li><code>asset-manifest.ts</code>：族字段可选</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p><code>familyKey?: string</code>、<code>variantParams?: Record&lt;string, unknown&gt;</code>；<code>GET /v1/admin/library/assets?familyKey=</code>；同族不强制唯一 key，key 仍全站唯一；后台可“以当前素材为模板新建变体”。</p></div>
+      <div class="task-field"><b>数据迁移</b><p><code>0012</code> 两个可空列 + 索引；无 seed，历史行 <code>variant_params='{}'</code>。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.2（程序化素材需要参数化变体）。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>同一 <code>family_key</code> 下建 3 个螺栓变体，后台按族折叠展示</li><li>按 familyKey 筛选返回 3 行；公开列表仍按 key 稳定排序</li><li>变体参数保存/回读一致；不合法 JSON 被 422 拦截</li><li>历史素材不受影响，列表默认不按族折叠</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>后台建 <code>industrial.fasteners.hex_bolt</code> 族，派生 M8×30 / M10×40 / M12×50 三个变体。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C1.5</code> 模板表、模板 API 与新建项目接线</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 4.0</span><span class="tag p2">依赖 C1.1 / C1.2</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>把 3 套代码内置模板变成可管理数据：<code>scene_templates</code> 支持场景 JSON、默认模板、排序、启停、14 语言名称；新建项目与访客编辑器改为读表，API 失败回退代码模板。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li><code>0014_scene_templates.sql</code> + <code>packages/db/src/schema.ts</code></li><li><code>packages/shared</code>：模板 view/create/update schema</li><li><code>apps/api/src/routes/content.ts</code>（admin CRUD）、<code>public.ts</code>（按类型取模板）</li><li>新增 <code>apps/admin/components/scene-template-panel.tsx</code></li><li><code>apps/web/lib/starter-scene.ts</code>、<code>components/workspace-panel.tsx</code>、<code>app/editor/new/page.tsx</code></li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p><code>GET /v1/templates?projectTypeId=</code> 返回 active 模板（默认模板优先）；<code>GET/POST/PATCH /v1/admin/scene-templates</code>；<code>POST /v1/projects</code> 继续接收 scene，客户端从模板构造 starter scene；模板 scene 写入时用 Scene v3/v2 校验。</p></div>
+      <div class="task-field"><b>数据迁移</b><p><code>0014</code> 两张表 + 默认模板唯一索引；3 套代码模板由 C1.9 幂等导入，不删 <code>packages/scene/src/templates.ts</code>。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.1（industrial 类型）、C1.2（模板中可能含 procedural/model 节点）。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>后台新建/编辑模板，改 scene JSON 与缩略图，新建项目立即生效</li><li>generic/appliance/interior 各新建一次，模板节点/相机/环境与表内一致</li><li>模板 API 失败时回退代码模板，新建不阻塞；访客编辑器同样可用</li><li>每类型最多一个 <code>is_default</code>，冲突返回 409/422</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>后台把 generic 模板灯光改成暖色 → 新建 generic 项目直接看到暖色场景；停用模板后新建回退到默认。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C1.6</code> 缩略图任务表与覆盖率看板</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 3.0</span><span class="tag p2">依赖 C1.3 / C1.5</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>把“手工点每张图”变成可排队、可暂停、可重试的任务：素材/材质/环境/灯光/模板/类型封面统一进 <code>thumbnail_jobs</code>，后台有覆盖率看板。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li><code>0015_thumbnail_jobs.sql</code> + schema</li><li><code>packages/shared</code>：job 状态与创建 body</li><li><code>apps/api/src/routes/content.ts</code> 或新增 <code>thumbnail-jobs.ts</code></li><li><code>apps/admin/components/thumbnail-coverage.tsx</code>、<code>asset-import-modal.tsx</code></li><li><code>apps/web/lib/render-thumbnail.ts</code> 复用</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p><code>POST /v1/admin/thumbnail-jobs</code>（entityType + ids，自动跳过已有 pending/running）；<code>GET /v1/admin/thumbnail-jobs?status=</code>；<code>PATCH /v1/admin/thumbnail-jobs/:id</code>（running/done/failed + error）；<code>GET /v1/admin/library/coverage</code>。</p></div>
+      <div class="task-field"><b>数据迁移</b><p><code>0015</code> 建表 + 部分唯一索引（同实体只允许一个 queued/running）。无 seed。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.3（模型缩略图）、C1.5（模板缩略图）。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>一次入队 50 个缺失素材，任务列表 50 条；重复入队不产生重复 pending</li><li>失败可重试，attempts 递增；done 写 completed_at；暂停后不再取新任务</li><li>覆盖率接口按实体类型返回 total/withThumb/missing，后台数字与 SQL 一致</li><li>不改变现有手工缩略图上传路径</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>后台点“补齐缺失素材图” → 进度条从 27/58 走到 58/58 → 覆盖率看板变绿。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C1.7</code> 材质 / 环境 / 灯光 / 模板缩略图</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 2.0</span><span class="tag p2">依赖 C1.6</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>让材质球、环境、灯光、模板都有可辨认的图；编辑器选择器不再全是灰块，后台可批量补齐。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li><code>apps/web/lib/render-thumbnail.ts</code>：材质球/环境/灯光/模板四个入口</li><li><code>apps/admin/components/thumbnail-upload.tsx</code> 复用上传</li><li>材质、环境、灯光、模板后台面板显示缩略图与“重新生成”</li><li><code>apps/api</code> 现有 <code>/v1/admin/uploads/thumbnail</code> 与 PATCH 接口复用</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>不新增表；沿用各表 <code>thumbnail_url</code>。渲染规格：材质 512×512 球体、环境 640×360、灯光 512×512、模板 1280×720；统一 WebP。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；只回填 <code>thumbnail_url</code>。C1.9 负责 3 套模板与类型封面。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.6 的任务队列与覆盖率接口。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>19 材质、5 环境、5 灯光、3 模板全部有图；编辑器下拉可见</li><li>材质球能看出金属/塑料/玻璃差异；环境能看出明暗；灯光能看出方向</li><li>缩略图 ≤512 KB；替换旧图后 URL 更新且旧对象可清理</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>打开编辑器材质面板，从“灰块列表”变成可辨认的材质球网格；环境面板同样。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C1.8</code> 数据卫生、公开过滤与类型封面</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 1.5</span><span class="tag p2">依赖 C1.1</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>清掉“rejected 但仍 active”“公开接口能查到未审核素材”的脏数据；补 3 个类型封面；统一 tags 词表，给后续 132 个素材一个干净基线。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li><code>apps/api/src/routes/public.ts</code>、<code>content.ts</code>、<code>library-user.ts</code></li><li><code>0016_content_hygiene.sql</code>（数据修复）</li><li><code>apps/admin/components/asset-preset-panel.tsx</code> 审核状态与 active 联动提示</li><li><code>packages/shared</code> 的 tags 校验（如需要）</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>公开素材条件：<code>isActive = true AND (isSystem = true OR reviewStatus = 'approved')</code>；rejected 不允许 active，或公开端强制排除。类型封面走 <code>coverUrl</code>。</p></div>
+      <div class="task-field"><b>数据迁移</b><p><code>0016</code> 仅 UPDATE：rejected → inactive；补类型封面 URL；标签规范化。先 SELECT 计数，事务更新，回查 0 行异常。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.1（类型行与封面字段）。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>公开接口返回 0 个 rejected；后台 rejected 行 active=false 或有明确“不公开”标识</li><li>generic/appliance/interior 三张封面可显示；industrial 封面在 C1.9 补</li><li>标签只允许受控小写英文 <code>domain:value</code>；异常标签列出并修复</li><li>数据修复前后计数有记录，可回滚</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>后台审核列表把 rejected 素材下架；公开素材库刷新后不再出现；类型选择卡出现封面。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C1.9</code> B1 内容准备：类型行、封面、旧模板入库</div>
+      <div class="task-meta"><span class="tag p1">P1</span><span class="tag l">内容 2.0</span><span class="tag p2">依赖 C1.5 / C1.8</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>把 B1 需要的“数据”补齐：industrial 类型行、4 张类型封面、3 套旧代码模板入表、5 个工业分类的 14 语言名称。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li><code>packages/db</code> 的幂等内容脚本或 <code>scripts/seed-content</code></li><li><code>docs</code> 内容清单</li><li>后台模板/类型面板录入</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>不新增接口；类型行 <code>on conflict (code) do nothing</code>；模板按 key 幂等 upsert；封面走已有上传。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；只跑增量内容脚本。禁止重跑全量 seed；生产只允许幂等插入/更新指定 key。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.5 模板表、C1.8 封面字段与数据修复。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>industrial 类型 active，unit=mm，分类 5 个，材质白名单 12，环境白名单 3</li><li>generic/appliance/interior/industrial 4 张封面均存在</li><li>3 套旧模板进表，新建项目与旧代码模板节点数一致（7/15/14）</li><li>分类名 5×14 语言齐全；无英文占位</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>后台类型列表出现 4 类与封面；模板列表出现 3 套旧模板，新建项目正常。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C1.10</code> B1 验收 gate</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 1.0</span><span class="tag p2">依赖 C1.1–C1.9</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>用可重复的检查证明地基可用，再允许进入 B2；不把“代码写完”当完成。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li>根目录 <code>pnpm lint</code>、<code>pnpm typecheck</code>、<code>pnpm test</code></li><li>迁移隔离库 dry-run</li><li>只读 SQL 核对</li><li><code>docs/snap3d-content-dev-plan.html</code> 的 gate 记录</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>不新增；验收脚本可用 <code>psql</code> 只读查询与浏览器手工演示。</p></div>
+      <div class="task-field"><b>数据迁移</b><p><code>0012–0016</code> 在隔离库按顺序应用；记录耗时、行数、约束名；回滚方案写到 gate 记录。</p></div>
+      <div class="task-field"><b>依赖</b><p>B1 全部任务。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>lint / typecheck / test 全绿；无新增 any 逃逸</li><li>0012–0016 在空库与生产结构副本均可应用；重复执行 0016 不重复改</li><li>4 类型、3 模板、19/5/5/3 缩略图、模型素材端到端各 1 次</li><li>公开接口 0 rejected；旧 m/cm 项目新建/导出无回归</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>10 分钟演示：建 industrial → 传 GLB → 生成缩略图 → 建模板 → 新建项目 → 导出；最后展示 gate 检查表。</p></div>
+    </div>
+  </div>
+
+  <h3>3.2 B2 · 紧固件与工业模板（6 任务 / 12 工程 + 8 内容）</h3>
+  <p>B2 只做一件事：让“一颗螺丝”从参数到场景到导出完整可用。螺纹先做 L0/L1，不追求 1:1 特写；模板先用占位齿轮/型材，B3 再替换真实资产。</p>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C2.1</code> threadedFastener 程序化形状（L0/L1）</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 5.0</span><span class="tag p2">依赖 C1.2 / C1.4</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>新增 <code>threadedFastener</code> 程序化几何：支持六角头、内六角、盘头、沉头、紧定；参数覆盖 M3–M12、螺距、长度、螺纹等级 L0/L1；单件 L1 ≤4k 三角。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li>新增 <code>packages/scene/src/geometry/threaded-fastener.ts</code> + 注册表</li><li><code>packages/shared/src/content.ts</code>：<code>threadedFastenerGeometrySchema</code></li><li><code>apps/web/components/editor/scene-factory.ts</code>：实例化</li><li><code>apps/admin/components/asset-preset-panel.tsx</code>：参数表单</li><li><code>apps/web/lib/render-thumbnail.ts</code>：程序化缩略图</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p><code>shape:'threadedFastener'</code>；参数：<code>partType</code>（bolt/screw/stud/nut/washer）、<code>headType</code>、<code>diameter</code>、<code>pitch</code>、<code>length</code>、<code>threadGrade</code>（L0/L1）、<code>materialKey</code>。L0 用螺纹贴图/法线，L1 用简化螺旋脊；L2 走 GLB。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；<code>kind=procedural</code> 已在 0012。素材行由 C2.4 创建；参数表进素材 <code>variant_params</code>。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.2 顶层 procedural 契约；C1.4 变体字段。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>M8×30：长度 30 mm、螺距 1.25；导出 GLB 0.03 m</li><li>L1 单件 ≤4k 三角；10 个 M8 螺栓 + 螺母垫圈 &lt; 50k 三角</li><li>5 种头型轮廓正确；螺纹方向/收尾无破面；bbox 与锚点（head/tip/axis）正确</li><li>参数越界（M2/M14、长度 0）返回 422；旧 primitive 不受影响</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>后台调 M8×30 六角螺栓 → 切内六角/沉头 → 改长度 → 预览缩略图 → 插入场景 → 导出量长度。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C2.2</code> 螺母 / 垫圈 / 螺柱 / 紧定螺钉</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 3.0</span><span class="tag p2">依赖 C2.1</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>复用同一套螺纹/六角参数，补齐 <code>partType</code> 的 nut / washer / stud / setScrew；保证同规格螺栓+螺母+垫圈能装配，不出现尺寸错位。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li><code>threaded-fastener.ts</code> 增加 partType 分支</li><li><code>packages/shared</code> 参数 schema 与预设</li><li>后台参数表单按 partType 显隐字段</li><li>内容清单参数表</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>同一 shape，<code>partType</code> 决定几何；nut 参数：对边/高度/倒角；washer：内径/外径/厚度；stud：两端螺纹长度；setScrew：全长螺纹/内六角。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；素材行走 C2.4 内容清单。</p></div>
+      <div class="task-field"><b>依赖</b><p>C2.1 的螺纹与头型基础。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>M8 螺栓 + M8 螺母 + M8 垫圈装配后轴向无穿插；对边 13 mm、垫圈外径 16 mm</li><li>M8×60 双头螺柱两端螺纹长度正确；M6×10 紧定螺钉内六角可见</li><li>单件面数与 bbox 在预算内；导出尺寸正确</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>同一场景插入 M8 螺栓、螺母、垫圈，旋转观察装配关系；导出 GLB。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C2.3</code> 工业材质与环境预设</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 2.0</span><span class="tag p2">依赖 C1.7</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>让工业件看起来像工业件：新增 6 个工程材质（铸件、发黑钢、阳极氧化铝、POM、NBR、黄铜）与 3 个棚拍环境，加入 industrial 白名单并生成缩略图。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li><code>apps/api/src/routes/content.ts</code> 材质/环境 CRUD 复用</li><li>内容清单（25 材质 / 8 环境）</li><li><code>apps/admin</code> 材质/环境面板缩略图</li><li><code>apps/web/lib/render-thumbnail.ts</code> 材质球/环境渲染</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>不新增接口；材质行 <code>params</code> 含 roughness/metalness/color；环境行含 HDRI/背景参数；industrial <code>materialKeys</code> 12 个、<code>environmentKeys</code> 3 个。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；幂等内容清单导入，不重跑全量 seed。19 + 6 = 25 材质；5 + 3 = 8 环境。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.7 材质/环境缩略图管线。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>6 个新材质在后台可见、有材质球、14 语言名称齐全</li><li>industrial 白名单 12 材质 / 3 环境；切换环境能看出棚拍差异</li><li>材质球能区分发黑钢/阳极氧化铝/POM；无纯黑或过曝</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>M8 螺栓切 6 种工程材质，右侧材质球网格同步变化。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C2.4</code> 24 个紧固件内容包</div>
+      <div class="task-meta"><span class="tag p1">P1</span><span class="tag l">内容 5.0</span><span class="tag p2">依赖 C2.1–C2.3</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>交付 24 个可直接用于场景的紧固件 SKU：7 六角螺栓、4 内六角、2 盘头、2 沉头、2 紧定、3 螺母、3 垫圈、1 双头螺柱；全部 14 语言、缩略图、bbox/锚点、默认材质。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li>素材清单/后台创建 24 行</li><li><code>family_key</code> 分组：hex_bolt / socket_cap / pan / countersunk / set_screw / nut / washer / stud</li><li>14 语言名称/标签</li><li>缩略图任务</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>key 规范：<code>industrial.fasteners.&lt;family&gt;.m8x30</code>；<code>variant_params</code> 记录 diameter/length/pitch/headType/standard；默认材质按钢/不锈钢。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；内容清单幂等导入。M3–M12 长度系列不全量建行，精选 24 个代表 SKU，其余参数生成。</p></div>
+      <div class="task-field"><b>依赖</b><p>C2.1 螺栓、C2.2 螺母垫圈、C2.3 材质。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>24/24 active + approved + 有缩略图；0 个缺 bbox/锚点/翻译</li><li>M8×30 长度/螺距/导出 0.03 m；M12×50 对边/头高符合参数表</li><li>同族变体后台折叠；搜索 <code>M8</code> / <code>hex</code> 能命中</li><li>默认材质在 industrial 白名单内</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>打开工业素材库 fasteners 分类，24 个缩略图成组展示；点 M8×30 看参数与装配示例。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C2.5</code> 3 套工业模板</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 1.0 + 内容 3.0</span><span class="tag p2">依赖 C1.5 / C2.4</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>交付单件检视台、齿轮箱爆炸（占位齿轮）、型材框架（占位型材）三套模板；单件台必须完全可用，另两套在 B3 替换真实资产。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li><code>scene_templates</code> 3 行 + 14 语言名称</li><li>模板 scene JSON、相机、环境、灯光</li><li>模板缩略图</li><li>单件台转台/三点光/尺寸参考</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>沿用 C1.5 模板 API；<code>is_default</code> 只给单件检视台；占位节点在 <code>variant_params</code> 标 <code>placeholder:true</code>，B3 替换。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；3 行模板数据走内容清单；缩略图走 C1.6 任务。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.5 模板表与新建接线；C2.4 紧固件素材。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>3 套模板新建成功，无缺失素材/材质/环境</li><li>单件台插入 M8×30 后相机、灯光、转台正常；导出 GLB</li><li>爆炸/框架模板节点数 ≤60，占位节点清晰标记</li><li>模板缩略图 1280×720 可辨认</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>工业类型 → 单件检视台 → 插入 M8×30 → 转台旋转 → 导出；另两套展示占位结构。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C2.6</code> B2 验收 gate</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 1.0</span><span class="tag p2">依赖 C2.1–C2.5</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>用“一颗螺丝”的完整闭环证明程序化几何、参数、材质、模板、缩略图、导出都可用，再进入 B3 扩品类。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li>lint / typecheck / test</li><li>工业模板新建/导出手工验收</li><li>只读 SQL 核对 24 素材、3 模板</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>不新增；验收脚本记录 M8×30 的 bbox、面数、导出长度。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无新迁移；确认 0012 的 kind 约束与 0014 模板表在隔离库可用。</p></div>
+      <div class="task-field"><b>依赖</b><p>B2 全部任务。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>24/24 紧固件有图；10 个 M8 + 螺母垫圈 &lt;50k 面</li><li>M8×30 导出 0.03 m；L1 单件 ≤4k 面</li><li>3 套模板可新建、可分享、可导出；单件台 ≥60 FPS</li><li>lint / typecheck / test 全绿；无预算 422</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>5 分钟：工业类型 → 单件台 → M8×30 → 改头型/长度 → 导出 → 分享链接。</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="s4">
+  <div class="section-head"><span class="section-num">04 / Tasks B3–B4</span></div>
+  <h2>任务拆解：B3–B4</h2>
+  <div class="section-rule"></div>
+  <p class="lead">B3 是最大的一批：工业补齐传动/轴承/型材，同时把家电与空间两条存量线拉到目标数量；B4 不再加品类，只做覆盖率、翻译、性能、授权与最终验收。B3 的工程与内容必须并行，否则内容会等几何、几何会等内容反馈。</p>
+
+  <h3>4.1 B3 · 传动/轴承/型材 + 存量扩容（8 任务 / 14 工程 + 18.5 内容）</h3>
+  <p>完成标志：工业 72、家电 40、空间 60、通用 18；11 套模板全部可用；齿轮中心距、型材长度、轴承规格都能用数值验收。</p>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C3.1</code> involuteGear 与传动件几何</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 6.0</span><span class="tag p2">依赖 C1.2</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>实现直齿渐开线齿轮（斜齿 1–2 个参数），并提供齿条、同步轮、联轴器、轴的程序化/组合方案；齿轮副有中心距校验，面数可控。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li>新增 <code>packages/scene/src/geometry/involute-gear.ts</code>、<code>rack.ts</code>、<code>sprocket.ts</code>、<code>shaft.ts</code></li><li><code>packages/shared</code>：参数 schema</li><li><code>apps/web/scene-factory</code>、<code>apps/admin</code> 参数表单</li><li>齿轮副组合/中心距提示</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p><code>shape:'involuteGear'</code>：module 0.5–5、teeth 8–80、pressureAngle 14.5/20、faceWidth 2–30、bore、keyway、helixAngle 0/±15–30、samplesPerFlank 8–32。齿条/同步轮/轴各自 shape；中心距 <code>m(z1+z2)/2</code>。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；<code>kind=procedural</code> 复用 0012。齿轮素材由 C3.5 建行。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.2 程序化契约；C1.4 变体字段。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>m2/z20：分度圆 40 mm、齿顶圆 44 mm；与 z40 中心距 60 mm</li><li>直齿 ≤3k 三角；斜齿 ≤5k；6 齿轮箱 &lt;20k</li><li>齿廓无自交、无破面；键槽/轴孔可选且尺寸正确</li><li>齿数 &lt;17 给根切提示；参数越界 422</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>后台调 m2/z20 → 与 z40 组成齿轮副 → 中心距 60 mm 校验通过 → 旋转展示。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C3.2</code> 轴承 GLB 素材与程序化兜底</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 2.5</span><span class="tag p2">依赖 C1.3 / C1.6</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>用 GLB 做 6 个常用轴承规格（608/6001/6202/6203/6204/6300），再用程序化兜底补齐到 10 个素材行；授权、面数、缩略图、插入全部闭环。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li><code>asset_models</code> 上传 6 个 GLB</li><li>素材行 10 个 + 授权字段</li><li>程序化兜底：内外圈/滚珠/密封圈</li><li>缩略图与 bbox/锚点</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>沿用 C1.3 上传与公开 manifest；素材 key <code>industrial.bearings.&lt;spec&gt;</code>；<code>variant_params</code> 记 d/D/B/密封型式；<code>license</code> 必填。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；6 个 GLB 进 <code>asset_models</code>，10 行素材进 <code>asset_presets</code>；内容清单幂等。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.3 模型台账；C1.6 缩略图任务。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>10/10 轴承素材有图；6 个 GLB 单件 ≤8k 面；10 个合计 ≤80k</li><li>608 尺寸 8×22×7、6204 尺寸 20×47×14 与参数表一致</li><li>授权字段齐全；未填授权不能公开</li><li>插入、分享、导出均可用</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>轴承分类展示 10 个缩略图；插入 608 与 6204，量内外径。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C3.3</code> extrusionProfile 型材拉伸</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 2.5</span><span class="tag p2">依赖 C1.2</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>新增 <code>extrusionProfile</code>：2020/3030/4040 的 T 型槽截面按长度拉伸，长度参数化、端面可封口；配套角件/T 螺母/端盖用组合或 GLB。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li>新增 <code>packages/scene/src/geometry/extrusion-profile.ts</code></li><li><code>packages/shared</code>：截面/长度 schema</li><li>后台参数表单与预览</li><li>型材框架模板预留接口</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p><code>shape:'extrusionProfile'</code>：series 2020/3030/4040、length 100–1500、capStart/capEnd；截面点列固定；槽口方向默认 +Y 朝上。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；素材行由 C3.5 建。角件/螺母条/端盖走组合或 GLB，不强行程序化。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.2 顶层 procedural 契约。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>2020 截面 20×20、槽 6 mm；3030/4040 槽 8 mm；长度 100–1500 可调</li><li>单根 1000 mm ≤2k 三角；端面封口无破面；槽口可见</li><li>四根 4040 + 4 角件拼框，尺寸正确、无穿插</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>后台把 2020 从 500 mm 拉到 1000 mm → 缩略图与场景同步 → 拼一个 400×300 框架。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C3.4</code> 程序化/模型素材的编辑器收口</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 2.0</span><span class="tag p2">依赖 C1.3 / C3.1</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>把“能用”变成“不坑”：保存为素材时正确处理 procedural/model 节点；模型节点引用项目私有模型时给出明确策略；缩略图/复制/删除不产生坏引用。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li><code>apps/web/components/editor/composite-export.ts</code></li><li><code>apps/web/components/editor/save-as-asset.tsx</code></li><li><code>apps/web/components/editor/scene-factory.ts</code></li><li><code>apps/web/lib/render-thumbnail.ts</code></li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>procedural 节点可保存；model 节点若引用 <code>asset_models</code> 可直接保存；若引用 <code>project_models</code>，v1 明确拒绝并提示“先上传为公共模型素材”，不做隐式复制；错误码可读。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；不改变 <code>library-user</code> 的 200 节点/三角面上限。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.3 模型引用；C3.1 程序化节点。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>含 procedural 节点的子树保存为素材成功，重启后仍可插入</li><li>含 public model 节点的子树保存成功；含 project model 节点时前端明确提示，不产生半成品素材</li><li>缩略图生成失败不阻塞保存；失败原因可见</li><li>旧组合素材保存/插入无回归</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>编辑器组合“型材 + 角件 + 螺栓”保存为素材 → 素材库插入 → 再组合；尝试保存含私有模型节点时看到明确提示。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C3.5</code> 工业内容补齐到 72 + 更新 2 套模板</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag l">内容 7.5</span><span class="tag p2">依赖 C3.1–C3.3 / C2.5</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>工业从 24 扩到 72：transmission 16、bearings 10、profiles 14、fixtures 8；用真实齿轮/型材替换 B2 占位模板，交付完整工业内容包。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li>48 个素材行（transmission 16 / bearings 10 / profiles 14 / fixtures 8）</li><li>14 语言名称/标签/描述</li><li>bbox、锚点、metrics、默认材质</li><li>齿轮箱爆炸模板、型材框架模板替换占位</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>key 规范 <code>industrial.&lt;category&gt;.&lt;family&gt;.&lt;variant&gt;</code>；<code>variant_params</code> 记录 m/z/α/length/spec；模板引用稳定 key，不引用临时 UUID。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；内容清单幂等导入；缩略图走 C1.6 任务。轴承 GLB 走 C3.2。</p></div>
+      <div class="task-field"><b>依赖</b><p>C3.1 齿轮、C3.2 轴承、C3.3 型材、C2.5 模板。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>industrial 72/72 active + approved + 有图；0 缺 bbox/翻译</li><li>m2/z20 外径 44 mm；z20+z40 中心距 60 mm；型材 4040 长度 1500 mm 正确</li><li>10 个 M8 + 1 个齿轮箱 &lt;300k 面、≥60 FPS</li><li>2 套占位模板替换为真实资产，新建无缺失</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>工业 72 个素材按 5 类展示；打开齿轮箱爆炸模板与型材框架模板，全部真实件。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C3.6</code> 家电扩到 40 + 2 套模板</div>
+      <div class="task-meta"><span class="tag p1">P1</span><span class="tag l">内容 5.5</span><span class="tag p2">依赖 C1.5 / C2.3</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>家电从 12 扩到 40：body 10、door 8、parts 16、controls 6；在已有 1 套模板基础上再加 2 套，达到 3 套。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li>28 个新增素材（部分复用现有几何，独立行）</li><li>门体 hinge/top/bottom 锚点、组合 metrics</li><li>冰箱棚拍台、洗衣机立面、厨房嵌入 3 套模板（已有 1 + 新增 2）</li><li>14 语言与缩略图</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>分类 body/door/parts/controls；厨房嵌入模板引用 interior 台面/柜体时用复制行，不做跨类型共享；门体默认开合角度记录在 <code>variant_params</code>。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；内容清单幂等；模板行走 <code>scene_templates</code>。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.5 模板表；C2.3 材质/环境（家电白名单 12/4）。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>40/40 有图；body 10 / door 8 / parts 16 / controls 6 数量对得上</li><li>1.8 m 冰箱导出 1.8 m；门体锚点可被替换/开合使用</li><li>3 套家电模板新建无缺失；厨房嵌入模板可分享</li><li>14 语言无英文占位</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>家电模板 3 套各新建一次；冰箱换门体、洗衣机开门、厨房嵌入场景分享。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C3.7</code> 空间扩到 60 + 3 套模板</div>
+      <div class="task-meta"><span class="tag p1">P1</span><span class="tag l">内容 5.5</span><span class="tag p2">依赖 C1.5</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>空间从 34 扩到 60：shell 8、furniture 24、decor 12、lighting 6、appliance/outdoor 10；模板从 1 套扩到 4 套（客厅/卧室/餐厨/空房）。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li>26 个新增素材 + 现有 34 行整理</li><li>家具 bottom 锚点、墙地顶参数化</li><li>3 套新模板 + 现有 1 套</li><li>14 语言与缩略图</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>分类 shell/furniture/decor/lighting/appliance/outdoor；墙/地/顶用参数化尺寸；模板每套 15–30 节点，含相机/环境/主光；跨类型家电复制行。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；内容清单幂等；模板行走 <code>scene_templates</code>。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.5 模板表；C1.7 模板缩略图。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>60/60 有图；6 个分类数量为 8/24/12/6/10（appliance+outdoor）</li><li>墙/地/顶尺寸可参数化；家具 bottom 锚点齐全</li><li>客厅模板插入 15 件家具仍 &lt;300k 面；分享页可打开</li><li>4 套模板新建成功；14 语言无占位</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>空间模板 4 套各新建一次；客厅模板插入 15 件家具后分享/导出。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C3.8</code> B3 验收 gate</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 1.0</span><span class="tag p2">依赖 C3.1–C3.7</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>证明四条产品线都达到目标数量与质量，且 11 套模板、性能、导出都可用；不把明显缺口带进 B4。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li>lint / typecheck / test</li><li>四类项目各新建/导出一次</li><li>性能与预算检查</li><li>只读 SQL 数量核对</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>不新增；验收记录齿轮中心距、M8×30 导出、冰箱 1.8 m、型材长度。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无新迁移；确认 0012–0016 与内容清单在当前结构上可重复应用。</p></div>
+      <div class="task-field"><b>依赖</b><p>B3 全部任务。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>72/40/60/18 全部达标；11/11 模板可用</li><li>工业 60 FPS；空间 15 家具 &lt;300k；无预算 422</li><li>四类单位/导出抽样全部正确</li><li>lint / typecheck / test 全绿</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>四类项目各打开一个模板，展示素材数量、缩略图、导出与性能数据。</p></div>
+    </div>
+  </div>
+
+  <h3>4.2 B4 · 缩略图、翻译、性能与验收（5 任务 / 7 工程 + 1 内容）</h3>
+  <p>B4 不再加品类，只收口：覆盖率 100%、翻译 100%、公开过滤严格、性能达标、授权可追溯。任何“还差几个素材”都不允许带进 B4。</p>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C4.1</code> 全量缩略图回填</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 1.5</span><span class="tag p2">依赖 C1.6 / C3.5–C3.7</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>把 190 素材、25 材质、8 环境、5 灯光、11 模板、4 类型封面全部补齐；失败可重试，断点可续，覆盖率看板归零。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li>后台批量任务 50/批</li><li><code>thumbnail_jobs</code> 重试与暂停</li><li>覆盖率看板</li><li>手工兜底上传</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>沿用 C1.6；不为 B4 新增接口。覆盖率口径：<code>active + approved</code> 为分母，<code>thumbnail_url is not null</code> 为分子。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；只写 <code>thumbnail_url</code> 与任务状态。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.6 任务队列；C3.5–C3.7 内容行全部落库。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>190/190、25/25、8/8、5/5、11/11、4/4 全部有图</li><li>0 个黑图/空图/明显裁切；文件 ≤512 KB；WebP 优先</li><li>任务表无 queued/running 残留；failed 为 0 或有处理记录</li><li>覆盖率接口与 SQL 数字一致</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>后台覆盖率看板全绿；随机抽 10 个素材/材质/模板打开缩略图。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C4.2</code> 14 语言、分类与重复清理</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 1.0 + 内容 1.0</span><span class="tag p2">依赖 C3.5–C3.7</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>190 素材、分类、模板、类型名称/描述 14 语言全覆盖；清理同 key/同几何的重复行；标签统一受控词表。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li>翻译清单与后台批量补</li><li>重复检测 SQL/脚本</li><li>tags 规范化</li><li>分类名 14 语言</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>不新增；清单导入时缺任一语言即失败；重复判定 <code>(project_type_id, key)</code> 与几何指纹双查。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；重复行下架不删除（保留审计），标签 UPDATE 走 0016 同类数据修复。</p></div>
+      <div class="task-field"><b>依赖</b><p>C3.5–C3.7 内容落库。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>0 个素材缺任一语言名称/标签；0 个分类缺翻译</li><li>0 组重复 key；重复几何指纹有清单与处理结论</li><li>标签 100% 符合 <code>domain:value</code> 小写英文</li><li>搜索中英文关键词均能命中</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>切 3 种语言看素材库/分类/模板名称；搜索 <code>螺栓</code> 与 <code>bolt</code> 都命中。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C4.3</code> 性能、兼容与单位回归</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 2.0</span><span class="tag p2">依赖 C3.8</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>证明新增几何/模型没有把编辑器拖垮：工业单件、齿轮箱、空间客厅、家电厨房四套模板跑预算与 FPS；旧 Scene v2/v3 场景仍能打开。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li><code>apps/web</code> 性能页/基准脚本</li><li>Scene v2/v3 兼容用例</li><li>导出单位抽样</li><li>预算错误提示</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>不新增；使用现有 500 节点/300k 三角/8 阴影灯上限；不为工业破例到 400k；LOD 只做展示层，不改 scene。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无 DDL；性能数据写 <code>docs</code> 报告，不写库。</p></div>
+      <div class="task-field"><b>依赖</b><p>C3.8 四类内容与模板已就绪。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>四套模板 1440p、M1 级设备 ≥60 FPS；首帧可交互 &lt;2 s</li><li>工业 10 个 M8 + 齿轮箱 &lt;300k 面；无 422</li><li>旧 v2/v3 场景各 3 个可打开/保存/导出；无 schema 升级错误</li><li>M8×30 / 冰箱 1.8 m / 型材 1500 mm / 齿轮 44 mm 四处单位抽样正确</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>四套模板依次打开并显示 FPS/三角面；再打开两个旧场景证明兼容。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C4.4</code> 授权台账与公开过滤收口</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 1.0</span><span class="tag p2">依赖 C1.3 / C1.8 / C3.2</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>每个 GLB 模型都有可追溯授权；公开接口严格只出 approved + active + 有缩略图；rejected/缺授权/缺图不泄露。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li><code>asset_models.license/license_url/vendor</code> 校验</li><li><code>apps/api/routes/public.ts</code> 过滤</li><li>后台授权台账视图</li><li>0016 数据修复复跑</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>公开素材：<code>isActive AND approved AND thumbnail_url IS NOT NULL</code>；模型素材额外要求 <code>license IS NOT NULL</code>；后台/admin 不受此限。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>无新 DDL；0016 可重复执行；授权字段回填走内容清单。</p></div>
+      <div class="task-field"><b>依赖</b><p>C1.3 模型台账、C1.8 数据卫生、C3.2 轴承授权。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>0 个公开 GLB 素材缺 license；0 个公开素材缺图</li><li>公开接口 0 rejected；后台仍可审核 rejected</li><li>缺授权模型尝试公开返回 422；补授权后可公开</li><li>授权台账可导出 CSV（只读报表）</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>后台授权台账列出 6 个轴承 GLB 的来源/许可；公开接口抽查 0 缺图/0 rejected。</p></div>
+    </div>
+  </div>
+
+  <div class="task">
+    <div class="task-head">
+      <div class="task-id"><code>C4.5</code> 最终验收 gate 与报告</div>
+      <div class="task-meta"><span class="tag p0">P0</span><span class="tag m">工程 1.5</span><span class="tag p2">依赖 C4.1–C4.4</span></div>
+    </div>
+    <div class="task-grid">
+      <div class="task-field"><b>目标</b><p>用一份可复核的报告结束项目：数量、覆盖率、单位、导出、搜索、模板、性能、授权、迁移九项；不再新增功能。</p></div>
+      <div class="task-field"><b>改动范围</b><ul><li>lint / typecheck / test / build</li><li>迁移 dry-run 记录</li><li>只读 SQL 对账</li><li>验收报告（可另存 docs）</li></ul></div>
+      <div class="task-field"><b>接口 / 契约</b><p>不新增；报告引用本文 gate 清单与 SQL 输出。</p></div>
+      <div class="task-field"><b>数据迁移</b><p>0012–0016 最终顺序与生产回查；记录每张表行数、约束、索引、失败回滚点。</p></div>
+      <div class="task-field"><b>依赖</b><p>B4 全部任务。</p></div>
+      <div class="task-field"><b>验收标准</b><ul><li>九项指标全部有数字与证据；0 个未解释缺口</li><li>lint / typecheck / test / build 全绿</li><li>四类项目各新建/分享/导出一次成功</li><li>生产数据未被 seed 覆盖；变更记录可审计</li></ul></div>
+      <div class="task-field full"><b>可演示</b><p>30 分钟走查：4 类项目、11 模板、190 缩略图、工业 3 个金标准尺寸、性能数据、授权台账。</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="s5">
+  <div class="section-head"><span class="section-num">05 / Content</span></div>
+  <h2>内容生产清单</h2>
+  <div class="section-rule"></div>
+  <p class="lead">“可直接用于场景”不是一句形容词，而是七项可测检查。所有数量目标都按这个口径统计；缺一项就不计入 190。内容生产按“族 + 精选 SKU”组织，避免 M3–M12 × 全长度 × 全头型把表撑爆。</p>
+
+  <h3>5.1 “可直接用于场景”的七项检查</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>检查</th><th>口径</th><th>不通过示例</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>上架</td><td><code>isActive=true</code> 且 system 或 <code>reviewStatus='approved'</code></td><td>pending / rejected 仍 active</td></tr>
+        <tr><td>2</td><td>缩略图</td><td>非空、640×480、≤512 KB、非黑图/空图</td><td>灰块、裁切、纯黑</td></tr>
+        <tr><td>3</td><td>几何可解析</td><td>当前 <code>assetGeometrySchema</code> parse 通过；编辑器可实例化</td><td>旧 primitive-only 客户端打不开</td></tr>
+        <tr><td>4</td><td>材质</td><td>默认材质存在，且在项目类型白名单内</td><td>默认材质不在 industrial 白名单</td></tr>
+        <tr><td>5</td><td>尺寸</td><td>bbox 非零；metrics 与参数一致；关键锚点存在</td><td>M8×30 bbox 长度 0.3 m</td></tr>
+        <tr><td>6</td><td>翻译</td><td>14 语言名称、标签齐全；分类名齐全</td><td>英文占位、缺 zh-CN</td></tr>
+        <tr><td>7</td><td>预算</td><td>单件/组合面数在素材预算内；放入模板不触发 422</td><td>一个螺栓 50k 面</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>5.2 总量与分类</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>类型</th><th>分类与数量</th><th>合计</th><th>来源策略</th><th>验收方式</th></tr></thead>
+      <tbody>
+        <tr><td><strong>generic</strong></td><td>basic 8 / furniture 5 / decor 5</td><td><strong>18</strong></td><td>primitive + 组合</td><td>18/18 七项检查；空白模板可建</td></tr>
+        <tr><td><strong>appliance</strong></td><td>body 10 / door 8 / parts 16 / controls 6</td><td><strong>40</strong></td><td>组合为主，复杂面板 GLB</td><td>40/40；1.8 m 冰箱导出 1.8 m；3 模板</td></tr>
+        <tr><td><strong>interior</strong></td><td>shell 8 / furniture 24 / decor 12 / lighting 6 / appliance+outdoor 10</td><td><strong>60</strong></td><td>组合 + 参数化 + 少量 GLB</td><td>60/60；bottom 锚点；4 模板</td></tr>
+        <tr><td><strong>industrial</strong></td><td>fasteners 24 / transmission 16 / bearings 10 / profiles 14 / fixtures 8</td><td><strong>72</strong></td><td>程序化为主，轴承 GLB</td><td>72/72；M8×30 / 齿轮 44 mm / 型材 1500 mm</td></tr>
+        <tr><td colspan="2"><strong>合计</strong></td><td><strong>190</strong></td><td>现 58，净增 132</td><td>全部七项检查通过</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>5.3 工业 · fasteners 24</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>族</th><th>数量</th><th>精选 SKU</th><th>关键参数</th><th>验收</th></tr></thead>
+      <tbody>
+        <tr><td>六角螺栓</td><td>7</td><td>M3×12 / M4×16 / M5×20 / M6×25 / M8×30 / M10×40 / M12×50</td><td>d、螺距、长度、头高、对边</td><td>M8×30 长度 30 mm、螺距 1.25、导出 0.03 m</td></tr>
+        <tr><td>内六角圆柱头</td><td>4</td><td>M5×20 / M6×25 / M8×30 / M10×40</td><td>d、长度、头径、六角孔</td><td>六角孔可见，头径/头高符合参数</td></tr>
+        <tr><td>盘头</td><td>2</td><td>M4×16 / M6×20</td><td>d、长度、头径、十字槽</td><td>槽型清晰，L1 ≤4k 面</td></tr>
+        <tr><td>沉头</td><td>2</td><td>M5×20 / M8×30</td><td>d、长度、头角 90°</td><td>沉头角正确，头面齐平</td></tr>
+        <tr><td>紧定</td><td>2</td><td>M6×10 / M8×12</td><td>d、长度、内六角、平端/尖头</td><td>全长螺纹，内六角可见</td></tr>
+        <tr><td>六角螺母</td><td>3</td><td>M5 / M8 / M12</td><td>对边、高度、倒角</td><td>M8 对边 13 mm；与 M8 螺栓装配无穿插</td></tr>
+        <tr><td>平垫圈</td><td>3</td><td>M5 / M8 / M12</td><td>内径、外径、厚度</td><td>M8 外径 16 mm；与螺栓同轴</td></tr>
+        <tr><td>双头螺柱</td><td>1</td><td>M8×60</td><td>d、总长、两端螺纹长</td><td>两端螺纹长度正确，导出 0.06 m</td></tr>
+        <tr><td colspan="2"><strong>合计</strong></td><td colspan="3"><strong>24 个精选 SKU；其余 M3–M12 长度由参数生成，不单独建行</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted">L0 = 螺纹贴图/法线，适合目录与远景；L1 = 简化螺旋脊，适合 1:1 检视；L2 = GLB，只给 3–5 个英雄 SKU（M8×30、M12×50 等）做近景特写。不要给 24 个 SKU 全做 L2。</p>
+
+  <h3>5.4 工业 · transmission 16 / bearings 10 / profiles 14 / fixtures 8</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>分类</th><th>数量</th><th>具体条目</th><th>来源</th><th>验收</th></tr></thead>
+      <tbody>
+        <tr><td>transmission</td><td>16</td><td>直齿 6：m1/z20、m1.5/z24、m2/z20、m2/z30、m2.5/z18、m3/z24；斜齿 2：m2/z20 β15°、m2/z30 β20°；齿条 2：m1.5×200、m2×300；同步轮 2：08B-18T、08B-24T；联轴器 2：刚性 8×8、弹性 10×10；轴 2：d8×100 键槽、d10×150 键槽</td><td>程序化 + 组合</td><td>m2/z20 外径 44 mm；z20+z40 中心距 60 mm；直齿 ≤3k 面</td></tr>
+        <tr><td>bearings</td><td>10</td><td>608、6001、6002、6202、6203、6204、6205、6300、6302、6004</td><td>6 个 GLB + 4 个程序化兜底</td><td>608 = 8×22×7；6204 = 20×47×14；单件 ≤8k 面</td></tr>
+        <tr><td>profiles</td><td>14</td><td>2020 长度 200/500/1000；3030 长度 300/600/1200；4040 长度 400/800/1500；角件 2020/4040；T 螺母 M5/M8；端盖 2020</td><td>程序化拉伸 + 组合/GLB 连接件</td><td>2020 截面 20×20、槽 6 mm；4040 槽 8 mm；长度误差 0</td></tr>
+        <tr><td>fixtures</td><td>8</td><td>底板 200×200、L 支架 80、夹具 120、工作台 600×400、转台 300、电机座 NEMA23、轴支撑 8、框架 400×300</td><td>组合 + 少量 GLB</td><td>转台可旋转；电机座孔距符合 NEMA23；框架可拼</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>5.5 家电 · 40</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>分类</th><th>数量</th><th>具体条目</th><th>验收</th></tr></thead>
+      <tbody>
+        <tr><td>body</td><td>10</td><td>冰箱单门 / 双门 / 法式；洗衣机前开 / 顶开；烤箱；油烟机；微波炉；洗碗机；空调</td><td>1.8 m 冰箱导出 1.8 m；外形比例可辨</td></tr>
+        <tr><td>door</td><td>8</td><td>冰箱玻璃门 / 金属门；洗衣机门；烤箱门；洗碗机门；抽屉面板；门封条；检修面板</td><td>hinge / top / bottom 锚点齐全；替换门体不穿插</td></tr>
+        <tr><td>parts</td><td>16</td><td>把手 4（横杆/暗藏/竖杆/圆头）；脚轮 2；铰链 2；搁架 2；旋钮 2；显示屏 1；铭牌 1；通风口 2</td><td>组合 metrics 正确；零件可独立插入</td></tr>
+        <tr><td>controls</td><td>6</td><td>按键面板；触屏；旋钮组；LED 指示；显示模块；遥控器</td><td>发光材质可见；面板比例正确</td></tr>
+        <tr><td colspan="2"><strong>合计</strong></td><td colspan="2"><strong>40 个；3 套模板：冰箱棚拍台 / 洗衣机立面 / 厨房嵌入</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>5.6 空间 · 60</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>分类</th><th>数量</th><th>具体条目</th><th>验收</th></tr></thead>
+      <tbody>
+        <tr><td>shell</td><td>8</td><td>墙、地、顶、门、窗、踢脚线、垭口、楼梯</td><td>墙/地/顶尺寸可参数化；材质可替换</td></tr>
+        <tr><td>furniture</td><td>24</td><td>沙发 3；床 3；衣柜 2；餐桌 2；椅 3；书桌 2；电视柜 2；茶几 2；边柜 2；书架 2；床头柜 1</td><td>bottom 锚点齐全；尺寸差异可辨；组合节点 ≤200</td></tr>
+        <tr><td>decor</td><td>12</td><td>地毯 2；挂画 2；花瓶 2；窗帘 2；抱枕 1；绿植 2；镜子 1</td><td>贴图/材质可复用；无明显穿模</td></tr>
+        <tr><td>lighting</td><td>6</td><td>吊灯、落地灯、台灯、筒灯、灯带、壁灯</td><td>发光材质 + 灯光预设可搭配</td></tr>
+        <tr><td>appliance / outdoor</td><td>10</td><td>室内家电 6（冰箱/洗衣机/烤箱/油烟机/微波炉/洗碗机）+ 户外 4（长凳/花箱/遮阳伞/户外椅）</td><td>与家电类型共享几何但独立行；户外材质防水感</td></tr>
+        <tr><td colspan="2"><strong>合计</strong></td><td colspan="2"><strong>60 个；4 套模板：客厅 / 卧室 / 餐厨 / 空房 shell</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>5.7 通用 · 18</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>分类</th><th>数量</th><th>具体条目</th><th>验收</th></tr></thead>
+      <tbody>
+        <tr><td>basic</td><td>8</td><td>box、wedge、sphere、cylinder、cone、torus、plane、capsule/roundedBox（二选一）</td><td>8/8 有图；尺寸参数可用</td></tr>
+        <tr><td>furniture</td><td>5</td><td>桌子、椅子、架子、柜子、床</td><td>5/5 可插入；bottom 锚点</td></tr>
+        <tr><td>decor</td><td>5</td><td>灯、植物、地毯、画框、花瓶</td><td>5/5 有图；不依赖外部贴图</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>5.8 每个类型的验收脚本</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>类型</th><th>演示脚本</th><th>通过条件</th></tr></thead>
+      <tbody>
+        <tr><td>generic</td><td>新建空白项目 → 插入 8 个 basic → 保存 → 发布 → 导出 GLB</td><td>18 素材、1 模板、18 图；0 缺 bbox/翻译</td></tr>
+        <tr><td>appliance</td><td>新建冰箱棚拍台 → 替换门体 → 导出 GLB → 分享</td><td>40 素材、3 模板、40 图；1.8 m 冰箱 = 1.8 m</td></tr>
+        <tr><td>interior</td><td>新建客厅模板 → 插入沙发/茶几/墙地 → 导出 → 分享</td><td>60 素材、4 模板、60 图；15 家具 &lt;300k 面</td></tr>
+        <tr><td>industrial</td><td>新建单件台 → 插入 M8×30 与 20 齿齿轮 → 齿轮副中心距 60 mm → 导出</td><td>72 素材、3 模板、72 图；0.03 m / 44 mm / 60 mm 正确</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="s6">
+  <div class="section-head"><span class="section-num">06 / Thumbnails</span></div>
+  <h2>缩略图与质检流水线</h2>
+  <div class="section-rule"></div>
+  <p class="lead">缩略图不是装饰，是素材库能不能被使用的前置条件。流水线继续走浏览器端 WebGL 离屏渲染：不引入服务端 GPU；任务表只负责排队、状态与重试，渲染仍在后台标签页完成。这样成本最低，也符合当前 <code>renderAssetThumbnail</code> 的既有能力。</p>
+
+  <h3>6.1 流水线</h3>
+  <div class="flow">
+    <div class="flow-top"><b>缩略图任务流水线</b><span>enqueue → claim → render → upload → patch → complete → coverage</span></div>
+    <div class="flow-node ok"><h5>1. 入队</h5><p>后台按实体类型筛选缺失/过期项，批量入队；同实体已有 queued/running 则跳过。</p></div>
+    <div class="flow-node ok"><h5>2. 取任务</h5><p>浏览器一次取 1 个，最多 50 个一批；running 超时 5 分钟回 queued，attempts+1。</p></div>
+    <div class="flow-node ok"><h5>3. 渲染</h5><p>素材复用 <code>renderAssetThumbnail</code>；材质/环境/灯光/模板走新入口；模型先解析 manifest。</p></div>
+    <div class="flow-node warn"><h5>4. 压缩</h5><p>640×480，WebP 优先，≤512 KB；透明背景统一填白/浅灰，避免黑图。</p></div>
+    <div class="flow-node warn"><h5>5. 上传</h5><p>复用 <code>/v1/admin/uploads/thumbnail</code>；替换旧图时带 oldPath，失败不覆盖。</p></div>
+    <div class="flow-node ok"><h5>6. 回写</h5><p>PATCH 目标实体 <code>thumbnailUrl</code>；再完成 job；两步失败均可重试。</p></div>
+    <div class="flow-node ok"><h5>7. 覆盖</h5><p>覆盖率接口按实体类型统计 total/withThumb/missing；看板每 10 秒刷新。</p></div>
+    <div class="flow-node bad"><h5>失败</h5><p>记录 last_error；2 次退避重试；仍失败转手工上传，不阻塞整批。</p></div>
+    <div class="flow-node bad"><h5>暂停/恢复</h5><p>暂停只停止取新任务，已 running 的完成；恢复从 queued 继续，不重置 attempts。</p></div>
+  </div>
+
+  <h3>6.2 渲染规格</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>实体</th><th>尺寸</th><th>视角 / 背景</th><th>格式</th><th>备注</th></tr></thead>
+      <tbody>
+        <tr><td>素材（primitive / procedural / composite）</td><td>640×480</td><td>3/4 前视，白/浅灰背景，统一三点光</td><td>WebP 优先，≤512 KB</td><td>模型节点先解析 manifest；缺模型显示占位而非崩溃</td></tr>
+        <tr><td>材质</td><td>512×512</td><td>球体居中，中性灰背景</td><td>WebP</td><td>金属/粗糙度差异必须可辨</td></tr>
+        <tr><td>环境</td><td>640×360</td><td>同一相机看环境背景/反射球</td><td>WebP</td><td>能看出明暗与色调</td></tr>
+        <tr><td>灯光</td><td>512×512</td><td>灯具体 + 方向指示</td><td>WebP</td><td>点光/聚光/平行光可区分</td></tr>
+        <tr><td>模板</td><td>1280×720</td><td>模板默认相机，保留环境/灯光</td><td>WebP</td><td>新建页卡片用；不能是纯黑</td></tr>
+        <tr><td>类型封面</td><td>1600×900</td><td>类型默认场景英雄视角</td><td>WebP</td><td>可手工上传覆盖</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted">现有 <code>renderAssetThumbnail</code> 默认 800×600；本计划统一按 640×480 调用，避免列表卡片过大。后台手动上传仍走 ≤512 px / ≤20 KB 的压缩兜底，但批量管线输出以 640×480 / ≤512 KB 为准。</p>
+
+  <h3>6.3 质检规则</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>规则</th><th>判定</th><th>处理</th></tr></thead>
+      <tbody>
+        <tr><td>非空</td><td>文件字节 &gt; 1 KB，解码成功</td><td>失败重试；仍失败转手工</td></tr>
+        <tr><td>非黑/非白</td><td>平均亮度 15–245，非单色</td><td>重渲染；检查灯光/背景</td></tr>
+        <tr><td>主体占比</td><td>主体 bbox 占画面 20–90%</td><td>调整相机/缩放</td></tr>
+        <tr><td>朝向</td><td>素材正面 +z；齿轮/螺丝轴向可辨</td><td>重渲染指定视角</td></tr>
+        <tr><td>材质差异</td><td>金属/塑料/玻璃在球图上可区分</td><td>检查环境光/材质参数</td></tr>
+        <tr><td>无缺失</td><td>模型节点全部加载；无粉色占位</td><td>检查 manifest/路径</td></tr>
+        <tr><td>尺寸</td><td>640×480 或规定尺寸；≤512 KB</td><td>压缩/重裁</td></tr>
+        <tr><td>重复</td><td>同 key/同几何指纹不出现两张不同图</td><td>合并或下架重复行</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>6.4 覆盖率统计口径</h3>
+  <pre><code>-- 素材覆盖率：分母只算 active + approved，分子要求 thumbnail_url 非空
+select
+  pt.code as project_type,
+  count(*) filter (where a.is_active
+    and (a.is_system or a.review_status = 'approved')) as total,
+  count(*) filter (where a.is_active
+    and (a.is_system or a.review_status = 'approved')
+    and a.thumbnail_url is not null) as with_thumb
+from asset_presets a
+join project_types pt on pt.id = a.project_type_id
+group by pt.code
+order by pt.code;
+
+-- 非素材实体
+select 'material' as entity, count(*) total,
+       count(thumbnail_url) with_thumb from materials where is_active
+union all
+select 'environment', count(*), count(thumbnail_url) from environments where is_active
+union all
+select 'light', count(*), count(thumbnail_url) from lights where is_active
+union all
+select 'template', count(*), count(thumbnail_url) from scene_templates where is_active
+union all
+select 'project_type', count(*), count(cover_url) from project_types where is_active;</code></pre>
+  <p>公开过滤分两段：B1–B3 只强制 <code>approved + active</code>，不因缺图下架，避免回填期间素材库“消失”；B4 覆盖率达到 100% 后，再把公开条件收紧为 <code>approved + active + thumbnail_url is not null</code>。这样既保证体验，又不在过渡期制造空库。</p>
+</section>
+
+<section class="section" id="s7">
+  <div class="section-head"><span class="section-num">07 / Gates</span></div>
+  <h2>里程碑与验收 gate</h2>
+  <div class="section-rule"></div>
+  <p class="lead">每批结束必须过 gate：代码检查、迁移演练、数据核对、演示脚本四项都过，才允许进入下一批。gate 不是“再跑一次测试”，而是用可复核的证据证明这一批的目标真的达成；任何一项失败，先修根因，不带病进入下一批。</p>
+
+  <h3>7.1 通用 gate</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>检查</th><th>命令 / 方法</th><th>通过标准</th><th>证据</th></tr></thead>
+      <tbody>
+        <tr><td>格式 / lint</td><td><code>pnpm lint</code>（以根 package.json 为准）</td><td>0 error；新增 warning 需解释</td><td>终端输出</td></tr>
+        <tr><td>类型</td><td><code>pnpm typecheck</code></td><td>0 error；不使用新增 <code>any</code> 逃逸</td><td>终端输出</td></tr>
+        <tr><td>单测</td><td><code>pnpm test</code></td><td>全部通过；新增 schema/几何有单测</td><td>测试报告</td></tr>
+        <tr><td>构建</td><td><code>pnpm build</code>（B4 必跑）</td><td>Web/API/Admin 构建成功</td><td>构建日志</td></tr>
+        <tr><td>迁移演练</td><td>隔离库按 0012→0016 顺序应用</td><td>0 error；重复执行幂等</td><td>迁移日志 + 行数</td></tr>
+        <tr><td>数据核对</td><td>只读 SQL（7.3）</td><td>数量、覆盖率、公开过滤与目标一致</td><td>查询结果</td></tr>
+        <tr><td>演示</td><td>按批次脚本手工走</td><td>每一步可见成功；无控制台错误</td><td>截图/录屏/记录</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>7.2 分批 gate</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>批次</th><th>必须通过</th><th>数据核对</th><th>演示脚本</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="tag p0">B1</span></td>
+          <td><ul><li>lint / typecheck / test</li><li>0012–0016 隔离库演练</li><li>旧 m/cm 项目无回归</li></ul></td>
+          <td><ul><li>4 类型；3 模板；4 封面</li><li>19/5/5/3 缩略图</li><li>0 rejected 公开</li></ul></td>
+          <td>建 industrial → 传 GLB → 缩略图 → 模板 → 新建 → 导出</td>
+        </tr>
+        <tr>
+          <td><span class="tag p0">B2</span></td>
+          <td><ul><li>lint / typecheck / test</li><li>M8×30 尺寸/导出</li><li>10 螺栓 + 螺母 &lt;50k 面</li></ul></td>
+          <td><ul><li>24 紧固件、3 模板</li><li>24/24 有图</li><li>6 工业材质 / 3 环境</li></ul></td>
+          <td>工业 → 单件台 → M8×30 → 改参数 → 导出 → 分享</td>
+        </tr>
+        <tr>
+          <td><span class="tag p1">B3</span></td>
+          <td><ul><li>lint / typecheck / test</li><li>齿轮中心距 / 型材长度</li><li>工业 60 FPS；空间 &lt;300k</li></ul></td>
+          <td><ul><li>72/40/60/18</li><li>11 模板；全部有图</li><li>0 缺 bbox/翻译</li></ul></td>
+          <td>四类各开一个模板；齿轮副/轴承/型材；家电 3 模板；空间 4 模板</td>
+        </tr>
+        <tr>
+          <td><span class="tag p1">B4</span></td>
+          <td><ul><li>lint / typecheck / test / build</li><li>公开过滤严格</li><li>旧 v2/v3 场景兼容</li></ul></td>
+          <td><ul><li>190/190；25/8/5/11/4 全有图</li><li>0 缺授权 GLB；0 重复 key</li><li>0 缺语言</li></ul></td>
+          <td>30 分钟总走查；四类各新建/分享/导出；覆盖率看板</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>7.3 数据核对 SQL</h3>
+  <pre><code>-- 1) 素材数量与缩略图（按类型）
+select pt.code,
+       count(*) filter (where a.is_active and (a.is_system or a.review_status='approved')) total,
+       count(*) filter (where a.is_active and (a.is_system or a.review_status='approved')
+                        and a.thumbnail_url is not null) with_thumb
+from asset_presets a join project_types pt on pt.id=a.project_type_id
+group by pt.code order by pt.code;
+
+-- 2) 公开过滤异常
+select count(*) as public_rejected
+from asset_presets
+where is_active and not is_system and review_status <> 'approved';
+
+-- 3) 模板数量与默认模板唯一性
+select project_type_id, count(*) total, count(*) filter (where is_default) defaults
+from scene_templates where is_active group by project_type_id;
+
+-- 4) 族内 key 重复 / 重复几何指纹
+select project_type_id, key, count(*) from asset_presets
+group by project_type_id, key having count(*) > 1;
+
+-- 5) GLB 授权缺口
+select count(*) as missing_license
+from asset_models where is_active and (license is null or license = '');
+
+-- 6) 缩略图任务积压
+select status, count(*) from thumbnail_jobs group by status;</code></pre>
+
+  <h3>7.4 每批的“完成定义”</h3>
+  <ul class="checklist">
+    <li>本批任务卡上的验收标准全部打勾，且有数据/截图证据。</li>
+    <li>迁移在隔离库可重复应用；生产变更前有备份与回滚点。</li>
+    <li>演示脚本从空项目开始，不依赖开发者本地隐藏状态。</li>
+    <li>没有“下一批再补”的 P0 缺口；延后项必须写明原因与归属。</li>
+    <li>内容数量以数据库为准，不以清单文件或后台页面估算。</li>
+  </ul>
+
+  <div class="callout danger">
+    <b>No-go 条件</b>
+    <p>出现以下任一项，暂停进入下一批：迁移在隔离库失败；公开接口泄露 rejected/缺授权素材；M8×30 或冰箱 1.8 m 尺寸错误；模板新建缺素材；lint/typecheck/test 有未解释失败；生产数据被 seed 覆盖。修根因，不靠回滚数据“看起来通过”。</p>
+  </div>
+</section>
+
+<section class="section" id="s8">
+  <div class="section-head"><span class="section-num">08 / Risk & V2.2</span></div>
+  <h2>风险、回滚与 V2.2 关系</h2>
+  <div class="section-rule"></div>
+  <p class="lead">这批改动的最大风险不是“写不出几何”，而是<strong>契约扩张 + 数据回填 + 生产迁移</strong>同时发生。原则：迁移只加不删；新能力先隐藏后公开；模板/缩略图/模型都能单独关闭；任何回滚都不依赖删表。</p>
+
+  <h3>8.1 风险表</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>风险</th><th>影响</th><th>概率</th><th>应对</th><th>回滚</th></tr></thead>
+      <tbody>
+        <tr><td>R1 mm / procedural 契约破坏旧客户端</td><td>旧 Web 缓存打开新素材报错</td><td>中</td><td>公开列表加 <code>supports</code> 过滤；新 kind 默认只在新版本暴露；契约测试覆盖旧 JSON</td><td>公开端隐藏 procedural/model 素材；旧类型继续 m/cm</td></tr>
+        <tr><td>R2 模型素材存储/配额/孤儿</td><td>公开桶膨胀、删除后 404</td><td>中</td><td>25 MB/150k 面上限；manifest 校验；删除前引用检查；定期孤儿扫描</td><td>隐藏 <code>asset_models</code> 行；保留对象待审计，不立即删</td></tr>
+        <tr><td>R3 模板 scene 非法/旧版本</td><td>新建项目打不开</td><td>中</td><td>写入时 Scene v3/v2 校验；默认模板唯一；API 失败回退代码模板</td><td>停用坏模板；新建回退 `packages/scene/src/templates.ts`</td></tr>
+        <tr><td>R4 缩略图 GPU/内存</td><td>后台标签页崩溃、批量中断</td><td>中</td><td>并发 1、50/批、可暂停、2 次退避；失败转手工</td><td>暂停任务；保留旧图；手工上传兜底</td></tr>
+        <tr><td>R5 GLB 授权不清</td><td>商用风险、下架返工</td><td>中</td><td>license/vendor/URL 强制；只收可商用；品牌模型仅内部</td><td>下架素材（isActive=false）；保留台账供审计</td></tr>
+        <tr><td>R6 螺纹/齿轮面数爆炸</td><td>10 个件就超 300k</td><td>高</td><td>L0/L1/L2 分级；单件上限；英雄 SKU 才 L2/GLB</td><td>隐藏高模；模板换低模；预算提示</td></tr>
+        <tr><td>R7 14 语言翻译缺口</td><td>上架被卡、体验不一致</td><td>中</td><td>清单缺任一语言即失败；后台语言看板</td><td>暂不公开缺语言行；补翻后上架</td></tr>
+        <tr><td>R8 seed/数据修复覆盖生产</td><td>手工素材丢失</td><td>低但致命</td><td>禁止全量 seed；只跑幂等增量；修复前备份受影响行</td><td>从备份表恢复；按 key 回查</td></tr>
+        <tr><td>R9 旧 Scene v2/v3 兼容</td><td>老项目打不开/导不出</td><td>中</td><td>不改 v2/v3 语义；model geometry 只做结构下沉；兼容用例</td><td>部署上一版 Web/API；DB 加法列保留</td></tr>
+        <tr><td>R10 公开过滤过严/过松</td><td>素材“消失”或泄露未审</td><td>中</td><td>B1–B3 只强制 approved+active；B4 再收紧有图；后台可查</td><td>放宽到 approved+active；下架问题行</td></tr>
+        <tr><td>R11 内容排期拖延</td><td>B3/B4 连带延期</td><td>高</td><td>族 + 精选 SKU；内容与工程并行；每周按分类对账</td><td>砍非英雄 SKU；先保 4 类各 30 个可用</td></tr>
+        <tr><td>R12 迁移编号冲突</td><td>部署失败/顺序错</td><td>低</td><td>落地前核对 journal 与生产；0012–0016 只是建议</td><td>重新编号；未应用前无副作用</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>8.2 回滚策略</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>层</th><th>回滚动作</th><th>数据影响</th><th>验证</th></tr></thead>
+      <tbody>
+        <tr><td>应用版本</td><td>部署上一版 Web/API/Admin；DB 加法列保留</td><td>无删表；旧代码忽略新列/新表</td><td>旧版可新建 m/cm 项目、打开旧场景</td></tr>
+        <tr><td>模板</td><td>停用新模板；新建回退代码模板</td><td>模板行保留，不删</td><td>四类新建成功</td></tr>
+        <tr><td>模型素材</td><td>isActive=false；公开接口隐藏；对象暂不删</td><td>素材行与文件保留</td><td>公开接口 404/不返回；后台可审计</td></tr>
+        <tr><td>程序化素材</td><td>隐藏新 kind；公开接口按 supports 过滤</td><td>行保留</td><td>旧客户端不收到</td></tr>
+        <tr><td>缩略图</td><td>暂停 job；恢复旧 URL；手工上传覆盖</td><td>新图保留为孤儿，稍后清理</td><td>列表恢复旧图</td></tr>
+        <tr><td>数据修复</td><td>从备份表恢复 affected rows</td><td>仅修复范围回滚</td><td>计数与修复前一致</td></tr>
+        <tr><td>迁移</td><td>加法迁移不强制 down；必要时 forward fix</td><td>不删列/表</td><td>隔离库重放通过</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>8.3 与 V2.2 的关系</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>能力</th><th>本期</th><th>V2.2</th><th>原因</th></tr></thead>
+      <tbody>
+        <tr><td>4 项目类型 / 190 素材 / 11 模板</td><td><span class="tag ok">做</span></td><td>维护</td><td>本期核心交付</td></tr>
+        <tr><td>程序化紧固件 / 直齿齿轮 / 型材</td><td><span class="tag ok">做</span></td><td>扩参数/斜齿</td><td>参数多、变体多，程序化收益最高</td></tr>
+        <tr><td>GLB 轴承 + 模型素材台账</td><td><span class="tag ok">做</span></td><td>扩品牌/铸件</td><td>保持架/密封圈细节，GLB 更划算</td></tr>
+        <tr><td>模板表 / 缩略图任务 / 覆盖率</td><td><span class="tag ok">做</span></td><td>服务端渲染队列</td><td>先把生产线跑通，再谈 GPU 成本</td></tr>
+        <tr><td>跨类型素材共享 / 实例联动</td><td><span class="tag gap">延后</span></td><td><span class="tag p1">V2.2</span></td><td>本期先复制行，避免引用/删除一致性复杂度</td></tr>
+        <tr><td>CSG/布尔、抽壳、倒角链</td><td><span class="tag gap">延后</span></td><td><span class="tag p1">V2.2</span></td><td>几何内核级能力，不是素材数量问题</td></tr>
+        <tr><td>锥齿轮 / 蜗轮蜗杆 / 真实螺纹啮合</td><td><span class="tag gap">延后</span></td><td><span class="tag p1">V2.2</span></td><td>空间齿面复杂；本期 GLB 更现实</td></tr>
+        <tr><td>2D 工程图 / BOM / 公差 / 有限元</td><td><span class="tag gap">不做</span></td><td>另立项</td><td>不是展示编辑器范围</td></tr>
+        <tr><td>素材版本 / 回滚 / 市场授权自动化</td><td><span class="tag gap">延后</span></td><td><span class="tag p1">V2.2</span></td><td>先有稳定 key 与授权台账，再做版本</td></tr>
+        <tr><td>用户私有模型保存为公共素材</td><td><span class="tag half">受限</span></td><td><span class="tag p1">V2.2</span></td><td>本期只允许引用 asset_models；project_models 明确拒绝</td></tr>
+        <tr><td>自动 LOD / 减面 / 动画</td><td><span class="tag gap">延后</span></td><td><span class="tag p1">V2.2</span></td><td>先用手工 L0/L1/L2 控制面数</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>8.4 最终交付清单</h3>
+  <ul class="checklist">
+    <li>4 个项目类型全部启用；industrial 有封面、默认相机、mm 单位、5 分类、12 材质、3 环境。</li>
+    <li>190 个素材：generic 18 / appliance 40 / interior 60 / industrial 72；全部七项检查通过。</li>
+    <li>190/190 素材图；25 材质、8 环境、5 灯光、11 模板、4 类型封面全部有图。</li>
+    <li>11 套模板全部从表新建，API 失败可回退代码模板。</li>
+    <li>M3–M12 紧固件参数可用；M8×30 导出 0.03 m；直齿 m/z/α 可用，中心距正确。</li>
+    <li>轴承 10 个（6 GLB + 4 兜底）；型材 2020/3030/4040 长度可用。</li>
+    <li>工业单件/齿轮箱/空间客厅 ≥60 FPS；无 300k 预算 422。</li>
+    <li>公开接口只出 approved + active（B4 起加有图）；0 rejected、0 缺授权 GLB。</li>
+    <li>14 语言名称/标签/分类/模板名齐全；0 重复 key。</li>
+    <li>生产数据未被 seed 覆盖；0012–0016 演练记录与回滚点完整。</li>
+  </ul>
+
+  <div class="callout ok">
+    <b>一句话结论</b>
+    <p>这批的核心不是“190 个素材”，而是<strong>把类型、几何、模型、模板、缩略图、审核连成生产线</strong>。B1 做对了，B2–B3 的内容才不用返工；B4 的 100% 覆盖率才有意义。先交付 4 类各一套可演示模板，再谈素材数量。</p>
+  </div>
+</section>
+
+  </main>
+</div>
+
+<footer class="footer">
+  <span>Snap3D · 项目类型与素材库 · 详细开发计划 · 2026-12-06</span>
+  <span>只出计划 · 不写业务代码 · 不建数据 · 不改数据库 · 不提交 git</span>
+</footer>
+
+<a class="top-link" href="#top" aria-label="回到顶部">↑</a>
+
+<script>
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var sections = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+  function onScroll() {
+    var y = window.scrollY + 120;
+    var idx = 0;
+    for (var i = 0; i < sections.length; i++) {
+      if (sections[i] && sections[i].offsetTop <= y) idx = i;
+    }
+    links.forEach(function (a, i) { a.classList.toggle('active', i === idx); });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+})();
+</script>
+</body>
+</html>
+

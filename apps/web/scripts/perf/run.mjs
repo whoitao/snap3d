@@ -162,6 +162,10 @@ async function launchChrome(executable) {
     `--user-data-dir=${userDataDir}`,
     '--no-sandbox',
     '--disable-dev-shm-usage',
+    // CI runner 没有真实 GPU；新版 Chrome 需显式允许 SwiftShader 软件 WebGL。
+    ...(process.env.CI
+      ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+      : []),
     '--no-first-run',
     '--no-default-browser-check',
     '--disable-background-networking',
@@ -254,6 +258,16 @@ class CdpClient {
     })
   }
 
+  on(method, handler) {
+    this.listeners.set(method, [...(this.listeners.get(method) ?? []), handler])
+    return () => {
+      this.listeners.set(
+        method,
+        (this.listeners.get(method) ?? []).filter((item) => item !== handler),
+      )
+    }
+  }
+
   once(method) {
     return new Promise((resolvePromise) => {
       const handler = (params) => {
@@ -299,25 +313,39 @@ async function openPage(chrome) {
 }
 
 async function navigateAndMeasure(client, url, timeoutMs) {
-  const loaded = client.once('Page.loadEventFired')
-  await client.send('Page.navigate', { url })
-  await Promise.race([loaded, sleep(30_000)])
+  const runtimeErrors = []
+  const stopListening = client.on('Runtime.exceptionThrown', (params) => {
+    const details = params.exceptionDetails ?? {}
+    runtimeErrors.push(details.exception?.description ?? details.text ?? '未知浏览器异常')
+  })
 
-  const result = await waitFor(
-    async () => {
-      const evaluation = await client.send('Runtime.evaluate', {
-        expression:
-          'window.__SNAP3D_PERF_DONE__ === true ? JSON.stringify(window.__SNAP3D_PERF_RESULT__) : null',
-        returnByValue: true,
-      })
-      const value = evaluation.result?.value
-      return typeof value === 'string' ? JSON.parse(value) : null
-    },
-    { timeoutMs, intervalMs: 500, label: `采集 ${url}` },
-  )
+  try {
+    const loaded = client.once('Page.loadEventFired')
+    await client.send('Page.navigate', { url })
+    await Promise.race([loaded, sleep(30_000)])
 
-  if (result && result.ok === false) throw new Error(`页面采集失败：${result.error}`)
-  return result
+    const result = await waitFor(
+      async () => {
+        const evaluation = await client.send('Runtime.evaluate', {
+          expression:
+            'window.__SNAP3D_PERF_DONE__ === true ? JSON.stringify(window.__SNAP3D_PERF_RESULT__) : null',
+          returnByValue: true,
+        })
+        const value = evaluation.result?.value
+        return typeof value === 'string' ? JSON.parse(value) : null
+      },
+      { timeoutMs, intervalMs: 500, label: `采集 ${url}` },
+    )
+
+    if (result && result.ok === false) throw new Error(`页面采集失败：${result.error}`)
+    return result
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    const details = runtimeErrors.slice(-3).join('\n')
+    throw new Error(`${message}${details ? `\n浏览器异常：\n${details}` : ''}`)
+  } finally {
+    stopListening()
+  }
 }
 
 /* ------------------------------------------------------------------ stats */
