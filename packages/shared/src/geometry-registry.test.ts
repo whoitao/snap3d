@@ -38,6 +38,31 @@ function geometryWith(shape: PrimitiveShape, params: Record<string, number>) {
   >[0]
 }
 
+/**
+ * 机械参数元数据用场景米制，而落库 schema 用宽松的毫米量级上限；
+ * 取一个同时越过两者上限的值，验证越界会被拒绝。
+ */
+function beyondMax(param: { valueType: string; max: number; step: number }): number {
+  return param.valueType === 'length' ? param.max * 1000 + param.step : param.max + 1
+}
+
+/** 后台 industrial 素材的毫米默认值；乘 0.001 后应与场景米制默认值一致。 */
+const MECHANICAL_MM_DEFAULTS: Record<string, Record<string, number>> = {
+  involuteGear: {
+    module: 2,
+    teeth: 20,
+    pressureAngle: 20,
+    faceWidth: 10,
+    helixAngle: 0,
+    samplesPerFlank: 8,
+  },
+  rack: { module: 2, teeth: 20, pressureAngle: 20, faceWidth: 10, height: 10, samplesPerFlank: 8 },
+  sprocket: { pitch: 12.7, teeth: 18, rollerDiameter: 7.75, thickness: 6 },
+  shaft: { diameter: 20, length: 100, radialSegments: 32 },
+  extrusionProfile: { size: 20, length: 500, capStart: 1, capEnd: 1 },
+  bearing: { bore: 8, outerDiameter: 22, width: 7, ballCount: 8, ballDiameter: 3.5 },
+}
+
 describe('A4 几何注册表', () => {
   it('覆盖全部 primitive，且顺序与 PRIMITIVE_SHAPES 一致', () => {
     expect(GEOMETRY_SHAPES).toEqual([...PRIMITIVE_SHAPES])
@@ -96,7 +121,7 @@ describe('A4 几何注册表', () => {
         ).toBe(true)
 
         const below = { ...base, [param.key]: param.min - 1 }
-        const above = { ...base, [param.key]: param.max + 1 }
+        const above = { ...base, [param.key]: beyondMax(param) }
         expect(
           primitiveGeometrySchema.safeParse(geometryWith(shape, below)).success,
           `${shape}.${param.key} below`,
@@ -204,6 +229,29 @@ describe('A4 几何注册表', () => {
 
     const unchanged = { width: 2 }
     expect(scaleGeometryParams('box', unchanged, 1)).toEqual(unchanged)
+  })
+
+  it('机械零件按 0.001 换算进米制场景后仍能通过 scene 校验', () => {
+    const shapes: ProceduralShape[] = [
+      'involuteGear',
+      'rack',
+      'sprocket',
+      'shaft',
+      'extrusionProfile',
+      'bearing',
+    ]
+    for (const shape of shapes) {
+      const scaled = scaleGeometryParams(shape, MECHANICAL_MM_DEFAULTS[shape]!, 0.001)
+      // 素材毫米默认值 ÷1000 必须与场景米制默认值完全一致。
+      expect(scaled, shape).toEqual(DEFAULT_PROCEDURAL_PARAMS[shape])
+      const parsed = proceduralGeometrySchema.safeParse({
+        kind: 'procedural',
+        shape,
+        ...(shape === 'extrusionProfile' ? { series: '2020' } : {}),
+        params: scaled,
+      })
+      expect(parsed.success, shape).toBe(true)
+    }
   })
 })
 
@@ -320,7 +368,7 @@ describe('V2.1.2 · 程序化曲面注册表', () => {
         ).toBe(false)
         expect(
           proceduralGeometrySchema.safeParse(
-            proceduralWith(shape, { ...base, [param.key]: param.max + 1 }),
+            proceduralWith(shape, { ...base, [param.key]: beyondMax(param) }),
           ).success,
           `${shape}.${param.key} above`,
         ).toBe(false)

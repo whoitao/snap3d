@@ -208,6 +208,8 @@ const frFR: WebMessages = {
   editorSaveAsAssetSaving: 'Enregistrement…',
   editorSaveAsAssetSuccess: 'Enregistré dans Mes actifs, en attente de validation',
   editorSaveAsAssetFailed: 'Échec de l’enregistrement. Réessayez.',
+  editorSaveAsAssetProjectModel:
+    "Les modèles privés du projet ne peuvent pas être enregistrés comme ressources. Importez-les d'abord comme ressources de modèle publiques",
   editorMyAssets: 'Mes actifs',
   editorAssetStatusPending: 'En attente',
   editorAssetStatusApproved: 'Approuvé',
@@ -391,6 +393,20 @@ const frFR: WebMessages = {
   editorSurfaceThreadedFastener: 'Fixation filetée',
   editorSurfaceThreadedFastenerDesc:
     'Vis, écrous et rondelles ISO de M3 à M12 avec cinq types de tête.',
+  editorSurfaceInvoluteGear: 'Engrenage à développante',
+  editorSurfaceInvoluteGearDesc:
+    'Profil en développante avec hélice, alésage et rainure de clavette.',
+  editorSurfaceRack: 'Crémaillère',
+  editorSurfaceRackDesc: 'Crémaillère droite compatible avec le même module.',
+  editorSurfaceSprocket: 'Pignon de chaîne',
+  editorSurfaceSprocketDesc: 'Pignon généré à partir du pas et du diamètre de rouleau.',
+  editorSurfaceShaft: 'Arbre',
+  editorSurfaceShaftDesc: 'Arbre cylindrique avec chanfreins aux extrémités.',
+  editorSurfaceExtrusionProfile: 'Profilé aluminium',
+  editorSurfaceExtrusionProfileDesc: 'Profilé à rainure en T 2020/3030/4040, extrémités ouvrables.',
+  editorSurfaceBearing: 'Roulement',
+  editorSurfaceBearingDesc:
+    'Roulement à billes à gorge profonde avec bagues, billes et joints procéduraux.',
   editorSurfaceProfileVase: 'Vase',
   editorSurfaceProfileLampshade: 'Abat-jour',
   editorSurfaceProfileBowl: 'Bol',
@@ -428,6 +444,13 @@ const frFR: WebMessages = {
   editorParamWasherOuter: 'Diamètre extérieur de rondelle',
   editorParamWasherThickness: 'Épaisseur de rondelle',
   editorParamSegmentsPerTurn: 'Segments par tour',
+  editorParamSeries: 'Série',
+  editorParamBore: 'Alésage',
+  editorParamOuterDiameter: 'Diamètre extérieur',
+  editorParamBallCount: 'Billes',
+  editorParamBallDiameter: 'Diamètre des billes',
+  editorGearUndercutHint:
+    'Moins de 17 dents provoque un sous-taillage ; augmentez le nombre de dents ou utilisez un déport de profil.',
   editorPartTypeBolt: 'Boulon',
   editorPartTypeScrew: 'Vis',
   editorPartTypeSetScrew: 'Vis de pression',

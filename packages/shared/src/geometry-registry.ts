@@ -10,6 +10,14 @@ import {
   type ProceduralShape,
 } from './content'
 import { fastenerPlanFromGeometry } from './fasteners'
+import {
+  extrusionProfilePlan,
+  involuteGearPlan,
+  rackPlan,
+  shaftPlan,
+  sprocketPlan,
+  bearingPlan,
+} from './mechanical'
 
 /**
  * 几何注册表（纯数据 + 纯函数，不依赖 three / React）。
@@ -45,6 +53,8 @@ export interface GeometryParamDefinition {
   integer: boolean
   required: boolean
   default: number
+  /** 派生/内部参数：参与单位换算与几何计算，但不在表单里单独暴露。 */
+  hidden?: boolean
 }
 
 export interface GeometryConstructorSpec {
@@ -67,6 +77,7 @@ export interface GeometryEnumFields {
   partType?: string
   headType?: string
   threadGrade?: string
+  series?: string
 }
 
 interface GeometryDefinitionBase<S extends GeometryShape> {
@@ -108,7 +119,7 @@ export const UNKNOWN_GEOMETRY_TRIANGLE_BOUND = 100_000
 function lengthParam(
   key: string,
   defaultValue: number,
-  options: { min?: number; max?: number; step?: number } = {},
+  options: { min?: number; max?: number; step?: number; hidden?: boolean } = {},
 ): GeometryParamDefinition {
   return {
     key,
@@ -120,6 +131,7 @@ function lengthParam(
     integer: false,
     required: true,
     default: defaultValue,
+    ...(options.hidden ? { hidden: true } : {}),
   }
 }
 
@@ -578,6 +590,173 @@ export const PROCEDURAL_GEOMETRY_DEFS = {
       return { triangles: plan.triangles, source: 'exact' }
     },
   },
+  involuteGear: {
+    kind: 'procedural',
+    shape: 'involuteGear',
+    label: 'involuteGear',
+    params: [
+      lengthParam('module', PROCEDURAL_DEFAULTS.involuteGear.module, {
+        min: 0.0005,
+        max: 0.005,
+        step: 0.0005,
+      }),
+      countParam('teeth', PROCEDURAL_DEFAULTS.involuteGear.teeth, 8, 80),
+      scalarParam('pressureAngle', PROCEDURAL_DEFAULTS.involuteGear.pressureAngle, 10, 25, 0.5),
+      lengthParam('faceWidth', PROCEDURAL_DEFAULTS.involuteGear.faceWidth, {
+        min: 0.002,
+        max: 0.03,
+        step: 0.001,
+      }),
+      optionalLengthParam('bore', { max: 0.5, step: 0.001 }),
+      optionalLengthParam('keywayWidth', { max: 0.1, step: 0.001 }),
+      optionalLengthParam('keywayDepth', { max: 0.1, step: 0.001 }),
+      scalarParam('helixAngle', PROCEDURAL_DEFAULTS.involuteGear.helixAngle, -45, 45, 1),
+      countParam('samplesPerFlank', PROCEDURAL_DEFAULTS.involuteGear.samplesPerFlank, 8, 32),
+    ],
+    defaults: PROCEDURAL_DEFAULTS.involuteGear,
+    groundOffset: (params) => involuteGearPlan(params).faceWidth / 2,
+    edgeHighlight: false,
+    estimate: (params) => ({ triangles: involuteGearPlan(params).triangles, source: 'estimate' }),
+  },
+  rack: {
+    kind: 'procedural',
+    shape: 'rack',
+    label: 'rack',
+    params: [
+      lengthParam('module', PROCEDURAL_DEFAULTS.rack.module, {
+        min: 0.0005,
+        max: 0.005,
+        step: 0.0005,
+      }),
+      countParam('teeth', PROCEDURAL_DEFAULTS.rack.teeth, 4, 80),
+      scalarParam('pressureAngle', PROCEDURAL_DEFAULTS.rack.pressureAngle, 10, 25, 0.5),
+      lengthParam('faceWidth', PROCEDURAL_DEFAULTS.rack.faceWidth, {
+        min: 0.002,
+        max: 0.03,
+        step: 0.001,
+      }),
+      lengthParam('height', PROCEDURAL_DEFAULTS.rack.height, {
+        min: 0.001,
+        max: 0.1,
+        step: 0.001,
+      }),
+      countParam('samplesPerFlank', PROCEDURAL_DEFAULTS.rack.samplesPerFlank, 8, 32),
+    ],
+    defaults: PROCEDURAL_DEFAULTS.rack,
+    groundOffset: (params) => rackPlan(params).height / 2,
+    edgeHighlight: false,
+    estimate: (params) => ({ triangles: rackPlan(params).triangles, source: 'estimate' }),
+  },
+  sprocket: {
+    kind: 'procedural',
+    shape: 'sprocket',
+    label: 'sprocket',
+    params: [
+      lengthParam('pitch', PROCEDURAL_DEFAULTS.sprocket.pitch, {
+        min: 0.005,
+        max: 0.0508,
+        step: 0.0001,
+      }),
+      countParam('teeth', PROCEDURAL_DEFAULTS.sprocket.teeth, 9, 80),
+      lengthParam('rollerDiameter', PROCEDURAL_DEFAULTS.sprocket.rollerDiameter, {
+        min: 0.001,
+        max: 0.03,
+        step: 0.00005,
+      }),
+      lengthParam('thickness', PROCEDURAL_DEFAULTS.sprocket.thickness, {
+        min: 0.001,
+        max: 0.02,
+        step: 0.0005,
+      }),
+      optionalLengthParam('bore', { max: 0.2, step: 0.001 }),
+    ],
+    defaults: PROCEDURAL_DEFAULTS.sprocket,
+    groundOffset: (params) => sprocketPlan(params).thickness / 2,
+    edgeHighlight: false,
+    estimate: (params) => ({ triangles: sprocketPlan(params).triangles, source: 'estimate' }),
+  },
+  shaft: {
+    kind: 'procedural',
+    shape: 'shaft',
+    label: 'shaft',
+    params: [
+      lengthParam('diameter', PROCEDURAL_DEFAULTS.shaft.diameter, {
+        min: 0.001,
+        max: 0.5,
+        step: 0.0005,
+      }),
+      lengthParam('length', PROCEDURAL_DEFAULTS.shaft.length, {
+        min: 0.01,
+        max: 5,
+        step: 0.001,
+      }),
+      optionalLengthParam('chamfer', { max: 0.1, step: 0.0005 }),
+      countParam('radialSegments', PROCEDURAL_DEFAULTS.shaft.radialSegments, 8, 64),
+    ],
+    defaults: PROCEDURAL_DEFAULTS.shaft,
+    groundOffset: (params) => shaftPlan(params).length / 2,
+    edgeHighlight: false,
+    estimate: (params) => ({ triangles: shaftPlan(params).triangles, source: 'estimate' }),
+  },
+  extrusionProfile: {
+    kind: 'procedural',
+    shape: 'extrusionProfile',
+    label: 'extrusionProfile',
+    params: [
+      lengthParam('size', PROCEDURAL_DEFAULTS.extrusionProfile.size, {
+        min: 0.01,
+        max: 0.5,
+        step: 0.001,
+        hidden: true,
+      }),
+      lengthParam('length', PROCEDURAL_DEFAULTS.extrusionProfile.length, {
+        min: 0.1,
+        max: 1.5,
+        step: 0.001,
+      }),
+      scalarParam('capStart', PROCEDURAL_DEFAULTS.extrusionProfile.capStart, 0, 1, 1),
+      scalarParam('capEnd', PROCEDURAL_DEFAULTS.extrusionProfile.capEnd, 0, 1, 1),
+    ],
+    defaults: PROCEDURAL_DEFAULTS.extrusionProfile,
+    groundOffset: (params) => params.length / 2,
+    edgeHighlight: false,
+    estimate: (params, fields) => ({
+      triangles: extrusionProfilePlan(params, fields?.series).triangles,
+      source: 'estimate',
+    }),
+  },
+  bearing: {
+    kind: 'procedural',
+    shape: 'bearing',
+    label: 'bearing',
+    params: [
+      lengthParam('bore', PROCEDURAL_DEFAULTS.bearing.bore, {
+        min: 0.001,
+        max: 0.2,
+        step: 0.0005,
+      }),
+      lengthParam('outerDiameter', PROCEDURAL_DEFAULTS.bearing.outerDiameter, {
+        min: 0.002,
+        max: 0.5,
+        step: 0.0005,
+      }),
+      lengthParam('width', PROCEDURAL_DEFAULTS.bearing.width, {
+        min: 0.001,
+        max: 0.1,
+        step: 0.0005,
+      }),
+      countParam('ballCount', PROCEDURAL_DEFAULTS.bearing.ballCount, 6, 30),
+      lengthParam('ballDiameter', PROCEDURAL_DEFAULTS.bearing.ballDiameter, {
+        min: 0.0005,
+        max: 0.06,
+        step: 0.0001,
+      }),
+    ],
+    defaults: PROCEDURAL_DEFAULTS.bearing,
+    groundOffset: (params) => bearingPlan(params).width / 2,
+    edgeHighlight: false,
+    estimate: (params) => ({ triangles: bearingPlan(params).triangles, source: 'estimate' }),
+  },
 } satisfies Record<ProceduralShape, ProceduralGeometryDefinition>
 
 /** 注册表顺序（与 PRIMITIVE_SHAPES 一致，测试保证）。 */
@@ -621,7 +800,7 @@ export function geometryParamDefinition(
   return getGeometryDefinition(shape)?.params.find((param) => param.key === key) ?? null
 }
 
-/** 把长度类参数按单位换算（后台 cm → 场景 m），角度/段数不变。 */
+/** 把长度类参数按单位换算（如素材 mm → 场景 m、米制默认值 → 素材 mm），角度/段数不变。 */
 export function scaleGeometryParams(
   shape: string,
   params: Readonly<Record<string, number>>,
@@ -650,6 +829,7 @@ export type GeometryParamValidation =
 
 /**
  * 元数据校验（供后台/素材导入等非 scene 场景使用）。
+ * 参数元数据统一使用场景米制；调用方若持有素材单位数值，先用 scaleGeometryParams 换算。
  * 场景里的 Zod schema 仍是落库契约；两者的一致性由测试锁定。
  */
 export function validateGeometryParams(
@@ -730,6 +910,7 @@ export function geometryEnumFields(geometry: unknown): GeometryEnumFields {
     partType?: unknown
     headType?: unknown
     threadGrade?: unknown
+    series?: unknown
   }
   const pick = (value: unknown): string | undefined =>
     typeof value === 'string' ? value : undefined
@@ -738,6 +919,7 @@ export function geometryEnumFields(geometry: unknown): GeometryEnumFields {
     partType: pick(source.partType),
     headType: pick(source.headType),
     threadGrade: pick(source.threadGrade),
+    series: pick(source.series),
   }
 }
 

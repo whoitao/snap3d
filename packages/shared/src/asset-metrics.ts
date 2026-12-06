@@ -11,6 +11,14 @@ import type {
 } from './content'
 import { fastenerPlanFromGeometry } from './fasteners'
 import { estimateTriangles, GEOMETRY_DEFS, geometryEnumFields } from './geometry-registry'
+import {
+  extrusionProfilePlan,
+  involuteGearPlan,
+  rackPlan,
+  shaftPlan,
+  sprocketPlan,
+  bearingPlan,
+} from './mechanical'
 
 type Vec3 = [number, number, number]
 type Quat = [number, number, number, number]
@@ -207,6 +215,36 @@ function proceduralSupport(geometry: ProceduralGeometry, d: Vec3): number {
       plan.dimensions.maxRadius * Math.hypot(d[0], d[2]) +
       (plan.dimensions.totalHeight / 2) * Math.abs(d[1])
     )
+  }
+  if (geometry.shape === 'involuteGear') {
+    const plan = involuteGearPlan(geometry.params)
+    return plan.tipRadius * Math.hypot(d[0], d[2]) + (plan.faceWidth / 2) * Math.abs(d[1])
+  }
+  if (geometry.shape === 'rack') {
+    const plan = rackPlan(geometry.params)
+    return (
+      (plan.length / 2) * Math.abs(d[0]) +
+      (plan.height / 2) * Math.abs(d[1]) +
+      (plan.faceWidth / 2) * Math.abs(d[2])
+    )
+  }
+  if (geometry.shape === 'sprocket') {
+    const plan = sprocketPlan(geometry.params)
+    return plan.tipRadius * Math.hypot(d[0], d[2]) + (plan.thickness / 2) * Math.abs(d[1])
+  }
+  if (geometry.shape === 'shaft') {
+    const plan = shaftPlan(geometry.params)
+    return (plan.diameter / 2) * Math.hypot(d[0], d[2]) + (plan.length / 2) * Math.abs(d[1])
+  }
+  if (geometry.shape === 'extrusionProfile') {
+    const plan = extrusionProfilePlan(geometry.params, geometry.series)
+    return (
+      (plan.spec.size / 2) * (Math.abs(d[0]) + Math.abs(d[2])) + (plan.length / 2) * Math.abs(d[1])
+    )
+  }
+  if (geometry.shape === 'bearing') {
+    const plan = bearingPlan(geometry.params)
+    return plan.outerRadius * Math.hypot(d[0], d[2]) + (plan.width / 2) * Math.abs(d[1])
   }
   const height = param(p, 'height', 1)
   const radiusLike =

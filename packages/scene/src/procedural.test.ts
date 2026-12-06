@@ -20,11 +20,30 @@ import {
 } from './v3-presentation'
 
 type ParamCase = { label: string; params: Readonly<Record<string, number>> }
-type SurfaceShape = Exclude<ProceduralShape, 'threadedFastener'>
+type SurfaceShape = Exclude<
+  ProceduralShape,
+  | 'threadedFastener'
+  | 'involuteGear'
+  | 'rack'
+  | 'sprocket'
+  | 'shaft'
+  | 'extrusionProfile'
+  | 'bearing'
+>
 
 /** 本文件只覆盖网格化曲面；B2 紧固件走独立测试（三角面/包围盒口径不同）。 */
+const MECHANICAL_SHAPES = [
+  'threadedFastener',
+  'involuteGear',
+  'rack',
+  'sprocket',
+  'shaft',
+  'extrusionProfile',
+  'bearing',
+] as const
+
 const SURFACE_SHAPES = PROCEDURAL_SHAPES.filter(
-  (shape): shape is SurfaceShape => shape !== 'threadedFastener',
+  (shape): shape is SurfaceShape => !MECHANICAL_SHAPES.includes(shape as never),
 )
 
 function asProcedural(

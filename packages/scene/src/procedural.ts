@@ -5,6 +5,14 @@ import {
 } from '@snap3d/shared'
 import * as THREE from 'three'
 
+import {
+  buildBearingGeometry,
+  buildExtrusionProfileGeometry,
+  buildInvoluteGearGeometry,
+  buildRackGeometry,
+  buildShaftGeometry,
+  buildSprocketGeometry,
+} from './geometry/mechanical'
 import { buildThreadedFastenerGeometry } from './geometry/threaded-fastener'
 
 /**
@@ -265,6 +273,18 @@ export function createProceduralGeometryObject(
       return buildSurfaceOfRevolution(geometry, params)
     case 'threadedFastener':
       return buildThreadedFastenerGeometry(geometry, params)
+    case 'involuteGear':
+      return buildInvoluteGearGeometry(geometry)
+    case 'rack':
+      return buildRackGeometry(geometry)
+    case 'sprocket':
+      return buildSprocketGeometry(geometry)
+    case 'shaft':
+      return buildShaftGeometry(geometry)
+    case 'extrusionProfile':
+      return buildExtrusionProfileGeometry(geometry)
+    case 'bearing':
+      return buildBearingGeometry(geometry)
     default: {
       const shape = (geometry as { shape?: string }).shape
       throw new Error(`未注册的程序化曲面: ${shape ?? 'unknown'}`)

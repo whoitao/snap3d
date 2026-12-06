@@ -201,6 +201,12 @@ export const PROCEDURAL_SHAPES = [
   'helicoid',
   'surfaceOfRevolution',
   'threadedFastener',
+  'involuteGear',
+  'rack',
+  'sprocket',
+  'shaft',
+  'extrusionProfile',
+  'bearing',
 ] as const
 
 export type ProceduralShape = (typeof PROCEDURAL_SHAPES)[number]
@@ -302,6 +308,68 @@ export const threadedFastenerParamsSchema = z.strictObject({
   washerThickness: z.number().positive('垫圈厚度必须大于 0').max(10000).optional(),
 })
 
+/**
+ * B3 机械传动 / 轴类 / 型材参数。
+ *
+ * 素材端以 mm 录入；插入场景时 `scaleGeometryParams` 统一换算为米，
+ * 因此长度类下限只要求为正，上限保留 mm 语义的宽松范围。
+ * 齿顶圆 = m(z+2)、分度圆 = mz、中心距 = m(z1+z2)/2；bore/keyway 为 0 表示不加工。
+ */
+export const involuteGearParamsSchema = z.strictObject({
+  module: z.number().positive().max(5).default(2),
+  teeth: z.number().int().min(8).max(80).default(20),
+  pressureAngle: z.number().min(10).max(25).default(20),
+  faceWidth: z.number().positive().max(30).default(10),
+  bore: z.number().nonnegative().max(500).default(0),
+  keywayWidth: z.number().nonnegative().max(100).default(0),
+  keywayDepth: z.number().nonnegative().max(100).default(0),
+  helixAngle: z.number().min(-45).max(45).default(0),
+  samplesPerFlank: z.number().int().min(8).max(32).default(8),
+})
+
+export const rackParamsSchema = z.strictObject({
+  module: z.number().positive().max(5).default(2),
+  teeth: z.number().int().min(4).max(80).default(20),
+  pressureAngle: z.number().min(10).max(25).default(20),
+  faceWidth: z.number().positive().max(30).default(10),
+  height: z.number().positive().max(100).default(10),
+  samplesPerFlank: z.number().int().min(8).max(32).default(8),
+})
+
+export const sprocketParamsSchema = z.strictObject({
+  pitch: z.number().positive().max(50).default(12.7),
+  teeth: z.number().int().min(9).max(80).default(18),
+  rollerDiameter: z.number().positive().max(30).default(7.75),
+  thickness: z.number().positive().max(20).default(6),
+  bore: z.number().nonnegative().max(200).default(0),
+})
+
+export const shaftParamsSchema = z.strictObject({
+  diameter: z.number().positive().max(500).default(20),
+  length: z.number().positive().max(5000).default(100),
+  chamfer: z.number().nonnegative().max(100).default(0.5),
+  radialSegments: z.number().int().min(8).max(64).default(32),
+})
+
+export const EXTRUSION_SERIES = ['2020', '3030', '4040'] as const
+export type ExtrusionSeries = (typeof EXTRUSION_SERIES)[number]
+
+export const extrusionProfileParamsSchema = z.strictObject({
+  /** 截面边长；与 length 同为长度参数，缺省 20 表示 2020 系列（素材 mm）。 */
+  size: z.number().positive().max(500).default(20),
+  length: z.number().positive().max(1500).default(500),
+  capStart: z.number().int().min(0).max(1).default(1),
+  capEnd: z.number().int().min(0).max(1).default(1),
+})
+
+export const bearingParamsSchema = z.strictObject({
+  bore: z.number().positive().max(200).default(8),
+  outerDiameter: z.number().positive().max(500).default(22),
+  width: z.number().positive().max(100).default(7),
+  ballCount: z.number().int().min(6).max(30).default(8),
+  ballDiameter: z.number().positive().max(60).default(3.5),
+})
+
 export const proceduralGeometrySchema = z.discriminatedUnion('shape', [
   z.strictObject({
     kind: z.literal('procedural').default('procedural'),
@@ -371,9 +439,87 @@ export const proceduralGeometrySchema = z.discriminatedUnion('shape', [
       segmentsPerTurn: 8,
     }),
   }),
+  z.strictObject({
+    kind: z.literal('procedural').default('procedural'),
+    shape: z.literal('involuteGear'),
+    params: involuteGearParamsSchema.default({
+      module: 2,
+      teeth: 20,
+      pressureAngle: 20,
+      faceWidth: 10,
+      bore: 0,
+      keywayWidth: 0,
+      keywayDepth: 0,
+      helixAngle: 0,
+      samplesPerFlank: 8,
+    }),
+  }),
+  z.strictObject({
+    kind: z.literal('procedural').default('procedural'),
+    shape: z.literal('rack'),
+    params: rackParamsSchema.default({
+      module: 2,
+      teeth: 20,
+      pressureAngle: 20,
+      faceWidth: 10,
+      height: 10,
+      samplesPerFlank: 8,
+    }),
+  }),
+  z.strictObject({
+    kind: z.literal('procedural').default('procedural'),
+    shape: z.literal('sprocket'),
+    params: sprocketParamsSchema.default({
+      pitch: 12.7,
+      teeth: 18,
+      rollerDiameter: 7.75,
+      thickness: 6,
+      bore: 0,
+    }),
+  }),
+  z.strictObject({
+    kind: z.literal('procedural').default('procedural'),
+    shape: z.literal('shaft'),
+    params: shaftParamsSchema.default({
+      diameter: 20,
+      length: 100,
+      chamfer: 0.5,
+      radialSegments: 32,
+    }),
+  }),
+  z.strictObject({
+    kind: z.literal('procedural').default('procedural'),
+    shape: z.literal('extrusionProfile'),
+    series: z.enum(EXTRUSION_SERIES).default('2020'),
+    params: extrusionProfileParamsSchema.default({
+      size: 20,
+      length: 500,
+      capStart: 1,
+      capEnd: 1,
+    }),
+  }),
+  z.strictObject({
+    kind: z.literal('procedural').default('procedural'),
+    shape: z.literal('bearing'),
+    params: bearingParamsSchema.default({
+      bore: 8,
+      outerDiameter: 22,
+      width: 7,
+      ballCount: 8,
+      ballDiameter: 3.5,
+    }),
+  }),
 ])
 
 export type ProceduralGeometry = z.infer<typeof proceduralGeometrySchema>
+
+/** B3 机械零件几何分支（scene / metrics 共用）。 */
+export type InvoluteGearGeometry = Extract<ProceduralGeometry, { shape: 'involuteGear' }>
+export type RackGeometry = Extract<ProceduralGeometry, { shape: 'rack' }>
+export type SprocketGeometry = Extract<ProceduralGeometry, { shape: 'sprocket' }>
+export type ShaftGeometry = Extract<ProceduralGeometry, { shape: 'shaft' }>
+export type ExtrusionProfileGeometry = Extract<ProceduralGeometry, { shape: 'extrusionProfile' }>
+export type BearingGeometry = Extract<ProceduralGeometry, { shape: 'bearing' }>
 
 export const DEFAULT_PROCEDURAL_PARAMS = {
   hyperbolicParaboloid: { width: 1, depth: 1, height: 0.5, uSegments: 24, vSegments: 24 },
@@ -388,6 +534,40 @@ export const DEFAULT_PROCEDURAL_PARAMS = {
     threadLength: 22,
     radialSegments: 24,
     segmentsPerTurn: 8,
+  },
+  // B3 机械形状的默认值是场景米制（新建节点直接落进米制场景）。
+  // 后台素材以项目类型单位（industrial 为 mm）录入，由 asset-preset-panel 按单位换算。
+  // threadedFastener 仍保留 mm 默认值，由紧固件计划的单位启发式处理。
+  involuteGear: {
+    module: 0.002,
+    teeth: 20,
+    pressureAngle: 20,
+    faceWidth: 0.01,
+    helixAngle: 0,
+    samplesPerFlank: 8,
+  },
+  rack: {
+    module: 0.002,
+    teeth: 20,
+    pressureAngle: 20,
+    faceWidth: 0.01,
+    height: 0.01,
+    samplesPerFlank: 8,
+  },
+  sprocket: {
+    pitch: 0.0127,
+    teeth: 18,
+    rollerDiameter: 0.00775,
+    thickness: 0.006,
+  },
+  shaft: { diameter: 0.02, length: 0.1, radialSegments: 32 },
+  extrusionProfile: { size: 0.02, length: 0.5, capStart: 1, capEnd: 1 },
+  bearing: {
+    bore: 0.008,
+    outerDiameter: 0.022,
+    width: 0.007,
+    ballCount: 8,
+    ballDiameter: 0.0035,
   },
 } satisfies Record<ProceduralShape, Record<string, number>>
 

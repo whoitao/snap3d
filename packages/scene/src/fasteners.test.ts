@@ -10,6 +10,13 @@ import { composeSceneV3, DEFAULT_SCENE_V3_PRESENTATION } from './v3-presentation
 import { createIndustrialTemplateScene, type IndustrialTemplateVariant } from './templates'
 import type { ProceduralGeometry, Scene, SceneNode } from './index'
 
+type GearMeshNode = Extract<SceneNode, { type: 'mesh' }> & {
+  geometry: Extract<ProceduralGeometry, { shape: 'involuteGear' }>
+}
+type ProfileMeshNode = Extract<SceneNode, { type: 'mesh' }> & {
+  geometry: Extract<ProceduralGeometry, { shape: 'extrusionProfile' }>
+}
+
 const M8_BOLT: Extract<ProceduralGeometry, { shape: 'threadedFastener' }> = {
   kind: 'procedural',
   shape: 'threadedFastener',
@@ -171,7 +178,7 @@ describe('B2 工业模板', () => {
     expect(report.issues.numErrors).toBe(0)
   })
 
-  it('齿轮箱/型材框架用占位节点标记，单件台放 M8×30', () => {
+  it('单件台放 M8×30，B3 起齿轮箱/型材框架改用真实程序化几何', () => {
     const inspection = createIndustrialTemplateScene('inspection')
     const bolt = inspection.nodes.find(
       (node): node is Extract<SceneNode, { type: 'mesh' }> => node.id === 'n_inspectbolt001',
@@ -183,9 +190,28 @@ describe('B2 工业模板', () => {
       params: { diameter: 0.008, pitch: 0.00125, length: 0.03 },
     })
 
-    for (const variant of ['gearbox', 'profile'] as const) {
-      const scene = createIndustrialTemplateScene(variant)
-      expect(scene.nodes.some((node) => node.name.includes('占位'))).toBe(true)
-    }
+    const gearbox = createIndustrialTemplateScene('gearbox')
+    expect(gearbox.nodes.some((node) => node.name.includes('占位'))).toBe(false)
+    const gears = gearbox.nodes.filter(
+      (node): node is GearMeshNode =>
+        node.type === 'mesh' &&
+        node.geometry.kind === 'procedural' &&
+        node.geometry.shape === 'involuteGear',
+    )
+    expect(gears.map((node) => node.geometry.params.teeth).sort((a, b) => a - b)).toEqual([20, 40])
+    expect(gears.every((node) => node.geometry.params.module === 0.002)).toBe(true)
+    const [gearA, gearB] = gears
+    expect(Math.abs(gearA.transform.position[0] - gearB.transform.position[0])).toBeCloseTo(0.06, 6)
+
+    const profile = createIndustrialTemplateScene('profile')
+    expect(profile.nodes.some((node) => node.name.includes('占位'))).toBe(false)
+    const members = profile.nodes.filter(
+      (node): node is ProfileMeshNode =>
+        node.type === 'mesh' &&
+        node.geometry.kind === 'procedural' &&
+        node.geometry.shape === 'extrusionProfile',
+    )
+    expect(members.length).toBeGreaterThanOrEqual(12)
+    expect(members.every((node) => node.geometry.params.size === 0.02)).toBe(true)
   })
 })
