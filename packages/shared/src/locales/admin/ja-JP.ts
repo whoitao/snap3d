@@ -557,7 +557,7 @@ const jaJP: AdminMessages = {
   paramWasherThickness: 'ワッシャー厚さ',
   fastenerIsoDefaultHint: '空欄なら ISO 標準値',
   uploadThumbnail: 'サムネイルをアップロード',
-  uploadHint: 'PNG / JPEG / WebP / SVG、最大 4 MB，自动压缩至 200 KB',
+  uploadHint: 'PNG / JPEG / WebP / SVG、最大 4 MB、32 KB に自動圧縮',
   uploadFailed: 'アップロードに失敗しました',
   uploadInvalidType: 'PNG / JPEG / WebP / SVG のみ対応しています',
   uploadTooLarge: '画像は 4 MB 以下にしてください',

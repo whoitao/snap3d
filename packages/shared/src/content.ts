@@ -733,8 +733,8 @@ export const assetMetricsSchema = z.strictObject({
 })
 export type AssetMetrics = z.infer<typeof assetMetricsSchema>
 
-/** 素材缩略图由浏览器侧 WebGL 生成，以 data URL 回传；服务端只做 MIME/大小校验后落对象存储。 */
-export const ASSET_THUMBNAIL_MAX_BYTES = 512 * 1024
+/** 素材缩略图由浏览器侧 WebGL 生成，以 data URL 回传；统一 180×120、≤32 KB。 */
+export const ASSET_THUMBNAIL_MAX_BYTES = 32 * 1024
 export const ASSET_THUMBNAIL_MAX_DATA_URL_LENGTH =
   Math.ceil((ASSET_THUMBNAIL_MAX_BYTES * 4) / 3) + 64
 

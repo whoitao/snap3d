@@ -1,6 +1,6 @@
 'use client'
 
-import type { UploadResult } from '@snap3d/shared'
+import { ASSET_THUMBNAIL_MAX_BYTES, type UploadResult } from '@snap3d/shared'
 import { QuestionCircleOutlined } from '@ant-design/icons'
 import { App, Spin, Tooltip, Upload, type UploadFile, type UploadProps } from 'antd'
 import { useState } from 'react'
@@ -12,10 +12,10 @@ import { storageUrl } from '@/lib/storage'
 
 const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']
 const MAX_BYTES = 4 * 1024 * 1024
-/** 缩略图上传前的目标压缩体积上限。 */
-const THUMBNAIL_MAX_BYTES = 20 * 1024
-/** 缩略图最长边像素上限，体积目标很小时先降分辨率避免反复编码。 */
-const THUMBNAIL_MAX_DIMENSION = 512
+/** 缩略图统一规格：180×120、≤32 KB。 */
+const THUMBNAIL_WIDTH = 180
+const THUMBNAIL_HEIGHT = 120
+const THUMBNAIL_MAX_BYTES = ASSET_THUMBNAIL_MAX_BYTES
 
 interface ThumbnailUploadProps {
   value?: string | null
@@ -61,7 +61,8 @@ export function ThumbnailUpload({
   const customRequest: UploadProps['customRequest'] = async (options) => {
     const file = await compressImage(options.file as File, {
       maxBytes: THUMBNAIL_MAX_BYTES,
-      maxDimension: THUMBNAIL_MAX_DIMENSION,
+      width: THUMBNAIL_WIDTH,
+      height: THUMBNAIL_HEIGHT,
     })
     const form = new FormData()
     form.append('file', file)

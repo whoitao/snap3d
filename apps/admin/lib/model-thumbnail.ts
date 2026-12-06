@@ -6,15 +6,15 @@ import {
   type SceneMaterial,
   type SceneNode,
 } from '@snap3d/scene'
-import type { AssetModelView, MaterialView } from '@snap3d/shared'
+import { ASSET_THUMBNAIL_MAX_BYTES, type AssetModelView, type MaterialView } from '@snap3d/shared'
 import * as THREE from 'three'
 
 import { resolveAdminModelGeometry } from './model-loader'
 import { storageUrl } from './storage'
 
-const THUMBNAIL_WIDTH = 640
-const THUMBNAIL_HEIGHT = 480
-const THUMBNAIL_MAX_BYTES = 512 * 1024
+const THUMBNAIL_WIDTH = 180
+const THUMBNAIL_HEIGHT = 120
+const THUMBNAIL_MAX_BYTES = ASSET_THUMBNAIL_MAX_BYTES
 const THUMBNAIL_QUALITIES = [0.92, 0.85, 0.75, 0.65, 0.55, 0.45] as const
 const PREVIEW_FOV = 35
 
@@ -35,7 +35,9 @@ async function encodeThumbnail(canvas: HTMLCanvasElement): Promise<Blob> {
     if (blob.size <= THUMBNAIL_MAX_BYTES) return blob
     smallest = blob.size
   }
-  throw new Error(`缩略图压缩后仍超过 512 KB（${smallest} B）`)
+  throw new Error(
+    `缩略图压缩后仍超过 ${Math.round(THUMBNAIL_MAX_BYTES / 1024)} KB（${smallest} B）`,
+  )
 }
 
 function resolveMaterialParams(material: MaterialView): SceneMaterial {
@@ -105,7 +107,7 @@ function buildModelScene(model: AssetModelView, material: MaterialView | undefin
 }
 
 /**
- * C1.3：模型素材封面。固定 640×480、深色背景，按质量阶梯压到 512 KB 以内；
+ * C1.3：模型素材封面。固定 180×120、深色背景，按质量阶梯压到 32 KB 以内；
  * 仅浏览器调用（WebGL 离屏渲染）。
  */
 export async function renderAssetModelThumbnail(

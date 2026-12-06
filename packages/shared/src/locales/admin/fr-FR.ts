@@ -578,7 +578,7 @@ const frFR: AdminMessages = {
   paramWasherThickness: 'Épaisseur de rondelle',
   fastenerIsoDefaultHint: 'Laisser vide pour la valeur ISO',
   uploadThumbnail: 'Importer une miniature',
-  uploadHint: 'PNG / JPEG / WebP / SVG, jusqu’à 4 Mo, auto-compressed to 200 KB',
+  uploadHint: 'PNG / JPEG / WebP / SVG, jusqu’à 4 Mo, compressé automatiquement à 32 KB',
   uploadFailed: 'Échec de l’importation',
   uploadInvalidType: 'Seuls PNG / JPEG / WebP / SVG sont pris en charge',
   uploadTooLarge: 'Les images doivent faire 4 Mo ou moins',

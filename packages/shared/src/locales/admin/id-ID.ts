@@ -567,7 +567,7 @@ const idID: AdminMessages = {
   paramWasherThickness: 'Ketebalan ring',
   fastenerIsoDefaultHint: 'Kosongkan untuk nilai ISO',
   uploadThumbnail: 'Unggah gambar mini',
-  uploadHint: 'PNG / JPEG / WebP / SVG, hingga 4 MB, auto-compressed to 200 KB',
+  uploadHint: 'PNG / JPEG / WebP / SVG, hingga 4 MB, otomatis dikompresi hingga 32 KB',
   uploadFailed: 'Unggahan gagal',
   uploadInvalidType: 'Hanya PNG / JPEG / WebP / SVG yang didukung',
   uploadTooLarge: 'Gambar harus 4 MB atau lebih kecil',

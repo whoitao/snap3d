@@ -475,7 +475,7 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
     <div class="flow-node ok"><h5>Assets</h5><p>按项目类型拉取素材；支持名称/key/分类/标签搜索；有缩略图就显示图，没有就占位。</p></div>
     <div class="flow-node warn"><h5>Materials</h5><p>按白名单拉取；只能选参数，不能预览材质球；材质无缩略图。</p></div>
     <div class="flow-node ok"><h5>Scene</h5><p>灯光、环境、背景；环境无缩略图，靠名称选择。</p></div>
-    <div class="flow-node warn"><h5>保存为素材</h5><p>组合子树保存；要求有项目、根节点、分类；客户端 640×480 生成缩略图；创建后 pending，source=editor。</p></div>
+    <div class="flow-node warn"><h5>保存为素材</h5><p>组合子树保存；要求有项目、根节点、分类；客户端 180×120 生成缩略图；创建后 pending，source=editor。</p></div>
     <div class="flow-node bad"><h5>缺失</h5><p>没有变体/参数化素材；没有模型型素材；没有“插入后调尺寸”的零件族；没有模板库。</p></div>
   </div>
 
@@ -516,7 +516,7 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
   <ul>
     <li><strong>拒绝仍启用</strong>：1 个 editor 素材 <code>review_status = rejected</code> 但 <code>is_active = true</code>；公开接口是否过滤需要实现时确认，规划上应按“approved + active”双条件。</li>
     <li><strong>标签中英混用</strong>：既有 <code>家具,沙发</code>，也有 <code>Living room,Furniture</code>；没有受控词表，搜索与推荐会漂移。</li>
-    <li><strong>缩略图口径不一</strong>：素材有 640×480 客户端渲染，后台缩略图上传会压到 ≤512 px / ≤20 KB；材质/环境/灯光完全没图。</li>
+    <li><strong>缩略图口径不一</strong>：素材有 180×120 客户端渲染，后台缩略图上传会压到 180×120 / ≤32 KB；材质/环境/灯光完全没图。</li>
     <li><strong>种子与生产不一致</strong>：代码 35 个种子，生产 58 个（22 个手工 + 2 个编辑器增量）。<strong>不要重跑 seed 覆盖生产数据</strong>，后续用幂等清单/迁移追加。</li>
     <li><strong>项目封面缺失</strong>：7 个项目只有 1 个有缩略图；3 个项目类型 0 个封面。</li>
   </ul>
@@ -568,7 +568,7 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
     </div>
     <div class="card">
       <h4>缩略图成本</h4>
-      <p>单张 640×480 客户端渲染 &lt; 3 s；50 个一批 &lt; 5 min；后台批量可暂停/重试；缩略图文件 ≤ 512 KB（WebP 优先）。若改为服务端队列，单张 GPU 成本需单独核算，不纳入本期硬指标。</p>
+      <p>单张 180×120 客户端渲染 &lt; 3 s；50 个一批 &lt; 5 min；后台批量可暂停/重试；缩略图文件 ≤32 KB（WebP 优先）。若改为服务端队列，单张 GPU 成本需单独核算，不纳入本期硬指标。</p>
     </div>
   </div>
 
@@ -782,13 +782,13 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
     <div class="flow-top"><b>目标流水线</b><span>保存/审核时生成，缺图可批量回填</span></div>
     <div class="flow-node"><h5>1. 触发</h5><p>素材保存、审核通过、清单导入后自动入队；后台可手动“生成缺失缩略图”。</p></div>
     <div class="flow-node"><h5>2. 取景</h5><p>按 bbox 自动取 3/4 视角（方位 45°、俯角 25°），留 10% 边距；正面 +z 的素材不反。</p></div>
-    <div class="flow-node"><h5>3. 渲染</h5><p>640×480、DPR 1、中性背景、关闭阴影或轻阴影；输出 WebP，≤ 512 KB。</p></div>
+    <div class="flow-node"><h5>3. 渲染</h5><p>180×120、DPR 1、中性背景、关闭阴影或轻阴影；输出 WebP，≤32 KB。</p></div>
     <div class="flow-node"><h5>4. 质检</h5><p>160 px 下轮廓可辨；不裁切、不黑图、不丢贴图；材质球能看出粗糙度/金属度差异。</p></div>
     <div class="flow-node"><h5>5. 上传</h5><p>写公开桶，路径 <code>thumbnails/assets/&lt;type&gt;/&lt;key&gt;.webp</code>；失败重试并记录。</p></div>
     <div class="flow-node"><h5>6. 覆盖</h5><p>后台看板按类型/分类统计覆盖率；未达标不允许批次验收。</p></div>
   </div>
   <ul>
-    <li><strong>当前机制</strong>：客户端 WebGL 渲染，data URL 回传；服务端只校验 MIME/大小（WebP/PNG/JPEG，≤ 512 KB）后落公开桶。后台清单导入可在浏览器里批量生成，再 PATCH 素材。</li>
+    <li><strong>当前机制</strong>：客户端 WebGL 渲染，data URL 回传；服务端只校验 MIME/大小（WebP/PNG/JPEG，≤32 KB）后落公开桶。后台清单导入可在浏览器里批量生成，再 PATCH 素材。</li>
     <li><strong>本期建议</strong>：保留客户端生成作为默认，增加“批量回填 + 断点重试 + 覆盖率看板”；服务端队列作为 P1，不阻塞本期。</li>
     <li><strong>材质/环境/灯光</strong>：新增专用缩略图：材质球（球体 + 环境光）、环境（小场景转台）、灯光（光锥/照度示意）。这三类 0 张是当前最大空白。</li>
     <li><strong>模板缩略图</strong>：每套模板生成一张 16:9 预览，用于新建项目选择页。</li>

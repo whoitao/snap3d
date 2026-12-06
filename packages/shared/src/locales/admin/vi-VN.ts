@@ -560,7 +560,7 @@ const viVN: AdminMessages = {
   paramWasherThickness: 'Độ dày vòng đệm',
   fastenerIsoDefaultHint: 'Để trống để dùng giá trị ISO',
   uploadThumbnail: 'Tải lên hình thu nhỏ',
-  uploadHint: 'PNG / JPEG / WebP / SVG, tối đa 4 MB, auto-compressed to 200 KB',
+  uploadHint: 'PNG / JPEG / WebP / SVG, tối đa 4 MB, tự động nén xuống 32 KB',
   uploadFailed: 'Tải lên thất bại',
   uploadInvalidType: 'Chỉ hỗ trợ PNG / JPEG / WebP / SVG',
   uploadTooLarge: 'Hình ảnh phải từ 4 MB trở xuống',

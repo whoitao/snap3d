@@ -5,6 +5,10 @@ export interface CompressOptions {
   maxBytes?: number
   /** 输出最长边像素上限，超出则等比缩放，默认 2048。 */
   maxDimension?: number
+  /** 固定输出宽度；与 height 同时提供时按 cover 居中裁剪，忽略 maxDimension。 */
+  width?: number
+  /** 固定输出高度。 */
+  height?: number
   /** 起始质量 (0-1)，默认 0.9。 */
   qualityStart?: number
   /** 质量下限，低于该值后转为降分辨率，默认 0.5。 */
@@ -87,19 +91,49 @@ export async function compressImage(file: File, options: CompressOptions = {}): 
   const qualityStart = options.qualityStart ?? DEFAULT_QUALITY_START
   const qualityMin = options.qualityMin ?? DEFAULT_QUALITY_MIN
   const qualityStep = options.qualityStep ?? DEFAULT_QUALITY_STEP
+  const exactWidth = options.width
+  const exactHeight = options.height
 
-  // 原图已达标或类型不支持重编码，直接返回原文件。
-  if (file.size <= maxBytes || SKIP_TYPES.has(file.type)) {
-    return file
-  }
+  // 类型不支持重编码，直接返回原文件；固定尺寸时仍需重新编码，不能按原体积提前返回。
+  if (SKIP_TYPES.has(file.type)) return file
+  if (!exactWidth && !exactHeight && file.size <= maxBytes) return file
 
   const outputType = await resolveOutputType()
   const img = await loadImage(file)
+  const ext = outputType === 'image/webp' ? 'webp' : 'jpg'
+  const makeFile = (blob: Blob) => new File([blob], `compressed.${ext}`, { type: outputType })
+
+  // 缩略图等固定画幅：按 cover 居中裁剪到目标尺寸，再沿质量阶梯压到体积上限。
+  if (exactWidth && exactHeight) {
+    const canvas = document.createElement('canvas')
+    canvas.width = exactWidth
+    canvas.height = exactHeight
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return file
+
+    const coverScale = Math.max(exactWidth / img.width, exactHeight / img.height)
+    const drawWidth = img.width * coverScale
+    const drawHeight = img.height * coverScale
+    ctx.clearRect(0, 0, exactWidth, exactHeight)
+    ctx.drawImage(
+      img,
+      (exactWidth - drawWidth) / 2,
+      (exactHeight - drawHeight) / 2,
+      drawWidth,
+      drawHeight,
+    )
+
+    let best: Blob | null = null
+    for (let q = qualityStart; q >= 0.1 - 1e-9; q -= qualityStep) {
+      const blob = await canvasToBlob(canvas, outputType, Math.max(0.1, q))
+      if (!best || blob.size < best.size) best = blob
+      if (blob.size <= maxBytes) return makeFile(blob)
+    }
+    return makeFile(best ?? file)
+  }
 
   const baseScale = Math.min(1, maxDimension / Math.max(img.width, img.height))
   const longest = Math.max(img.width, img.height)
-  const ext = outputType === 'image/webp' ? 'webp' : 'jpg'
-  const makeFile = (blob: Blob) => new File([blob], `compressed.${ext}`, { type: outputType })
 
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')

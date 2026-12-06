@@ -568,7 +568,7 @@ const ruRU: AdminMessages = {
   paramWasherThickness: 'Толщина шайбы',
   fastenerIsoDefaultHint: 'Оставьте пустым для значения ISO',
   uploadThumbnail: 'Загрузить миниатюру',
-  uploadHint: 'PNG / JPEG / WebP / SVG, до 4 МБ, auto-compressed to 200 KB',
+  uploadHint: 'PNG / JPEG / WebP / SVG, до 4 МБ, автоматически сжимается до 32 KB',
   uploadFailed: 'Не удалось загрузить',
   uploadInvalidType: 'Поддерживаются только PNG / JPEG / WebP / SVG',
   uploadTooLarge: 'Размер изображения не должен превышать 4 МБ',

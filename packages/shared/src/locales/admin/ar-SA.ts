@@ -577,7 +577,7 @@ const arSA: AdminMessages = {
   fastenerIsoDefaultHint: 'اتركه فارغًا لاستخدام قيمة ISO',
 
   uploadThumbnail: 'رفع صورة مصغّرة',
-  uploadHint: 'PNG / JPEG / WebP / SVG، بحجم أقصى 4 MB, auto-compressed to 200 KB',
+  uploadHint: 'PNG / JPEG / WebP / SVG، بحجم أقصى 4 MB، يُضغط تلقائيًا إلى 32 KB',
   uploadFailed: 'فشل الرفع',
   uploadInvalidType: 'يُدعم فقط PNG / JPEG / WebP / SVG',
   uploadTooLarge: 'يجب ألا تتجاوز الصور 4 MB',

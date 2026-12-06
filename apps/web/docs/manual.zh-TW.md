@@ -182,7 +182,7 @@
 
 屬性面板頭部「存為素材」按鈕（包裹加號圖示）把目前物件儲存到「我的素材」，提交後等待管理員稽核。
 
-<div class="table-wrap"><table><thead><tr><th>項目</th><th>說明</th></tr></thead><tbody><tr><td><strong>可用物件</strong></td><td>網格或群組；燈光、相機不提供。多選時以<strong>主選取項</strong>為根。</td></tr><tr><td><strong>可用模式</strong></td><td>僅登入使用者、雲端專案、且物件能成功序列化為組合素材。</td></tr><tr><td><strong>名稱</strong></td><td>預設取根節點名，最長 120 字元，必填。</td></tr><tr><td><strong>分類</strong></td><td>專案型別配置了分類時用下拉（預設選第一項）；否則為自由輸入，最長 40 字元，必填。</td></tr><tr><td><strong>預覽</strong></td><td>開啟時在瀏覽器離屏渲染 640 × 480 縮圖；失敗會提示「預覽產生失敗，儲存時不會附帶縮圖」，不阻止儲存。</td></tr><tr><td><strong>提交結果</strong></td><td>成功後自動切到「素材」頁籤、素材庫展開，新素材插入「我的素材」頂部，狀態為「待審」。</td></tr><tr><td><strong>關閉</strong></td><td>按 <kbd>Esc</kbd>、點遮罩、點 × 或取消；儲存請求進行中時不能關閉。</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>項目</th><th>說明</th></tr></thead><tbody><tr><td><strong>可用物件</strong></td><td>網格或群組；燈光、相機不提供。多選時以<strong>主選取項</strong>為根。</td></tr><tr><td><strong>可用模式</strong></td><td>僅登入使用者、雲端專案、且物件能成功序列化為組合素材。</td></tr><tr><td><strong>名稱</strong></td><td>預設取根節點名，最長 120 字元，必填。</td></tr><tr><td><strong>分類</strong></td><td>專案型別配置了分類時用下拉（預設選第一項）；否則為自由輸入，最長 40 字元，必填。</td></tr><tr><td><strong>預覽</strong></td><td>開啟時在瀏覽器離屏渲染 180 × 120 縮圖；失敗會提示「預覽產生失敗，儲存時不會附帶縮圖」，不阻止儲存。</td></tr><tr><td><strong>提交結果</strong></td><td>成功後自動切到「素材」頁籤、素材庫展開，新素材插入「我的素材」頂部，狀態為「待審」。</td></tr><tr><td><strong>關閉</strong></td><td>按 <kbd>Esc</kbd>、點遮罩、點 × 或取消；儲存請求進行中時不能關閉。</td></tr></tbody></table></div>
 
 ## 6 介面與速查
 

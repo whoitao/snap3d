@@ -1,16 +1,24 @@
 'use client'
 
 import { buildSceneGroup, parseScene, parseSceneV3, type Scene } from '@snap3d/scene'
-import type { EnvironmentView, LightView, MaterialView, SceneTemplateView } from '@snap3d/shared'
+import {
+  ASSET_THUMBNAIL_MAX_BYTES,
+  type EnvironmentView,
+  type LightView,
+  type MaterialView,
+  type SceneTemplateView,
+} from '@snap3d/shared'
 import * as THREE from 'three'
 
 import { resolveAdminModelGeometry } from './model-loader'
 import { apiFetch } from './api'
 import { storageUrl } from './storage'
 
-/** C1.7：材质/环境/灯光/模板缩略图统一上限与编码阶梯。 */
-const MAX_BYTES = 512 * 1024
-const QUALITIES = [0.92, 0.85, 0.75, 0.65, 0.55, 0.45] as const
+/** C1.7：材质/环境/灯光/模板缩略图统一 180×120、≤32 KB 与编码阶梯。 */
+const THUMBNAIL_WIDTH = 180
+const THUMBNAIL_HEIGHT = 120
+const MAX_BYTES = ASSET_THUMBNAIL_MAX_BYTES
+const QUALITIES = [0.92, 0.85, 0.75, 0.65, 0.55, 0.45, 0.35, 0.25] as const
 
 function canvasToWebp(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -29,7 +37,7 @@ async function encodeThumbnail(canvas: HTMLCanvasElement): Promise<Blob> {
     if (blob.size <= MAX_BYTES) return blob
     smallest = blob.size
   }
-  throw new Error(`缩略图压缩后仍超过 512 KB（${smallest} B）`)
+  throw new Error(`缩略图压缩后仍超过 ${Math.round(MAX_BYTES / 1024)} KB（${smallest} B）`)
 }
 
 function createRenderer(
@@ -163,7 +171,7 @@ export async function uploadThumbnailBlob(blob: Blob, name: string): Promise<str
   return uploaded.path
 }
 
-/** 材质球：512×512，中性影棚光，按材质贴图/颜色/粗糙度/金属度渲染。 */
+/** 材质球：180×120，中性影棚光，按材质贴图/颜色/粗糙度/金属度渲染。 */
 export async function renderMaterialThumbnail(material: MaterialView): Promise<Blob> {
   const params = material.params
   const [map, normalMap, roughnessMap, aoMap, metalnessMap, emissiveMap, alphaMap] =
@@ -213,14 +221,14 @@ export async function renderMaterialThumbnail(material: MaterialView): Promise<B
   const sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), meshMaterial)
   scene.add(sphere)
 
-  const camera = new THREE.PerspectiveCamera(34, 1, 0.01, 100)
+  const camera = new THREE.PerspectiveCamera(34, THUMBNAIL_WIDTH / THUMBNAIL_HEIGHT, 0.01, 100)
   camera.position.set(0, 0.12, 3.15)
   camera.lookAt(0, 0, 0)
 
-  return renderSceneToBlob(scene, camera, 512, 512)
+  return renderSceneToBlob(scene, camera, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT)
 }
 
-/** 环境预设：640×360，背景/曝光/色调/灯光与配置一致，三件中性几何做参照。 */
+/** 环境预设：180×120，背景/曝光/色调/灯光与配置一致，三件中性几何做参照。 */
 export async function renderEnvironmentThumbnail(environment: EnvironmentView): Promise<Blob> {
   const config = environment.config
   const scene = new THREE.Scene()
@@ -287,11 +295,11 @@ export async function renderEnvironmentThumbnail(environment: EnvironmentView): 
   torus.position.set(0.95, 0.5, 0.05)
   scene.add(torus)
 
-  const { canvas, renderer } = createRenderer(640, 360)
+  const { canvas, renderer } = createRenderer(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT)
   try {
     renderer.toneMapping = TONE_MAPPING[config.toneMapping]
     renderer.toneMappingExposure = config.exposure
-    const camera = new THREE.PerspectiveCamera(40, 640 / 360, 0.01, 100)
+    const camera = new THREE.PerspectiveCamera(40, THUMBNAIL_WIDTH / THUMBNAIL_HEIGHT, 0.01, 100)
     camera.position.set(2.4, 1.9, 3.4)
     camera.lookAt(0, 0.45, 0)
     renderer.render(scene, camera)
@@ -303,7 +311,7 @@ export async function renderEnvironmentThumbnail(environment: EnvironmentView): 
   }
 }
 
-/** 灯光预设：512×512，深色空间里一枚中性球体，直观展示颜色/强度/范围。 */
+/** 灯光预设：180×120，深色空间里一枚中性球体，直观展示颜色/强度/范围。 */
 export async function renderLightThumbnail(light: LightView): Promise<Blob> {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color('#0d1420')
@@ -364,14 +372,14 @@ export async function renderLightThumbnail(light: LightView): Promise<Blob> {
   sphere.position.set(0, 0.9, 0)
   scene.add(sphere)
 
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 100)
+  const camera = new THREE.PerspectiveCamera(40, THUMBNAIL_WIDTH / THUMBNAIL_HEIGHT, 0.01, 100)
   camera.position.set(2.2, 1.8, 2.8)
   camera.lookAt(0, 0.8, 0)
 
-  return renderSceneToBlob(scene, camera, 512, 512)
+  return renderSceneToBlob(scene, camera, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT)
 }
 
-/** 场景模板：1280×720，场景几何按 16:9 取景；空场景给单位立方体占位。 */
+/** 场景模板：180×120，场景几何按 3:2 取景；空场景给单位立方体占位。 */
 export async function renderSceneTemplateThumbnail(template: SceneTemplateView): Promise<Blob> {
   const parsed =
     template.schemaVersion === 3 ? parseSceneV3(template.scene) : parseScene(template.scene)
@@ -386,8 +394,8 @@ export async function renderSceneTemplateThumbnail(template: SceneTemplateView):
     resolveModel: resolveAdminModelGeometry,
   })
 
-  const canvasWidth = 1280
-  const canvasHeight = 720
+  const canvasWidth = THUMBNAIL_WIDTH
+  const canvasHeight = THUMBNAIL_HEIGHT
   const { canvas, renderer } = createRenderer(canvasWidth, canvasHeight)
   const threeScene = new THREE.Scene()
 

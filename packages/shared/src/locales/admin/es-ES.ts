@@ -571,7 +571,7 @@ const esES: AdminMessages = {
   paramWasherThickness: 'Espesor de arandela',
   fastenerIsoDefaultHint: 'Dejar vacío para el valor ISO',
   uploadThumbnail: 'Subir miniatura',
-  uploadHint: 'PNG / JPEG / WebP / SVG, hasta 4 MB, auto-compressed to 200 KB',
+  uploadHint: 'PNG / JPEG / WebP / SVG, hasta 4 MB, comprimido automáticamente a 32 KB',
   uploadFailed: 'Error al subir',
   uploadInvalidType: 'Solo se admiten PNG / JPEG / WebP / SVG',
   uploadTooLarge: 'Las imágenes deben pesar 4 MB o menos',

@@ -1,5 +1,6 @@
 import {
   ADMIN_PERMISSIONS,
+  ASSET_THUMBNAIL_MAX_BYTES,
   AUDIT_ACTIONS,
   ERROR_CODES,
   adminProjectListQuerySchema,
@@ -55,6 +56,7 @@ import { validateSceneForType } from '../projects/scene-guard'
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
 const MAX_TEXTURE_UPLOAD_BYTES = MAX_UPLOAD_BYTES
+const MAX_THUMBNAIL_BYTES = ASSET_THUMBNAIL_MAX_BYTES
 
 /** 上传成功后再删除被替换的旧图片；删除失败只记日志，不影响本次上传结果。 */
 async function deleteReplacedImage(value: unknown, category: StorageCategory): Promise<void> {
@@ -936,10 +938,14 @@ export function createContentRouter(options: ContentRouteOptions): Hono<AppEnv> 
           file: '仅支持 PNG / JPEG / WebP / SVG',
         })
       }
-      if (file.size > MAX_UPLOAD_BYTES) {
-        return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '图片不能超过 4 MB', {
-          file: '图片不能超过 4 MB',
-        })
+      if (file.size > MAX_THUMBNAIL_BYTES) {
+        return fail(
+          c,
+          ERROR_CODES.VALIDATION_FAILED,
+          400,
+          `缩略图不能超过 ${Math.round(MAX_THUMBNAIL_BYTES / 1024)} KB`,
+          { file: `缩略图不能超过 ${Math.round(MAX_THUMBNAIL_BYTES / 1024)} KB` },
+        )
       }
 
       try {

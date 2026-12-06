@@ -540,7 +540,7 @@ const zhTW: AdminMessages = {
   paramWasherThickness: '墊圈厚度',
   fastenerIsoDefaultHint: '留空取 ISO 標準值',
   uploadThumbnail: '上傳縮圖',
-  uploadHint: 'PNG / JPEG / WebP / SVG，最大 4 MB，自动压缩至 200 KB',
+  uploadHint: 'PNG / JPEG / WebP / SVG，最大 4 MB，自動壓縮至 32 KB',
   uploadFailed: '上傳失敗',
   uploadInvalidType: '僅支援 PNG / JPEG / WebP / SVG',
   uploadTooLarge: '圖片不得超過 4 MB',

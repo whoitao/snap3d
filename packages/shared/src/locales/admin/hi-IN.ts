@@ -572,7 +572,7 @@ const hiIN: AdminMessages = {
   fastenerIsoDefaultHint: 'ISO डिफ़ॉल्ट के लिए खाली छोड़ें',
 
   uploadThumbnail: 'थंबनेल अपलोड करें',
-  uploadHint: 'PNG / JPEG / WebP / SVG, अधिकतम 4 MB, auto-compressed to 200 KB',
+  uploadHint: 'PNG / JPEG / WebP / SVG, अधिकतम 4 MB, स्वतः 32 KB तक संपीड़ित',
   uploadFailed: 'अपलोड विफल',
   uploadInvalidType: 'केवल PNG / JPEG / WebP / SVG समर्थित हैं',
   uploadTooLarge: 'छवियाँ 4 MB या उससे कम होनी चाहिए',

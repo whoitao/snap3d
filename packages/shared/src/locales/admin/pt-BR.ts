@@ -569,7 +569,7 @@ const ptBR: AdminMessages = {
   paramWasherThickness: 'Espessura da arruela',
   fastenerIsoDefaultHint: 'Deixar vazio para o padrão ISO',
   uploadThumbnail: 'Enviar miniatura',
-  uploadHint: 'PNG / JPEG / WebP / SVG, até 4 MB, auto-compressed to 200 KB',
+  uploadHint: 'PNG / JPEG / WebP / SVG, até 4 MB, comprimido automaticamente para 32 KB',
   uploadFailed: 'Falha no envio',
   uploadInvalidType: 'Somente PNG / JPEG / WebP / SVG são suportados',
   uploadTooLarge: 'As imagens devem ter 4 MB ou menos',

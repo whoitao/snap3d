@@ -48,7 +48,10 @@ function decodeThumbnail(
   const bytes = Buffer.from(match[2]!, 'base64')
   if (bytes.byteLength === 0) return { ok: false, message: '缩略图内容为空' }
   if (bytes.byteLength > ASSET_THUMBNAIL_MAX_BYTES) {
-    return { ok: false, message: '缩略图不能超过 512 KB' }
+    return {
+      ok: false,
+      message: `缩略图不能超过 ${Math.round(ASSET_THUMBNAIL_MAX_BYTES / 1024)} KB`,
+    }
   }
 
   const isPng = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47

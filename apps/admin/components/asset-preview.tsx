@@ -1,10 +1,11 @@
 'use client'
 
-import type {
-  AssetPresetView,
-  CompositeNodeMaterial,
-  MaterialParams,
-  MaterialView,
+import {
+  ASSET_THUMBNAIL_MAX_BYTES,
+  type AssetPresetView,
+  type CompositeNodeMaterial,
+  type MaterialParams,
+  type MaterialView,
 } from '@snap3d/shared'
 import {
   buildSceneGroup,
@@ -35,11 +36,11 @@ const TEXTURE_CHANNELS = [
 
 const PREVIEW_FOV = 35
 
-/** C4 素材缩略图：固定 200×180（10:9），WebP 按质量阶梯压缩到 30 KB 以内。 */
-const THUMBNAIL_WIDTH = 200
-const THUMBNAIL_HEIGHT = 180
-const THUMBNAIL_MAX_BYTES = 30 * 1024
-const THUMBNAIL_QUALITIES = [0.9, 0.8, 0.7, 0.6, 0.5] as const
+/** C4 素材缩略图：固定 180×120（3:2），WebP 按质量阶梯压缩到 32 KB 以内。 */
+const THUMBNAIL_WIDTH = 180
+const THUMBNAIL_HEIGHT = 120
+const THUMBNAIL_MAX_BYTES = ASSET_THUMBNAIL_MAX_BYTES
+const THUMBNAIL_QUALITIES = [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3] as const
 
 function canvasToWebp(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -178,8 +179,8 @@ export interface AssetPreviewProps {
 }
 
 /**
- * C4 批量导入后的缩略图：复用预览的场景构建与取景，固定 200×180、深色背景，
- * 在浏览器内离屏渲染为 WebP，并按质量阶梯压到 30 KB 以内，保证这批素材背景/机位一致。
+ * C4 批量导入后的缩略图：复用预览的场景构建与取景，固定 180×120、深色背景，
+ * 在浏览器内离屏渲染为 WebP，并按质量阶梯压到 32 KB 以内，保证这批素材背景/机位一致。
  */
 export async function renderAssetThumbnail(
   asset: AssetPresetView,

@@ -324,7 +324,7 @@ ol.steps li::before{content:counter(step);position:absolute;left:0;top:10px;disp
       <tbody>
         <tr><td>项目类型</td><td>3（generic / appliance / interior）</td><td><strong>4</strong>，新增 industrial</td><td>类型可建项目、可导出、有封面与默认模板</td></tr>
         <tr><td>素材总数</td><td>58</td><td><strong>190</strong></td><td>active + approved，且通过“可直接用于场景”七项检查</td></tr>
-        <tr><td>素材缩略图</td><td>27/58</td><td><strong>190/190</strong></td><td>640×480、WebP 优先、≤512 KB、无空图/黑图</td></tr>
+        <tr><td>素材缩略图</td><td>27/58</td><td><strong>190/190</strong></td><td>180×120、WebP 优先、≤32 KB、无空图/黑图</td></tr>
         <tr><td>材质 / 环境 / 灯光</td><td>19 / 5 / 5，缩略图 0</td><td><strong>25 / 8 / 5</strong>，缩略图 100%</td><td>编辑器选择器可见缩略图；工业白名单 12/3</td></tr>
         <tr><td>模板</td><td>3 套代码内置</td><td><strong>11 套</strong>可管理模板</td><td>新建项目读表；模板可预览、排序、启停</td></tr>
         <tr><td>模型型素材</td><td>0</td><td><strong>≥ 10</strong> 个 GLB 素材（轴承为主）</td><td>上传、缩略图、插入、公开 manifest、授权字段齐全</td></tr>
@@ -543,7 +543,7 @@ create unique index if not exists thumbnail_jobs_pending_uniq
       <div class="task-field"><b>接口 / 契约</b><p><code>kind: primitive | procedural | composite</code>；顶层 <code>assetGeometry = primitive | procedural | composite</code>；组合节点 <code>geometry = primitive | procedural | model</code>。模型不新增 kind，多网格 GLB 包装为 composite。公开列表加 <code>supports=primitive,composite</code> 兼容参数。</p></div>
       <div class="task-field"><b>数据迁移</b><p><code>0012</code>：<code>asset_presets_kind_check</code> 加 <code>procedural</code>。geometry 是 jsonb，无列约束；组合内 model 只改 Zod，不需要 DDL。</p></div>
       <div class="task-field"><b>依赖</b><p>无。C1.3 依赖本任务的 model 节点契约。</p></div>
-      <div class="task-field"><b>验收标准</b><ul><li>用现有 <code>helicoid</code> 建一个 procedural 素材：后台预览、编辑器插入、640×480 缩略图成功</li><li>组合素材含 1 个 model 节点与 1 个 primitive 节点：能保存、能预览、能实例化</li><li>旧 primitive/composite 素材 JSON 全部 parse 通过；旧场景 v2/v3 不受影响</li><li>metrics：程序化按估算面数，模型按 manifest 面数；缺 manifest 时标记待补而非报错</li></ul></div>
+      <div class="task-field"><b>验收标准</b><ul><li>用现有 <code>helicoid</code> 建一个 procedural 素材：后台预览、编辑器插入、180×120 缩略图成功</li><li>组合素材含 1 个 model 节点与 1 个 primitive 节点：能保存、能预览、能实例化</li><li>旧 primitive/composite 素材 JSON 全部 parse 通过；旧场景 v2/v3 不受影响</li><li>metrics：程序化按估算面数，模型按 manifest 面数；缺 manifest 时标记待补而非报错</li></ul></div>
       <div class="task-field full"><b>可演示</b><p>后台同时打开一个 helicoid 程序化素材和一个“primitive + model”组合素材，插入同一场景并生成缩略图。</p></div>
     </div>
   </div>
@@ -620,10 +620,10 @@ create unique index if not exists thumbnail_jobs_pending_uniq
     <div class="task-grid">
       <div class="task-field"><b>目标</b><p>让材质球、环境、灯光、模板都有可辨认的图；编辑器选择器不再全是灰块，后台可批量补齐。</p></div>
       <div class="task-field"><b>改动范围</b><ul><li><code>apps/web/lib/render-thumbnail.ts</code>：材质球/环境/灯光/模板四个入口</li><li><code>apps/admin/components/thumbnail-upload.tsx</code> 复用上传</li><li>材质、环境、灯光、模板后台面板显示缩略图与“重新生成”</li><li><code>apps/api</code> 现有 <code>/v1/admin/uploads/thumbnail</code> 与 PATCH 接口复用</li></ul></div>
-      <div class="task-field"><b>接口 / 契约</b><p>不新增表；沿用各表 <code>thumbnail_url</code>。渲染规格：材质 512×512 球体、环境 640×360、灯光 512×512、模板 1280×720；统一 WebP。</p></div>
+      <div class="task-field"><b>接口 / 契约</b><p>不新增表；沿用各表 <code>thumbnail_url</code>。渲染规格：材质 180×120 球体、环境 180×120、灯光 180×120、模板 180×120；统一 WebP。</p></div>
       <div class="task-field"><b>数据迁移</b><p>无 DDL；只回填 <code>thumbnail_url</code>。C1.9 负责 3 套模板与类型封面。</p></div>
       <div class="task-field"><b>依赖</b><p>C1.6 的任务队列与覆盖率接口。</p></div>
-      <div class="task-field"><b>验收标准</b><ul><li>19 材质、5 环境、5 灯光、3 模板全部有图；编辑器下拉可见</li><li>材质球能看出金属/塑料/玻璃差异；环境能看出明暗；灯光能看出方向</li><li>缩略图 ≤512 KB；替换旧图后 URL 更新且旧对象可清理</li></ul></div>
+      <div class="task-field"><b>验收标准</b><ul><li>19 材质、5 环境、5 灯光、3 模板全部有图；编辑器下拉可见</li><li>材质球能看出金属/塑料/玻璃差异；环境能看出明暗；灯光能看出方向</li><li>缩略图 ≤32 KB；替换旧图后 URL 更新且旧对象可清理</li></ul></div>
       <div class="task-field full"><b>可演示</b><p>打开编辑器材质面板，从“灰块列表”变成可辨认的材质球网格；环境面板同样。</p></div>
     </div>
   </div>
@@ -754,7 +754,7 @@ create unique index if not exists thumbnail_jobs_pending_uniq
       <div class="task-field"><b>接口 / 契约</b><p>沿用 C1.5 模板 API；<code>is_default</code> 只给单件检视台；占位节点用“节点名包含「占位」+ <code>variantParams.placeholder:true</code>”标记，B3 替换。该标记只是约定，不是机器可读字段，前端不得依赖它做业务判断。</p></div>
       <div class="task-field"><b>数据迁移</b><p>无 DDL；3 行模板数据走内容清单；缩略图走 C1.6 任务。</p></div>
       <div class="task-field"><b>依赖</b><p>C1.5 模板表与新建接线；C2.4 紧固件素材。</p></div>
-      <div class="task-field"><b>验收标准</b><ul><li>3 套模板新建成功，无缺失素材/材质/环境</li><li>单件台插入 M8×30 后相机、灯光、转台正常；导出 GLB</li><li>爆炸/框架模板节点数 ≤60，占位节点名含「占位」且 variantParams 标记齐全</li><li>模板缩略图 1280×720 可辨认</li></ul></div>
+      <div class="task-field"><b>验收标准</b><ul><li>3 套模板新建成功，无缺失素材/材质/环境</li><li>单件台插入 M8×30 后相机、灯光、转台正常；导出 GLB</li><li>爆炸/框架模板节点数 ≤60，占位节点名含「占位」且 variantParams 标记齐全</li><li>模板缩略图 180×120 可辨认</li></ul></div>
       <div class="task-field full"><b>可演示</b><p>工业类型 → 单件检视台 → 插入 M8×30 → 转台旋转 → 导出；另两套展示占位结构。</p></div>
     </div>
   </div>
@@ -927,7 +927,7 @@ create unique index if not exists thumbnail_jobs_pending_uniq
       <div class="task-field"><b>接口 / 契约</b><p>沿用 C1.6；不为 B4 新增接口。覆盖率口径：<code>active + approved</code> 为分母，<code>thumbnail_url is not null</code> 为分子。</p></div>
       <div class="task-field"><b>数据迁移</b><p>无 DDL；只写 <code>thumbnail_url</code> 与任务状态。</p></div>
       <div class="task-field"><b>依赖</b><p>C1.6 任务队列；C3.5–C3.7 内容行全部落库。</p></div>
-      <div class="task-field"><b>验收标准</b><ul><li>190/190、25/25、8/8、5/5、11/11、4/4 全部有图</li><li>0 个黑图/空图/明显裁切；文件 ≤512 KB；WebP 优先</li><li>任务表无 queued/running 残留；failed 为 0 或有处理记录</li><li>覆盖率接口与 SQL 数字一致</li></ul></div>
+      <div class="task-field"><b>验收标准</b><ul><li>190/190、25/25、8/8、5/5、11/11、4/4 全部有图</li><li>0 个黑图/空图/明显裁切；文件 ≤32 KB；WebP 优先</li><li>任务表无 queued/running 残留；failed 为 0 或有处理记录</li><li>覆盖率接口与 SQL 数字一致</li></ul></div>
       <div class="task-field full"><b>可演示</b><p>后台覆盖率看板全绿；随机抽 10 个素材/材质/模板打开缩略图。</p></div>
     </div>
   </div>
@@ -1009,7 +1009,7 @@ create unique index if not exists thumbnail_jobs_pending_uniq
       <thead><tr><th>#</th><th>检查</th><th>口径</th><th>不通过示例</th></tr></thead>
       <tbody>
         <tr><td>1</td><td>上架</td><td><code>isActive=true</code> 且 system 或 <code>reviewStatus='approved'</code></td><td>pending / rejected 仍 active</td></tr>
-        <tr><td>2</td><td>缩略图</td><td>非空、640×480、≤512 KB、非黑图/空图</td><td>灰块、裁切、纯黑</td></tr>
+        <tr><td>2</td><td>缩略图</td><td>非空、180×120、≤32 KB、非黑图/空图</td><td>灰块、裁切、纯黑</td></tr>
         <tr><td>3</td><td>几何可解析</td><td>当前 <code>assetGeometrySchema</code> parse 通过；编辑器可实例化</td><td>旧 primitive-only 客户端打不开</td></tr>
         <tr><td>4</td><td>材质</td><td>默认材质存在，且在项目类型白名单内</td><td>默认材质不在 industrial 白名单</td></tr>
         <tr><td>5</td><td>尺寸</td><td>bbox 非零；metrics 与参数一致；关键锚点存在</td><td>M8×30 bbox 长度 0.3 m</td></tr>
@@ -1132,7 +1132,7 @@ create unique index if not exists thumbnail_jobs_pending_uniq
     <div class="flow-node ok"><h5>1. 入队</h5><p>后台按实体类型筛选缺失/过期项，批量入队；同实体已有 queued/running 则跳过。</p></div>
     <div class="flow-node ok"><h5>2. 取任务</h5><p>浏览器一次取 1 个，最多 50 个一批；running 超时 5 分钟回 queued，attempts+1。</p></div>
     <div class="flow-node ok"><h5>3. 渲染</h5><p>素材复用 <code>renderAssetThumbnail</code>；材质/环境/灯光/模板走新入口；模型先解析 manifest。</p></div>
-    <div class="flow-node warn"><h5>4. 压缩</h5><p>640×480，WebP 优先，≤512 KB；透明背景统一填白/浅灰，避免黑图。</p></div>
+    <div class="flow-node warn"><h5>4. 压缩</h5><p>180×120，WebP 优先，≤32 KB；透明背景统一填白/浅灰，避免黑图。</p></div>
     <div class="flow-node warn"><h5>5. 上传</h5><p>复用 <code>/v1/admin/uploads/thumbnail</code>；替换旧图时带 oldPath，失败不覆盖。</p></div>
     <div class="flow-node ok"><h5>6. 回写</h5><p>PATCH 目标实体 <code>thumbnailUrl</code>；再完成 job；两步失败均可重试。</p></div>
     <div class="flow-node ok"><h5>7. 覆盖</h5><p>覆盖率接口按实体类型统计 total/withThumb/missing；看板每 10 秒刷新。</p></div>
@@ -1145,16 +1145,16 @@ create unique index if not exists thumbnail_jobs_pending_uniq
     <table>
       <thead><tr><th>实体</th><th>尺寸</th><th>视角 / 背景</th><th>格式</th><th>备注</th></tr></thead>
       <tbody>
-        <tr><td>素材（primitive / procedural / composite）</td><td>640×480</td><td>3/4 前视，白/浅灰背景，统一三点光</td><td>WebP 优先，≤512 KB</td><td>模型节点先解析 manifest；缺模型显示占位而非崩溃</td></tr>
-        <tr><td>材质</td><td>512×512</td><td>球体居中，中性灰背景</td><td>WebP</td><td>金属/粗糙度差异必须可辨</td></tr>
-        <tr><td>环境</td><td>640×360</td><td>同一相机看环境背景/反射球</td><td>WebP</td><td>能看出明暗与色调</td></tr>
-        <tr><td>灯光</td><td>512×512</td><td>灯具体 + 方向指示</td><td>WebP</td><td>点光/聚光/平行光可区分</td></tr>
-        <tr><td>模板</td><td>1280×720</td><td>模板默认相机，保留环境/灯光</td><td>WebP</td><td>新建页卡片用；不能是纯黑</td></tr>
-        <tr><td>类型封面</td><td>1600×900</td><td>类型默认场景英雄视角</td><td>WebP</td><td>可手工上传覆盖</td></tr>
+        <tr><td>素材（primitive / procedural / composite）</td><td>180×120</td><td>3/4 前视，白/浅灰背景，统一三点光</td><td>WebP 优先，≤32 KB</td><td>模型节点先解析 manifest；缺模型显示占位而非崩溃</td></tr>
+        <tr><td>材质</td><td>180×120</td><td>球体居中，中性灰背景</td><td>WebP</td><td>金属/粗糙度差异必须可辨</td></tr>
+        <tr><td>环境</td><td>180×120</td><td>同一相机看环境背景/反射球</td><td>WebP</td><td>能看出明暗与色调</td></tr>
+        <tr><td>灯光</td><td>180×120</td><td>灯具体 + 方向指示</td><td>WebP</td><td>点光/聚光/平行光可区分</td></tr>
+        <tr><td>模板</td><td>180×120</td><td>模板默认相机，保留环境/灯光</td><td>WebP</td><td>新建页卡片用；不能是纯黑</td></tr>
+        <tr><td>类型封面</td><td>180×120</td><td>类型默认场景英雄视角</td><td>WebP</td><td>可手工上传覆盖</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="small muted">现有 <code>renderAssetThumbnail</code> 默认 800×600；本计划统一按 640×480 调用，避免列表卡片过大。后台手动上传仍走 ≤512 px / ≤20 KB 的压缩兜底，但批量管线输出以 640×480 / ≤512 KB 为准。</p>
+  <p class="small muted">现有 <code>renderAssetThumbnail</code> 默认 800×600；本计划已统一改为 180×120、≤32 KB。后台手动上传也按同一规格居中裁剪压缩，批量管线与手动兜底口径一致。</p>
 
   <h3>6.3 质检规则</h3>
   <div class="table-wrap">
@@ -1167,7 +1167,7 @@ create unique index if not exists thumbnail_jobs_pending_uniq
         <tr><td>朝向</td><td>素材正面 +z；齿轮/螺丝轴向可辨</td><td>重渲染指定视角</td></tr>
         <tr><td>材质差异</td><td>金属/塑料/玻璃在球图上可区分</td><td>检查环境光/材质参数</td></tr>
         <tr><td>无缺失</td><td>模型节点全部加载；无粉色占位</td><td>检查 manifest/路径</td></tr>
-        <tr><td>尺寸</td><td>640×480 或规定尺寸；≤512 KB</td><td>压缩/重裁</td></tr>
+        <tr><td>尺寸</td><td>180×120 或规定尺寸；≤32 KB</td><td>压缩/重裁</td></tr>
         <tr><td>重复</td><td>同 key/同几何指纹不出现两张不同图</td><td>合并或下架重复行</td></tr>
       </tbody>
     </table>

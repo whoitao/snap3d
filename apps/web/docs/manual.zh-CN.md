@@ -182,7 +182,7 @@
 
 属性面板头部「存为素材」按钮（包裹加号图标）把当前对象保存到「我的素材」，提交后等待管理员审核。
 
-<div class="table-wrap"><table><thead><tr><th>项目</th><th>说明</th></tr></thead><tbody><tr><td><strong>可用对象</strong></td><td>网格或组；灯光、相机不提供。多选时以<strong>主选中项</strong>为根。</td></tr><tr><td><strong>可用模式</strong></td><td>仅登录用户、云端项目、且对象能成功序列化为组合素材。</td></tr><tr><td><strong>名称</strong></td><td>默认取根节点名，最长 120 字符，必填。</td></tr><tr><td><strong>分类</strong></td><td>项目类型配置了分类时用下拉（默认选第一项）；否则为自由输入，最长 40 字符，必填。</td></tr><tr><td><strong>预览</strong></td><td>打开时在浏览器离屏渲染 640 × 480 缩略图；失败会提示「预览生成失败，保存时不会附带缩略图」，不阻止保存。</td></tr><tr><td><strong>提交结果</strong></td><td>成功后自动切到「素材」页签、素材库展开，新素材插入「我的素材」顶部，状态为「待审」。</td></tr><tr><td><strong>关闭</strong></td><td>按 <kbd>Esc</kbd>、点遮罩、点 × 或取消；保存请求进行中时不能关闭。</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>项目</th><th>说明</th></tr></thead><tbody><tr><td><strong>可用对象</strong></td><td>网格或组；灯光、相机不提供。多选时以<strong>主选中项</strong>为根。</td></tr><tr><td><strong>可用模式</strong></td><td>仅登录用户、云端项目、且对象能成功序列化为组合素材。</td></tr><tr><td><strong>名称</strong></td><td>默认取根节点名，最长 120 字符，必填。</td></tr><tr><td><strong>分类</strong></td><td>项目类型配置了分类时用下拉（默认选第一项）；否则为自由输入，最长 40 字符，必填。</td></tr><tr><td><strong>预览</strong></td><td>打开时在浏览器离屏渲染 180 × 120 缩略图；失败会提示「预览生成失败，保存时不会附带缩略图」，不阻止保存。</td></tr><tr><td><strong>提交结果</strong></td><td>成功后自动切到「素材」页签、素材库展开，新素材插入「我的素材」顶部，状态为「待审」。</td></tr><tr><td><strong>关闭</strong></td><td>按 <kbd>Esc</kbd>、点遮罩、点 × 或取消；保存请求进行中时不能关闭。</td></tr></tbody></table></div>
 
 ## 6 界面与速查
 

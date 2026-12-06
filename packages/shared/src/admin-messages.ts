@@ -555,7 +555,7 @@ const zhCN = {
   fastenerIsoDefaultHint: '留空取 ISO 标准值',
 
   uploadThumbnail: '上传缩略图',
-  uploadHint: '支持 PNG / JPEG / WebP / SVG，最大 4 MB，自动压缩至 200 KB',
+  uploadHint: '支持 PNG / JPEG / WebP / SVG，最大 4 MB，自动压缩至 32 KB',
   uploadFailed: '上传失败',
   uploadInvalidType: '仅支持 PNG / JPEG / WebP / SVG',
   uploadTooLarge: '图片不能超过 4 MB',
@@ -1189,7 +1189,7 @@ const enUS: AdminMessages = {
   fastenerIsoDefaultHint: 'Leave blank to use the ISO default',
 
   uploadThumbnail: 'Upload thumbnail',
-  uploadHint: 'PNG / JPEG / WebP / SVG, up to 4 MB, auto-compressed to 200 KB',
+  uploadHint: 'PNG / JPEG / WebP / SVG, up to 4 MB, auto-compressed to 32 KB',
   uploadFailed: 'Upload failed',
   uploadInvalidType: 'Only PNG / JPEG / WebP / SVG are supported',
   uploadTooLarge: 'Images must be 4 MB or smaller',

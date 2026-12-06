@@ -566,7 +566,7 @@ const deDE: AdminMessages = {
   paramWasherThickness: 'Dicke Unterlegscheibe',
   fastenerIsoDefaultHint: 'Leer lassen für ISO-Standard',
   uploadThumbnail: 'Vorschaubild hochladen',
-  uploadHint: 'PNG / JPEG / WebP / SVG, bis zu 4 MB, auto-compressed to 200 KB',
+  uploadHint: 'PNG / JPEG / WebP / SVG, bis zu 4 MB, automatisch auf 32 KB komprimiert',
   uploadFailed: 'Hochladen fehlgeschlagen',
   uploadInvalidType: 'Nur PNG / JPEG / WebP / SVG werden unterstützt',
   uploadTooLarge: 'Bilder dürfen höchstens 4 MB groß sein',

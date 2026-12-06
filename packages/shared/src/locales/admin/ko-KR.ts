@@ -558,7 +558,7 @@ const koKR: AdminMessages = {
   paramWasherThickness: '와셔 두께',
   fastenerIsoDefaultHint: '비워 두면 ISO 표준값',
   uploadThumbnail: '썸네일 업로드',
-  uploadHint: 'PNG / JPEG / WebP / SVG, 최대 4 MB, auto-compressed to 200 KB',
+  uploadHint: 'PNG / JPEG / WebP / SVG, 최대 4 MB, 32 KB로 자동 압축',
   uploadFailed: '업로드에 실패했습니다',
   uploadInvalidType: 'PNG / JPEG / WebP / SVG만 지원합니다',
   uploadTooLarge: '이미지는 4 MB 이하여야 합니다',

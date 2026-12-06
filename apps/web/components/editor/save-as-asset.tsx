@@ -80,7 +80,7 @@ export function SaveAsAssetButton({
     setPreviewState('loading')
 
     const geometry = JSON.parse(exportResult.json) as CompositeGeometry
-    void renderAssetThumbnail(geometry, { environments, width: 640, height: 480 })
+    void renderAssetThumbnail(geometry, { environments, width: 180, height: 120 })
       .then((blob) => blobToDataUrl(blob))
       .then((dataUrl) => {
         if (cancelled) return

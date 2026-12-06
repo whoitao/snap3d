@@ -12,7 +12,12 @@ import {
   type SceneBackground,
   type SceneV3Presentation,
 } from '@snap3d/scene'
-import type { AssetGeometry, PublicEnvironment, PublicMaterial } from '@snap3d/shared'
+import {
+  ASSET_THUMBNAIL_MAX_BYTES,
+  type AssetGeometry,
+  type PublicEnvironment,
+  type PublicMaterial,
+} from '@snap3d/shared'
 import * as THREE from 'three'
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js'
 import {
@@ -51,8 +56,33 @@ export interface RenderAssetThumbnailOptions extends RenderThumbnailOptions {
   name?: string
 }
 
-const DEFAULT_WIDTH = 800
-const DEFAULT_HEIGHT = 600
+/** 封面/素材缩略图统一 180×120、≤32 KB。 */
+const DEFAULT_WIDTH = 180
+const DEFAULT_HEIGHT = 120
+const THUMBNAIL_QUALITIES = [0.92, 0.85, 0.75, 0.65, 0.55, 0.45, 0.35, 0.25] as const
+
+function canvasToWebp(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('缩略图编码失败'))),
+      'image/webp',
+      quality,
+    )
+  })
+}
+
+/** 按质量阶梯编码，保证体积不超过共享上限。 */
+async function encodeThumbnail(canvas: HTMLCanvasElement): Promise<Blob> {
+  let smallest = 0
+  for (const quality of THUMBNAIL_QUALITIES) {
+    const blob = await canvasToWebp(canvas, quality)
+    if (blob.size <= ASSET_THUMBNAIL_MAX_BYTES) return blob
+    smallest = blob.size
+  }
+  throw new Error(
+    `缩略图压缩后仍超过 ${Math.round(ASSET_THUMBNAIL_MAX_BYTES / 1024)} KB（${smallest} B）`,
+  )
+}
 
 const TONE_MAPPING: Record<RenderProfile['environment']['toneMapping'], THREE.ToneMapping> = {
   ACESFilmic: THREE.ACESFilmicToneMapping,
@@ -67,7 +97,7 @@ const TONE_MAPPING: Record<RenderProfile['environment']['toneMapping'], THREE.To
  * A7：编辑器侧离屏封面渲染。
  *
  * 复用 A2 RenderProfile（灯光/背景/曝光/色调/地面/雾）与 A4 的几何/材质构建，
- * 固定 800×600、DPR=1 输出 WebP（浏览器不支持时自动回退 PNG）。
+ * 固定 180×120、DPR=1 输出 WebP，并按质量阶梯压到 32 KB 以内。
  * 与实时画布的唯一差别是不开启阴影，避免发布时再付一次阴影贴图开销。
  */
 export async function renderSceneThumbnail(
@@ -136,13 +166,7 @@ export async function renderSceneThumbnail(
     root.add(built.group)
     renderWithPostProcessing(root, camera, renderer, profile, width, height)
 
-    return await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error('缩略图编码失败'))),
-        'image/webp',
-        0.92,
-      )
-    })
+    return await encodeThumbnail(canvas)
   } finally {
     built.group.traverse((object) => {
       const mesh = object as THREE.Mesh
