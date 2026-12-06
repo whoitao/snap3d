@@ -22,7 +22,8 @@
     "backfill:assets": "tsx scripts/backfill-assets.ts",
     "import:manifest": "tsx scripts/import-manifest.ts",
     "seed:b1": "tsx scripts/seed-b1-content.ts",
-    "seed:b2": "tsx scripts/seed-b2-content.ts"
+    "seed:b2": "tsx scripts/seed-b2-content.ts",
+    "seed:b3": "tsx scripts/seed-b3-content.ts"
   },
   "dependencies": {
     "@snap3d/scene": "workspace:*",

@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { SelectField } from '@/components/select-field'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { ApiError, apiFetch } from '@/lib/api'
+import { resolveModelScope } from '@/lib/model-loader'
 import { blobToDataUrl, renderAssetThumbnail } from '@/lib/render-thumbnail'
 
 import { buildCompositeAsset } from './composite-export'
@@ -57,15 +58,17 @@ export function SaveAsAssetButton({
     [scene.nodes, rootId],
   )
   const exportResult = useMemo(
-    () => (rootId ? buildCompositeAsset(scene, rootId) : null),
+    () => (rootId ? buildCompositeAsset(scene, rootId, { resolveModelScope }) : null),
     [scene, rootId],
   )
+  const blockedByProjectModel =
+    exportResult?.ok === false && exportResult.reason === 'project-model'
 
   useEffect(() => {
     if (!open) return
     setName(rootNode?.name ?? '')
     setCategory(categories[0]?.key ?? '')
-    setError('')
+    setError(blockedByProjectModel ? messages.editorSaveAsAssetProjectModel : '')
     setPreview(null)
     setPreviewState('idle')
     // 只在打开时重置表单；分类目录变化不覆盖用户已输入的内容。
@@ -108,10 +111,11 @@ export function SaveAsAssetButton({
   }, [open, busy])
 
   if (isGuest || !rootId || !projectId || !rootNode) return null
-  if (!exportResult || !exportResult.ok) return null
+  if (!exportResult) return null
+  if (!exportResult.ok && !blockedByProjectModel) return null
 
   const save = async () => {
-    if (busy) return
+    if (busy || blockedByProjectModel || !exportResult?.ok) return
     const trimmedName = name.trim()
     const trimmedCategory = category.trim()
     if (!trimmedName || !trimmedCategory) return
@@ -140,7 +144,8 @@ export function SaveAsAssetButton({
     }
   }
 
-  const canSave = name.trim().length > 0 && category.trim().length > 0 && !busy
+  const canSave =
+    name.trim().length > 0 && category.trim().length > 0 && !busy && !blockedByProjectModel
 
   return (
     <>

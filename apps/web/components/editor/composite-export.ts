@@ -10,7 +10,13 @@ import {
 import { createSceneId, type Scene, type SceneMaterial, type SceneNode } from '@snap3d/scene'
 
 export type CompositeExportResult =
-  { ok: true; json: string } | { ok: false; reason: 'unsupported' | 'too-large' | 'invalid' }
+  | { ok: true; json: string }
+  | { ok: false; reason: 'unsupported' | 'too-large' | 'invalid' | 'project-model' }
+
+export interface CompositeExportOptions {
+  /** 查询模型归属；项目私有模型（project_models）不能写进公共素材。 */
+  resolveModelScope?: (modelId: string) => 'project' | 'asset' | null
+}
 
 const MAX_NODES = 200
 
@@ -49,10 +55,24 @@ function collectSubtree(scene: Scene, rootId: string): SceneNode[] | null {
  * 把场景中的一棵子树转换为后台「组合节点 JSON」。
  * 组合素材统一按米存储，跨项目类型复用无需换算；根节点位置归零，其余保留局部变换。
  */
-export function buildCompositeAsset(scene: Scene, rootId: string): CompositeExportResult {
+export function buildCompositeAsset(
+  scene: Scene,
+  rootId: string,
+  options: CompositeExportOptions = {},
+): CompositeExportResult {
   const subtree = collectSubtree(scene, rootId)
   if (!subtree) return { ok: false, reason: 'invalid' }
   if (subtree.length > MAX_NODES) return { ok: false, reason: 'too-large' }
+  if (
+    subtree.some(
+      (node) =>
+        node.type === 'mesh' &&
+        node.geometry.kind === 'model' &&
+        options.resolveModelScope?.(node.geometry.modelId) === 'project',
+    )
+  ) {
+    return { ok: false, reason: 'project-model' }
+  }
   if (
     subtree.some(
       (node) =>

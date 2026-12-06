@@ -55,6 +55,12 @@ const PROCEDURAL_NAME_KEYS: Record<ProceduralShape, AdminMessageKey> = {
   helicoid: 'geometrySurfaceHelicoid',
   surfaceOfRevolution: 'geometrySurfaceRevolution',
   threadedFastener: 'geometrySurfaceThreadedFastener',
+  involuteGear: 'geometrySurfaceInvoluteGear',
+  rack: 'geometrySurfaceRack',
+  sprocket: 'geometrySurfaceSprocket',
+  shaft: 'geometrySurfaceShaft',
+  extrusionProfile: 'geometrySurfaceExtrusionProfile',
+  bearing: 'geometrySurfaceBearing',
 }
 
 const PROCEDURAL_DESCRIPTION_KEYS: Record<ProceduralShape, AdminMessageKey> = {
@@ -64,6 +70,12 @@ const PROCEDURAL_DESCRIPTION_KEYS: Record<ProceduralShape, AdminMessageKey> = {
   helicoid: 'geometrySurfaceHelicoidDesc',
   surfaceOfRevolution: 'geometrySurfaceRevolutionDesc',
   threadedFastener: 'geometrySurfaceThreadedFastenerDesc',
+  involuteGear: 'geometrySurfaceInvoluteGearDesc',
+  rack: 'geometrySurfaceRackDesc',
+  sprocket: 'geometrySurfaceSprocketDesc',
+  shaft: 'geometrySurfaceShaftDesc',
+  extrusionProfile: 'geometrySurfaceExtrusionProfileDesc',
+  bearing: 'geometrySurfaceBearingDesc',
 }
 
 const PROFILE_KEYS: Record<RevolutionProfile, AdminMessageKey> = {

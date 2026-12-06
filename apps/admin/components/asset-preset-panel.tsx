@@ -4,6 +4,7 @@ import type {
   AdminMessageKey,
   AssetPresetView,
   CreateAssetPresetBody,
+  ExtrusionSeries,
   FastenerHeadType,
   FastenerPartType,
   FastenerThreadGrade,
@@ -24,6 +25,8 @@ import {
   DEFAULT_PRIMITIVE_PARAMS,
   DEFAULT_PROCEDURAL_PARAMS,
   DEFAULT_REVOLUTION_PROFILE,
+  EXTRUSION_SERIES,
+  EXTRUSION_SERIES_SPECS,
   FASTENER_HEAD_TYPES,
   FASTENER_PART_TYPES,
   FASTENER_THREAD_GRADES,
@@ -34,6 +37,7 @@ import {
   collectAssetCategoryOptions,
   getGeometryDefinition,
   hasPermission,
+  scaleGeometryParams,
   visibleFastenerParamKeys,
 } from '@snap3d/shared'
 import {
@@ -89,6 +93,10 @@ const PARAM_LABEL_KEYS: Record<string, AdminMessageKey> = {
   capSegments: 'paramCapSegments',
   segments: 'paramSegments',
   diameter: 'paramDiameter',
+  bore: 'paramBore',
+  outerDiameter: 'paramOuterDiameter',
+  ballCount: 'paramBallCount',
+  ballDiameter: 'paramBallDiameter',
   pitch: 'paramPitch',
   threadLength: 'paramThreadLength',
   segmentsPerTurn: 'paramSegmentsPerTurn',
@@ -97,6 +105,25 @@ const PARAM_LABEL_KEYS: Record<string, AdminMessageKey> = {
   washerInner: 'paramWasherInner',
   washerOuter: 'paramWasherOuter',
   washerThickness: 'paramWasherThickness',
+}
+
+/**
+ * B3 机械形状的注册表默认值/上下限是场景米制；后台素材按项目类型单位录入，
+ * 展示时乘以下面的单位系数（m=1 / cm=100 / mm=1000），保存时仍存素材单位。
+ */
+const MECHANICAL_SHAPES = new Set<ProceduralShape>([
+  'involuteGear',
+  'rack',
+  'sprocket',
+  'shaft',
+  'extrusionProfile',
+  'bearing',
+])
+
+const UNIT_FACTORS: Record<ProjectTypeView['unit'], number> = {
+  m: 1,
+  cm: 100,
+  mm: 1000,
 }
 
 /** 这些可选尺寸在下面用带 ISO 默认提示的独立输入框渲染，避免通用参数区重复。 */
@@ -149,6 +176,7 @@ interface AssetFormValues {
   kind: 'primitive' | 'procedural' | 'composite'
   shape: PrimitiveShape | ProceduralShape
   profile: RevolutionProfile
+  series: ExtrusionSeries
   partType: FastenerPartType
   headType: FastenerHeadType
   threadGrade: FastenerThreadGrade
@@ -301,6 +329,24 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
   const [reviewing, setReviewing] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
 
+  const activeProjectType = useMemo(
+    () => projectTypes.find((type) => type.id === projectTypeId),
+    [projectTypes, projectTypeId],
+  )
+  const assetUnitFactor = UNIT_FACTORS[activeProjectType?.unit ?? 'm']
+
+  const defaultsForShape = useCallback(
+    (proceduralShape: ProceduralShape) =>
+      MECHANICAL_SHAPES.has(proceduralShape)
+        ? scaleGeometryParams(
+            proceduralShape,
+            DEFAULT_PROCEDURAL_PARAMS[proceduralShape] as Record<string, number>,
+            assetUnitFactor,
+          )
+        : { ...DEFAULT_PROCEDURAL_PARAMS[proceduralShape] },
+    [assetUnitFactor],
+  )
+
   const createAction = useMemo(
     () =>
       canWrite ? (
@@ -400,6 +446,11 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
             deriveRecord.geometry.shape === 'surfaceOfRevolution'
               ? deriveRecord.geometry.profile
               : DEFAULT_REVOLUTION_PROFILE,
+          series:
+            deriveRecord.geometry.kind === 'procedural' &&
+            deriveRecord.geometry.shape === 'extrusionProfile'
+              ? deriveRecord.geometry.series
+              : '2020',
           partType:
             deriveRecord.geometry.kind === 'procedural' &&
             deriveRecord.geometry.shape === 'threadedFastener'
@@ -436,6 +487,7 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
         kind: 'primitive',
         shape: 'box',
         profile: DEFAULT_REVOLUTION_PROFILE,
+        series: '2020',
         partType: DEFAULT_FASTENER_PART_TYPE,
         headType: DEFAULT_FASTENER_HEAD_TYPE,
         threadGrade: DEFAULT_FASTENER_THREAD_GRADE,
@@ -464,6 +516,10 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
         record.geometry.kind === 'procedural' && record.geometry.shape === 'surfaceOfRevolution'
           ? record.geometry.profile
           : DEFAULT_REVOLUTION_PROFILE,
+      series:
+        record.geometry.kind === 'procedural' && record.geometry.shape === 'extrusionProfile'
+          ? record.geometry.series
+          : '2020',
       partType:
         record.geometry.kind === 'procedural' && record.geometry.shape === 'threadedFastener'
           ? (record.geometry.partType ?? DEFAULT_FASTENER_PART_TYPE)
@@ -585,6 +641,7 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
         ...(values.shape === 'surfaceOfRevolution'
           ? { profile: values.profile ?? DEFAULT_REVOLUTION_PROFILE }
           : {}),
+        ...(values.shape === 'extrusionProfile' ? { series: values.series ?? '2020' } : {}),
         ...(values.shape === 'threadedFastener'
           ? {
               partType,
@@ -1111,6 +1168,24 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                           { value: '', label: t.globalScope },
                           ...projectTypes.map((type) => ({ value: type.id, label: type.name })),
                         ]}
+                        onChange={(value: string) => {
+                          const nextType = projectTypes.find((type) => type.id === value)
+                          const nextFactor = UNIT_FACTORS[nextType?.unit ?? 'm']
+                          if (
+                            kind === 'procedural' &&
+                            MECHANICAL_SHAPES.has(shape as ProceduralShape) &&
+                            nextFactor !== assetUnitFactor
+                          ) {
+                            const current = (form.getFieldValue('params') ?? {}) as Record<
+                              string,
+                              number
+                            >
+                            form.setFieldValue(
+                              'params',
+                              scaleGeometryParams(shape, current, nextFactor / assetUnitFactor),
+                            )
+                          }
+                        }}
                       />
                     </Form.Item>
                     <Form.Item
@@ -1194,6 +1269,7 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                           onChange={(value: PrimitiveShape | ProceduralShape) => {
                             form.setFieldValue('shape', value)
                             form.setFieldValue('profile', DEFAULT_REVOLUTION_PROFILE)
+                            form.setFieldValue('series', '2020')
                             form.setFieldValue('partType', DEFAULT_FASTENER_PART_TYPE)
                             form.setFieldValue('headType', DEFAULT_FASTENER_HEAD_TYPE)
                             form.setFieldValue('threadGrade', DEFAULT_FASTENER_THREAD_GRADE)
@@ -1201,7 +1277,7 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                               'params',
                               kind === 'primitive'
                                 ? { ...DEFAULT_PRIMITIVE_PARAMS[value as PrimitiveShape] }
-                                : { ...DEFAULT_PROCEDURAL_PARAMS[value as ProceduralShape] },
+                                : defaultsForShape(value as ProceduralShape),
                             )
                           }}
                         />
@@ -1213,6 +1289,23 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                               value,
                               label: value,
                             }))}
+                          />
+                        </Form.Item>
+                      ) : null}
+                      {kind === 'procedural' && shape === 'extrusionProfile' ? (
+                        <Form.Item name="series" label={t.assetExtrusionSeriesLabel}>
+                          <Select
+                            options={EXTRUSION_SERIES.map((value) => ({
+                              value,
+                              label: value,
+                            }))}
+                            onChange={(value: ExtrusionSeries) => {
+                              form.setFieldValue('params', {
+                                ...(form.getFieldValue('params') ?? {}),
+                                // 系列标称尺寸固定为毫米，转成素材单位后写回表单。
+                                size: (EXTRUSION_SERIES_SPECS[value].size / 1000) * assetUnitFactor,
+                              })
+                            }}
                           />
                         </Form.Item>
                       ) : null}
@@ -1274,6 +1367,7 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                       <div className="oc-user-editor__grid">
                         {(getGeometryDefinition(shape)?.params ?? [])
                           .filter((param) => {
+                            if (param.hidden) return false
                             if (
                               shape === 'threadedFastener' &&
                               DEDICATED_FASTENER_PARAM_KEYS.has(param.key)
@@ -1286,26 +1380,33 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                                 : null
                             return !visible || visible.has(param.key)
                           })
-                          .map((param) => (
-                            <Form.Item
-                              key={param.key}
-                              name={['params', param.key]}
-                              label={
-                                PARAM_LABEL_KEYS[param.key]
-                                  ? t[PARAM_LABEL_KEYS[param.key] as AdminMessageKey]
-                                  : param.label
-                              }
-                              rules={[{ required: param.required, message: t.requiredField }]}
-                            >
-                              <InputNumber
-                                min={param.min}
-                                max={param.max}
-                                step={param.step}
-                                precision={param.integer ? 0 : undefined}
-                                style={{ width: '100%' }}
-                              />
-                            </Form.Item>
-                          ))}
+                          .map((param) => {
+                            const unitFactor =
+                              MECHANICAL_SHAPES.has(shape as ProceduralShape) &&
+                              param.valueType === 'length'
+                                ? assetUnitFactor
+                                : 1
+                            return (
+                              <Form.Item
+                                key={param.key}
+                                name={['params', param.key]}
+                                label={
+                                  PARAM_LABEL_KEYS[param.key]
+                                    ? t[PARAM_LABEL_KEYS[param.key] as AdminMessageKey]
+                                    : param.label
+                                }
+                                rules={[{ required: param.required, message: t.requiredField }]}
+                              >
+                                <InputNumber
+                                  min={param.min * unitFactor}
+                                  max={param.max * unitFactor}
+                                  step={param.step * unitFactor}
+                                  precision={param.integer ? 0 : undefined}
+                                  style={{ width: '100%' }}
+                                />
+                              </Form.Item>
+                            )
+                          })}
                       </div>
 
                       {shape === 'threadedFastener' &&

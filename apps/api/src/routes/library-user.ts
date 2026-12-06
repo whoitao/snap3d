@@ -14,12 +14,15 @@ import { z } from 'zod'
 
 import type { ContentStore } from '../content/store'
 import { fail, readJson, type AppContext } from '../http'
+import type { AssetModelStore } from '../models/asset-store'
 import type { ProjectStore } from '../projects/store'
 import type { AppEnv } from '../types'
 
 export interface LibraryUserRouteOptions {
   contentStore: ContentStore
   projectStore: ProjectStore
+  /** C3.4：校验组合素材里的模型引用必须是公共模型素材。 */
+  assetStore?: AssetModelStore
   requireSession: MiddlewareHandler<AppEnv>
   requireCsrf: MiddlewareHandler<AppEnv>
 }
@@ -108,6 +111,20 @@ export function createLibraryUserRouter(options: LibraryUserRouteOptions) {
       return fail(c, ERROR_CODES.VALIDATION_FAILED, 422, '分类不属于当前项目类型', {
         category: '分类不属于当前项目类型',
       })
+    }
+
+    if (options.assetStore) {
+      const modelIds = new Set(
+        body.data.geometry.nodes.flatMap((node) =>
+          node.type === 'mesh' && node.geometry?.kind === 'model' ? [node.geometry.modelId] : [],
+        ),
+      )
+      for (const modelId of modelIds) {
+        if (!(await options.assetStore.findManifestById(modelId))) {
+          const message = '项目私有模型不能直接存为素材，请先上传为公共模型素材'
+          return fail(c, ERROR_CODES.VALIDATION_FAILED, 422, message, { geometry: message })
+        }
+      }
     }
 
     const meta = computeAssetMetrics(body.data.geometry)

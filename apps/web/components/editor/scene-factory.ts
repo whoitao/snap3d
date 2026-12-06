@@ -110,6 +110,14 @@ export function createProceduralGeometry(shape: ProceduralShape): ProceduralGeom
       params: { ...DEFAULT_PROCEDURAL_PARAMS.threadedFastener },
     }
   }
+  if (shape === 'extrusionProfile') {
+    return {
+      kind: 'procedural',
+      shape,
+      series: '2020',
+      params: { ...DEFAULT_PROCEDURAL_PARAMS.extrusionProfile },
+    }
+  }
   return {
     kind: 'procedural',
     shape,

@@ -46,6 +46,11 @@ export function getCachedModel(modelId: string): CachedModel | null {
   return cache.get(modelId) ?? null
 }
 
+/** 素材序列化时判断模型归属：项目私有模型不能写进公共素材。 */
+export function resolveModelScope(modelId: string): 'project' | 'asset' | null {
+  return getCachedModel(modelId)?.manifest?.scope ?? null
+}
+
 /** 编辑器导入成功后直接写入缓存，避免再次下载刚上传的文件。 */
 export function rememberModel(model: ModelManifest, template: ImportedModelTemplate): void {
   cache.set(model.id, { manifest: model, template })

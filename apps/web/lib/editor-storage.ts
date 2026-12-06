@@ -30,6 +30,16 @@ export function loadLocalDraft(projectId: string): LocalDraft | null {
   }
 }
 
+/**
+ * 本地草稿必须与项目类型一致：编辑器 store 是模块级单例，
+ * 切换项目时旧项目的场景可能在异步加载完成前被写进新项目的草稿。
+ * 旧草稿缺 projectType 时按兼容处理，避免误删历史数据。
+ */
+export function isLocalDraftCompatible(draft: LocalDraft, projectTypeCode: string): boolean {
+  const draftType = (draft.scene as { projectType?: unknown }).projectType
+  return typeof draftType !== 'string' || draftType === projectTypeCode
+}
+
 export function saveLocalDraft(projectId: string, draft: LocalDraft): void {
   if (typeof window === 'undefined') return
 

@@ -314,6 +314,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
     createLibraryUserRouter({
       contentStore,
       projectStore,
+      assetStore: assetModelStore,
       requireSession: requireUserSession,
       requireCsrf: requireCsrf('web'),
     }),

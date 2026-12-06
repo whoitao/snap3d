@@ -8,6 +8,8 @@ import {
   FASTENER_HEAD_TYPES,
   FASTENER_PART_TYPES,
   FASTENER_THREAD_GRADES,
+  EXTRUSION_SERIES,
+  EXTRUSION_SERIES_SPECS,
   UNIT_TO_METERS,
   resolveTextureTransform,
   formatWebMessage,
@@ -19,6 +21,7 @@ import {
   type FastenerHeadType,
   type FastenerPartType,
   type FastenerThreadGrade,
+  type ExtrusionSeries,
   type MaterialSide,
   type PublicEnvironment,
   type PublicMaterial,
@@ -77,6 +80,7 @@ import { useEditorRenderSettings } from './render-settings'
 import { resetGeometryToDefaults } from './scene-factory'
 import { SaveAsAssetButton } from './save-as-asset'
 import { useModelManifest } from '@/components/scene/use-model-mesh'
+import { resolveModelScope } from '@/lib/model-loader'
 
 function formatNumber(value: number): string {
   return Number.isInteger(value)
@@ -97,6 +101,15 @@ const DISPLAY_LENGTH_PARAM_KEYS = new Set([
   'diameter',
   'pitch',
   'threadLength',
+  'module',
+  'faceWidth',
+  'keywayWidth',
+  'keywayDepth',
+  'rollerDiameter',
+  'thickness',
+  'outerDiameter',
+  'ballDiameter',
+  'size',
 ])
 
 const roundLength = (value: number): number => Number(value.toFixed(6))
@@ -1310,6 +1323,10 @@ const PARAM_LABEL_KEYS: Record<string, keyof ReturnType<typeof useWebPreferences
   turns: 'editorParamTurns',
   profile: 'editorParamProfile',
   diameter: 'editorParamDiameter',
+  bore: 'editorParamBore',
+  outerDiameter: 'editorParamOuterDiameter',
+  ballCount: 'editorParamBallCount',
+  ballDiameter: 'editorParamBallDiameter',
   pitch: 'editorParamPitch',
   threadLength: 'editorParamThreadLength',
   acrossFlats: 'editorParamAcrossFlats',
@@ -2076,7 +2093,10 @@ function MultiNodeInspector({
   const geometryFields =
     shape && geometryParams
       ? (getGeometryDefinition(shape)?.params ?? [])
-          .filter((param) => !fastenerVisibleKeys || fastenerVisibleKeys.has(param.key))
+          .filter(
+            (param) =>
+              !param.hidden && (!fastenerVisibleKeys || fastenerVisibleKeys.has(param.key)),
+          )
           .map((param) => {
             const aggregate = aggregateNumber(
               meshNodes.map((node) => {
@@ -2301,9 +2321,7 @@ function MultiNodeInspector({
                 return (
                   <NumberField
                     key={field.key}
-                    label={
-                      messages[PARAM_LABEL_KEYS[field.label] ?? 'editorParamWidth'] ?? field.label
-                    }
+                    label={messages[PARAM_LABEL_KEYS[field.label]] ?? field.label}
                     value={roundLength(field.value * factor)}
                     step={field.step * factor}
                     min={field.min === undefined ? undefined : field.min * factor}
@@ -2962,7 +2980,7 @@ export function InspectorPanel({
 
   const copyComposite = async () => {
     if (node.type !== 'group') return
-    const result = buildCompositeAsset(scene, node.id)
+    const result = buildCompositeAsset(scene, node.id, { resolveModelScope })
     if (!result.ok) return
     if (!(await copyToClipboard(result.json))) return
     setCopiedCompositeId(node.id)
@@ -3205,7 +3223,10 @@ export function InspectorPanel({
 
                     const fields = definition
                       ? definition.params
-                          .filter((param) => !fastenerKeys || fastenerKeys.has(param.key))
+                          .filter(
+                            (param) =>
+                              !param.hidden && (!fastenerKeys || fastenerKeys.has(param.key)),
+                          )
                           .map((param) => ({
                             key: param.key,
                             label: param.label,
@@ -3238,10 +3259,7 @@ export function InspectorPanel({
                       return (
                         <NumberField
                           key={field.key}
-                          label={
-                            messages[PARAM_LABEL_KEYS[field.label] ?? 'editorParamWidth'] ??
-                            field.label
-                          }
+                          label={messages[PARAM_LABEL_KEYS[field.label]] ?? field.label}
                           value={roundLength(field.value * factor)}
                           step={field.step * factor}
                           min={field.min === undefined ? undefined : field.min * factor}
@@ -3335,6 +3353,42 @@ export function InspectorPanel({
                       />
                     </label>
                   )}
+                  {node.geometry.shape === 'extrusionProfile' && (
+                    <label className="field geometry-profile-field">
+                      <TruncatedText text={messages.editorParamSeries} />
+                      <SelectField
+                        value={node.geometry.series}
+                        ariaLabel={messages.editorParamSeries}
+                        options={EXTRUSION_SERIES.map((series) => ({
+                          value: series,
+                          label: series,
+                        }))}
+                        onChange={(value) => {
+                          if (
+                            isModelGeometry(node.geometry) ||
+                            node.geometry.shape !== 'extrusionProfile'
+                          ) {
+                            return
+                          }
+                          setGeometry(node.id, {
+                            ...node.geometry,
+                            series: value as ExtrusionSeries,
+                            params: {
+                              ...node.geometry.params,
+                              size:
+                                EXTRUSION_SERIES_SPECS[value as ExtrusionSeries].size *
+                                UNIT_TO_METERS[projectType?.displayUnit ?? 'm'],
+                            },
+                          })
+                        }}
+                      />
+                    </label>
+                  )}
+                  {node.geometry.kind === 'procedural' &&
+                    node.geometry.shape === 'involuteGear' &&
+                    node.geometry.params.teeth < 17 && (
+                      <p className="muted small">{messages.editorGearUndercutHint}</p>
+                    )}
                   {node.geometry.shape === 'threadedFastener' && (
                     <>
                       <label className="field geometry-profile-field">

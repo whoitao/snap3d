@@ -115,6 +115,12 @@ export function LibraryPanel(props: LibraryPanelProps) {
     helicoid: messages.editorSurfaceHelicoid,
     surfaceOfRevolution: messages.editorSurfaceRevolution,
     threadedFastener: messages.editorSurfaceThreadedFastener,
+    involuteGear: messages.editorSurfaceInvoluteGear,
+    rack: messages.editorSurfaceRack,
+    sprocket: messages.editorSurfaceSprocket,
+    shaft: messages.editorSurfaceShaft,
+    extrusionProfile: messages.editorSurfaceExtrusionProfile,
+    bearing: messages.editorSurfaceBearing,
   }
 
   const proceduralDescriptions: Record<ProceduralShape, string> = {
@@ -124,6 +130,12 @@ export function LibraryPanel(props: LibraryPanelProps) {
     helicoid: messages.editorSurfaceHelicoidDesc,
     surfaceOfRevolution: messages.editorSurfaceRevolutionDesc,
     threadedFastener: messages.editorSurfaceThreadedFastenerDesc,
+    involuteGear: messages.editorSurfaceInvoluteGearDesc,
+    rack: messages.editorSurfaceRackDesc,
+    sprocket: messages.editorSurfaceSprocketDesc,
+    shaft: messages.editorSurfaceShaftDesc,
+    extrusionProfile: messages.editorSurfaceExtrusionProfileDesc,
+    bearing: messages.editorSurfaceBearingDesc,
   }
 
   const keyword = normalizeSearch(query)

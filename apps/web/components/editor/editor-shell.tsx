@@ -65,6 +65,7 @@ import { TruncatedText } from '@/components/truncated-text'
 import { ApiError, apiFetch } from '@/lib/api'
 import {
   clearLocalDraft,
+  isLocalDraftCompatible,
   loadLocalDraft,
   saveLocalDraft,
   savePendingGuestProject,
@@ -188,6 +189,8 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const cameraMenuRef = useRef<HTMLDetailsElement>(null)
   const revisionRef = useRef(project.revision)
   const projectTypeRef = useRef<PublicProjectType | null>(null)
+  /** 当前项目是否已完成初始化；未完成前禁止任何自动保存，避免写进上一个项目的场景。 */
+  const readyProjectIdRef = useRef<string | null>(null)
   const fallbackRef = useRef<Scene>(createDefaultScene({ projectType: project.projectTypeCode }))
   const savingRef = useRef(false)
   const guestSavingRef = useRef(false)
@@ -231,6 +234,20 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
   useEffect(() => {
     let cancelled = false
+
+    // 切换项目时必须先清掉单例 store：否则上一个项目的场景会在异步加载期间
+    // 被本地草稿/云端自动保存写进当前项目（表现为场景项目类型与项目不一致）。
+    readyProjectIdRef.current = null
+    setLibrary(null)
+    useEditorStore.getState().init(createDefaultScene({ projectType: project.projectTypeCode }))
+    // 同路由切换项目时组件实例会被复用，同步重置修订号与名称，避免把旧项目状态带到新项目。
+    revisionRef.current = project.revision
+    setRevision(project.revision)
+    setProjectName(project.name)
+    setConflict(false)
+    setServerRevision(null)
+    setLoadError('')
+    setActionError('')
 
     // Q1：v3 场景必须在 normalize 之前拦截；本构建支持到 v3。
     const serverGate = detectSceneVersionGate(project.scene, SCENE_V3_SCHEMA_VERSION)
@@ -284,7 +301,16 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         fallbackRef.current = fallback
 
         const serverRuntime = normalizeSceneForRuntime(project.scene, fallback)
-        const local = loadLocalDraft(project.id)
+        let local = loadLocalDraft(project.id)
+        if (local && !isLocalDraftCompatible(local, type.code)) {
+          // 旧版跨项目污染留下的草稿：直接丢弃，回退服务端快照，避免用户一直看到别的场景。
+          console.warn('[snap3d-web] discard local draft with mismatched project type', {
+            projectId: project.id,
+            expected: type.code,
+          })
+          clearLocalDraft(project.id)
+          local = null
+        }
         const localGate = local
           ? detectSceneVersionGate(local.scene, SCENE_V3_SCHEMA_VERSION)
           : null
@@ -341,6 +367,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           environments: environmentsResult.items,
           lights: lightsResult.items,
         })
+        readyProjectIdRef.current = project.id
       } catch (caught) {
         if (!cancelled) {
           setLoadError(caught instanceof ApiError ? caught.message : messages.editorLoadFailed)
@@ -355,6 +382,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id, project.projectTypeId, project.scene, project.revision, project.updatedAt]) // 本地自动保存：700ms 空闲后写入 draft，刷新可恢复。
   useEffect(() => {
+    if (readyProjectIdRef.current !== project.id) return
     if (!scene || !dirty) return
 
     const timer = window.setTimeout(() => {
@@ -385,7 +413,18 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
   const saveCloud = useCallback(
     async (overwrite = false, source: 'manual' | 'auto' = 'manual'): Promise<boolean> => {
+      if (readyProjectIdRef.current !== project.id) return false
       if (isGuest || !scene || savingRef.current) return false
+      if (scene.projectType !== project.projectTypeCode) {
+        // 双保险：禁止把其他项目类型的场景写进当前项目（服务端也会 400）。
+        console.warn('[snap3d-web] refuse to save scene with mismatched project type', {
+          projectId: project.id,
+          expected: project.projectTypeCode,
+          actual: scene.projectType,
+        })
+        setSaveStatus('error')
+        return false
+      }
 
       savingRef.current = true
       setSaveStatus('saving')
@@ -452,6 +491,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       messages.editorSaveFailed,
       project.id,
       project.name,
+      project.projectTypeCode,
       projectName,
       scene,
       selectedId,
@@ -471,15 +511,17 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     if (isGuest || conflict) return
 
     const timer = window.setInterval(() => {
+      if (readyProjectIdRef.current !== project.id) return
       if (!useEditorStore.getState().dirty || savingRef.current) return
       void saveCloudRef.current(false, 'auto')
     }, AUTO_CLOUD_INTERVAL_MS)
 
     return () => window.clearInterval(timer)
-  }, [conflict, isGuest])
+  }, [conflict, isGuest, project.id])
 
   // 离开页面前尽力 flush 一次云端（keepalive 确保请求发出），同时保留本地草稿兜底。
   useEffect(() => {
+    if (readyProjectIdRef.current !== project.id) return
     if (!dirty || !scene || isGuest) return
 
     const flush = () => {
@@ -514,7 +556,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
     window.addEventListener('pagehide', flush)
     return () => window.removeEventListener('pagehide', flush)
-  }, [dirty, scene, selectedId, isGuest, project.id, projectName])
+  }, [dirty, scene, selectedId, isGuest, project.id, project.name, projectName])
 
   const discardLocal = useCallback(async () => {
     try {
@@ -808,6 +850,12 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         helicoid: messages.editorSurfaceHelicoid,
         surfaceOfRevolution: messages.editorSurfaceRevolution,
         threadedFastener: messages.editorSurfaceThreadedFastener,
+        involuteGear: messages.editorSurfaceInvoluteGear,
+        rack: messages.editorSurfaceRack,
+        sprocket: messages.editorSurfaceSprocket,
+        shaft: messages.editorSurfaceShaft,
+        extrusionProfile: messages.editorSurfaceExtrusionProfile,
+        bearing: messages.editorSurfaceBearing,
       }
 
       const node = createProceduralNode({
