@@ -2,7 +2,6 @@ import type { AdminMessages } from '../../admin-messages'
 
 const hiIN: AdminMessages = {
   adminTitle: 'Snap3D एडमिन',
-  foundationBadge: 'M4 · सामग्री कॉन्फ़िगरेशन',
 
   navDashboard: 'अवलोकन',
   navProjectTypes: 'प्रोजेक्ट प्रकार',
@@ -260,8 +259,6 @@ const hiIN: AdminMessages = {
 
   assetTab: 'एसेट',
   sceneTemplateTab: 'टेम्पलेट',
-  thumbnailCoverageTitle: 'थंबनेल कवरेज',
-  thumbnailMissingLabel: 'अनुपस्थित',
   createSceneTemplate: 'नया टेम्पलेट',
   editSceneTemplate: 'टेम्पलेट संपादित करें',
   sceneTemplateSearchPlaceholder: 'टेम्पलेट खोजें',

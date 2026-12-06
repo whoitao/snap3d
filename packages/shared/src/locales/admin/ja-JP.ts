@@ -2,7 +2,6 @@ import type { AdminMessages } from '../../admin-messages'
 
 const jaJP: AdminMessages = {
   adminTitle: 'Snap3D 管理画面',
-  foundationBadge: 'M4 · コンテンツ設定',
   navDashboard: '概要',
   navProjectTypes: 'プロジェクト種別',
   navLibrary: 'アセットライブラリ',
@@ -247,8 +246,6 @@ const jaJP: AdminMessages = {
   loadProjectTypesFailed: 'プロジェクト種別を読み込めませんでした',
   assetTab: 'アセット',
   sceneTemplateTab: 'テンプレート',
-  thumbnailCoverageTitle: 'サムネイルカバレッジ',
-  thumbnailMissingLabel: '未生成',
   createSceneTemplate: '新規テンプレート',
   editSceneTemplate: 'テンプレートを編集',
   sceneTemplateSearchPlaceholder: 'テンプレートを検索',

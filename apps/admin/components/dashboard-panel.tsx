@@ -101,9 +101,6 @@ export function DashboardPanel() {
           }}
         />
         <Space orientation="vertical" size={10} style={{ position: 'relative' }}>
-          <Tag color="cyan" style={{ width: 'fit-content', marginInlineEnd: 0 }}>
-            {t.foundationBadge}
-          </Tag>
           <Typography.Title level={2} style={{ color: '#fff', margin: 0 }}>
             {formatAdminMessage(t.dashboardWelcome, { name: admin.displayName })}
           </Typography.Title>

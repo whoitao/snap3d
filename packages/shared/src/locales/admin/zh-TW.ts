@@ -2,7 +2,6 @@ import type { AdminMessages } from '../../admin-messages'
 
 const zhTW: AdminMessages = {
   adminTitle: 'Snap3D 管理後台',
-  foundationBadge: 'M4 · 內容設定',
   navDashboard: '總覽',
   navProjectTypes: '專案類型',
   navLibrary: '素材庫',
@@ -239,8 +238,6 @@ const zhTW: AdminMessages = {
   loadProjectTypesFailed: '載入專案類型失敗',
   assetTab: '素材',
   sceneTemplateTab: '場景模板',
-  thumbnailCoverageTitle: '縮圖覆蓋',
-  thumbnailMissingLabel: '缺',
   createSceneTemplate: '新增模板',
   editSceneTemplate: '編輯模板',
   sceneTemplateSearchPlaceholder: '搜尋模板',

@@ -2,7 +2,6 @@ import type { AdminMessages } from '../../admin-messages'
 
 const idID: AdminMessages = {
   adminTitle: 'Snap3D Admin',
-  foundationBadge: 'M4 · Konfigurasi konten',
   navDashboard: 'Ringkasan',
   navProjectTypes: 'Jenis proyek',
   navLibrary: 'Pustaka aset',
@@ -248,8 +247,6 @@ const idID: AdminMessages = {
   loadProjectTypesFailed: 'Gagal memuat jenis proyek',
   assetTab: 'Aset',
   sceneTemplateTab: 'Templat',
-  thumbnailCoverageTitle: 'Cakupan thumbnail',
-  thumbnailMissingLabel: 'Hilang',
   createSceneTemplate: 'Templat baru',
   editSceneTemplate: 'Edit templat',
   sceneTemplateSearchPlaceholder: 'Cari templat',

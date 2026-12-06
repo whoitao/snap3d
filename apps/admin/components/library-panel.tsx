@@ -9,7 +9,6 @@ import { EnvironmentPanel } from '@/components/environment-panel'
 import { LightPanel } from '@/components/light-panel'
 import { MaterialPanel } from '@/components/material-panel'
 import { SceneTemplatePanel } from '@/components/scene-template-panel'
-import { ThumbnailCoverageStrip } from '@/components/thumbnail-coverage'
 import { useHeaderNav, usePageActions } from '@/components/page-header'
 import { useAdminPreferences } from '@/components/preferences-provider'
 
@@ -64,7 +63,6 @@ export function LibraryPanel() {
 
   return (
     <>
-      <ThumbnailCoverageStrip />
       <Tabs
         activeKey={activeKey}
         onChange={(key) => setActiveKey(key as LibraryTabKey)}

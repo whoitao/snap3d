@@ -2,7 +2,6 @@ import type { AdminMessages } from '../../admin-messages'
 
 const ruRU: AdminMessages = {
   adminTitle: 'Snap3D Админ',
-  foundationBadge: 'M4 · Настройка контента',
   navDashboard: 'Обзор',
   navProjectTypes: 'Типы проектов',
   navLibrary: 'Библиотека ресурсов',
@@ -252,8 +251,6 @@ const ruRU: AdminMessages = {
   loadProjectTypesFailed: 'Не удалось загрузить типы проектов',
   assetTab: 'Ресурсы',
   sceneTemplateTab: 'Шаблоны',
-  thumbnailCoverageTitle: 'Покрытие миниатюрами',
-  thumbnailMissingLabel: 'Отсутствует',
   createSceneTemplate: 'Новый шаблон',
   editSceneTemplate: 'Редактировать шаблон',
   sceneTemplateSearchPlaceholder: 'Поиск шаблонов',

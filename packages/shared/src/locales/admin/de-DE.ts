@@ -2,7 +2,6 @@ import type { AdminMessages } from '../../admin-messages'
 
 const deDE: AdminMessages = {
   adminTitle: 'Snap3D Admin',
-  foundationBadge: 'M4 · Inhaltskonfiguration',
   navDashboard: 'Übersicht',
   navProjectTypes: 'Projekttypen',
   navLibrary: 'Asset-Bibliothek',
@@ -249,8 +248,6 @@ const deDE: AdminMessages = {
   loadProjectTypesFailed: 'Projekttypen konnten nicht geladen werden',
   assetTab: 'Assets',
   sceneTemplateTab: 'Vorlagen',
-  thumbnailCoverageTitle: 'Miniaturansichten-Abdeckung',
-  thumbnailMissingLabel: 'Fehlend',
   createSceneTemplate: 'Neue Vorlage',
   editSceneTemplate: 'Vorlage bearbeiten',
   sceneTemplateSearchPlaceholder: 'Vorlagen suchen',

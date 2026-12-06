@@ -2,7 +2,6 @@ import type { AdminMessages } from '../../admin-messages'
 
 const koKR: AdminMessages = {
   adminTitle: 'Snap3D 관리자',
-  foundationBadge: 'M4 · 콘텐츠 구성',
   navDashboard: '개요',
   navProjectTypes: '프로젝트 유형',
   navLibrary: '에셋 라이브러리',
@@ -245,8 +244,6 @@ const koKR: AdminMessages = {
   loadProjectTypesFailed: '프로젝트 유형을 불러오지 못했습니다',
   assetTab: '에셋',
   sceneTemplateTab: '템플릿',
-  thumbnailCoverageTitle: '썸네일 커버리지',
-  thumbnailMissingLabel: '누락',
   createSceneTemplate: '새 템플릿',
   editSceneTemplate: '템플릿 편집',
   sceneTemplateSearchPlaceholder: '템플릿 검색',

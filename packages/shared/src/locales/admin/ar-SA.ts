@@ -2,7 +2,6 @@ import type { AdminMessages } from '../../admin-messages'
 
 const arSA: AdminMessages = {
   adminTitle: 'إدارة Snap3D',
-  foundationBadge: 'M4 · إعداد المحتوى',
 
   navDashboard: 'نظرة عامة',
   navProjectTypes: 'أنواع المشاريع',
@@ -262,8 +261,6 @@ const arSA: AdminMessages = {
 
   assetTab: 'الأصول',
   sceneTemplateTab: 'القوالب',
-  thumbnailCoverageTitle: 'تغطية الصور المصغرة',
-  thumbnailMissingLabel: 'مفقودة',
   createSceneTemplate: 'قالب جديد',
   editSceneTemplate: 'تعديل القالب',
   sceneTemplateSearchPlaceholder: 'البحث في القوالب',

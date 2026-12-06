@@ -17,7 +17,6 @@ import { DEFAULT_LOCALE, resolveLocale, type Locale } from './messages'
  */
 const zhCN = {
   adminTitle: 'Snap3D 管理后台',
-  foundationBadge: 'M4 · 业务配置',
 
   navDashboard: '概览',
   navProjectTypes: '项目类型',
@@ -250,8 +249,6 @@ const zhCN = {
 
   assetTab: '素材',
   sceneTemplateTab: '场景模板',
-  thumbnailCoverageTitle: '缩略图覆盖',
-  thumbnailMissingLabel: '缺失',
   createSceneTemplate: '新增模板',
   editSceneTemplate: '编辑模板',
   sceneTemplateSearchPlaceholder: '搜索模板键或名称',
@@ -630,7 +627,6 @@ export type AdminMessages = typeof zhCN
 
 const enUS: AdminMessages = {
   adminTitle: 'Snap3D Admin',
-  foundationBadge: 'M4 · Content configuration',
 
   navDashboard: 'Overview',
   navProjectTypes: 'Project types',
@@ -870,8 +866,6 @@ const enUS: AdminMessages = {
 
   assetTab: 'Assets',
   sceneTemplateTab: 'Templates',
-  thumbnailCoverageTitle: 'Thumbnail coverage',
-  thumbnailMissingLabel: 'Missing',
   createSceneTemplate: 'New template',
   editSceneTemplate: 'Edit template',
   sceneTemplateSearchPlaceholder: 'Search template key or name',

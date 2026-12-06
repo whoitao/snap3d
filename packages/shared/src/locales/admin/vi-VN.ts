@@ -2,7 +2,6 @@ import type { AdminMessages } from '../../admin-messages'
 
 const viVN: AdminMessages = {
   adminTitle: 'Snap3D Admin',
-  foundationBadge: 'M4 · Cấu hình nội dung',
   navDashboard: 'Tổng quan',
   navProjectTypes: 'Loại dự án',
   navLibrary: 'Thư viện tài nguyên',
@@ -249,8 +248,6 @@ const viVN: AdminMessages = {
   loadProjectTypesFailed: 'Không thể tải loại dự án',
   assetTab: 'Tài nguyên',
   sceneTemplateTab: 'Mẫu',
-  thumbnailCoverageTitle: 'Độ phủ ảnh thu nhỏ',
-  thumbnailMissingLabel: 'Thiếu',
   createSceneTemplate: 'Mẫu mới',
   editSceneTemplate: 'Sửa mẫu',
   sceneTemplateSearchPlaceholder: 'Tìm mẫu',
