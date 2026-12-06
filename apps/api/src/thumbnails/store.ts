@@ -128,18 +128,28 @@ export function createDrizzleThumbnailJobStore(
         await Promise.all([
           db
             .select({ total: count(), withThumb: covered(assetPresets.thumbnailUrl) })
-            .from(assetPresets),
-          db.select({ total: count(), withThumb: covered(materials.thumbnailUrl) }).from(materials),
+            .from(assetPresets)
+            .where(and(eq(assetPresets.isActive, true), eq(assetPresets.reviewStatus, 'approved'))),
+          db
+            .select({ total: count(), withThumb: covered(materials.thumbnailUrl) })
+            .from(materials)
+            .where(eq(materials.isActive, true)),
           db
             .select({ total: count(), withThumb: covered(environments.thumbnailUrl) })
-            .from(environments),
-          db.select({ total: count(), withThumb: covered(lights.thumbnailUrl) }).from(lights),
+            .from(environments)
+            .where(eq(environments.isActive, true)),
+          db
+            .select({ total: count(), withThumb: covered(lights.thumbnailUrl) })
+            .from(lights)
+            .where(eq(lights.isActive, true)),
           db
             .select({ total: count(), withThumb: covered(sceneTemplates.thumbnailUrl) })
-            .from(sceneTemplates),
+            .from(sceneTemplates)
+            .where(eq(sceneTemplates.isActive, true)),
           db
             .select({ total: count(), withThumb: covered(projectTypes.coverUrl) })
-            .from(projectTypes),
+            .from(projectTypes)
+            .where(eq(projectTypes.isActive, true)),
         ])
 
       const jobRows = await db

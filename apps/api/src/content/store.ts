@@ -1473,7 +1473,8 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         projectTypeId = row.id
       }
 
-      const conditions = [eq(sceneTemplates.isActive, true)]
+      // C4.4：公开模板只出启用且有缩略图的记录。
+      const conditions = [eq(sceneTemplates.isActive, true), ne(sceneTemplates.thumbnailUrl, '')]
       if (projectTypeId) conditions.push(eq(sceneTemplates.projectTypeId, projectTypeId))
 
       const rows = await getDb()
@@ -2215,8 +2216,9 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
 
     async listPublicAssets({ projectTypeId, category, q, limit, supports }, locale) {
       // C1.8：公开素材 = 启用 + 系统素材或审核通过；rejected/待审不可见。
+      // C4.4：没有缩略图的素材不再进入公开目录（覆盖率已达 100%）。
       const visible = or(eq(assetPresets.isSystem, true), eq(assetPresets.reviewStatus, 'approved'))
-      const conditions = [eq(assetPresets.isActive, true)]
+      const conditions = [eq(assetPresets.isActive, true), ne(assetPresets.thumbnailUrl, '')]
       if (visible) conditions.push(visible)
       let categoryWhitelist: string[] | null = null
       if (projectTypeId) {
@@ -2277,7 +2279,11 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
     },
 
     async listPublicMaterials(projectTypeId, locale, q) {
-      const conditions = [eq(materials.isSystem, true), eq(materials.isActive, true)]
+      const conditions = [
+        eq(materials.isSystem, true),
+        eq(materials.isActive, true),
+        ne(materials.thumbnailUrl, ''),
+      ]
       if (projectTypeId) {
         const scope = or(
           isNull(materials.projectTypeId),
@@ -2330,7 +2336,11 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
     },
 
     async listPublicEnvironments(projectTypeId, locale, q) {
-      const conditions = [eq(environments.isSystem, true), eq(environments.isActive, true)]
+      const conditions = [
+        eq(environments.isSystem, true),
+        eq(environments.isActive, true),
+        ne(environments.thumbnailUrl, ''),
+      ]
       if (projectTypeId) {
         const scope = or(
           isNull(environments.projectTypeId),
@@ -2383,7 +2393,11 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
     },
 
     async listPublicLights(projectTypeId, locale, q) {
-      const conditions = [eq(lights.isSystem, true), eq(lights.isActive, true)]
+      const conditions = [
+        eq(lights.isSystem, true),
+        eq(lights.isActive, true),
+        ne(lights.thumbnailUrl, ''),
+      ]
       if (projectTypeId) {
         const scope = or(isNull(lights.projectTypeId), eq(lights.projectTypeId, projectTypeId))
         if (scope) conditions.push(scope)
