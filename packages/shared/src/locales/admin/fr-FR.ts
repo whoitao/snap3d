@@ -332,8 +332,6 @@ const frFR: AdminMessages = {
   fastenerThreadGradeL1: 'L1 fin',
   pageGeometryDesc:
     'Consultez les définitions et paramètres des primitives et surfaces procédurales intégrées. Lecture seule ; elles ne sont pas gérées comme des ressources.',
-  geometryCatalogNotice:
-    'Géométries intégrées, en lecture seule ; non gérées comme des ressources.',
   geometryGroupPrimitive: 'Primitives',
   geometryGroupProcedural: 'Surfaces procédurales',
   geometryColumnName: 'Nom',

@@ -11,8 +11,10 @@ import {
   type ProceduralShape,
   type RevolutionProfile,
 } from '@snap3d/shared'
-import { Alert, Card, Space, Table, Tag, Typography } from 'antd'
+import { QuestionCircleOutlined } from '@ant-design/icons'
+import { Card, Space, Table, Tag, Tooltip, Typography } from 'antd'
 
+import { useHeaderNav } from '@/components/page-header'
 import { useAdminPreferences } from '@/components/preferences-provider'
 
 interface GeometryRow {
@@ -180,11 +182,20 @@ export function GeometryCatalogPanel() {
   const { messages: t } = useAdminPreferences()
   const label = (key: AdminMessageKey): string => t[key]
 
+  useHeaderNav(
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <span style={{ fontSize: 16, fontWeight: 600 }}>{t.navGeometry}</span>
+      <Tooltip title={t.pageGeometryDesc}>
+        <QuestionCircleOutlined style={{ color: 'var(--oc-text-secondary)', fontSize: 14 }} />
+      </Tooltip>
+    </span>,
+  )
+
   const columns = [
     {
       title: t.geometryColumnName,
       dataIndex: 'shape',
-      width: 160,
+      width: 110,
       render: (_: unknown, row: GeometryRow) => (
         <Typography.Text strong>{label(row.nameKey)}</Typography.Text>
       ),
@@ -192,7 +203,8 @@ export function GeometryCatalogPanel() {
     {
       title: t.geometryColumnShape,
       dataIndex: 'shape',
-      width: 220,
+      width: 170,
+      ellipsis: true,
       render: (shape: string) => <Typography.Text code>{shape}</Typography.Text>,
     },
     {
@@ -215,10 +227,6 @@ export function GeometryCatalogPanel() {
 
   return (
     <div className="oc-geometry-catalog">
-      <Typography.Text type="secondary">{t.pageGeometryDesc}</Typography.Text>
-
-      <Alert type="info" showIcon title={t.geometryCatalogNotice} />
-
       <Card
         title={
           <Space size={8}>
@@ -233,7 +241,7 @@ export function GeometryCatalogPanel() {
           columns={columns}
           pagination={false}
           size="small"
-          scroll={{ x: 1120 }}
+          scroll={{ x: 1020 }}
         />
       </Card>
 
@@ -251,7 +259,7 @@ export function GeometryCatalogPanel() {
           columns={columns}
           pagination={false}
           size="small"
-          scroll={{ x: 1120 }}
+          scroll={{ x: 1020 }}
         />
       </Card>
     </div>

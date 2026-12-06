@@ -325,7 +325,6 @@ const zhCN = {
   fastenerThreadGradeL0: 'L0 粗略',
   fastenerThreadGradeL1: 'L1 精细',
   pageGeometryDesc: '查看内置基础几何与程序化曲面的定义和参数；这些几何仅供查看，不作为素材管理。',
-  geometryCatalogNotice: '内置几何，仅供查看，不作为素材管理。',
   geometryGroupPrimitive: '基础几何',
   geometryGroupProcedural: '程序化曲面',
   geometryColumnName: '名称',
@@ -974,7 +973,6 @@ const enUS: AdminMessages = {
   fastenerThreadGradeL1: 'L1 fine',
   pageGeometryDesc:
     'Browse the definitions and parameters of built-in primitives and procedural surfaces. These geometries are read-only and are not managed as assets.',
-  geometryCatalogNotice: 'Built-in geometry for reference only; not managed as assets.',
   geometryGroupPrimitive: 'Primitives',
   geometryGroupProcedural: 'Procedural surfaces',
   geometryColumnName: 'Name',

@@ -323,7 +323,6 @@ const jaJP: AdminMessages = {
   fastenerThreadGradeL1: 'L1 精密',
   pageGeometryDesc:
     '内蔵のプリミティブとプロシージャル曲面の定義とパラメータを確認できます。表示専用で、素材として管理されません。',
-  geometryCatalogNotice: '内蔵ジオメトリは閲覧専用です。素材管理には使用されません。',
   geometryGroupPrimitive: '基本図形',
   geometryGroupProcedural: 'プロシージャル曲面',
   geometryColumnName: '名前',

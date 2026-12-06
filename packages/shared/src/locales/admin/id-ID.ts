@@ -324,7 +324,6 @@ const idID: AdminMessages = {
   fastenerThreadGradeL1: 'L1 halus',
   pageGeometryDesc:
     'Lihat definisi dan parameter primitif serta permukaan prosedural bawaan. Hanya baca; tidak dikelola sebagai aset.',
-  geometryCatalogNotice: 'Geometri bawaan hanya untuk dilihat; tidak dikelola sebagai aset.',
   geometryGroupPrimitive: 'Primitif',
   geometryGroupProcedural: 'Permukaan prosedural',
   geometryColumnName: 'Nama',

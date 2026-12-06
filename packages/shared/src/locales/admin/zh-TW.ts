@@ -314,7 +314,6 @@ const zhTW: AdminMessages = {
   fastenerThreadGradeL0: 'L0 粗略',
   fastenerThreadGradeL1: 'L1 精細',
   pageGeometryDesc: '檢視內建基礎幾何與程序化曲面的定義與參數；這些幾何僅供檢視，不作為素材管理。',
-  geometryCatalogNotice: '內建幾何，僅供檢視，不作為素材管理。',
   geometryGroupPrimitive: '基礎幾何',
   geometryGroupProcedural: '程序化曲面',
   geometryColumnName: '名稱',

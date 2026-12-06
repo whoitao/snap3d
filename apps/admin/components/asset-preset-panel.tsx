@@ -904,7 +904,7 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
           {
             title: t.assetNameLabel,
             dataIndex: 'name',
-            width: 200,
+            width: 320,
             render: (name: string, record) => (
               <Space orientation="vertical" size={0}>
                 <Typography.Text strong>{name}</Typography.Text>
@@ -1162,6 +1162,9 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                     <Form.Item name="isActive" label={t.status} valuePropName="checked">
                       <Switch checkedChildren={t.enabled} unCheckedChildren={t.disabled} />
                     </Form.Item>
+                    <Form.Item name="sortOrder" label={t.assetSortLabel}>
+                      <InputNumber min={0} max={9999} style={{ width: '100%' }} />
+                    </Form.Item>
                   </div>
 
                   <div className="oc-user-editor__grid">
@@ -1232,9 +1235,6 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                       style={{ gridColumn: '1 / -1' }}
                     >
                       <Input.TextArea rows={3} style={{ fontFamily: 'monospace' }} />
-                    </Form.Item>
-                    <Form.Item name="sortOrder" label={t.assetSortLabel}>
-                      <InputNumber min={0} max={9999} style={{ width: '100%' }} />
                     </Form.Item>
                     <Form.Item name="kind" label={t.assetKindLabel}>
                       <Select

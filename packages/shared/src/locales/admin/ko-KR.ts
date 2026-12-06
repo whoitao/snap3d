@@ -321,7 +321,6 @@ const koKR: AdminMessages = {
   fastenerThreadGradeL1: 'L1 정밀',
   pageGeometryDesc:
     '내장 기본 도형과 절차적 곡면의 정의와 매개변수를 확인합니다. 읽기 전용이며 에셋으로 관리되지 않습니다.',
-  geometryCatalogNotice: '내장 지오메트리는 보기 전용이며 에셋으로 관리되지 않습니다.',
   geometryGroupPrimitive: '기본 도형',
   geometryGroupProcedural: '절차적 곡면',
   geometryColumnName: '이름',

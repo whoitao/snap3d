@@ -325,7 +325,6 @@ const deDE: AdminMessages = {
   fastenerThreadGradeL1: 'L1 fein',
   pageGeometryDesc:
     'Definitionen und Parameter der integrierten Primitive und prozeduralen Flächen anzeigen. Schreibgeschützt; sie werden nicht als Ressourcen verwaltet.',
-  geometryCatalogNotice: 'Integrierte Geometrie, nur zur Ansicht; nicht als Ressource verwaltet.',
   geometryGroupPrimitive: 'Primitive',
   geometryGroupProcedural: 'Prozedurale Flächen',
   geometryColumnName: 'Name',

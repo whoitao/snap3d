@@ -336,7 +336,6 @@ const hiIN: AdminMessages = {
   fastenerThreadGradeL1: 'L1 महीन',
   pageGeometryDesc:
     'अंतर्निहित प्रिमिटिव और प्रोसीजरल सतहों की परिभाषाएँ और पैरामीटर देखें। केवल पढ़ने के लिए; इन्हें एसेट के रूप में प्रबंधित नहीं किया जाता।',
-  geometryCatalogNotice: 'अंतर्निहित ज्यामिति केवल देखने के लिए; एसेट के रूप में प्रबंधित नहीं।',
   geometryGroupPrimitive: 'प्रिमिटिव',
   geometryGroupProcedural: 'प्रोसीजरल सतहें',
   geometryColumnName: 'नाम',

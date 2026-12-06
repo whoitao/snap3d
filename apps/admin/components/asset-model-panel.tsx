@@ -15,17 +15,19 @@ import {
   MODEL_UPLOAD_MAX_BYTES,
   hasPermission,
 } from '@snap3d/shared'
+import { QuestionCircleOutlined, UploadOutlined } from '@ant-design/icons'
 import {
   App,
   Button,
   Checkbox,
+  Drawer,
   Form,
   Input,
-  Modal,
   Select,
   Space,
   Switch,
   Tag,
+  Tooltip,
   Typography,
   Upload,
 } from 'antd'
@@ -260,12 +262,11 @@ export function AssetModelPanel({ registerTabAction }: AssetModelPanelProps) {
   )
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+    <div style={{ display: 'flex', flexDirection: 'column' }}>
+      <div className="oc-list-toolbar">
         <Input.Search
           allowClear
           placeholder={t.assetModelSearchPlaceholder}
-          style={{ width: 260 }}
           onSearch={(value) => {
             setQuery(value)
             setPage(1)
@@ -352,9 +353,9 @@ export function AssetModelPanel({ registerTabAction }: AssetModelPanelProps) {
             render: (value: number) => value.toLocaleString(),
           },
           {
-            title: t.assetModelMeshCountLabel,
+            title: <span style={{ whiteSpace: 'nowrap' }}>{t.assetModelMeshCountLabel}</span>,
             dataIndex: 'meshCount',
-            width: 80,
+            width: 96,
             align: 'right',
           },
           {
@@ -395,99 +396,124 @@ export function AssetModelPanel({ registerTabAction }: AssetModelPanelProps) {
         ]}
       />
 
-      <Modal
-        open={editor !== null}
+      <Drawer
         title={editor?.mode === 'edit' ? t.assetModelEditTitle : t.assetModelUpload}
-        okText={t.save}
-        cancelText={t.cancel}
-        confirmLoading={saving}
+        open={editor !== null}
+        size={1000}
+        styles={{ body: { paddingTop: 0, paddingBottom: 0 } }}
         destroyOnHidden
-        onOk={() => void submit()}
-        onCancel={() => {
+        onClose={() => {
           setEditor(null)
           setFile(null)
         }}
+        footer={
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <Button
+              onClick={() => {
+                setEditor(null)
+                setFile(null)
+              }}
+            >
+              {t.cancel}
+            </Button>
+            <Button type="primary" loading={saving} onClick={() => void submit()}>
+              {t.save}
+            </Button>
+          </div>
+        }
       >
         <Form form={form} layout="vertical" requiredMark={false}>
-          {editor?.mode === 'create' ? (
-            <Form.Item
-              name="file"
-              label={t.modelFileLabel}
-              extra={t.assetModelFileHint
-                .replace('{mb}', String(MODEL_UPLOAD_MAX_BYTES / (1024 * 1024)))
-                .replace('{triangles}', MODEL_MAX_TRIANGLES.toLocaleString())}
-            >
-              <Upload
-                maxCount={1}
-                accept=".glb,.gltf,.obj,.stl"
-                beforeUpload={(next) => {
-                  setFile(next)
-                  return false
-                }}
-                onRemove={() => {
-                  setFile(null)
-                  return true
-                }}
-                fileList={file ? [{ uid: 'model', name: file.name, status: 'done' }] : []}
-              >
-                <Button>{t.assetModelChooseFile}</Button>
-              </Upload>
-            </Form.Item>
-          ) : null}
-          <Form.Item
-            name="key"
-            label={t.assetKeyLabel}
-            rules={[{ required: true, message: t.assetModelKeyRequired }]}
-          >
-            <Input placeholder="industrial.bearing.6205" />
-          </Form.Item>
-          <Form.Item
-            name="name"
-            label={t.assetNameLabel}
-            rules={[{ required: true, message: t.assetModelNameRequired }]}
-          >
-            <Input />
-          </Form.Item>
-          {editor?.mode === 'create' ? (
-            <>
-              <Form.Item name="category" label={t.assetCategoryLabel}>
-                <Input placeholder="model" />
-              </Form.Item>
-              <Form.Item name="projectTypeId" label={t.selectProjectType}>
-                <Select
-                  allowClear
-                  options={projectTypes.map((item) => ({ value: item.id, label: item.name }))}
-                />
-              </Form.Item>
-              <Form.Item name="materialId" label={t.assetMaterialLabel}>
-                <Select
-                  allowClear
-                  options={materials.map((item) => ({ value: item.id, label: item.name }))}
-                />
-              </Form.Item>
+          <div className="oc-user-editor__grid">
+            {editor?.mode === 'create' ? (
               <Form.Item
-                name="createDraft"
-                label={t.assetModelCreateDraftLabel}
-                valuePropName="checked"
+                name="file"
+                label={
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    {t.modelFileLabel}
+                    <Tooltip
+                      title={t.assetModelFileHint
+                        .replace('{mb}', String(MODEL_UPLOAD_MAX_BYTES / (1024 * 1024)))
+                        .replace('{triangles}', MODEL_MAX_TRIANGLES.toLocaleString())}
+                    >
+                      <QuestionCircleOutlined
+                        style={{ color: 'var(--oc-text-secondary)', fontSize: 12 }}
+                      />
+                    </Tooltip>
+                  </span>
+                }
               >
-                <Switch />
+                <Upload
+                  maxCount={1}
+                  accept=".glb,.gltf,.obj,.stl"
+                  beforeUpload={(next) => {
+                    setFile(next)
+                    return false
+                  }}
+                  onRemove={() => {
+                    setFile(null)
+                    return true
+                  }}
+                  fileList={file ? [{ uid: 'model', name: file.name, status: 'done' }] : []}
+                >
+                  <Button icon={<UploadOutlined />}>{t.assetModelChooseFile}</Button>
+                </Upload>
               </Form.Item>
-              <Form.Item name="license" label={t.assetModelLicenseLabel}>
-                <Input />
-              </Form.Item>
-              <Form.Item name="licenseUrl" label={t.assetModelLicenseUrlLabel}>
-                <Input />
-              </Form.Item>
-              <Form.Item name="vendor" label={t.assetModelVendorLabel}>
-                <Input />
-              </Form.Item>
-            </>
-          ) : null}
-          <Form.Item name="isActive" valuePropName="checked">
-            <Checkbox>{t.enabled}</Checkbox>
-          </Form.Item>
+            ) : null}
+            <Form.Item
+              name="key"
+              label={t.assetKeyLabel}
+              rules={[{ required: true, message: t.assetModelKeyRequired }]}
+            >
+              <Input placeholder="industrial.bearing.6205" />
+            </Form.Item>
+            <Form.Item
+              name="name"
+              label={t.assetNameLabel}
+              rules={[{ required: true, message: t.assetModelNameRequired }]}
+            >
+              <Input />
+            </Form.Item>
+            {editor?.mode === 'create' ? (
+              <>
+                <Form.Item name="category" label={t.assetCategoryLabel}>
+                  <Input placeholder="model" />
+                </Form.Item>
+                <Form.Item name="projectTypeId" label={t.selectProjectType}>
+                  <Select
+                    allowClear
+                    options={projectTypes.map((item) => ({ value: item.id, label: item.name }))}
+                  />
+                </Form.Item>
+                <Form.Item name="materialId" label={t.assetMaterialLabel}>
+                  <Select
+                    allowClear
+                    options={materials.map((item) => ({ value: item.id, label: item.name }))}
+                  />
+                </Form.Item>
+                <Form.Item name="vendor" label={t.assetModelVendorLabel}>
+                  <Input />
+                </Form.Item>
+                <Form.Item name="license" label={t.assetModelLicenseLabel}>
+                  <Input />
+                </Form.Item>
+                <Form.Item name="licenseUrl" label={t.assetModelLicenseUrlLabel}>
+                  <Input />
+                </Form.Item>
+                <Form.Item
+                  name="createDraft"
+                  label={t.assetModelCreateDraftLabel}
+                  valuePropName="checked"
+                >
+                  <Switch />
+                </Form.Item>
+              </>
+            ) : null}
+            <Form.Item name="isActive" valuePropName="checked">
+              <Checkbox>{t.enabled}</Checkbox>
+            </Form.Item>
+          </div>
         </Form>
-      </Modal>
+      </Drawer>
     </div>
   )
 }

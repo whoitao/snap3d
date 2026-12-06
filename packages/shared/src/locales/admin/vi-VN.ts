@@ -325,7 +325,6 @@ const viVN: AdminMessages = {
   fastenerThreadGradeL1: 'L1 mịn',
   pageGeometryDesc:
     'Xem định nghĩa và tham số của hình khối cơ bản và bề mặt thủ tục tích hợp. Chỉ đọc; không được quản lý như tài sản.',
-  geometryCatalogNotice: 'Hình học tích hợp chỉ để xem; không quản lý như tài sản.',
   geometryGroupPrimitive: 'Hình khối cơ bản',
   geometryGroupProcedural: 'Bề mặt thủ tục',
   geometryColumnName: 'Tên',

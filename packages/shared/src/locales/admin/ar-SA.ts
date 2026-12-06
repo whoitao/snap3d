@@ -338,7 +338,6 @@ const arSA: AdminMessages = {
   fastenerThreadGradeL1: 'L1 دقيق',
   pageGeometryDesc:
     'استعرض تعريفات ومعلمات الأشكال الأولية والأسطح الإجرائية المضمنة. للعرض فقط ولا تُدار كأصول.',
-  geometryCatalogNotice: 'أشكال هندسية مضمنة للعرض فقط، ولا تُدار كأصول.',
   geometryGroupPrimitive: 'الأشكال الأولية',
   geometryGroupProcedural: 'الأسطح الإجرائية',
   geometryColumnName: 'الاسم',

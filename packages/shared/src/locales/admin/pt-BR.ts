@@ -326,8 +326,6 @@ const ptBR: AdminMessages = {
   fastenerThreadGradeL1: 'L1 fina',
   pageGeometryDesc:
     'Consulte as definições e parâmetros das primitivas e superfícies procedurais integradas. Somente leitura; não são gerenciadas como recursos.',
-  geometryCatalogNotice:
-    'Geometrias integradas, somente leitura; não são gerenciadas como recursos.',
   geometryGroupPrimitive: 'Primitivas',
   geometryGroupProcedural: 'Superfícies procedurais',
   geometryColumnName: 'Nome',

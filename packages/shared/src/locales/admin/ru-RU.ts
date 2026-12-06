@@ -328,7 +328,6 @@ const ruRU: AdminMessages = {
   fastenerThreadGradeL1: 'L1 точная',
   pageGeometryDesc:
     'Просмотр определений и параметров встроенных примитивов и процедурных поверхностей. Только чтение; они не управляются как ресурсы.',
-  geometryCatalogNotice: 'Встроенная геометрия, только для просмотра; не управляется как ресурсы.',
   geometryGroupPrimitive: 'Примитивы',
   geometryGroupProcedural: 'Процедурные поверхности',
   geometryColumnName: 'Название',
