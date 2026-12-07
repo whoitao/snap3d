@@ -489,14 +489,14 @@ function MeshNode({
       <meshStandardMaterial
         ref={materialRef}
         color={material?.baseColor ?? '#c9ced6'}
-        map={textures.map}
-        normalMap={textures.normalMap}
+        map={textures.map ?? null}
+        normalMap={textures.normalMap ?? null}
         normalScale={material?.normalScale ?? ([1, 1] as [number, number])}
-        roughnessMap={textures.roughnessMap}
-        aoMap={textures.aoMap}
-        metalnessMap={textures.metalnessMap}
-        emissiveMap={textures.emissiveMap}
-        alphaMap={textures.alphaMap}
+        roughnessMap={textures.roughnessMap ?? null}
+        aoMap={textures.aoMap ?? null}
+        metalnessMap={textures.metalnessMap ?? null}
+        emissiveMap={textures.emissiveMap ?? null}
+        alphaMap={textures.alphaMap ?? null}
         metalness={material?.metalness ?? 0.1}
         roughness={material?.roughness ?? 0.6}
         envMapIntensity={envMapIntensity}

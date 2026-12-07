@@ -1,0 +1,339 @@
+import {
+  acquireCachedGeometry,
+  geometryCacheKey,
+  isModelGeometry,
+  releaseCachedGeometry,
+  type Scene,
+  type SceneNode,
+} from '@snap3d/scene'
+import * as THREE from 'three'
+
+/**
+ * 分享页漫游碰撞：从已发布场景自动推导轴对齐碰撞盒，
+ * 用「水平圆 + 竖直身体带」做墙体/家具阻挡，脚下高度来自盒顶面。
+ */
+
+export const WALK_EYE_HEIGHT = 1.6
+export const WALK_PLAYER_RADIUS = 0.24
+/** 低于该高度的坎直接跨过；台阶/门槛靠地面高度抬升。 */
+export const WALK_STEP_HEIGHT = 0.3
+/** 单次位移切分上限，避免低帧率穿过薄墙。 */
+const WALK_MAX_SUBSTEP = 0.08
+/** 场景外包围盒留白，防止走进无碰撞体的空区。 */
+const WALK_BOUNDS_MARGIN = 0.5
+const EPSILON = 1e-4
+
+export interface WalkBox {
+  min: readonly [number, number, number]
+  max: readonly [number, number, number]
+  /** 来源网格节点；门扇等可开关构件开启后按 id 忽略。 */
+  nodeId?: string
+}
+
+export interface WalkBounds {
+  minX: number
+  maxX: number
+  minZ: number
+  maxZ: number
+}
+
+export interface WalkWorld {
+  boxes: WalkBox[]
+  bounds: WalkBounds | null
+}
+
+export type WalkModelBoxes = ReadonlyMap<string, THREE.Box3>
+
+export function modelBoxKey(modelId: string, meshKey: string): string {
+  return `${modelId}\u0000${meshKey}`
+}
+
+function composeMatrix(node: SceneNode): THREE.Matrix4 {
+  return new THREE.Matrix4().compose(
+    new THREE.Vector3().fromArray(node.transform.position as number[]),
+    new THREE.Quaternion().fromArray(node.transform.rotation as number[]),
+    new THREE.Vector3().fromArray(node.transform.scale as number[]),
+  )
+}
+
+/**
+ * 单个网格在世界矩阵前的局部包围盒。
+ * primitive/procedural 走几何缓存，GLB 模型由调用方提供 mesh 包围盒。
+ */
+export function meshLocalBox(
+  node: Extract<SceneNode, { type: 'mesh' }>,
+  modelBoxes?: WalkModelBoxes,
+): THREE.Box3 | null {
+  const geometry = node.geometry
+  if (isModelGeometry(geometry)) {
+    return modelBoxes?.get(modelBoxKey(geometry.modelId, geometry.meshKey))?.clone() ?? null
+  }
+  const entry = acquireCachedGeometry(geometry)
+  try {
+    if (!entry.geometry.boundingBox) entry.geometry.computeBoundingBox()
+    return entry.geometry.boundingBox?.clone() ?? null
+  } finally {
+    releaseCachedGeometry(entry)
+  }
+}
+
+/**
+ * 把场景树展开成世界包围盒。
+ * - 组/网格层级在这里烘焙，隐藏节点（含父级隐藏）整体跳过；
+ * - primitive/procedural 走几何缓存取包围盒，GLB 模型由调用方提供 mesh 包围盒；
+ * - 父子成环时跳过重复节点，避免死循环。
+ */
+export function buildWalkWorld(scene: Scene, modelBoxes?: WalkModelBoxes): WalkWorld {
+  const children = new Map<string | null, SceneNode[]>()
+  for (const node of scene.nodes) {
+    const list = children.get(node.parentId) ?? []
+    list.push(node)
+    children.set(node.parentId, list)
+  }
+
+  const boxes: WalkBox[] = []
+  const geometryBoxes = new Map<string, THREE.Box3 | null>()
+
+  const localBoxOf = (node: Extract<SceneNode, { type: 'mesh' }>): THREE.Box3 | null => {
+    const geometry = node.geometry
+    if (isModelGeometry(geometry)) return meshLocalBox(node, modelBoxes)
+    const key = geometryCacheKey(geometry)
+    if (!geometryBoxes.has(key)) {
+      geometryBoxes.set(key, meshLocalBox(node, modelBoxes))
+    }
+    return geometryBoxes.get(key)?.clone() ?? null
+  }
+
+  const visit = (
+    node: SceneNode,
+    parent: THREE.Matrix4,
+    parentVisible: boolean,
+    path: Set<string>,
+  ) => {
+    const world = new THREE.Matrix4().multiplyMatrices(parent, composeMatrix(node))
+    const visible = parentVisible && node.visible
+
+    if (node.type === 'mesh' && visible) {
+      const local = localBoxOf(node)
+      if (local) {
+        const box = local.applyMatrix4(world)
+        boxes.push({
+          min: [box.min.x, box.min.y, box.min.z],
+          max: [box.max.x, box.max.y, box.max.z],
+          nodeId: node.id,
+        })
+      }
+    }
+
+    for (const child of children.get(node.id) ?? []) {
+      if (path.has(child.id)) continue
+      path.add(child.id)
+      visit(child, world, visible, path)
+      path.delete(child.id)
+    }
+  }
+
+  for (const node of children.get(null) ?? []) {
+    visit(node, new THREE.Matrix4(), true, new Set([node.id]))
+  }
+
+  if (boxes.length === 0) return { boxes, bounds: null }
+
+  let minX = Infinity
+  let maxX = -Infinity
+  let minZ = Infinity
+  let maxZ = -Infinity
+  for (const box of boxes) {
+    if (box.min[0] < minX) minX = box.min[0]
+    if (box.max[0] > maxX) maxX = box.max[0]
+    if (box.min[2] < minZ) minZ = box.min[2]
+    if (box.max[2] > maxZ) maxZ = box.max[2]
+  }
+
+  return {
+    boxes,
+    bounds: {
+      minX: minX - WALK_BOUNDS_MARGIN,
+      maxX: maxX + WALK_BOUNDS_MARGIN,
+      minZ: minZ - WALK_BOUNDS_MARGIN,
+      maxZ: maxZ + WALK_BOUNDS_MARGIN,
+    },
+  }
+}
+
+function circleHitsBox(x: number, z: number, radius: number, box: WalkBox): boolean {
+  const closestX = Math.max(box.min[0], Math.min(x, box.max[0]))
+  const closestZ = Math.max(box.min[2], Math.min(z, box.max[2]))
+  const dx = x - closestX
+  const dz = z - closestZ
+  return dx * dx + dz * dz < radius * radius
+}
+
+/**
+ * 当前位置是否被阻挡。
+ * 竖直带取 [脚底 + 台阶高, 脚底 + 视高 + 0.1]：低矮地毯/台阶不挡人，
+ * 门窗过梁（底部高于视高）也不挡人，窗台/家具/墙体正常阻挡。
+ */
+export function walkBlockedAt(
+  boxes: readonly WalkBox[],
+  x: number,
+  z: number,
+  feet: number,
+  radius = WALK_PLAYER_RADIUS,
+  stepHeight = WALK_STEP_HEIGHT,
+  ignore?: ReadonlySet<string>,
+): boolean {
+  const bottom = feet + stepHeight
+  const top = feet + WALK_EYE_HEIGHT + 0.1
+  const hasIgnore = ignore !== undefined && ignore.size > 0
+  for (const box of boxes) {
+    if (hasIgnore && box.nodeId !== undefined && ignore.has(box.nodeId)) continue
+    if (box.max[1] <= bottom + EPSILON) continue
+    if (box.min[1] >= top) continue
+    if (circleHitsBox(x, z, radius, box)) return true
+  }
+  return false
+}
+
+/** 脚下支撑面：在脚底附近（不超过台阶高）取最高的盒顶面。 */
+export function walkGroundAt(
+  boxes: readonly WalkBox[],
+  x: number,
+  z: number,
+  feet: number,
+  stepHeight = WALK_STEP_HEIGHT,
+): number | null {
+  const limit = feet + stepHeight
+  let best: number | null = null
+  for (const box of boxes) {
+    const top = box.max[1]
+    if (top > limit + EPSILON) continue
+    if (x < box.min[0] - 0.05 || x > box.max[0] + 0.05) continue
+    if (z < box.min[2] - 0.05 || z > box.max[2] + 0.05) continue
+    if (best === null || top > best) best = top
+  }
+  return best
+}
+
+/**
+ * 出生/进入漫游时的脚底高度：从 0 开始沿台阶链向上试探，
+ * 允许经两级台阶登上 0.4 m 台基，但不会直接吸到桌面/柜顶。
+ */
+export function walkInitialFeet(
+  boxes: readonly WalkBox[],
+  x: number,
+  z: number,
+  maxRises = 4,
+): number {
+  let feet = walkGroundAt(boxes, x, z, 0) ?? 0
+  for (let i = 0; i < maxRises; i += 1) {
+    const next = walkGroundAt(boxes, x, z, feet)
+    if (next === null || next <= feet + EPSILON) break
+    feet = next
+  }
+  return feet
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value))
+}
+
+export interface WalkSpawn {
+  x: number
+  z: number
+  feet: number
+  /** 相机位置不在可行走地面上，退回场景主地面中心。 */
+  fallback: boolean
+}
+
+function usableFeetAt(world: WalkWorld, x: number, z: number): number | null {
+  const feet = walkInitialFeet(world.boxes, x, z)
+  return walkGroundAt(world.boxes, x, z, feet) === null ? null : feet
+}
+
+/**
+ * 漫游出生点：优先相机所在位置；相机在场景外（常见于环绕展示相机）时，
+ * 退到场景包围盒中心附近，螺旋搜索第一块「有地面、未被家具挡住」的空地。
+ */
+export function walkSpawn(world: WalkWorld, preferredX: number, preferredZ: number): WalkSpawn {
+  const preferredFeet = usableFeetAt(world, preferredX, preferredZ)
+  if (preferredFeet !== null) {
+    return { x: preferredX, z: preferredZ, feet: preferredFeet, fallback: false }
+  }
+
+  const centerX = world.bounds ? (world.bounds.minX + world.bounds.maxX) / 2 : preferredX
+  const centerZ = world.bounds ? (world.bounds.minZ + world.bounds.maxZ) / 2 : preferredZ
+  const limit = world.bounds
+    ? Math.min(
+        6,
+        Math.hypot(world.bounds.maxX - world.bounds.minX, world.bounds.maxZ - world.bounds.minZ) /
+          2,
+      )
+    : 6
+
+  for (let radius = 0; radius <= limit; radius += 0.5) {
+    const count = radius === 0 ? 1 : 12
+    for (let index = 0; index < count; index += 1) {
+      const angle = (index / count) * Math.PI * 2
+      const x = centerX + Math.cos(angle) * radius
+      const z = centerZ + Math.sin(angle) * radius
+      const feet = usableFeetAt(world, x, z)
+      if (feet === null) continue
+      if (walkBlockedAt(world.boxes, x, z, feet)) continue
+      return { x, z, feet, fallback: true }
+    }
+  }
+
+  return {
+    x: preferredX,
+    z: preferredZ,
+    feet: walkInitialFeet(world.boxes, preferredX, preferredZ),
+    fallback: false,
+  }
+}
+
+/**
+ * 水平移动解算：先按子步切分，再逐轴试探，撞墙时沿另一轴滑动。
+ * 若起始位置已经和碰撞体重叠（出生在家具/墙里），本帧放行让玩家走出来。
+ */
+export function resolveWalkStep(
+  world: WalkWorld,
+  x: number,
+  z: number,
+  feet: number,
+  dx: number,
+  dz: number,
+  radius = WALK_PLAYER_RADIUS,
+  stepHeight = WALK_STEP_HEIGHT,
+  ignore?: ReadonlySet<string>,
+): { x: number; z: number } {
+  let nextX = x
+  let nextZ = z
+
+  if (walkBlockedAt(world.boxes, nextX, nextZ, feet, radius, stepHeight, ignore)) {
+    nextX += dx
+    nextZ += dz
+  } else {
+    const distance = Math.hypot(dx, dz)
+    const substeps = Math.max(1, Math.ceil(distance / WALK_MAX_SUBSTEP))
+    const stepX = dx / substeps
+    const stepZ = dz / substeps
+
+    for (let i = 0; i < substeps; i += 1) {
+      const tryX = nextX + stepX
+      if (!walkBlockedAt(world.boxes, tryX, nextZ, feet, radius, stepHeight, ignore)) {
+        nextX = tryX
+      }
+      const tryZ = nextZ + stepZ
+      if (!walkBlockedAt(world.boxes, nextX, tryZ, feet, radius, stepHeight, ignore)) {
+        nextZ = tryZ
+      }
+    }
+  }
+
+  if (world.bounds) {
+    nextX = clamp(nextX, world.bounds.minX, world.bounds.maxX)
+    nextZ = clamp(nextZ, world.bounds.minZ, world.bounds.maxZ)
+  }
+  return { x: nextX, z: nextZ }
+}

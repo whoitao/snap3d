@@ -23,7 +23,20 @@ import { useWebPreferences } from '@/components/preferences-provider'
 import { RenderProfileStage } from '@/components/scene/render-profile-stage'
 import { SceneVersionGate } from '@/components/scene-version-gate'
 import { OptimizedMeshLayer } from './optimized-mesh-layer'
+import { ShareDoors } from './share-doors'
 import { ViewerMesh } from './share-mesh'
+import { useWalkModelBoxes } from './use-walk-model-boxes'
+import { collectSceneDoors } from './walk-doors'
+import {
+  buildWalkWorld,
+  resolveWalkStep,
+  walkGroundAt,
+  walkSpawn,
+  WALK_EYE_HEIGHT,
+  WALK_PLAYER_RADIUS,
+  WALK_STEP_HEIGHT,
+  type WalkModelBoxes,
+} from './walk-collision'
 
 type ShareMode = 'orbit' | 'walk' | 'tour'
 
@@ -62,6 +75,9 @@ function ShareSceneViewer({
     () => resolveRenderProfile(scene, { environments }, sceneV3RenderOverrides(presentation)),
     [scene, environments, presentation],
   )
+  // 碰撞与自动门共用 GLB 包围盒；门扇网格会从静态合批中排除，单独驱动。
+  const modelBoxes = useWalkModelBoxes(scene)
+  const doors = useMemo(() => collectSceneDoors(scene, modelBoxes), [scene, modelBoxes])
 
   const [mode, setMode] = useState<ShareMode>('orbit')
   const [tourPlaying, setTourPlaying] = useState(true)
@@ -92,6 +108,10 @@ function ShareSceneViewer({
   const zoom = selectedCamera?.camera.zoom ?? 1
   const near = selectedCamera?.camera.near ?? 0.1
   const far = selectedCamera?.camera.far ?? 200
+
+  // 漫游玩家位置（由 WalkRig 每帧写入）与当前已开启的门扇网格。
+  const playerRef = useRef({ x: startPosition[0], z: startPosition[2] })
+  const ignoredDoorMeshesRef = useRef<ReadonlySet<string>>(new Set())
 
   const modeLabels: Record<ShareMode, string> = {
     orbit: messages.shareModeOrbit,
@@ -149,6 +169,7 @@ function ShareSceneViewer({
               scene={scene}
               lodEnabled={lodEnabled}
               materialEnvMapIntensity={presentation.materialEnvMapIntensity}
+              excludeNodeIds={doors.excludedMeshIds}
             />
           </group>
 
@@ -159,10 +180,29 @@ function ShareSceneViewer({
               target={target}
             />
           )}
-          {mode === 'walk' && <WalkRig start={startPosition} target={target} moveRef={moveRef} />}
+          {mode === 'walk' && (
+            <WalkRig
+              start={startPosition}
+              target={target}
+              moveRef={moveRef}
+              scene={scene}
+              modelBoxes={modelBoxes}
+              playerRef={playerRef}
+              ignoredDoorMeshesRef={ignoredDoorMeshesRef}
+            />
+          )}
           {mode === 'tour' && (
             <TourRig start={startPosition} target={target} playing={tourPlaying} />
           )}
+
+          <ShareDoors
+            scene={scene}
+            doors={doors}
+            playerRef={playerRef}
+            active={mode === 'walk'}
+            collisionRef={ignoredDoorMeshesRef}
+            materialEnvMapIntensity={presentation.materialEnvMapIntensity}
+          />
         </Canvas>
       </div>
 
@@ -465,10 +505,18 @@ function WalkRig({
   start,
   target,
   moveRef,
+  scene,
+  modelBoxes,
+  playerRef,
+  ignoredDoorMeshesRef,
 }: {
   start: [number, number, number]
   target: [number, number, number]
   moveRef: RefObject<MoveState>
+  scene: Scene
+  modelBoxes: WalkModelBoxes
+  playerRef: RefObject<{ x: number; z: number }>
+  ignoredDoorMeshesRef: RefObject<ReadonlySet<string>>
 }) {
   const camera = useThree((state) => state.camera)
   const gl = useThree((state) => state.gl)
@@ -476,13 +524,30 @@ function WalkRig({
   const pitch = useRef(0)
   const dragging = useRef(false)
   const keys = useRef(new Set<string>())
+  const world = useMemo(() => buildWalkWorld(scene, modelBoxes), [scene, modelBoxes])
+  const worldRef = useRef(world)
+  worldRef.current = world
+  const player = useRef({ x: start[0], z: start[2], feet: 0, eyeY: WALK_EYE_HEIGHT })
   const forwardVector = useMemo(() => new THREE.Vector3(), [])
   const rightVector = useMemo(() => new THREE.Vector3(), [])
   const euler = useMemo(() => new THREE.Euler(0, 0, 0, 'YXZ'), [])
 
+  const [startX, , startZ] = start
+  const [targetX, , targetZ] = target
+
   useEffect(() => {
-    camera.position.set(start[0], 1.6, start[2])
-    yaw.current = Math.atan2(start[0] - target[0], start[2] - target[2])
+    const spawn = walkSpawn(worldRef.current, startX, startZ)
+    player.current = {
+      x: spawn.x,
+      z: spawn.z,
+      feet: spawn.feet,
+      eyeY: spawn.feet + WALK_EYE_HEIGHT,
+    }
+    playerRef.current = { x: spawn.x, z: spawn.z }
+    camera.position.set(spawn.x, spawn.feet + WALK_EYE_HEIGHT, spawn.z)
+    yaw.current = spawn.fallback
+      ? Math.atan2(spawn.x - targetX, spawn.z - targetZ)
+      : Math.atan2(startX - targetX, startZ - targetZ)
     pitch.current = -0.05
 
     const element = gl.domElement
@@ -520,9 +585,10 @@ function WalkRig({
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('keyup', handleKeyUp)
     }
-  }, [camera, gl, start, target])
+  }, [camera, gl, playerRef, startX, startZ, targetX, targetZ])
 
   useFrame((_, delta) => {
+    const d = Math.min(delta, 0.1)
     euler.set(pitch.current, yaw.current, 0)
     camera.quaternion.setFromEuler(euler)
 
@@ -536,12 +602,33 @@ function WalkRig({
     if (keys.current.has('d') || keys.current.has('arrowright')) right += 1
     if (keys.current.has('a') || keys.current.has('arrowleft')) right -= 1
 
-    const speed = 2.4 * Math.min(delta, 0.1)
-    camera.position.addScaledVector(forwardVector, forward * speed)
-    camera.position.addScaledVector(rightVector, right * speed)
-    camera.position.y = 1.6
-    camera.position.x = Math.max(-60, Math.min(60, camera.position.x))
-    camera.position.z = Math.max(-60, Math.min(60, camera.position.z))
+    const speed = 2.4 * d
+    const dx = (forwardVector.x * forward + rightVector.x * right) * speed
+    const dz = (forwardVector.z * forward + rightVector.z * right) * speed
+
+    const p = player.current
+    const moved = resolveWalkStep(
+      worldRef.current,
+      p.x,
+      p.z,
+      p.feet,
+      dx,
+      dz,
+      WALK_PLAYER_RADIUS,
+      WALK_STEP_HEIGHT,
+      ignoredDoorMeshesRef.current,
+    )
+    p.x = moved.x
+    p.z = moved.z
+    playerRef.current.x = p.x
+    playerRef.current.z = p.z
+
+    const ground = walkGroundAt(worldRef.current.boxes, p.x, p.z, p.feet)
+    if (ground !== null) p.feet = ground
+
+    const targetY = p.feet + WALK_EYE_HEIGHT
+    p.eyeY += (targetY - p.eyeY) * (1 - Math.exp(-d * 12))
+    camera.position.set(p.x, p.eyeY, p.z)
   })
 
   return null

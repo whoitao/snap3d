@@ -39,8 +39,13 @@ function materialPotentiallyTransparent(material: SceneMaterial | undefined): bo
 /**
  * 把场景树展开成世界矩阵下的 mesh 列表。
  * group/mesh 的层级变换都在这里烘焙；模型与透明材质不参与批处理。
+ * `excludeNodeIds` 用于把自动门等需要单独驱动的网格留给专属渲染层。
  */
-export function collectSharePlacements(scene: Scene, lodEnabled: boolean): MeshPlacement[] {
+export function collectSharePlacements(
+  scene: Scene,
+  lodEnabled: boolean,
+  excludeNodeIds?: ReadonlySet<string>,
+): MeshPlacement[] {
   const children = new Map<string | null, SceneNode[]>()
   for (const node of scene.nodes) {
     const list = children.get(node.parentId) ?? []
@@ -61,21 +66,24 @@ export function collectSharePlacements(scene: Scene, lodEnabled: boolean): MeshP
     const nodeVisible = visible && node.visible
 
     if (node.type === 'mesh' && nodeVisible) {
-      const geometry = node.geometry
-      const model = isModelGeometry(geometry)
-      const material = node.materialId ? scene.materials[node.materialId] : undefined
-      const geometryKey = model ? null : geometryCacheKey(geometry, { preview: false })
-      const mirrored = world.determinant() < 0
-      const lodConflict = lodEnabled && !model && geometry.kind === 'procedural'
-      result.push({
-        matrix: world,
-        item: {
-          node,
-          geometryKey,
-          transparent: materialPotentiallyTransparent(material),
-          batchable: !model && !mirrored && !lodConflict,
-        },
-      })
+      const excluded = excludeNodeIds !== undefined && excludeNodeIds.has(node.id)
+      if (!excluded) {
+        const geometry = node.geometry
+        const model = isModelGeometry(geometry)
+        const material = node.materialId ? scene.materials[node.materialId] : undefined
+        const geometryKey = model ? null : geometryCacheKey(geometry, { preview: false })
+        const mirrored = world.determinant() < 0
+        const lodConflict = lodEnabled && !model && geometry.kind === 'procedural'
+        result.push({
+          matrix: world,
+          item: {
+            node,
+            geometryKey,
+            transparent: materialPotentiallyTransparent(material),
+            batchable: !model && !mirrored && !lodConflict,
+          },
+        })
+      }
     }
 
     for (const child of children.get(node.id) ?? []) {
@@ -178,12 +186,17 @@ export function OptimizedMeshLayer({
   scene,
   lodEnabled,
   materialEnvMapIntensity,
+  excludeNodeIds,
 }: {
   scene: Scene
   lodEnabled: boolean
   materialEnvMapIntensity: Record<string, number>
+  excludeNodeIds?: ReadonlySet<string>
 }) {
-  const placements = useMemo(() => collectSharePlacements(scene, lodEnabled), [scene, lodEnabled])
+  const placements = useMemo(
+    () => collectSharePlacements(scene, lodEnabled, excludeNodeIds),
+    [scene, lodEnabled, excludeNodeIds],
+  )
   const plan = useMemo(
     () => planStaticRender(placements.map((placement) => placement.item)),
     [placements],

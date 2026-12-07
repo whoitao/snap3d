@@ -1,0 +1,290 @@
+import {
+  createDefaultScene,
+  createIdentityTransform,
+  type Scene,
+  type SceneNode,
+} from '@snap3d/scene'
+import { describe, expect, it } from 'vitest'
+import * as THREE from 'three'
+
+import {
+  buildWalkWorld,
+  modelBoxKey,
+  resolveWalkStep,
+  walkBlockedAt,
+  walkGroundAt,
+  walkInitialFeet,
+  walkSpawn,
+  type WalkBox,
+} from './walk-collision'
+
+function groupNode(
+  id: string,
+  parentId: string | null,
+  position: [number, number, number],
+  rotation: [number, number, number, number] = [0, 0, 0, 1],
+  visible = true,
+): SceneNode {
+  return {
+    id,
+    type: 'group',
+    name: id,
+    parentId,
+    transform: { ...createIdentityTransform(position), rotation },
+    visible,
+    locked: false,
+  }
+}
+
+function meshNode(
+  id: string,
+  parentId: string | null,
+  position: [number, number, number],
+  size: [number, number, number],
+  visible = true,
+): SceneNode {
+  const [width, height, depth] = size
+  return {
+    id,
+    type: 'mesh',
+    name: id,
+    parentId,
+    transform: createIdentityTransform(position),
+    geometry: { kind: 'primitive', shape: 'box', params: { width, height, depth } },
+    materialId: null,
+    castShadow: false,
+    receiveShadow: false,
+    visible,
+    locked: false,
+  }
+}
+
+function sceneWith(nodes: SceneNode[]): Scene {
+  const base = createDefaultScene({ projectType: 'interior' })
+  return { ...base, nodes }
+}
+
+const box = (min: [number, number, number], max: [number, number, number]): WalkBox => ({
+  min,
+  max,
+})
+
+const floor = box([-10, -0.02, -10], [10, 0, 10])
+
+describe('buildWalkWorld', () => {
+  it('展开父级位移，网格包围盒进入世界坐标', () => {
+    const scene = sceneWith([
+      groupNode('n_group', null, [10, 0, 0]),
+      meshNode('n_child', 'n_group', [0, 0.5, 0], [1, 1, 1]),
+    ])
+    const world = buildWalkWorld(scene)
+    expect(world.boxes).toHaveLength(1)
+    expect(world.boxes[0].min).toEqual([9.5, 0, -0.5])
+    expect(world.boxes[0].max).toEqual([10.5, 1, 0.5])
+  })
+
+  it('隐藏的组连同子节点一起跳过', () => {
+    const scene = sceneWith([
+      groupNode('n_group', null, [0, 0, 0], [0, 0, 0, 1], false),
+      meshNode('n_child', 'n_group', [0, 0.5, 0], [1, 1, 1]),
+    ])
+    expect(buildWalkWorld(scene).boxes).toHaveLength(0)
+  })
+
+  it('旋转节点使用包含旋转的世界包围盒', () => {
+    const quarterTurn = Math.SQRT1_2
+    const scene = sceneWith([
+      groupNode('n_group', null, [0, 0, 0], [0, quarterTurn, 0, quarterTurn]),
+      meshNode('n_child', 'n_group', [0, 0.5, 0], [2, 1, 1]),
+    ])
+    const [entry] = buildWalkWorld(scene).boxes
+    expect(entry.min[0]).toBeCloseTo(-0.5)
+    expect(entry.max[0]).toBeCloseTo(0.5)
+    expect(entry.min[2]).toBeCloseTo(-1)
+    expect(entry.max[2]).toBeCloseTo(1)
+  })
+
+  it('模型节点使用提供的 mesh 包围盒，缺失时跳过', () => {
+    const modelNode: SceneNode = {
+      id: 'n_model',
+      type: 'mesh',
+      name: 'model',
+      parentId: null,
+      transform: createIdentityTransform([2, 0.5, 0]),
+      geometry: { kind: 'model', modelId: 'm1', meshKey: 'mesh_1' },
+      materialId: null,
+      castShadow: false,
+      receiveShadow: false,
+      visible: true,
+      locked: false,
+    }
+    const scene = sceneWith([modelNode])
+    const boxes = new Map([
+      [
+        modelBoxKey('m1', 'mesh_1'),
+        new THREE.Box3(new THREE.Vector3(-0.5, -0.5, -0.5), new THREE.Vector3(0.5, 0.5, 0.5)),
+      ],
+    ])
+    const world = buildWalkWorld(scene, boxes)
+    expect(world.boxes).toHaveLength(1)
+    expect(world.boxes[0].min).toEqual([1.5, 0, -0.5])
+    expect(world.boxes[0].max).toEqual([2.5, 1, 0.5])
+    expect(buildWalkWorld(scene).boxes).toHaveLength(0)
+  })
+
+  it('碰撞盒带来源网格 id，供门扇开启后忽略', () => {
+    const scene = sceneWith([
+      groupNode('n_door', null, [2, 0, 0]),
+      meshNode('n_leaf', 'n_door', [0, 1.25, 0], [0.07, 2.5, 1.1]),
+    ])
+    const [entry] = buildWalkWorld(scene).boxes
+    expect(entry.nodeId).toBe('n_leaf')
+  })
+})
+
+describe('walkBlockedAt', () => {
+  const wall = box([2, 0, -1], [2.2, 3, 1])
+
+  it('半径范围内挡人，距离足够时放行', () => {
+    expect(walkBlockedAt([wall], 1.8, 0, 0)).toBe(true)
+    expect(walkBlockedAt([wall], 1.7, 0, 0)).toBe(false)
+  })
+
+  it('窗台（0.9 m）挡住，门洞过梁（2.2 m 起）不挡', () => {
+    const sill = box([2, 0, -1], [2.2, 0.9, 1])
+    expect(walkBlockedAt([sill], 1.9, 0, 0)).toBe(true)
+    expect(walkBlockedAt([sill], 1.9, 0, 1)).toBe(false)
+
+    const lintel = box([2, 2.2, -1], [2.2, 2.6, 1])
+    expect(walkBlockedAt([lintel], 1.9, 0, 0)).toBe(false)
+  })
+
+  it('低于台阶高的地毯/矮坎不挡人', () => {
+    const rug = box([0, 0, 0], [1, 0.2, 1])
+    expect(walkBlockedAt([rug], 0.5, 0.5, 0)).toBe(false)
+    expect(walkGroundAt([rug], 0.5, 0.5, 0)).toBeCloseTo(0.2)
+  })
+
+  it('门扇开启后按节点 id 忽略碰撞，关闭时恢复', () => {
+    const door = { ...box([2, 0, -1], [2.07, 2.5, 1]), nodeId: 'n_leaf' }
+    expect(walkBlockedAt([door], 1.9, 0, 0)).toBe(true)
+    expect(walkBlockedAt([door], 1.9, 0, 0, undefined, undefined, new Set(['n_leaf']))).toBe(false)
+  })
+})
+
+describe('resolveWalkStep', () => {
+  it('子步切分后不会穿过薄墙', () => {
+    const world = {
+      boxes: [box([1, 0, -2], [1.05, 2, 2])],
+      bounds: null,
+    }
+    const moved = resolveWalkStep(world, 0.5, 0, 0, 1.5, 0)
+    expect(moved.x).toBeGreaterThan(0.5)
+    expect(moved.x).toBeLessThan(0.8)
+    expect(moved.z).toBe(0)
+  })
+
+  it('撞墙时沿另一轴滑动', () => {
+    const world = {
+      boxes: [box([1, 0, -5], [1.1, 3, 5])],
+      bounds: null,
+    }
+    const moved = resolveWalkStep(world, 0.5, 0, 0, 0.3, 0.3)
+    expect(moved.x).toBeLessThan(0.8)
+    expect(moved.z).toBeCloseTo(0.3)
+  })
+
+  it('起点与碰撞体重叠时放行，避免出生卡死', () => {
+    const world = {
+      boxes: [box([0, 0, 0], [2, 2, 2])],
+      bounds: null,
+    }
+    const moved = resolveWalkStep(world, 1, 1, 0, 0.5, 0)
+    expect(moved.x).toBeCloseTo(1.5)
+  })
+
+  it('限制在场景包围盒内', () => {
+    const world = {
+      boxes: [floor],
+      bounds: { minX: -10, maxX: 10, minZ: -10, maxZ: 10 },
+    }
+    const moved = resolveWalkStep(world, 9.9, 0, 0, 5, 0)
+    expect(moved.x).toBe(10)
+  })
+
+  it('忽略已开启的门扇后可以穿过门洞', () => {
+    const world = {
+      boxes: [{ ...box([1, 0, -1], [1.07, 2.5, 1]), nodeId: 'n_leaf' }],
+      bounds: null,
+    }
+    const closed = resolveWalkStep(world, 0.5, 0, 0, 0.8, 0)
+    expect(closed.x).toBeLessThan(0.8)
+
+    const open = resolveWalkStep(
+      world,
+      0.5,
+      0,
+      0,
+      0.8,
+      0,
+      undefined,
+      undefined,
+      new Set(['n_leaf']),
+    )
+    expect(open.x).toBeCloseTo(1.3)
+  })
+})
+
+describe('地面高度', () => {
+  it('平地返回地面顶面', () => {
+    expect(walkGroundAt([floor], 0, 0, 0)).toBe(0)
+  })
+
+  it('0.4 m 台基只靠台阶链才能上去', () => {
+    const platform = box([-1, 0, -1], [1, 0.4, 1])
+    expect(walkInitialFeet([floor, platform], 0, 0)).toBe(0)
+    expect(walkBlockedAt([platform], 0, 0, 0)).toBe(true)
+
+    const stepped = [
+      floor,
+      box([-1, 0, -1], [1, 0.12, 1]),
+      box([-1, 0, -1], [1, 0.25, 1]),
+      platform,
+    ]
+    expect(walkInitialFeet(stepped, 0, 0)).toBeCloseTo(0.4)
+  })
+
+  it('没有支撑面时返回 null', () => {
+    expect(walkGroundAt([], 0, 0, 0)).toBeNull()
+  })
+})
+
+describe('walkSpawn', () => {
+  const world = {
+    boxes: [floor, box([-1, 0, -1], [1, 1, 1])],
+    bounds: { minX: -10, maxX: 10, minZ: -10, maxZ: 10 },
+  }
+
+  it('相机在可行走地面上时原地出生', () => {
+    const spawn = walkSpawn(world, 5, 5)
+    expect(spawn).toMatchObject({ x: 5, z: 5, feet: 0, fallback: false })
+  })
+
+  it('相机在场景外时退回主地面中心', () => {
+    const spawn = walkSpawn(world, 18, -6)
+    expect(spawn.fallback).toBe(true)
+    expect(spawn.feet).toBe(0)
+    expect(walkBlockedAt(world.boxes, spawn.x, spawn.z, spawn.feet)).toBe(false)
+  })
+
+  it('场景中心被家具占住时螺旋找到空地', () => {
+    const blockedCenter = {
+      boxes: [floor, box([-3, 0, -3], [3, 1, 3])],
+      bounds: { minX: -10, maxX: 10, minZ: -10, maxZ: 10 },
+    }
+    const spawn = walkSpawn(blockedCenter, 18, 18)
+    expect(spawn.fallback).toBe(true)
+    expect(walkBlockedAt(blockedCenter.boxes, spawn.x, spawn.z, spawn.feet)).toBe(false)
+    expect(Math.hypot(spawn.x, spawn.z)).toBeGreaterThan(3)
+  })
+})
