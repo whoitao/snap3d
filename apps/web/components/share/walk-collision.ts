@@ -81,9 +81,14 @@ export function meshLocalBox(
  * 把场景树展开成世界包围盒。
  * - 组/网格层级在这里烘焙，隐藏节点（含父级隐藏）整体跳过；
  * - primitive/procedural 走几何缓存取包围盒，GLB 模型由调用方提供 mesh 包围盒；
+ * - `excludeNodeIds` 中的网格不产生碰撞盒（动效子树为纯视觉，可穿行）；
  * - 父子成环时跳过重复节点，避免死循环。
  */
-export function buildWalkWorld(scene: Scene, modelBoxes?: WalkModelBoxes): WalkWorld {
+export function buildWalkWorld(
+  scene: Scene,
+  modelBoxes?: WalkModelBoxes,
+  excludeNodeIds?: ReadonlySet<string>,
+): WalkWorld {
   const children = new Map<string | null, SceneNode[]>()
   for (const node of scene.nodes) {
     const list = children.get(node.parentId) ?? []
@@ -113,7 +118,7 @@ export function buildWalkWorld(scene: Scene, modelBoxes?: WalkModelBoxes): WalkW
     const world = new THREE.Matrix4().multiplyMatrices(parent, composeMatrix(node))
     const visible = parentVisible && node.visible
 
-    if (node.type === 'mesh' && visible) {
+    if (node.type === 'mesh' && visible && !excludeNodeIds?.has(node.id)) {
       const local = localBoxOf(node)
       if (local) {
         const box = local.applyMatrix4(world)

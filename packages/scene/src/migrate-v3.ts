@@ -437,11 +437,16 @@ export function downgradeSceneV3(value: unknown): SceneV3DowngradeResult {
   if (Array.isArray(scene.nodes)) {
     let dropped = false
     let droppedAutoDoor = false
+    let droppedMotion = false
     for (const node of scene.nodes) {
       if (!isRecord(node)) continue
       if (node.autoDoor !== undefined) {
         delete node.autoDoor
         droppedAutoDoor = true
+      }
+      if (node.motion !== undefined) {
+        delete node.motion
+        droppedMotion = true
       }
       if (node.type === 'light' && isRecord(node.light)) {
         if (node.light.groundColor !== undefined) {
@@ -455,6 +460,9 @@ export function downgradeSceneV3(value: unknown): SceneV3DowngradeResult {
     }
     if (droppedAutoDoor) {
       pushDropped('nodes[].autoDoor', '自动门组件无法在 v2 表达，已丢弃')
+    }
+    if (droppedMotion) {
+      pushDropped('nodes[].motion', '节点动效无法在 v2 表达，已丢弃')
     }
   }
 

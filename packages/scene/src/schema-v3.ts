@@ -255,11 +255,80 @@ export function readAutoDoorConfig(node: unknown): AutoDoorConfig | null {
   return parsed.success ? parsed.data : null
 }
 
+/**
+ * 节点程序化动效（V2.2 · 动效 MVP）
+ * ==============================
+ *
+ * 挂在 group / mesh 上的可选循环动效。只描述“相对基础 transform 的每帧增量”，
+ * 不承载时间轴、关键帧或资源引用；运行时由编辑器和分享页用同一套纯函数求值。
+ * 动效仅视觉，不参与漫游碰撞，也不进入静态合批。
+ */
+export const MOTION_TYPES = ['spin', 'oscillate', 'float', 'pulse'] as const
+export type MotionType = (typeof MOTION_TYPES)[number]
+
+export const MOTION_AXES = ['x', 'y', 'z'] as const
+export type MotionAxis = (typeof MOTION_AXES)[number]
+
+const motionPhaseSchema = z.number().finite().min(-360).max(360).default(0)
+
+export const spinMotionSchema = z.strictObject({
+  type: z.literal('spin'),
+  axis: z.enum(MOTION_AXES).default('y'),
+  /** 转速（RPM）；负值反向。 */
+  rpm: z.number().finite().min(-600).max(600).default(30),
+  phaseDeg: motionPhaseSchema,
+  /** origin 绕节点原点；center 绕子树局部包围盒中心。 */
+  pivot: z.enum(['origin', 'center']).default('origin'),
+})
+
+export const oscillateMotionSchema = z.strictObject({
+  type: z.literal('oscillate'),
+  axis: z.enum(MOTION_AXES).default('x'),
+  /** 单侧振幅（米）。 */
+  amplitude: z.number().finite().min(0).max(10).default(0.1),
+  /** 频率（Hz）。 */
+  frequency: z.number().finite().min(0.01).max(20).default(0.5),
+  phaseDeg: motionPhaseSchema,
+})
+
+export const floatMotionSchema = z.strictObject({
+  type: z.literal('float'),
+  /** 单侧振幅（米），沿局部 Y 轴。 */
+  amplitude: z.number().finite().min(0).max(10).default(0.05),
+  frequency: z.number().finite().min(0.01).max(20).default(0.5),
+  phaseDeg: motionPhaseSchema,
+})
+
+export const pulseMotionSchema = z.strictObject({
+  type: z.literal('pulse'),
+  /** 缩放增量；最终缩放 = 1 + amplitude × sin(...)。 */
+  amplitude: z.number().finite().min(0).max(1).default(0.05),
+  frequency: z.number().finite().min(0.01).max(20).default(0.8),
+  phaseDeg: motionPhaseSchema,
+})
+
+export const motionSchema = z.discriminatedUnion('type', [
+  spinMotionSchema,
+  oscillateMotionSchema,
+  floatMotionSchema,
+  pulseMotionSchema,
+])
+
+export type MotionConfig = z.infer<typeof motionSchema>
+
+/** 读取节点上的动效配置；未启用或数据非法时返回 null。 */
+export function readMotionConfig(node: unknown): MotionConfig | null {
+  if (node === null || typeof node !== 'object' || Array.isArray(node)) return null
+  const parsed = motionSchema.safeParse((node as { motion?: unknown }).motion)
+  return parsed.success ? parsed.data : null
+}
+
 export const groupNodeV3Schema = z.strictObject({
   id: nodeIdSchema,
   type: z.literal('group'),
   ...nodeBaseShape,
   autoDoor: autoDoorSchema.optional(),
+  motion: motionSchema.optional(),
 })
 
 export const meshNodeV3Schema = z.strictObject({
@@ -271,6 +340,7 @@ export const meshNodeV3Schema = z.strictObject({
   castShadow: z.boolean(),
   receiveShadow: z.boolean(),
   autoDoor: autoDoorSchema.optional(),
+  motion: motionSchema.optional(),
 })
 
 export const lightNodeV3Schema = z.strictObject({

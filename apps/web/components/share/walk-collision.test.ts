@@ -140,6 +140,16 @@ describe('buildWalkWorld', () => {
     const [entry] = buildWalkWorld(scene).boxes
     expect(entry.nodeId).toBe('n_leaf')
   })
+
+  it('排除集合中的动效网格不产生碰撞盒，静态兄弟节点仍保留', () => {
+    const scene = sceneWith([
+      groupNode('n_motion', null, [0, 0, 0]),
+      meshNode('n_spin', 'n_motion', [1, 0.5, 0], [1, 1, 1]),
+      meshNode('n_wall', 'n_motion', [3, 0.5, 0], [1, 1, 1]),
+    ])
+    const world = buildWalkWorld(scene, undefined, new Set(['n_spin']))
+    expect(world.boxes.map((entry) => entry.nodeId)).toEqual(['n_wall'])
+  })
 })
 
 describe('walkBlockedAt', () => {

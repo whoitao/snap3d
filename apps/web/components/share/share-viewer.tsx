@@ -7,6 +7,7 @@ import {
   detectSceneVersionGate,
   getNode,
   normalizeSceneForRuntime,
+  readMotionConfig,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
   resolveRenderProfile,
   SCENE_V3_SCHEMA_VERSION,
@@ -20,11 +21,14 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { MotionNode } from '@/components/scene/motion-node'
 import { RenderProfileStage } from '@/components/scene/render-profile-stage'
 import { SceneVersionGate } from '@/components/scene-version-gate'
+import { usePageVisible, usePrefersReducedMotion } from '@/components/use-motion-preferences'
 import { OptimizedMeshLayer } from './optimized-mesh-layer'
 import { ShareDoors } from './share-doors'
 import { ViewerMesh } from './share-mesh'
+import { planShareMotion } from './share-motion'
 import { useWalkModelBoxes } from './use-walk-model-boxes'
 import { collectSceneDoors } from './walk-doors'
 import {
@@ -78,10 +82,29 @@ function ShareSceneViewer({
   // 碰撞与自动门共用 GLB 包围盒；门扇网格会从静态合批中排除，单独驱动。
   const modelBoxes = useWalkModelBoxes(scene)
   const doors = useMemo(() => collectSceneDoors(scene, modelBoxes), [scene, modelBoxes])
+  const motion = useMemo(
+    () => planShareMotion(scene.nodes, doors.excludedMeshIds),
+    [scene.nodes, doors.excludedMeshIds],
+  )
+  const hasMotion = motion.rootIds.size > 0
+  const excludedMeshIds = useMemo(() => {
+    const ids = new Set(doors.excludedMeshIds)
+    for (const id of motion.excludedMeshIds) ids.add(id)
+    return ids
+  }, [doors.excludedMeshIds, motion.excludedMeshIds])
 
   const [mode, setMode] = useState<ShareMode>('orbit')
   const [tourPlaying, setTourPlaying] = useState(true)
   const [lodEnabled, setLodEnabled] = useState(false)
+  const reducedMotion = usePrefersReducedMotion()
+  const pageVisible = usePageVisible()
+  // 默认先停住，等 reduced-motion 偏好读取后再决定是否自动播放，避免首帧闪动。
+  const [motionPlaying, setMotionPlaying] = useState(false)
+  const motionTouched = useRef(false)
+  useEffect(() => {
+    if (!motionTouched.current) setMotionPlaying(!reducedMotion)
+  }, [reducedMotion])
+  const motionActive = motionPlaying && pageVisible
   const moveRef = useRef<MoveState>({ forward: 0, right: 0 })
   const hasProcedural = useMemo(
     () => scene.nodes.some((node) => node.type === 'mesh' && node.geometry.kind === 'procedural'),
@@ -163,13 +186,15 @@ function ShareSceneViewer({
                   materialEnvMapIntensity={presentation.materialEnvMapIntensity}
                   hemisphereGroundColors={presentation.hemisphereGroundColors}
                   skipMeshes
+                  motionMeshIds={motion.renderMeshIds}
+                  motionActive={motionActive}
                 />
               ))}
             <OptimizedMeshLayer
               scene={scene}
               lodEnabled={lodEnabled}
               materialEnvMapIntensity={presentation.materialEnvMapIntensity}
-              excludeNodeIds={doors.excludedMeshIds}
+              excludeNodeIds={excludedMeshIds}
             />
           </group>
 
@@ -187,6 +212,7 @@ function ShareSceneViewer({
               moveRef={moveRef}
               scene={scene}
               modelBoxes={modelBoxes}
+              motionMeshIds={motion.renderMeshIds}
               playerRef={playerRef}
               ignoredDoorMeshesRef={ignoredDoorMeshesRef}
             />
@@ -268,6 +294,20 @@ function ShareSceneViewer({
               ))}
             </select>
           </label>
+        )}
+
+        {hasMotion && (
+          <button
+            type="button"
+            className="button button-ghost button-sm"
+            aria-pressed={motionPlaying}
+            onClick={() => {
+              motionTouched.current = true
+              setMotionPlaying((value) => !value)
+            }}
+          >
+            {motionPlaying ? messages.shareMotionPause : messages.shareMotionPlay}
+          </button>
         )}
 
         {mode === 'tour' && (
@@ -352,6 +392,8 @@ function ViewerNode({
   materialEnvMapIntensity,
   hemisphereGroundColors,
   skipMeshes = false,
+  motionMeshIds,
+  motionActive,
 }: {
   node: SceneNode
   scene: Scene
@@ -359,18 +401,17 @@ function ViewerNode({
   materialEnvMapIntensity: Record<string, number>
   hemisphereGroundColors: Record<string, string>
   skipMeshes?: boolean
+  /** 动效子树网格：已从静态合批中排除，需要在这里按层级渲染。 */
+  motionMeshIds: ReadonlySet<string>
+  motionActive: boolean
 }) {
   const children = scene.nodes.filter((child) => child.parentId === node.id)
+  const motion = useMemo(() => readMotionConfig(node), [node])
+  const renderMesh = node.type === 'mesh' && (!skipMeshes || motionMeshIds.has(node.id))
 
-  return (
-    <group
-      name={node.name}
-      position={node.transform.position}
-      quaternion={node.transform.rotation}
-      scale={node.transform.scale}
-      visible={node.visible}
-    >
-      {!skipMeshes && node.type === 'mesh' && (
+  const contents = (
+    <>
+      {renderMesh && node.type === 'mesh' && (
         <ViewerMesh
           node={node}
           scene={scene}
@@ -390,8 +431,28 @@ function ViewerNode({
           materialEnvMapIntensity={materialEnvMapIntensity}
           hemisphereGroundColors={hemisphereGroundColors}
           skipMeshes={skipMeshes}
+          motionMeshIds={motionMeshIds}
+          motionActive={motionActive}
         />
       ))}
+    </>
+  )
+
+  return (
+    <group
+      name={node.name}
+      position={node.transform.position}
+      quaternion={node.transform.rotation}
+      scale={node.transform.scale}
+      visible={node.visible}
+    >
+      {motion ? (
+        <MotionNode config={motion} playing={motionActive} resetOnStop={false}>
+          {contents}
+        </MotionNode>
+      ) : (
+        contents
+      )}
     </group>
   )
 }
@@ -507,6 +568,7 @@ function WalkRig({
   moveRef,
   scene,
   modelBoxes,
+  motionMeshIds,
   playerRef,
   ignoredDoorMeshesRef,
 }: {
@@ -515,6 +577,7 @@ function WalkRig({
   moveRef: RefObject<MoveState>
   scene: Scene
   modelBoxes: WalkModelBoxes
+  motionMeshIds: ReadonlySet<string>
   playerRef: RefObject<{ x: number; z: number }>
   ignoredDoorMeshesRef: RefObject<ReadonlySet<string>>
 }) {
@@ -524,7 +587,10 @@ function WalkRig({
   const pitch = useRef(0)
   const dragging = useRef(false)
   const keys = useRef(new Set<string>())
-  const world = useMemo(() => buildWalkWorld(scene, modelBoxes), [scene, modelBoxes])
+  const world = useMemo(
+    () => buildWalkWorld(scene, modelBoxes, motionMeshIds),
+    [scene, modelBoxes, motionMeshIds],
+  )
   const worldRef = useRef(world)
   worldRef.current = world
   const player = useRef({ x: start[0], z: start[2], feet: 0, eyeY: WALK_EYE_HEIGHT })

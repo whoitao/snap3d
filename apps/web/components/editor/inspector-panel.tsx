@@ -32,12 +32,17 @@ import {
 } from '@snap3d/shared'
 import {
   canReparent,
+  changeMotionType,
+  createDefaultMotion,
   createSceneId,
   isModelGeometry,
   readAutoDoorConfig,
+  readMotionConfig,
   RENDER_POST_EFFECT_ORDER,
   type AutoDoorConfig,
   type ModelGeometry,
+  type MotionConfig,
+  type MotionType,
   type RenderProfilePostEffect,
   type Scene,
   type SceneBackground,
@@ -64,6 +69,7 @@ import { createPortal } from 'react-dom'
 import * as THREE from 'three'
 
 import { ApiError } from '@/lib/api'
+import { MOTION_INSPECTOR_ENABLED } from '@/lib/motion-feature'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
@@ -73,6 +79,7 @@ import { TextureUploadValidationError, uploadEditorTexture } from '@/lib/texture
 
 import { buildCompositeAsset, copyToClipboard } from './composite-export'
 import { getSelectedNodes, useEditorStore } from './editor-store'
+import { useEditorPreviewStore } from './preview-settings'
 import {
   buildSceneMaterialOptionSet,
   pinSceneMaterialOptions,
@@ -2879,6 +2886,8 @@ export function InspectorPanel({
   const removeMaterial = useEditorStore((state) => state.removeMaterial)
   const beginInteraction = useEditorStore((state) => state.beginInteraction)
   const endInteraction = useEditorStore((state) => state.endInteraction)
+  const motionPreview = useEditorPreviewStore((state) => state.motionPreview)
+  const setMotionPreview = useEditorPreviewStore((state) => state.setMotionPreview)
 
   const [name, setNameValue] = useState(node?.name ?? '')
   const [pendingMaterialDelete, setPendingMaterialDelete] = useState('')
@@ -2956,6 +2965,10 @@ export function InspectorPanel({
       ? node.geometry.params
       : null
   const autoDoor = readAutoDoorConfig(node)
+  const motion = readMotionConfig(node)
+  const motionNodeCount = MOTION_INSPECTOR_ENABLED
+    ? scene.nodes.filter((item) => readMotionConfig(item) !== null).length
+    : 0
 
   // 素材库中所有可用贴图（七个通道去重），供 Inspector 贴图槽选择。
   const textureOptions: TextureOption[] = []
@@ -3322,6 +3335,228 @@ export function InspectorPanel({
                 </label>
                 <small className="field-hint">{messages.editorAutoDoorHint}</small>
               </>
+            )}
+          </InspectorBlock>
+        )}
+
+        {MOTION_INSPECTOR_ENABLED && (node.type === 'group' || node.type === 'mesh') && (
+          <InspectorBlock
+            title={messages.editorMotion}
+            action={
+              <button
+                type="button"
+                role="switch"
+                aria-checked={motion !== null}
+                aria-label={messages.editorMotionEnable}
+                title={messages.editorMotionEnable}
+                className="snap-switch"
+                onClick={() =>
+                  patchNode(node.id, {
+                    motion: motion ? undefined : createDefaultMotion('spin'),
+                  })
+                }
+              >
+                <span className="snap-switch-knob" aria-hidden="true" />
+              </button>
+            }
+          >
+            {motion && (
+              <>
+                <div className="param-grid">
+                  <label className="field">
+                    <TruncatedText text={messages.editorMotionType} />
+                    <SelectField
+                      ariaLabel={messages.editorMotionType}
+                      value={motion.type}
+                      onChange={(next) =>
+                        patchNode(node.id, {
+                          motion: changeMotionType(motion, next as MotionType),
+                        })
+                      }
+                      options={[
+                        { value: 'spin', label: messages.editorMotionSpin },
+                        { value: 'oscillate', label: messages.editorMotionOscillate },
+                        { value: 'float', label: messages.editorMotionFloat },
+                        { value: 'pulse', label: messages.editorMotionPulse },
+                      ]}
+                    />
+                  </label>
+                  {'axis' in motion && (
+                    <label className="field">
+                      <TruncatedText text={messages.editorMotionAxis} />
+                      <SelectField
+                        ariaLabel={messages.editorMotionAxis}
+                        value={motion.axis}
+                        onChange={(next) =>
+                          patchNode(
+                            node.id,
+                            {
+                              motion: {
+                                ...motion,
+                                axis: next === 'x' || next === 'z' ? next : 'y',
+                              } as MotionConfig,
+                            },
+                            { record: false },
+                          )
+                        }
+                        options={[
+                          { value: 'x', label: 'X' },
+                          { value: 'y', label: 'Y' },
+                          { value: 'z', label: 'Z' },
+                        ]}
+                      />
+                    </label>
+                  )}
+                </div>
+
+                <div className="param-grid">
+                  {motion.type === 'spin' && (
+                    <NumberField
+                      label={messages.editorMotionRpm}
+                      value={motion.rpm}
+                      step={5}
+                      min={-600}
+                      max={600}
+                      onChange={(value) =>
+                        patchNode(node.id, { motion: { ...motion, rpm: value } }, { record: false })
+                      }
+                    />
+                  )}
+                  {motion.type === 'oscillate' && (
+                    <NumberField
+                      label={`${messages.editorMotionAmplitude} (${displayUnitOf(projectType)})`}
+                      value={roundLength(motion.amplitude * displayFactor)}
+                      step={0.01 * displayFactor}
+                      min={0}
+                      max={10 * displayFactor}
+                      onChange={(value) =>
+                        patchNode(
+                          node.id,
+                          {
+                            motion: {
+                              ...motion,
+                              amplitude: roundLength(value / displayFactor),
+                            },
+                          },
+                          { record: false },
+                        )
+                      }
+                    />
+                  )}
+                  {motion.type === 'float' && (
+                    <NumberField
+                      label={`${messages.editorMotionAmplitude} (${displayUnitOf(projectType)})`}
+                      value={roundLength(motion.amplitude * displayFactor)}
+                      step={0.01 * displayFactor}
+                      min={0}
+                      max={10 * displayFactor}
+                      onChange={(value) =>
+                        patchNode(
+                          node.id,
+                          {
+                            motion: {
+                              ...motion,
+                              amplitude: roundLength(value / displayFactor),
+                            },
+                          },
+                          { record: false },
+                        )
+                      }
+                    />
+                  )}
+                  {motion.type === 'pulse' && (
+                    <NumberField
+                      label={`${messages.editorMotionAmplitude} (%)`}
+                      value={roundLength(motion.amplitude * 100)}
+                      step={1}
+                      min={0}
+                      max={100}
+                      onChange={(value) =>
+                        patchNode(
+                          node.id,
+                          {
+                            motion: {
+                              ...motion,
+                              amplitude: Math.min(1, Math.max(0, value / 100)),
+                            },
+                          },
+                          { record: false },
+                        )
+                      }
+                    />
+                  )}
+                  {motion.type !== 'spin' && (
+                    <NumberField
+                      label={`${messages.editorMotionFrequency} (Hz)`}
+                      value={motion.frequency}
+                      step={0.1}
+                      min={0.01}
+                      max={20}
+                      onChange={(value) =>
+                        patchNode(
+                          node.id,
+                          { motion: { ...motion, frequency: value } },
+                          { record: false },
+                        )
+                      }
+                    />
+                  )}
+                  <NumberField
+                    label={`${messages.editorMotionPhase} (°)`}
+                    value={motion.phaseDeg}
+                    step={15}
+                    min={-360}
+                    max={360}
+                    onChange={(value) =>
+                      patchNode(
+                        node.id,
+                        { motion: { ...motion, phaseDeg: value } },
+                        { record: false },
+                      )
+                    }
+                  />
+                </div>
+
+                {motion.type === 'spin' && (
+                  <div className="param-grid">
+                    <label className="field">
+                      <TruncatedText text={messages.editorMotionPivot} />
+                      <SelectField
+                        ariaLabel={messages.editorMotionPivot}
+                        value={motion.pivot}
+                        onChange={(next) =>
+                          patchNode(
+                            node.id,
+                            {
+                              motion: { ...motion, pivot: next === 'center' ? 'center' : 'origin' },
+                            },
+                            { record: false },
+                          )
+                        }
+                        options={[
+                          { value: 'origin', label: messages.editorMotionPivotOrigin },
+                          { value: 'center', label: messages.editorMotionPivotCenter },
+                        ]}
+                      />
+                    </label>
+                  </div>
+                )}
+
+                <label className="check-field">
+                  <input
+                    type="checkbox"
+                    checked={motionPreview}
+                    onChange={(event) => setMotionPreview(event.target.checked)}
+                  />
+                  <TruncatedText text={messages.editorMotionPreview} />
+                </label>
+                <small className="field-hint">{messages.editorMotionHint}</small>
+              </>
+            )}
+            {motionNodeCount > 64 && (
+              <small className="field-hint">
+                {messages.editorMotionLimitHint} ({motionNodeCount})
+              </small>
             )}
           </InspectorBlock>
         )}

@@ -6,6 +6,7 @@ import {
   getNode,
   isLodEligible,
   isModelGeometry,
+  readMotionConfig,
   resolveRenderProfile,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
   type RenderProfileEnvironmentPreset,
@@ -19,10 +20,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import * as THREE from 'three'
 
 import { materialSide, materialTransparent } from '../scene/material-appearance'
+import { MotionNode } from '../scene/motion-node'
 import { RenderProfileStage } from '../scene/render-profile-stage'
 import { useDistanceLod } from '../scene/use-distance-lod'
 import { useSharedGeometry } from '../scene/use-shared-geometry'
 import { useMaterialTextures } from '../use-material-textures'
+import { usePageVisible, usePrefersReducedMotion } from '../use-motion-preferences'
 import { topLevelSelectionIds } from './align-distribute'
 import { writeEditorView } from './editor-view'
 import { getSelectedNodes, useEditorStore } from './editor-store'
@@ -80,6 +83,14 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
   const objectsRef = useRef(new Map<string, THREE.Object3D>())
   const [objectsVersion, setObjectsVersion] = useState(0)
   const gridVisible = useEditorStore((state) => state.gridVisible)
+  const motionPreview = useEditorPreviewStore((state) => state.motionPreview)
+  const pageVisible = usePageVisible()
+  const prefersReducedMotion = usePrefersReducedMotion()
+  const motionActive = motionPreview && !prefersReducedMotion
+  const hasMotion = useMemo(
+    () => scene.nodes.some((node) => readMotionConfig(node) !== null),
+    [scene.nodes],
+  )
   const renderSettings = useEditorRenderSettings()
   const profile = useMemo(
     () =>
@@ -133,7 +144,7 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
       <Canvas
         shadows={profile.shadows.enabled}
         dpr={[1, 1.75]}
-        frameloop="demand"
+        frameloop={hasMotion && motionActive && pageVisible ? 'always' : 'demand'}
         camera={{
           position: cameraPosition,
           fov: cameraConfig?.fov ?? 35,
@@ -164,7 +175,13 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
           {scene.nodes
             .filter((node) => node.parentId === null)
             .map((node) => (
-              <SceneNodeView key={node.id} node={node} scene={scene} shadows={profile.shadows} />
+              <SceneNodeView
+                key={node.id}
+                node={node}
+                scene={scene}
+                shadows={profile.shadows}
+                motionPlaying={motionActive}
+              />
             ))}
         </group>
 
@@ -286,7 +303,7 @@ function DemandInvalidator() {
   const selectedIds = useEditorStore((state) => state.selectedIds)
   const lookThroughId = useEditorStore((state) => state.lookThroughId)
   const previewSignature = useEditorPreviewStore(
-    (state) => `${state.fullPrecision}:${state.lodEnabled}`,
+    (state) => `${state.fullPrecision}:${state.lodEnabled}:${state.motionPreview}`,
   )
   const renderSettings = useEditorRenderSettings()
 
@@ -314,14 +331,17 @@ function SceneNodeView({
   node,
   scene,
   shadows,
+  motionPlaying,
 }: {
   node: SceneNode
   scene: Scene
   shadows: RenderProfileShadows
+  motionPlaying: boolean
 }) {
   const registry = useObjectRegistry()
   const selected = useEditorStore((state) => state.selectedIds.has(node.id))
   const ref = useRef<THREE.Group>(null)
+  const motion = useMemo(() => readMotionConfig(node), [node])
 
   useEffect(() => {
     if (ref.current) registry.setObject(node.id, ref.current)
@@ -329,6 +349,22 @@ function SceneNodeView({
   }, [node.id, registry])
 
   const children = scene.nodes.filter((child) => child.parentId === node.id)
+  const content = (
+    <>
+      {node.type === 'mesh' && <MeshNode node={node} scene={scene} selected={selected} />}
+      {node.type === 'light' && <LightNode node={node} selected={selected} shadows={shadows} />}
+
+      {children.map((child) => (
+        <SceneNodeView
+          key={child.id}
+          node={child}
+          scene={scene}
+          shadows={shadows}
+          motionPlaying={motionPlaying}
+        />
+      ))}
+    </>
+  )
 
   return (
     <group
@@ -339,12 +375,13 @@ function SceneNodeView({
       scale={node.transform.scale}
       visible={node.visible}
     >
-      {node.type === 'mesh' && <MeshNode node={node} scene={scene} selected={selected} />}
-      {node.type === 'light' && <LightNode node={node} selected={selected} shadows={shadows} />}
-
-      {children.map((child) => (
-        <SceneNodeView key={child.id} node={child} scene={scene} shadows={shadows} />
-      ))}
+      {motion ? (
+        <MotionNode config={motion} playing={motionPlaying} resetOnStop>
+          {content}
+        </MotionNode>
+      ) : (
+        content
+      )}
     </group>
   )
 }

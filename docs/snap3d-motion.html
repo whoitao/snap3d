@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light" />
+<title>Snap3D 素材动效方案</title>
+<style>
+:root{
+  --bg:#f2f6fb;
+  --surface:#ffffff;
+  --surface-soft:#f8fafd;
+  --ink:#0b172a;
+  --ink-soft:#243b55;
+  --muted:#5c6f86;
+  --line:#dce6f1;
+  --line-strong:#c9d7e6;
+  --accent:#2563eb;
+  --accent-dark:#1d4ed8;
+  --cyan:#0891b2;
+  --cyan-soft:#ecfeff;
+  --code-bg:#0b1424;
+  --code-ink:#d6e6f7;
+  --warn:#b45309;
+  --ok:#0f766e;
+  --danger:#b42318;
+  --radius:18px;
+  --shadow:0 18px 50px rgba(15,23,42,.07);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{
+  margin:0;color:var(--ink);background:var(--bg);overflow-x:hidden;
+  font:15px/1.82 var(--sans);-webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(900px 520px at 4% -4%,rgba(37,99,235,.08),transparent 62%),
+    radial-gradient(860px 540px at 98% 6%,rgba(8,145,178,.07),transparent 62%);
+}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,h3,h4,h5{line-height:1.3;margin:0;color:var(--ink)}
+p{margin:10px 0}
+ul,ol{padding-left:22px;margin:10px 0}
+li{margin:5px 0}
+p,li,td,th{overflow-wrap:anywhere}
+strong{font-weight:700}
+code{
+  font-family:var(--mono);font-size:.88em;background:#eef4fb;color:#1d4f8f;
+  padding:1px 5px;border-radius:5px;word-break:break-word;
+}
+pre{
+  position:relative;background:var(--code-bg);color:var(--code-ink);border:1px solid #1e2f49;
+  border-radius:14px;padding:18px 20px;overflow:auto;font:12.5px/1.75 var(--mono);margin:16px 0;
+  box-shadow:0 14px 34px rgba(2,8,23,.18);
+}
+pre code{background:none;color:inherit;padding:0;font:inherit;overflow-wrap:normal;word-break:normal}
+.table-wrap{width:100%;overflow-x:auto;margin:16px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;min-width:560px;font-size:13.2px;line-height:1.65}
+thead{background:#f1f5f9}
+th{text-align:left;font-weight:700;color:var(--ink-soft);padding:11px 14px;border-bottom:1px solid var(--line)}
+td{padding:10px 14px;border-bottom:1px solid #edf2f7;vertical-align:top;color:#33475f}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#f8fbff}
+hr{border:none;border-top:1px solid var(--line);margin:28px 0}
+
+.progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--accent),var(--cyan));z-index:50;box-shadow:0 0 12px rgba(37,99,235,.45)}
+
+.hero{position:relative;overflow:hidden;color:#e7f2ff;background:linear-gradient(135deg,#07101f 0%,#0d1c35 55%,#082a40 100%)}
+.hero::before{
+  content:"";position:absolute;inset:0;opacity:.55;
+  background-image:linear-gradient(rgba(125,211,252,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(125,211,252,.07) 1px,transparent 1px);
+  background-size:52px 52px;
+  mask-image:radial-gradient(ellipse at 68% 42%,#000 18%,transparent 76%);
+}
+.hero::after{
+  content:"";position:absolute;right:-110px;top:-150px;width:430px;height:430px;border-radius:50%;
+  border:1px solid rgba(94,234,212,.18);
+  box-shadow:0 0 0 46px rgba(94,234,212,.035),0 0 0 92px rgba(94,234,212,.02);
+  pointer-events:none;
+}
+.hero-inner{
+  position:relative;z-index:1;max-width:1280px;margin:0 auto;
+  padding:54px 32px 38px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:42px;align-items:start;
+}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:9px;padding:5px 12px;border-radius:99px;
+  border:1px solid rgba(125,211,252,.28);background:rgba(8,30,52,.62);
+  font:11px/1.4 var(--mono);letter-spacing:.13em;text-transform:uppercase;color:#9fd8ef;
+}
+.eyebrow i{width:6px;height:6px;border-radius:50%;background:#5eead4;box-shadow:0 0 12px #5eead4}
+h1.hero-title{
+  font-size:clamp(34px,4.4vw,52px);line-height:1.08;letter-spacing:-1.6px;
+  color:#fff;margin:16px 0 14px;font-weight:750;
+}
+.lede{max-width:760px;color:#b9d2e5;font-size:16px;line-height:1.82;margin:0}
+.lede b,.lede strong{color:#eaf6ff}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:99px;
+  border:1px solid rgba(157,216,239,.22);font:11.5px/1.6 var(--mono);color:#a9d5ea;
+  background:rgba(10,26,44,.5);white-space:nowrap;
+}
+.chip b{color:#e7f6ff;font-weight:600}
+.hero-note{margin-top:16px;color:#7f9bb5;font-size:12.5px;line-height:1.7;max-width:760px}
+.hero-note b{color:#c9ddee;font-weight:600}
+.print-btn{
+  appearance:none;border:1px solid rgba(157,216,239,.3);background:rgba(7,20,35,.55);
+  color:#cfe9f8;border-radius:9px;padding:7px 12px;font:12px/1.4 var(--sans);cursor:pointer;
+  transition:background .15s ease,border-color .15s ease;
+}
+.print-btn:hover{background:rgba(20,48,74,.75);border-color:rgba(157,216,239,.5)}
+.hero-actions{display:flex;justify-content:flex-end;margin-bottom:8px}
+
+.snapshot{
+  border:1px solid rgba(125,211,252,.22);background:rgba(7,20,35,.72);border-radius:18px;
+  padding:20px 22px;box-shadow:0 18px 50px rgba(0,0,0,.25);backdrop-filter:blur(6px);
+}
+.snap-kicker{margin:0 0 4px;font:10.5px/1.5 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#61d4ec}
+.snapshot h2{color:#eef8ff;font-size:17px;margin:0 0 14px;letter-spacing:0;border:none;padding:0}
+.snap-section{padding:12px 0;border-top:1px solid rgba(125,211,252,.12)}
+.snap-section:first-of-type{border-top:none;padding-top:0}
+.snap-label{font:10.5px/1.5 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#7dd3fc;margin-bottom:6px}
+.snap-tags{display:flex;flex-wrap:wrap;gap:6px}
+.snap-tag{padding:3px 8px;border-radius:6px;background:rgba(94,234,212,.1);border:1px solid rgba(94,234,212,.2);color:#bff7ee;font-size:11.5px}
+.snap-list{margin:0;padding-left:16px;color:#b9d2e5;font-size:12.5px;line-height:1.7}
+.snap-list li{margin:3px 0}
+.snap-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;padding-top:14px;border-top:1px dashed rgba(125,211,252,.18)}
+.snap-stat b{display:block;font-size:22px;line-height:1.1;color:#fff;letter-spacing:-.4px}
+.snap-stat b em{font-style:normal;font-size:10.5px;color:#7dd3fc;margin-left:3px;letter-spacing:0}
+.snap-stat span{display:block;margin-top:3px;color:#809cb6;font-size:10.5px}
+
+.layout{max-width:1280px;margin:0 auto;padding:30px 32px 80px;display:grid;grid-template-columns:250px minmax(0,1fr);gap:30px;align-items:start}
+.layout > main{min-width:0}
+.toc{
+  position:sticky;top:20px;border:1px solid var(--line);background:rgba(255,255,255,.86);
+  border-radius:14px;padding:15px 13px;max-height:calc(100vh - 40px);overflow:auto;
+  box-shadow:0 12px 30px rgba(15,23,42,.04);backdrop-filter:blur(8px);
+}
+.toc-title{margin:0 0 9px 6px;font:10.5px/1.5 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#94a3b8}
+.toc a{display:flex;gap:8px;padding:6px 7px;border-radius:6px;color:var(--muted);font-size:12.4px;line-height:1.5}
+.toc a:hover{text-decoration:none;color:var(--accent);background:#f3f7ff}
+.toc a.active{color:var(--accent);background:#eef4ff;font-weight:650}
+.toc a span{font-family:var(--mono);font-size:9.5px;color:#9aaabc;padding-top:2px;flex:none}
+.toc a.active span{color:var(--accent)}
+.toc-h3{padding-left:22px !important;font-size:11.8px !important}
+.toc-h3::before{content:"·";color:#b6c3d4;margin-right:2px}
+.toc-h3.active::before{color:var(--accent)}
+
+.doc{
+  min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:40px 48px 54px;box-shadow:var(--shadow);
+}
+.doc h2{
+  font-size:28px;letter-spacing:-.7px;margin:46px 0 16px;padding-top:18px;
+  border-top:1px solid var(--line);color:var(--ink);
+}
+.doc h2:first-child{margin-top:0;padding-top:0;border-top:none}
+.doc h2::before{
+  content:"";display:inline-block;width:7px;height:18px;border-radius:3px;margin-right:11px;
+  background:linear-gradient(180deg,var(--accent),var(--cyan));vertical-align:-2px;
+}
+.doc h3{
+  font-size:19px;letter-spacing:-.25px;margin:30px 0 10px;color:#152a42;
+}
+.doc h4{font-size:15px;margin:20px 0 6px;color:#1f3752}
+.doc h2 + p,.doc h3 + p{margin-top:6px}
+.doc p{color:#2c4058}
+.doc ul,.doc ol{color:#2c4058}
+.doc li::marker{color:#8aa1ba}
+.doc strong{color:#10233b}
+.doc blockquote{
+  margin:16px 0;padding:12px 16px;border-left:3px solid var(--accent);
+  background:#f5f8ff;border-radius:0 10px 10px 0;color:#33475f;
+}
+.doc blockquote p{margin:0}
+.doc a{font-weight:550}
+.doc hr{margin:34px 0}
+.doc > p:last-child{padding-bottom:2px}
+
+.footer{
+  max-width:1280px;margin:0 auto;padding:0 32px 42px;color:#8496a9;
+  font:11.5px/1.7 var(--mono);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
+}
+.footer b{color:#5c6f86;font-weight:600}
+
+@media (max-width:1040px){
+  .hero-inner{grid-template-columns:1fr;gap:26px}
+  .hero-actions{justify-content:flex-start}
+  .snapshot{max-width:620px}
+  .layout{grid-template-columns:1fr;padding-top:22px}
+  .toc{position:static;max-height:260px}
+  .doc{padding:32px 30px 44px}
+}
+@media (max-width:640px){
+  .hero-inner{padding:38px 20px 30px}
+  h1.hero-title{font-size:34px;letter-spacing:-1px}
+  .layout{padding:20px 16px 56px;gap:18px}
+  .doc{padding:26px 20px 36px;border-radius:14px}
+  .doc h2{font-size:23px;margin-top:36px}
+  .doc h3{font-size:17px}
+  table{min-width:520px}
+  .footer{padding:0 20px 32px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{transition:none !important}
+}
+@media print{
+  body{background:#fff;font-size:11.5pt}
+  body::before,.progress,.toc,.print-btn,.hero::before,.hero::after{display:none !important}
+  .hero{background:#fff;color:#000;border-bottom:1px solid #ccc}
+  .hero-inner{display:block;padding:0 0 18px;max-width:none}
+  h1.hero-title{color:#000;font-size:26pt}
+  .lede,.hero-note,.chip{color:#333;border-color:#ccc;background:none}
+  .eyebrow{color:#333;border-color:#ccc;background:none}
+  .snapshot{display:none}
+  .layout{display:block;max-width:none;padding:0}
+  .doc{box-shadow:none;border:none;border-radius:0;padding:0}
+  .doc h2{page-break-after:avoid;border-top:1px solid #ddd;padding-top:12px}
+  .doc h3{page-break-after:avoid}
+  .table-wrap,pre{page-break-inside:avoid}
+  .footer{max-width:none;padding:18px 0 0;border-top:1px solid #ddd}
+}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<header class="hero">
+  <div class="hero-inner">
+    <div>
+      <div class="hero-actions"><button type="button" class="print-btn" onclick="window.print()">打印 / 保存 PDF</button></div>
+      <div class="eyebrow"><i></i>Snap3D · Proposal</div>
+      <h1 class="hero-title">Snap3D 素材动效方案</h1>
+      <p class="lede">让齿轮、风扇、传送带、悬浮产品等素材在编辑器和分享页中循环动起来，并随场景保存、发布</p>
+      <div class="hero-meta">
+        <span class="chip"><b>状态</b>草案，未实施</span>
+        <span class="chip"><b>计划</b>M0–M6</span>
+        <span class="chip"><b>日期</b>2026-12-07</span>
+        <span class="chip"><b>范围</b>Web 编辑器、分享页、场景 v3 契约</span>
+      </div>
+      <p class="hero-note"><b>非目标：</b>本期不做关键帧时间线、骨骼/蒙皮、物理仿真、粒子系统、视频导出</p>
+    </div>
+    <aside class="snapshot" aria-label="方案速览">
+      <p class="snap-kicker">At a glance</p>
+      <h2>方案速览</h2>
+      <div class="snap-section">
+        <div class="snap-label">第一版动效</div>
+        <div class="snap-tags">
+          <span class="snap-tag">旋转</span>
+          <span class="snap-tag">往复</span>
+          <span class="snap-tag">浮动</span>
+          <span class="snap-tag">呼吸</span>
+        </div>
+      </div>
+      <div class="snap-section">
+        <div class="snap-label">第一版不做</div>
+        <ul class="snap-list">
+          <li>关键帧时间线 / 分镜</li>
+          <li>GLB 动画导出</li>
+          <li>动效参与漫游碰撞</li>
+        </ul>
+      </div>
+      <div class="snap-stats">
+        <div class="snap-stat"><b>4<em>类</em></b><span>循环动效</span></div>
+        <div class="snap-stat"><b>7<em>里程碑</em></b><span>MVP 执行</span></div>
+        <div class="snap-stat"><b>0<em>迁移</em></b><span>数据库变更</span></div>
+      </div>
+    </aside>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc" aria-label="目录">
+    <p class="toc-title">目录</p>
+    <a class="toc-h2" href="#s1"><span>01</span>1. 结论</a>
+    <a class="toc-h2" href="#s2"><span>02</span>2. 现状核查</a>
+    <a class="toc-h2" href="#s3"><span>03</span>3. 目标与非目标</a>
+    <a class="toc-h3" href="#s3-1">3.1 本期目标</a>
+    <a class="toc-h3" href="#s3-2">3.2 本期不做</a>
+    <a class="toc-h2" href="#s4"><span>04</span>4. 方案总览</a>
+    <a class="toc-h3" href="#s4-1">4.1 核心思路</a>
+    <a class="toc-h3" href="#s4-2">4.2 为什么不做时间轴</a>
+    <a class="toc-h2" href="#s5"><span>05</span>5. 数据契约</a>
+    <a class="toc-h3" href="#s5-1">5.1 字段位置</a>
+    <a class="toc-h3" href="#s5-2">5.2 动效类型</a>
+    <a class="toc-h3" href="#s5-3">5.3 语义</a>
+    <a class="toc-h3" href="#s5-4">5.4 示例：齿轮</a>
+    <a class="toc-h3" href="#s5-5">5.5 兼容策略</a>
+    <a class="toc-h2" href="#s6"><span>06</span>6. 编辑器设计</a>
+    <a class="toc-h3" href="#s6-1">6.1 Inspector</a>
+    <a class="toc-h3" href="#s6-2">6.2 轴与方向</a>
+    <a class="toc-h3" href="#s6-3">6.3 gizmo 与动效解耦</a>
+    <a class="toc-h3" href="#s6-4">6.4 帧循环</a>
+    <a class="toc-h3" href="#s6-5">6.5 撤销与复制</a>
+    <a class="toc-h3" href="#s6-6">6.6 与自动门的关系</a>
+    <a class="toc-h2" href="#s7"><span>07</span>7. 分享页运行时</a>
+    <a class="toc-h3" href="#s7-1">7.1 收集动效节点</a>
+    <a class="toc-h3" href="#s7-2">7.2 排除静态合批</a>
+    <a class="toc-h3" href="#s7-3">7.3 渲染层级</a>
+    <a class="toc-h3" href="#s7-4">7.4 逐帧计算</a>
+    <a class="toc-h3" href="#s7-5">7.5 漫游碰撞</a>
+    <a class="toc-h3" href="#s7-6">7.6 减少动态效果</a>
+    <a class="toc-h3" href="#s7-7">7.7 分享页控制</a>
+    <a class="toc-h2" href="#s8"><span>08</span>8. 齿轮与联动</a>
+    <a class="toc-h3" href="#s8-1">8.1 单个齿轮</a>
+    <a class="toc-h3" href="#s8-2">8.2 齿轮组</a>
+    <a class="toc-h3" href="#s8-3">8.3 两个啮合齿轮</a>
+    <a class="toc-h3" href="#s8-4">8.4 齿轮箱模板</a>
+    <a class="toc-h2" href="#s9"><span>09</span>9. 素材与模板默认动效（第二阶段）</a>
+    <a class="toc-h3" href="#s9-1">9.1 素材实例级与素材预设级</a>
+    <a class="toc-h3" href="#s9-2">9.2 需要改的契约</a>
+    <a class="toc-h3" href="#s9-3">9.3 模板</a>
+    <a class="toc-h2" href="#s10"><span>10</span>10. 导出与缩略图</a>
+    <a class="toc-h3" href="#s10-1">10.1 GLB / GLTF</a>
+    <a class="toc-h3" href="#s10-2">10.2 缩略图</a>
+    <a class="toc-h3" href="#s10-3">10.3 导入模型</a>
+    <a class="toc-h2" href="#s11"><span>11</span>11. 开发计划</a>
+    <a class="toc-h3" href="#s11-1">11.1 执行原则</a>
+    <a class="toc-h3" href="#s11-2">11.2 里程碑与出口</a>
+    <a class="toc-h3" href="#s11-3">11.3 MVP 任务分解</a>
+    <a class="toc-h3" href="#s11-4">11.4 依赖与并行</a>
+    <a class="toc-h3" href="#s11-5">11.5 完成定义（DoD）</a>
+    <a class="toc-h3" href="#s11-6">11.6 发布与回滚</a>
+    <a class="toc-h3" href="#s11-7">11.7 状态跟踪</a>
+    <a class="toc-h3" href="#s11-8">11.8 第二阶段与第三阶段</a>
+    <a class="toc-h2" href="#s12"><span>12</span>12. 风险与待决问题</a>
+    <a class="toc-h3" href="#s12-1">12.1 性能</a>
+    <a class="toc-h3" href="#s12-2">12.2 兼容</a>
+    <a class="toc-h3" href="#s12-3">12.3 碰撞</a>
+    <a class="toc-h3" href="#s12-4">12.4 材质动效</a>
+    <a class="toc-h3" href="#s12-5">12.5 待决问题（已确认）</a>
+    <a class="toc-h2" href="#s13"><span>13</span>13. 文件影响面</a>
+    <a class="toc-h2" href="#s14"><span>14</span>14. 测试计划</a>
+    <a class="toc-h3" href="#s14-1">14.1 契约测试</a>
+    <a class="toc-h3" href="#s14-2">14.2 计算测试</a>
+    <a class="toc-h3" href="#s14-3">14.3 渲染/批处理测试</a>
+    <a class="toc-h3" href="#s14-4">14.4 交互测试</a>
+    <a class="toc-h3" href="#s14-5">14.5 回归</a>
+    <a class="toc-h2" href="#s15"><span>15</span>15. 推荐下一步</a>
+    <a class="toc-h2" href="#s16"><span>A</span>附录 A：齿轮箱动效示例</a>
+    <a class="toc-h2" href="#s17"><span>B</span>附录 B：一句话电梯演讲</a>
+  </nav>
+  <main>
+    <article class="doc">
+<h2 id="s1">1. 结论</h2>
+<p>当前产品<strong>不支持通用素材动效</strong>。齿轮拖进场景后是静态程序化几何，不会旋转；场景节点没有速度、时间、相位或关键帧字段。</p>
+<p>建议先做<strong>节点级程序化动效组件</strong>，而不是直接做动画时间线：</p>
+<ul>
+<li>在 group / mesh 节点上增加可选的 <code>motion</code> 字段；</li>
+<li>第一版支持旋转、往复、浮动、呼吸四类循环动效；</li>
+<li>编辑器 Inspector 用开关启用，分享页自动播放；</li>
+<li>动效对象从静态合批/实例化中排除，运行时单独更新变换；</li>
+<li>数据继续沿用场景 v3 的可选字段加法，不新增数据库列；</li>
+<li>GLB 第一版只导出静态姿态，动效导出放到第二阶段。</li>
+</ul>
+<p>这条路线能覆盖“齿轮转起来”以及大部分产品展示的 idle 动效需求，成本和风险都远低于时间轴动画系统。</p>
+<hr>
+<h2 id="s2">2. 现状核查</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>能力</th>
+<th>当前状态</th>
+<th>代码/行为依据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>场景节点动效</td>
+<td>不支持</td>
+<td>v3 的 group / mesh 节点只有 <code>autoDoor</code> 这类可选行为，没有 <code>motion</code>、速度或时间字段</td>
+</tr>
+<tr>
+<td>齿轮</td>
+<td>静态</td>
+<td><code>involuteGear</code> 是程序化几何，节点 transform 不会随时间变化</td>
+</tr>
+<tr>
+<td>编辑器渲染</td>
+<td>按需渲染</td>
+<td><code>editor-canvas.tsx</code> 使用 <code>frameloop=&quot;demand&quot;</code>，没有持续帧循环</td>
+</tr>
+<tr>
+<td>分享页渲染</td>
+<td>持续渲染，但场景静态</td>
+<td>只有 <code>WalkRig</code>、<code>TourRig</code>、<code>ShareDoors</code> 在逐帧更新</td>
+</tr>
+<tr>
+<td>静态合批/实例化</td>
+<td>会把世界矩阵烘焙死</td>
+<td><code>collectSharePlacements</code> 把节点变换烘焙进 placement，<code>OptimizedMeshLayer</code> 再合批/实例化</td>
+</tr>
+<tr>
+<td>GLB/GLTF 导出</td>
+<td>只导出静态姿态</td>
+<td><code>buildSceneGroup</code> 用节点基础 transform 建树，<code>GLTFExporter</code> 没有传 <code>animations</code></td>
+</tr>
+<tr>
+<td>导入模型动画</td>
+<td>不支持</td>
+<td>当前导入只处理静态几何，动画/骨骼/蒙皮不在支持范围</td>
+</tr>
+<tr>
+<td>相机运动</td>
+<td>已有</td>
+<td>分享页“环绕导览”通过 <code>TourRig</code> 旋转相机，但不是素材动效</td>
+</tr>
+<tr>
+<td>自动门</td>
+<td>已有</td>
+<td><code>autoDoor</code> 只在漫游模式下按玩家距离开合，不是通用循环动效</td>
+</tr>
+</tbody></table></div>
+<p>因此，即使在前端临时让某个齿轮转一下，也会遇到三个问题：</p>
+<ol>
+<li>场景保存/发布时没有字段承载动效；</li>
+<li>编辑器按需渲染，不交互时不会持续出帧；</li>
+<li>分享页的静态合批会把网格变换固化，单独修改节点不会生效。</li>
+</ol>
+<hr>
+<h2 id="s3">3. 目标与非目标</h2>
+<h3 id="s3-1">3.1 本期目标</h3>
+<ul>
+<li>任意 group / mesh 节点可挂载一个循环动效；</li>
+<li>支持旋转、往复、浮动、呼吸四类；</li>
+<li>编辑器可预览、可调参数、可撤销；</li>
+<li>保存、发布、分享页读取后保持同一动效；</li>
+<li>动效对象不进入静态合批/实例化；</li>
+<li>齿轮箱模板可以带默认动效做演示；</li>
+<li>对无动效场景不引入额外渲染开销；</li>
+<li>兼容“减少动态效果”辅助功能。</li>
+</ul>
+<h3 id="s3-2">3.2 本期不做</h3>
+<ul>
+<li>关键帧时间线、曲线编辑器、分镜；</li>
+<li>骨骼、蒙皮、外部 GLB 动画播放；</li>
+<li>物理碰撞驱动的运动；</li>
+<li>粒子、流体、烟雾；</li>
+<li>GLB/视频中的动画导出；</li>
+<li>素材库所有素材默认自动加动效；</li>
+<li>移动端编辑器。</li>
+</ul>
+<hr>
+<h2 id="s4">4. 方案总览</h2>
+<h3 id="s4-1">4.1 核心思路</h3>
+<p>把动效做成<strong>节点上的可选行为组件</strong>，和 <code>autoDoor</code> 同级：</p>
+<ul>
+<li>数据层：<code>motion</code> 挂在 group / mesh 节点上；</li>
+<li>计算层：一个纯函数根据“动效配置 + 时间”算出节点相对基础变换的偏移；</li>
+<li>渲染层：编辑器与分享页共用同一套计算，但分别接入各自的帧循环；</li>
+<li>批处理层：动效节点及其子树不参与静态合批/实例化；</li>
+<li>导出层：第一版只导出基础姿态，不承诺 GLB 动画。</li>
+</ul>
+<h3 id="s4-2">4.2 为什么不做时间轴</h3>
+<p>时间轴会同时牵出：</p>
+<ul>
+<li>数据模型（轨道、关键帧、插值、缓动）；</li>
+<li>编辑器 UI（时间尺、播放头、关键帧编辑）；</li>
+<li>播放控制（播放/暂停/循环/倍速）；</li>
+<li>导出（GLB AnimationClip、视频编码）；</li>
+<li>分享页权限与性能。</li>
+</ul>
+<p>而“齿轮转起来、风扇转起来、产品浮起来”属于循环动效，用时间函数即可，不需要关键帧。先把循环动效跑通，再评估时间轴。</p>
+<hr>
+<h2 id="s5">5. 数据契约</h2>
+<h3 id="s5-1">5.1 字段位置</h3>
+<p>在场景 v3 的 <code>groupNodeV3Schema</code> 与 <code>meshNodeV3Schema</code> 上增加：</p>
+<pre><code class="language-ts">motion: motionSchema.optional()
+</code></pre>
+<p>灯和相机不挂动效。第一版一个节点最多一个 <code>motion</code>；需要叠加多个效果时，用父子节点分别挂载。</p>
+<h3 id="s5-2">5.2 动效类型</h3>
+<p>建议使用按 <code>type</code> 判别的联合类型，避免一个对象里塞满无关字段：</p>
+<pre><code class="language-ts">type MotionAxis = &#39;x&#39; | &#39;y&#39; | &#39;z&#39;
+
+type MotionConfig =
+  | {
+      type: &#39;spin&#39;
+      axis: MotionAxis          // 默认 &#39;y&#39;
+      rpm: number               // 转/分钟，正负表示方向
+      phaseDeg?: number         // 初始相位，0–360
+      pivot?: &#39;origin&#39; | &#39;center&#39;
+    }
+  | {
+      type: &#39;oscillate&#39;
+      axis: MotionAxis
+      amplitude: number         // 米，节点局部轴上的最大偏移
+      frequency: number         // Hz
+      phaseDeg?: number
+    }
+  | {
+      type: &#39;float&#39;
+      amplitude: number         // 米，Y 轴上下浮动
+      frequency: number         // Hz
+      phaseDeg?: number
+    }
+  | {
+      type: &#39;pulse&#39;
+      amplitude: number         // 0–1，相对缩放幅度
+      frequency: number         // Hz
+      phaseDeg?: number
+    }
+</code></pre>
+<p>默认值建议：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>默认值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>spin.axis</code></td>
+<td><code>y</code></td>
+</tr>
+<tr>
+<td><code>spin.rpm</code></td>
+<td><code>30</code></td>
+</tr>
+<tr>
+<td><code>spin.phaseDeg</code></td>
+<td><code>0</code></td>
+</tr>
+<tr>
+<td><code>spin.pivot</code></td>
+<td><code>origin</code></td>
+</tr>
+<tr>
+<td><code>oscillate.axis</code></td>
+<td><code>x</code></td>
+</tr>
+<tr>
+<td><code>oscillate.amplitude</code></td>
+<td><code>0.1</code></td>
+</tr>
+<tr>
+<td><code>oscillate.frequency</code></td>
+<td><code>0.5</code></td>
+</tr>
+<tr>
+<td><code>float.amplitude</code></td>
+<td><code>0.05</code></td>
+</tr>
+<tr>
+<td><code>float.frequency</code></td>
+<td><code>0.5</code></td>
+</tr>
+<tr>
+<td><code>pulse.amplitude</code></td>
+<td><code>0.05</code></td>
+</tr>
+<tr>
+<td><code>pulse.frequency</code></td>
+<td><code>0.8</code></td>
+</tr>
+</tbody></table></div>
+<p>所有数值都走 schema 上下限，避免 NaN、负频率和过大位移。</p>
+<h3 id="s5-3">5.3 语义</h3>
+<ul>
+<li><strong>局部空间</strong>：轴和位移都相对节点自身，不随世界旋转改变。程序化齿轮的轴向是局部 +Y，即使节点被旋转立起来，<code>axis: &#39;y&#39;</code> 仍然是正确的齿轮轴。</li>
+<li><strong>基础变换不变</strong>：<code>motion</code> 不修改 <code>node.transform</code>，只在渲染时叠加偏移。这样撤销、gizmo、保存数据都保持干净。</li>
+<li><strong>确定性</strong>：同一份配置、同一时刻，编辑器和分享页应算出同一姿态；不使用随机数。</li>
+<li><strong>相位</strong>：用于多个对象的错峰。<code>spin</code> 的相位是初始角度；其余类型的相位是正弦函数的相位偏移。</li>
+<li><strong>轴心</strong>：<ul>
+<li><code>origin</code>：绕节点局部原点；</li>
+<li><code>center</code>：绕节点子树局部包围盒中心；</li>
+<li>自定义轴心第一版不做，后续按需增加。</li>
+</ul>
+</li>
+<li><strong>正负方向</strong>：旋转用 <code>rpm</code> 正负表达；往复/浮动/呼吸只取正幅度，相位控制起始位置。</li>
+</ul>
+<h3 id="s5-4">5.4 示例：齿轮</h3>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;n_gearA&quot;,
+  &quot;type&quot;: &quot;mesh&quot;,
+  &quot;name&quot;: &quot;高速齿轮 M2 Z20&quot;,
+  &quot;motion&quot;: {
+    &quot;type&quot;: &quot;spin&quot;,
+    &quot;axis&quot;: &quot;y&quot;,
+    &quot;rpm&quot;: 30,
+    &quot;phaseDeg&quot;: 0,
+    &quot;pivot&quot;: &quot;origin&quot;
+  }
+}
+</code></pre>
+<h3 id="s5-5">5.5 兼容策略</h3>
+<ul>
+<li>沿用 <code>autoDoor</code> 的 v3 加法路线：<code>motion</code> 可选，未使用时不写入场景；</li>
+<li>v1/v2 → v3 不做额外填充，老场景保持无动效；</li>
+<li>v3 → v2 兼容导出时删除 <code>motion</code>，并产生 <code>nodes[].motion</code> 的丢弃警告；</li>
+<li>旧客户端如果仍使用旧的严格 v3 schema，会拒绝含 <code>motion</code> 的场景。若要求严格向后兼容，应升级到场景 v4 并配合版本门禁；本期建议先沿用 v3，和 <code>autoDoor</code> 保持同一策略，发布前确认旧客户端缓存与在线页面刷新策略。</li>
+</ul>
+<hr>
+<h2 id="s6">6. 编辑器设计</h2>
+<h3 id="s6-1">6.1 Inspector</h3>
+<p>在 group / mesh 的 Inspector 中增加“动态”区块，位置建议放在“变换”之后、“自动门”之前。</p>
+<ul>
+<li>区块标题右侧使用与自动门相同的 <code>.snap-switch</code> 开关；</li>
+<li>未启用时不显示参数；</li>
+<li>启用后显示：<ul>
+<li>动效类型：旋转 / 往复 / 浮动 / 呼吸；</li>
+<li>旋转：轴、转速、方向、相位、轴心；</li>
+<li>往复：轴、幅度、频率、相位；</li>
+<li>浮动：幅度、频率、相位；</li>
+<li>呼吸：幅度、频率、相位；</li>
+<li>“预览动效”开关（仅编辑器本地状态，不写入场景）；</li>
+</ul>
+</li>
+<li>幅度输入按项目显示单位换算，和现有位置/尺寸字段一致；</li>
+<li>所有修改走 <code>patchNode(..., { record: false })</code> 合并到一次交互，避免拖动数值时产生大量撤销步骤。</li>
+</ul>
+<h3 id="s6-2">6.2 轴与方向</h3>
+<ul>
+<li>轴用三按钮分段控件（X / Y / Z），和现有紧凑表单风格一致；</li>
+<li>旋转方向可以直接用正负 RPM，也可以提供“顺时针 / 逆时针”两个按钮，底层仍存正负数；</li>
+<li>齿轮默认 Y 轴；风扇/转台如果模型轴向不同，由用户选择。</li>
+</ul>
+<h3 id="s6-3">6.3 gizmo 与动效解耦</h3>
+<p>编辑器里必须把“基础变换”和“动效偏移”分成两层：</p>
+<pre><code class="language-text">外层 group：node.transform，作为 gizmo / 选中 / 碰撞基准
+  └── 内层 group：每帧叠加 motion 偏移
+        └── mesh / 子节点
+</code></pre>
+<p>原因：如果直接在 gizmo 操作的外层 group 上每帧写 rotation，用户拖动旋转手柄时会被动效覆盖，产生抖动或无法编辑。</p>
+<p>这样：</p>
+<ul>
+<li>gizmo 始终操作基础变换；</li>
+<li>动效只影响内层渲染；</li>
+<li>选中框、聚焦、包围盒可以继续使用基础姿态；</li>
+<li>暂停预览时，内层偏移归零。</li>
+</ul>
+<h3 id="s6-4">6.4 帧循环</h3>
+<p>编辑器当前是 <code>frameloop=&quot;demand&quot;</code>。建议：</p>
+<ul>
+<li>场景无 <code>motion</code>：保持 <code>demand</code>，不增加常驻帧；</li>
+<li>场景有 <code>motion</code> 且“预览动效”开启：切换为持续渲染（<code>always</code> 或由驱动器每帧 <code>invalidate()</code>）；</li>
+<li>暂停预览、页面不可见、用户开启“减少动态效果”时停止持续渲染；</li>
+<li>只渲染当前视口；不要为动效引入额外的离屏画布。</li>
+</ul>
+<p>实现上可以优先选择“有动效且预览开 → <code>frameloop=&quot;always&quot;</code>”，逻辑最直观；如果后续发现空闲功耗偏高，再改成按需驱动器。</p>
+<h3 id="s6-5">6.5 撤销与复制</h3>
+<ul>
+<li>启用/关闭动效、修改参数都走现有 <code>patchNode</code>，自然进入撤销栈；</li>
+<li>复制/粘贴、复制节点、另存素材使用 <code>structuredClone</code>，<code>motion</code> 会随节点保留；</li>
+<li>解组/成组时，动效跟随原节点，不自动迁移到新组；</li>
+<li>删除节点时随节点一起删除。</li>
+</ul>
+<h3 id="s6-6">6.6 与自动门的关系</h3>
+<ul>
+<li><code>autoDoor</code> 是漫游交互，<code>motion</code> 是视觉循环；</li>
+<li>同一节点同时挂两者时，建议 UI 明确提示并让 <code>autoDoor</code> 优先，或直接禁止同时启用；</li>
+<li>门扇需要开合时用 <code>autoDoor</code>，不要用 <code>motion</code> 模拟。</li>
+</ul>
+<hr>
+<h2 id="s7">7. 分享页运行时</h2>
+<h3 id="s7-1">7.1 收集动效节点</h3>
+<p>新增一个与 <code>collectSceneDoors</code> 类似的收集函数，例如 <code>collectSceneMotion(scene)</code>，返回：</p>
+<ul>
+<li><code>roots</code>：所有挂了 <code>motion</code> 的节点；</li>
+<li><code>animatedMeshIds</code>：这些节点及其所有后代 mesh 的 id；</li>
+<li>嵌套动效各自独立，父动效和子动效可以叠加。</li>
+</ul>
+<h3 id="s7-2">7.2 排除静态合批</h3>
+<p>分享页现在通过 <code>collectSharePlacements(scene, lodEnabled, excludeNodeIds)</code> 收集网格，<code>OptimizedMeshLayer</code> 再实例化/合批。</p>
+<p>动效对象必须：</p>
+<ul>
+<li>把所有 <code>animatedMeshIds</code> 并入排除集合；</li>
+<li>与自动门的 <code>excludedMeshIds</code> 取并集后传给 <code>collectSharePlacements</code>；</li>
+<li>动效子树中的网格不再进入 InstancedMesh 或静态合批。</li>
+</ul>
+<p>否则合批会把世界矩阵烘焙死，节点动效不会生效。</p>
+<h3 id="s7-3">7.3 渲染层级</h3>
+<ul>
+<li><code>ViewerNode</code> 继续负责层级、灯光、相机和基础变换；</li>
+<li>对 <code>animatedMeshIds</code> 中的 mesh，即使全局 <code>skipMeshes</code> 为 true，也要在层级里正常渲染；</li>
+<li>在挂了 <code>motion</code> 的节点内部增加“动效偏移层”，每帧更新；</li>
+<li>未挂动效的普通网格继续走 <code>OptimizedMeshLayer</code>；</li>
+<li>动画对象仍可走 LOD，但不能走实例化/静态合批。</li>
+</ul>
+<h3 id="s7-4">7.4 逐帧计算</h3>
+<p>建议在 <code>packages/scene</code> 中提供纯函数：</p>
+<pre><code class="language-ts">evaluateMotion(config, timeSeconds, baseTransform) -&gt; {
+  positionOffset,
+  quaternionOffset,
+  scaleMultiplier
+}
+</code></pre>
+<p>编辑器和分享页都调用同一个函数，避免两端效果不一致。时间来源：</p>
+<ul>
+<li>分享页：<code>useFrame</code> 的累计时间或 <code>THREE.Clock</code>；</li>
+<li>编辑器：同一个时钟，但暂停时不累计；</li>
+<li>每个节点用 <code>phaseDeg</code> 错峰，不依赖节点创建顺序。</li>
+</ul>
+<h3 id="s7-5">7.5 漫游碰撞</h3>
+<p>第一版动效只影响视觉，不参与漫游碰撞：</p>
+<ul>
+<li>旋转中的齿轮通常绕自身中心，基础碰撞盒仍然可用；</li>
+<li>浮动、往复对象如果继续用静态碰撞，会出现“看着移开了但仍然挡人”；</li>
+<li>建议把动效子树默认从 <code>buildWalkWorld</code> 的碰撞集合中排除，避免隐形墙；</li>
+<li>需要真正挡人/载人的运动件，后续做动态碰撞或专用 kinematic 组件；</li>
+<li>自动门继续使用现有 <code>autoDoor</code> 逻辑，不受影响。</li>
+</ul>
+<h3 id="s7-6">7.6 减少动态效果</h3>
+<ul>
+<li>分享页尊重 <code>prefers-reduced-motion</code>：默认停在基础姿态，提供一个“播放动效”按钮；</li>
+<li>编辑器里“预览动效”默认开启，但用户可以关闭；</li>
+<li>页面切到后台时暂停，不持续消耗 GPU。</li>
+</ul>
+<h3 id="s7-7">7.7 分享页控制</h3>
+<p>建议在分享页控制区增加一个轻量的“暂停动效 / 播放动效”按钮，和现有轨道/漫游/导览切换并列。它不是必需功能，但对截图、演示和辅助功能有用。</p>
+<hr>
+<h2 id="s8">8. 齿轮与联动</h2>
+<h3 id="s8-1">8.1 单个齿轮</h3>
+<ol>
+<li>选中齿轮 mesh；</li>
+<li>打开“动态”；</li>
+<li>类型选“旋转”；</li>
+<li>轴选 Y（程序化齿轮的局部轴向）；</li>
+<li>设置 RPM 和方向；</li>
+<li>轴心保持 <code>origin</code>，程序化齿轮的原点就在中心。</li>
+</ol>
+<h3 id="s8-2">8.2 齿轮组</h3>
+<ul>
+<li>如果齿轮、轴、键需要一起转：把它们的共同父组挂 <code>motion</code>，不要给每个子件重复挂；</li>
+<li>如果只有齿轮转、轴和箱体不动：只给齿轮 mesh 挂；</li>
+<li>嵌套挂载会导致同一网格被父级和自身驱动两次，UI 应提示“父级已有动效”或自动禁用子级动效。</li>
+</ul>
+<h3 id="s8-3">8.3 两个啮合齿轮</h3>
+<p>第一版手动设置：</p>
+<ul>
+<li>Z20 转 60 RPM，Z40 转 30 RPM；</li>
+<li>方向相反；</li>
+<li>用 <code>phaseDeg</code> 微调齿牙对齐；</li>
+<li>由于没有物理啮合，允许视觉上存在轻微相位误差。</li>
+</ul>
+<p>第二阶段可以做“齿轮联动”：</p>
+<ul>
+<li>选择两个程序化齿轮；</li>
+<li>根据 <code>geometry.params.teeth</code> 自动计算转速比；</li>
+<li>根据轴向和中心距推导方向；</li>
+<li>提供一个“自动对齐相位”按钮；</li>
+<li>仍然不承诺真实接触力学，只保证视觉合理。</li>
+</ul>
+<h3 id="s8-4">8.4 齿轮箱模板</h3>
+<p>建议在现有齿轮箱模板中给高速齿轮和低速齿轮各加一段 <code>motion</code>，作为产品内演示：</p>
+<ul>
+<li>高速齿轮 Z20：正转 60 RPM；</li>
+<li>低速齿轮 Z40：反转 30 RPM；</li>
+<li>模板打开即可看到动效；</li>
+<li>用户可单独关闭某个齿轮的动效。</li>
+</ul>
+<hr>
+<h2 id="s9">9. 素材与模板默认动效（第二阶段）</h2>
+<h3 id="s9-1">9.1 素材实例级与素材预设级</h3>
+<p>第一版只做“实例级”：</p>
+<ul>
+<li>用户拖入素材后，在 Inspector 里手动开动效；</li>
+<li>场景保存的是这份实例的 <code>motion</code>；</li>
+<li>不修改素材库原始数据。</li>
+</ul>
+<p>第二阶段再做“预设级”：</p>
+<ul>
+<li>素材库的节点可以带可选的 <code>motion</code>；</li>
+<li>拖入时把默认动效复制到场景节点；</li>
+<li>后台素材预览也能播放；</li>
+<li>用户可以在 Inspector 里覆盖或关闭。</li>
+</ul>
+<h3 id="s9-2">9.2 需要改的契约</h3>
+<p>素材组合节点目前使用 <code>compositeNodeSchema</code>（strictObject），没有 <code>motion</code>：</p>
+<ul>
+<li>给 <code>compositeNodeSchema</code> 增加可选的 <code>motion</code>；</li>
+<li><code>assetManifestNodeSchema</code> 同步扩展；</li>
+<li><code>instantiateAsset</code> 把 <code>motion</code> 从素材节点复制到场景节点；</li>
+<li>数据库仍然存 JSON，不需要新增列；</li>
+<li>素材导入 manifest 的第二阶段需要允许 <code>motion</code>。</li>
+</ul>
+<h3 id="s9-3">9.3 模板</h3>
+<p>模板本身就是场景 JSON，直接在模板节点上写 <code>motion</code> 即可，不需要额外契约。建议优先给：</p>
+<ul>
+<li>齿轮箱：两个齿轮；</li>
+<li>风扇/电机：扇叶组；</li>
+<li>传送带：后续用 UV 滚动或往复；</li>
+<li>产品展示：悬浮/转台。</li>
+</ul>
+<hr>
+<h2 id="s10">10. 导出与缩略图</h2>
+<h3 id="s10-1">10.1 GLB / GLTF</h3>
+<p>第一版：</p>
+<ul>
+<li>只导出基础姿态；</li>
+<li><code>motion</code> 不写入 GLB；</li>
+<li>导出弹窗的丢失项里明确增加“动效不导出”；</li>
+<li>不要把“会动的场景”导出成静止 GLB 而不提示。</li>
+</ul>
+<p>第二阶段：</p>
+<ul>
+<li>用 <code>AnimationClip</code> 为 <code>spin</code> / <code>oscillate</code> / <code>float</code> / <code>pulse</code> 生成轨道；</li>
+<li><code>GLTFExporter</code> 传入 <code>animations</code>；</li>
+<li>需要处理单位缩放、选中导出、父子层级和 <code>pivot: center</code>；</li>
+<li>只导出循环动效，不导出编辑器预览状态。</li>
+</ul>
+<h3 id="s10-2">10.2 缩略图</h3>
+<ul>
+<li>缩略图继续使用基础姿态（t=0）；</li>
+<li>不读取编辑器预览开关；</li>
+<li>如果后续希望缩略图体现动效，可在离屏渲染时应用固定相位，但不属于本期范围。</li>
+</ul>
+<h3 id="s10-3">10.3 导入模型</h3>
+<ul>
+<li>外部模型自带的动画仍不导入；</li>
+<li>如果未来支持，需要单独设计动画轨道映射，不和节点 <code>motion</code> 混在一起。</li>
+</ul>
+<hr>
+<h2 id="s11">11. 开发计划</h2>
+<h3 id="s11-1">11.1 执行原则</h3>
+<ul>
+<li>本文档是动效 MVP 的唯一执行清单；开发前先领任务 ID，再改代码。</li>
+<li>按里程碑顺序推进，每个里程碑通过出口条件后才进入下一个；M2 与 M3 在 M1 稳定后可并行。</li>
+<li>按里程碑或主题提交，提交信息带任务 ID；不把动效、自动门和其他编辑器改动混在同一提交。</li>
+<li>只改第 13 节列出的文件；新增文件必须在第 13 节补一行影响面。</li>
+<li>不修改 <code>docs/prd/SDS-PRD.md</code>；方案变更写回本文档。</li>
+<li>不新增数据库列、不写生产库；齿轮箱演示先在本地/开发环境完成，是否回填生产模板单独确认。</li>
+<li>每个任务完成时更新 11.7 状态表，文档状态与代码状态保持一致。</li>
+</ul>
+<h3 id="s11-2">11.2 里程碑与出口</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>里程碑</th>
+<th>目标</th>
+<th>主要产出</th>
+<th>参考工作量</th>
+<th>出口条件</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>M0 基线与决策</td>
+<td>锁定边界，留下回归基线</td>
+<td>决策记录、基线数据、回归场景</td>
+<td>0.5 人日</td>
+<td>12.5 的 5 个问题有明确答案；无动效场景基线可复现</td>
+</tr>
+<tr>
+<td>M1 契约与计算</td>
+<td><code>motion</code> 可存、可读、可算</td>
+<td>schema、<code>motion.ts</code>、迁移、单测</td>
+<td>1.5 人日</td>
+<td>契约与计算测试全绿；v1/v2 不受影响</td>
+</tr>
+<tr>
+<td>M2 编辑器</td>
+<td>能配置、预览、撤销</td>
+<td>Inspector、画布预览、gizmo 解耦</td>
+<td>2 人日</td>
+<td>30 RPM 齿轮在编辑器可见；关闭预览恢复 <code>demand</code></td>
+</tr>
+<tr>
+<td>M3 分享页</td>
+<td>打开分享页自动播放</td>
+<td>动效收集、渲染、暂停/减少动态</td>
+<td>2 人日</td>
+<td>保存发布后参数不丢；三种相机模式都播放</td>
+</tr>
+<tr>
+<td>M4 批处理与碰撞</td>
+<td>动效不被烘焙，不产生隐形墙</td>
+<td>排除集合、碰撞忽略、降级警告</td>
+<td>1 人日</td>
+<td>有动效网格不进入合批；无动效结果不变</td>
+</tr>
+<tr>
+<td>M5 文案与演示</td>
+<td>可交付给用户</td>
+<td>14 语言、齿轮箱演示、使用说明</td>
+<td>1 人日</td>
+<td>无英文占位；演示场景可复现</td>
+</tr>
+<tr>
+<td>M6 回归与发布</td>
+<td>可安全上线</td>
+<td>全量测试、性能记录、发布清单</td>
+<td>1 人日</td>
+<td>第 14 节测试通过；回滚方案确认</td>
+</tr>
+</tbody></table></div>
+<p>合计约 9 人日，不含评审等待和视觉打磨；M1 完成后按实际速度修正后续估算。</p>
+<h3 id="s11-3">11.3 MVP 任务分解</h3>
+<p><strong>M0 基线与决策</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>任务</th>
+<th>做法与产出</th>
+<th>依赖</th>
+<th>验收</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>M0-01</td>
+<td>锁定第一版边界</td>
+<td>在 12.5 写下最终选择：v3 加法、GLB 静态、碰撞忽略、素材默认动效二期、分享页可暂停</td>
+<td>无</td>
+<td>5 个问题不再留空，后续不再反复</td>
+</tr>
+<tr>
+<td>M0-02</td>
+<td>记录无动效基线</td>
+<td>选一个无动效场景，记录编辑器空闲帧、分享页 draw call、实例化数量、GLB 节点数与大小</td>
+<td>无</td>
+<td>基线数据可复现，M6 用同一场景对比</td>
+</tr>
+<tr>
+<td>M0-03</td>
+<td>准备回归场景</td>
+<td>齿轮箱、自动门、漫游碰撞、LOD 各一个；另存 JSON fixture</td>
+<td>M0-01</td>
+<td>四个场景能稳定打开、保存、发布</td>
+</tr>
+<tr>
+<td>M0-04</td>
+<td>确定发布开关</td>
+<td>增加一个前端常量/配置控制 Inspector 是否显示动效入口；默认开发环境开、生产先关</td>
+<td>M0-01</td>
+<td>关闭开关不隐藏已保存场景的读取能力；回滚只关入口</td>
+</tr>
+</tbody></table></div>
+<p><strong>M1 契约与计算</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>任务</th>
+<th>做法与产出</th>
+<th>依赖</th>
+<th>验收</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>M1-01</td>
+<td>定义 <code>motionSchema</code></td>
+<td>判别联合：<code>spin</code> / <code>oscillate</code> / <code>float</code> / <code>pulse</code>；限制 axis、rpm、frequency、amplitude、phaseDeg 范围，拒绝 NaN/Infinity</td>
+<td>无</td>
+<td>非法输入被拒；类型可被 TS 收窄</td>
+</tr>
+<tr>
+<td>M1-02</td>
+<td>接入 group / mesh</td>
+<td>在 v3 的 group、mesh 上增加可选 <code>motion</code>，继续保持 <code>strictObject</code>；未设置时不写入</td>
+<td>M1-01</td>
+<td>保存/读取后字段不变；无动效场景 JSON 不变</td>
+</tr>
+<tr>
+<td>M1-03</td>
+<td>实现纯函数 <code>evaluateMotion</code></td>
+<td>新增 <code>packages/scene/src/motion.ts</code>：输入 motion、timeSec、pivot 中心，输出旋转/位移/缩放增量；不依赖 React</td>
+<td>M1-01</td>
+<td>30 RPM、相位 0：0 s 为 0°，0.5 s 为 90°，1 s 为 180°</td>
+</tr>
+<tr>
+<td>M1-04</td>
+<td><code>pivot</code> 语义</td>
+<td><code>origin</code> 直接用节点原点；<code>center</code> 由渲染层传入局部包围盒中心，缺省回退 <code>origin</code></td>
+<td>M1-03</td>
+<td>齿轮绕自身中心转，不出现绕场景原点公转</td>
+</tr>
+<tr>
+<td>M1-05</td>
+<td>迁移与降级</td>
+<td>v3 → v2 删除 <code>motion</code> 并产生警告；v1/v2 → v3 不凭空写入</td>
+<td>M1-02</td>
+<td>降级不报错，警告可断言；旧场景升级后无 motion</td>
+</tr>
+<tr>
+<td>M1-06</td>
+<td>导出与测试</td>
+<td>从 <code>packages/scene/src/index.ts</code> 导出类型与函数；补契约、计算、迁移测试</td>
+<td>M1-03、M1-05</td>
+<td><code>pnpm test</code> 相关包全绿；类型检查通过</td>
+</tr>
+</tbody></table></div>
+<p><strong>M2 编辑器</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>任务</th>
+<th>做法与产出</th>
+<th>依赖</th>
+<th>验收</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>M2-01</td>
+<td>Inspector 动效区块</td>
+<td>按 <code>autoDoor</code> 的区块模式新增动效块；启用开关放头部操作槽；类型、轴、转速/振幅/频率、相位、pivot、预览开关</td>
+<td>M1-06</td>
+<td>四类动效都能配置；切换类型不丢已有值</td>
+</tr>
+<tr>
+<td>M2-02</td>
+<td>状态变更与撤销</td>
+<td>新增/修改/删除 motion 都走现有场景更新入口；复制节点保留 motion，删除节点清理</td>
+<td>M2-01</td>
+<td>撤销/重做可恢复；复制后参数一致</td>
+</tr>
+<tr>
+<td>M2-03</td>
+<td>画布动效包装</td>
+<td>外层 group 保留基础 <code>node.transform</code> 供 gizmo/选择使用；内层 group 应用每帧动效增量</td>
+<td>M1-04</td>
+<td>拖 gizmo 不被动效覆盖；动效节点仍可点选</td>
+</tr>
+<tr>
+<td>M2-04</td>
+<td>帧循环</td>
+<td>有 motion 且预览开启时切到 <code>always</code>；无 motion、关闭预览、页面不可见或减少动态时恢复 <code>demand</code></td>
+<td>M2-03</td>
+<td>无动效场景不增加常驻帧；预览关闭后节点回基础姿态</td>
+</tr>
+<tr>
+<td>M2-05</td>
+<td>轴向与方向提示</td>
+<td>Inspector 显示局部轴；正负转速对应转向；<code>pivot</code> 选择有说明</td>
+<td>M2-01</td>
+<td>改轴后旋转方向符合预期；不用猜</td>
+</tr>
+<tr>
+<td>M2-06</td>
+<td>编辑器测试</td>
+<td>增加 Inspector 交互、撤销、gizmo 解耦、帧循环开关测试</td>
+<td>M2-01～M2-05</td>
+<td>第 14.4 节相关用例通过</td>
+</tr>
+</tbody></table></div>
+<p><strong>M3 分享页运行时</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>任务</th>
+<th>做法与产出</th>
+<th>依赖</th>
+<th>验收</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>M3-01</td>
+<td>收集动效节点</td>
+<td>新增 <code>collectMotionNodes(scene)</code>，返回动效节点及其子树网格 ID；与自动门排除集合合并</td>
+<td>M1-06</td>
+<td>父节点动效时整个子树被标记；子节点动效时只标记该子树</td>
+</tr>
+<tr>
+<td>M3-02</td>
+<td>参与渲染层级</td>
+<td>动效子树退出静态合批/实例化，按原层级渲染；静态兄弟节点继续走优化层</td>
+<td>M3-01、M4-01</td>
+<td>动效节点不被烘焙死；静态部分合批数量不变</td>
+</tr>
+<tr>
+<td>M3-03</td>
+<td>逐帧计算</td>
+<td>分享页用统一场景时钟计算 <code>timeSec</code>；基础 transform 与动效增量分离；父子动效自然叠加</td>
+<td>M1-03、M3-02</td>
+<td>齿轮参数与编辑器一致；父子同时动效不跳变</td>
+</tr>
+<tr>
+<td>M3-04</td>
+<td>三种相机模式</td>
+<td>orbit / walk / tour 下动效都运行；自动门逻辑不受影响</td>
+<td>M3-03</td>
+<td>切换模式动效连续，无重置闪烁</td>
+</tr>
+<tr>
+<td>M3-05</td>
+<td>暂停与减少动态</td>
+<td>分享页提供暂停/播放；<code>prefers-reduced-motion</code> 默认停在基础姿态并提供播放按钮；页面隐藏时暂停</td>
+<td>M3-03</td>
+<td>暂停可复现；减少动态下不持续渲染</td>
+</tr>
+<tr>
+<td>M3-06</td>
+<td>分享页测试</td>
+<td>补排除集合、暂停、后台标签、三种模式测试</td>
+<td>M3-01～M3-05</td>
+<td>第 14.3、14.4 节相关用例通过</td>
+</tr>
+</tbody></table></div>
+<p><strong>M4 批处理、碰撞与兼容</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>任务</th>
+<th>做法与产出</th>
+<th>依赖</th>
+<th>验收</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>M4-01</td>
+<td>合并排除集合</td>
+<td>动效、自动门、LOD 排除取并集；同一节点只渲染一次</td>
+<td>M3-01</td>
+<td>无重复网格；无动效场景结果与 M0 基线一致</td>
+</tr>
+<tr>
+<td>M4-02</td>
+<td>漫游碰撞</td>
+<td>漫游碰撞忽略动效子树；自动门仍按原逻辑参与；同一节点两者并存时以自动门为准</td>
+<td>M4-01</td>
+<td>不产生隐形墙；动效子树整体不挡人，可穿过视觉本体</td>
+</tr>
+<tr>
+<td>M4-03</td>
+<td>降级警告</td>
+<td>v3 → v2 导出/复制时提示动效会丢失；警告进入现有导出提示</td>
+<td>M1-05</td>
+<td>用户能看到丢失项，不是静默删除</td>
+</tr>
+<tr>
+<td>M4-04</td>
+<td>性能保护</td>
+<td>超过 64 个动效节点给出提示；记录动效对象阴影开销；是否提供“不投射阴影”按实测决定</td>
+<td>M4-01</td>
+<td>大量动效不白屏；有可执行的降载建议</td>
+</tr>
+<tr>
+<td>M4-05</td>
+<td>回归</td>
+<td>自动门、漫游、LOD、缩略图、GLB 静态导出各跑一遍</td>
+<td>M4-01～M4-04</td>
+<td>第 14.5 节通过</td>
+</tr>
+</tbody></table></div>
+<p><strong>M5 文案与演示</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>任务</th>
+<th>做法与产出</th>
+<th>依赖</th>
+<th>验收</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>M5-01</td>
+<td>14 语言文案</td>
+<td>Inspector 标签、类型名、轴、单位、pivot、提示、错误、暂停/减少动态全部补 14 语言</td>
+<td>M2-01、M3-05</td>
+<td>无英文占位；中文与现有术语一致</td>
+</tr>
+<tr>
+<td>M5-02</td>
+<td>齿轮箱演示</td>
+<td>本地/开发环境给 Z20 设 60 RPM、Z40 设 -30 RPM、相位 4.5°，pivot origin</td>
+<td>M3-06</td>
+<td>两齿轮转向相反、视觉啮合；保存发布后仍转</td>
+</tr>
+<tr>
+<td>M5-03</td>
+<td>模板回填决策</td>
+<td>是否把动效写进生产 <code>scene_templates</code> 单独确认；如确认，另写脚本/迁移并先备份</td>
+<td>M5-02</td>
+<td>未确认前不写生产库</td>
+</tr>
+<tr>
+<td>M5-04</td>
+<td>使用说明</td>
+<td>在发布说明补三步：选中节点→开动效→设类型/轴/速度；手册如更新，双载体同步</td>
+<td>M5-01</td>
+<td>用户能照做；文档无死链</td>
+</tr>
+</tbody></table></div>
+<p><strong>M6 回归与发布</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>任务</th>
+<th>做法与产出</th>
+<th>依赖</th>
+<th>验收</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>M6-01</td>
+<td>全量检查</td>
+<td>受影响包 <code>test</code>、<code>typecheck</code>、<code>build</code>；编辑器与分享页手动冒烟</td>
+<td>M1～M5</td>
+<td>无类型错误、无失败用例</td>
+</tr>
+<tr>
+<td>M6-02</td>
+<td>基线对比</td>
+<td>用 M0-02 同一无动效场景对比 draw call、实例化、GLB 输出</td>
+<td>M6-01</td>
+<td>无动效路径零回归</td>
+</tr>
+<tr>
+<td>M6-03</td>
+<td>性能记录</td>
+<td>1 / 16 / 64 个动效节点各记录 FPS、draw call、GPU 占用</td>
+<td>M6-01</td>
+<td>有数据，不靠感觉；超限有提示</td>
+</tr>
+<tr>
+<td>M6-04</td>
+<td>发布</td>
+<td>按任务分组提交；生产先关 Inspector 入口，验证齿轮箱后开启</td>
+<td>M6-02、M6-03</td>
+<td>分享页可播放；入口开关可回滚</td>
+</tr>
+<tr>
+<td>M6-05</td>
+<td>收尾</td>
+<td>更新本文档状态表、变更记录和遗留问题</td>
+<td>M6-04</td>
+<td>文档与线上一致</td>
+</tr>
+</tbody></table></div>
+<h3 id="s11-4">11.4 依赖与并行</h3>
+<pre><code class="language-text">M0 → M1 → M2 ─┐
+          └→ M3 ─→ M4 → M5 → M6
+</code></pre>
+<ul>
+<li>M0 不完成不写 schema，避免边界反复。</li>
+<li>M1-03 的计算函数稳定后，M2 与 M3 可以并行；两者只共享 <code>motion.ts</code> 和 schema。</li>
+<li>M4 依赖 M3 的收集结果，不能提前做半套排除。</li>
+<li>M5-01 可在 M2-01 字段定稿后开始，不必等分享页。</li>
+<li>M6 只在所有出口条件满足后启动。</li>
+</ul>
+<h3 id="s11-5">11.5 完成定义（DoD）</h3>
+<p>一个任务算完成，必须同时满足：</p>
+<ul>
+<li>代码、类型、测试通过，未新增未使用导出；</li>
+<li>对应验收项有可复现步骤，不只靠肉眼；</li>
+<li>无动效场景的帧循环、合批、GLB 输出不变；</li>
+<li>新增用户文案有 14 语言，无英文占位；</li>
+<li>没有数据库迁移，没有生产库写入；</li>
+<li>提交按任务拆分，信息带任务 ID；</li>
+<li>本文档影响面、状态表同步更新。</li>
+</ul>
+<h3 id="s11-6">11.6 发布与回滚</h3>
+<ul>
+<li>发布前确认线上没有依赖旧版严格 v3 的缓存页面；如有，先处理缓存或改用 v4 门禁。</li>
+<li>生产先关闭 Inspector 动效入口，只保留读取/渲染；用齿轮箱演示验证后再开启入口。</li>
+<li>入口开关：生产需显式设置 <code>NEXT_PUBLIC_ENABLE_MOTION_INSPECTOR=1</code>；开发环境默认开启。</li>
+<li>回滚只关闭入口和预览，不撤掉 schema 与分享页读取，避免已保存场景被旧逻辑判为非法。</li>
+<li>若必须回滚到不认识 <code>motion</code> 的构建，先导出并清理含动效的场景，或临时降级为 v2；不能直接回滚。</li>
+<li>不写生产 <code>scene_templates</code>；模板回填必须单独确认、备份、回查。</li>
+</ul>
+<h3 id="s11-7">11.7 状态跟踪</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>里程碑</th>
+<th>状态</th>
+<th>开始</th>
+<th>完成</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>M0 基线与决策</td>
+<td>进行中</td>
+<td>2026-12-07</td>
+<td>—</td>
+<td>12.5 已定稿；入口开关已加；基线与 JSON 回归场景待补</td>
+</tr>
+<tr>
+<td>M1 契约与计算</td>
+<td>已完成</td>
+<td>2026-12-07</td>
+<td>2026-12-07</td>
+<td>schema、计算、迁移、持久化；14 条单测全绿</td>
+</tr>
+<tr>
+<td>M2 编辑器</td>
+<td>进行中</td>
+<td>2026-12-07</td>
+<td>—</td>
+<td>Inspector、画布、帧循环已接；待人工走查齿轮/撤销/gizmo</td>
+</tr>
+<tr>
+<td>M3 分享页</td>
+<td>进行中</td>
+<td>2026-12-07</td>
+<td>—</td>
+<td>自动播放、暂停、减少动态、三模式共用；待人工冒烟</td>
+</tr>
+<tr>
+<td>M4 批处理与碰撞</td>
+<td>进行中</td>
+<td>2026-12-07</td>
+<td>—</td>
+<td>排除并集、碰撞忽略、降级警告、64 提示已做；回归与性能记录待补</td>
+</tr>
+<tr>
+<td>M5 文案与演示</td>
+<td>进行中</td>
+<td>2026-12-07</td>
+<td>—</td>
+<td>14 语言已补；齿轮箱演示与模板回填待确认</td>
+</tr>
+<tr>
+<td>M6 回归与发布</td>
+<td>未开始</td>
+<td>—</td>
+<td>—</td>
+<td>最后执行</td>
+</tr>
+</tbody></table></div>
+<p>状态只用四种：未开始、进行中、阻塞、已完成。阻塞必须写明原因和需要谁决策。</p>
+<h3 id="s11-8">11.8 第二阶段与第三阶段</h3>
+<p>MVP 上线并拿到真实使用数据后再启动，不提前混入第一版：</p>
+<ul>
+<li>第二阶段：素材预设默认动效、后台素材预览、齿轮联动/自动相位、材质 UV 滚动、发光呼吸、灯光闪烁、GLB 动画导出、视频/GIF、分解视图。</li>
+<li>第三阶段：关键帧时间线、相机运镜与分镜、点击/悬停/靠近触发、物理/粒子/流体。</li>
+</ul>
+<hr>
+<h2 id="s12">12. 风险与待决问题</h2>
+<h3 id="s12-1">12.1 性能</h3>
+<ul>
+<li>动效对象退出静态合批后，draw call 会增加；</li>
+<li>大量动效对象会显著提高 GPU 开销；</li>
+<li>建议设置软上限（例如 64 个动效节点）并在超出时提示；</li>
+<li>阴影对象每帧移动会触发阴影贴图更新，必要时提供“动效对象不投射阴影”的选项。</li>
+</ul>
+<h3 id="s12-2">12.2 兼容</h3>
+<ul>
+<li>v3 严格 schema 的旧客户端会拒绝含 <code>motion</code> 的场景；</li>
+<li>如果必须严格兼容，使用 v4 + 版本门禁；</li>
+<li>本期建议沿用 <code>autoDoor</code> 的 v3 加法策略，发布前确认旧页面缓存情况。</li>
+</ul>
+<h3 id="s12-3">12.3 碰撞</h3>
+<ul>
+<li>动效默认不参与碰撞，可能出现“视觉移开但仍挡人”或“视觉挡人但可穿过”；</li>
+<li>本期优先保证不产生隐形墙；</li>
+<li>需要真正交互的运动件走 <code>autoDoor</code> 或后续 kinematic 组件。</li>
+</ul>
+<h3 id="s12-4">12.4 材质动效</h3>
+<ul>
+<li>贴图是共享缓存，直接改 <code>texture.offset</code> 会影响所有引用同一贴图的材质；</li>
+<li>材质 UV 滚动需要按实例克隆贴图或使用 shader uniform；</li>
+<li>因此材质动效不放进 MVP。</li>
+</ul>
+<h3 id="s12-5">12.5 待决问题（已确认）</h3>
+<p>2026-12-07 确认：以下 5 项按建议默认答案执行，开发中不再反复。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>问题</th>
+<th>最终选择</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>动效是否必须进入 GLB，还是第一版只做分享页/编辑器预览？</td>
+<td>第一版 GLB 只导静态姿态；动效只在编辑器和分享页播放。</td>
+</tr>
+<tr>
+<td>2</td>
+<td>齿轮联动需要自动啮合，还是手动设转速比即可？</td>
+<td>先手动设转速/相位；自动啮合放第二阶段。</td>
+</tr>
+<tr>
+<td>3</td>
+<td>动效对象是否需要参与漫游碰撞？</td>
+<td>不参与；动效子树整体不挡人，可穿过视觉本体。</td>
+</tr>
+<tr>
+<td>4</td>
+<td>素材库是否默认给齿轮/风扇带自动效，还是保持显式开启？</td>
+<td>保持显式开启；素材默认动效放第二阶段。</td>
+</tr>
+<tr>
+<td>5</td>
+<td>是否需要场景级“播放/暂停动效”开关，还是只放在 Inspector？</td>
+<td>编辑器 Inspector 有预览开关；分享页自动播放并提供暂停/播放。</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="s13">13. 文件影响面</h2>
+<p>第一版预计涉及：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>区域</th>
+<th>文件</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>场景契约</td>
+<td><code>packages/scene/src/schema-v3.ts</code></td>
+</tr>
+<tr>
+<td>动效计算</td>
+<td>新增 <code>packages/scene/src/motion.ts</code>（纯函数）</td>
+</tr>
+<tr>
+<td>迁移/降级</td>
+<td><code>packages/scene/src/migrate-v3.ts</code></td>
+</tr>
+<tr>
+<td>场景导出</td>
+<td><code>packages/scene/src/three.ts</code>（第一版只加“动效不导出”说明）</td>
+</tr>
+<tr>
+<td>导出入口</td>
+<td><code>packages/scene/src/index.ts</code></td>
+</tr>
+<tr>
+<td>编辑器 Inspector</td>
+<td><code>apps/web/components/editor/inspector-panel.tsx</code></td>
+</tr>
+<tr>
+<td>编辑器画布</td>
+<td><code>apps/web/components/editor/editor-canvas.tsx</code></td>
+</tr>
+<tr>
+<td>编辑器预览状态</td>
+<td><code>apps/web/components/editor/preview-settings.ts</code></td>
+</tr>
+<tr>
+<td>动效入口开关</td>
+<td><code>apps/web/lib/motion-feature.ts</code></td>
+</tr>
+<tr>
+<td>分享页场景</td>
+<td><code>apps/web/components/share/share-viewer.tsx</code></td>
+</tr>
+<tr>
+<td>动效渲染包装</td>
+<td><code>apps/web/components/scene/motion-node.tsx</code></td>
+</tr>
+<tr>
+<td>分享页动效排除</td>
+<td><code>apps/web/components/share/share-motion.ts</code></td>
+</tr>
+<tr>
+<td>页面可见/减少动态</td>
+<td><code>apps/web/components/use-motion-preferences.ts</code></td>
+</tr>
+<tr>
+<td>静态合批</td>
+<td><code>apps/web/components/share/optimized-mesh-layer.tsx</code></td>
+</tr>
+<tr>
+<td>漫游碰撞</td>
+<td><code>apps/web/components/share/walk-collision.ts</code> 及调用处</td>
+</tr>
+<tr>
+<td>文案</td>
+<td><code>packages/shared/src/web-messages.ts</code> 与 <code>packages/shared/src/locales/web/*</code></td>
+</tr>
+<tr>
+<td>素材/模板</td>
+<td>齿轮箱模板、后续素材 manifest 与 <code>packages/shared/src/content.ts</code></td>
+</tr>
+<tr>
+<td>测试</td>
+<td>scene / web / shared 对应测试文件</td>
+</tr>
+</tbody></table></div>
+<p>数据库不需要迁移；场景 JSON 本身可以承载 <code>motion</code>。</p>
+<hr>
+<h2 id="s14">14. 测试计划</h2>
+<h3 id="s14-1">14.1 契约测试</h3>
+<ul>
+<li><code>motion</code> 在 v3 保存/读取后保持不变；</li>
+<li>非法类型、NaN、超范围参数被拒绝；</li>
+<li>v3 → v2 降级删除 <code>motion</code> 并产生警告；</li>
+<li>v1/v2 → v3 不凭空写入 <code>motion</code>。</li>
+</ul>
+<h3 id="s14-2">14.2 计算测试</h3>
+<ul>
+<li>30 RPM、相位 0：0 秒为 0°，0.5 秒为 90°，1 秒为 180°；</li>
+<li>正负 RPM 方向相反；</li>
+<li><code>oscillate</code> / <code>float</code> / <code>pulse</code> 在 0、1/4、1/2、3/4 周期的值符合正弦；</li>
+<li><code>pivot: center</code> 的包围盒中心计算正确；</li>
+<li>父子节点同时挂动效时偏移可叠加。</li>
+</ul>
+<h3 id="s14-3">14.3 渲染/批处理测试</h3>
+<ul>
+<li>有 <code>motion</code> 的子树网格不在 <code>collectSharePlacements</code> 的合批结果里；</li>
+<li>无 <code>motion</code> 场景的合批/实例化结果不变；</li>
+<li>动效与自动门同时存在时，排除集合取并集且不重复渲染；</li>
+<li>分享页动效节点在 orbit / walk / tour 三种模式下都保持运行。</li>
+</ul>
+<h3 id="s14-4">14.4 交互测试</h3>
+<ul>
+<li>编辑器启用/关闭动效可撤销；</li>
+<li>拖动 gizmo 时不被动效覆盖；</li>
+<li>暂停预览后节点回到基础姿态；</li>
+<li>页面切后台、<code>prefers-reduced-motion</code> 下停止持续渲染。</li>
+</ul>
+<h3 id="s14-5">14.5 回归</h3>
+<ul>
+<li>无动效场景的编辑器帧率、分享页 draw call、GLB 输出不变；</li>
+<li>自动门开合、漫游碰撞、LOD、缩略图不回归。</li>
+</ul>
+<hr>
+<h2 id="s15">15. 推荐下一步</h2>
+<p>开发按第 11 节执行，不做跳步：</p>
+<ol>
+<li>M0-01、M1 已完成；M0-02、M0-03 的基线与四个回归场景仍需补齐；</li>
+<li>M2、M3、M4 代码已接入，下一步做人工走查：编辑器齿轮预览、gizmo 解耦、分享页三模式与暂停；</li>
+<li>人工走查通过后补 M5 齿轮箱演示；是否写生产模板必须单独确认；</li>
+<li>最后执行 M6 全量测试、无动效基线对比、性能记录与发布；</li>
+<li>每个里程碑完成时更新 11.7 状态表；</li>
+<li>未通过 M6 不启动第二阶段，不提前做素材默认动效、齿轮联动或 GLB 动画导出。</li>
+</ol>
+<hr>
+<h2 id="s16">附录 A：齿轮箱动效示例</h2>
+<pre><code class="language-json">{
+  &quot;nodes&quot;: [
+    {
+      &quot;id&quot;: &quot;n_gearboxgearA&quot;,
+      &quot;type&quot;: &quot;mesh&quot;,
+      &quot;name&quot;: &quot;高速齿轮 M2 Z20&quot;,
+      &quot;motion&quot;: {
+        &quot;type&quot;: &quot;spin&quot;,
+        &quot;axis&quot;: &quot;y&quot;,
+        &quot;rpm&quot;: 60,
+        &quot;phaseDeg&quot;: 0,
+        &quot;pivot&quot;: &quot;origin&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;n_gearboxgearB&quot;,
+      &quot;type&quot;: &quot;mesh&quot;,
+      &quot;name&quot;: &quot;低速齿轮 M2 Z40&quot;,
+      &quot;motion&quot;: {
+        &quot;type&quot;: &quot;spin&quot;,
+        &quot;axis&quot;: &quot;y&quot;,
+        &quot;rpm&quot;: -30,
+        &quot;phaseDeg&quot;: 4.5,
+        &quot;pivot&quot;: &quot;origin&quot;
+      }
+    }
+  ]
+}
+</code></pre>
+<p>说明：</p>
+<ul>
+<li>Z20 与 Z40 的齿数比是 1:2，因此转速比取 2:1；</li>
+<li>方向相反；</li>
+<li><code>phaseDeg</code> 是视觉微调值，实际最佳相位取决于两个齿轮的初始建模角度；</li>
+<li>第一版不自动计算啮合相位。</li>
+</ul>
+<h2 id="s17">附录 B：一句话电梯演讲</h2>
+<p>“给任意节点挂一个循环动效组件，先在 Inspector 里把齿轮转起来，保存发布后在分享页自动播放；对象退出静态合批，编辑器按需渲染，第一版不碰时间轴和 GLB 动画。”</p>
+
+    </article>
+  </main>
+</div>
+
+<footer class="footer">
+  <span><b>Snap3D</b> · 素材动效方案（节点级程序化动效）</span>
+  <span>docs/proposals/snap3d-motion.md · 2026-12-07</span>
+</footer>
+
+<script>
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a[href^="#"]'));
+  var targets = links.map(function (link) {
+    return document.querySelector(link.getAttribute('href'));
+  }).filter(Boolean);
+  var progress = document.getElementById('progress');
+
+  function update() {
+    if (!targets.length) return;
+    var current = targets[0];
+    for (var i = 0; i < targets.length; i += 1) {
+      if (targets[i].getBoundingClientRect().top <= 150) current = targets[i];
+      else break;
+    }
+    links.forEach(function (link) {
+      var active = link.getAttribute('href') === '#' + current.id;
+      link.classList.toggle('active', active);
+      if (active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+    var height = document.documentElement.scrollHeight - window.innerHeight;
+    if (progress) progress.style.width = (height > 0 ? Math.min(100, (window.scrollY / height) * 100) : 0) + '%';
+  }
+
+  window.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+  update();
+})();
+</script>
+</body>
+</html>

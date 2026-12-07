@@ -10,13 +10,18 @@ interface EditorPreviewState {
   fullPrecision: boolean
   /** D13.5 实验：按相机距离切换程序化曲面精度；默认关。 */
   lodEnabled: boolean
+  /** 动效预览；默认开，关闭后回到基础姿态并按需渲染。 */
+  motionPreview: boolean
   setFullPrecision: (value: boolean) => void
   setLodEnabled: (value: boolean) => void
+  setMotionPreview: (value: boolean) => void
 }
 
 export const useEditorPreviewStore = create<EditorPreviewState>((set) => ({
   fullPrecision: false,
   lodEnabled: false,
+  motionPreview: true,
   setFullPrecision: (value) => set({ fullPrecision: value }),
   setLodEnabled: (value) => set({ lodEnabled: value }),
+  setMotionPreview: (value) => set({ motionPreview: value }),
 }))

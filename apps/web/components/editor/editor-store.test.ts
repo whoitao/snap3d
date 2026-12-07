@@ -4,6 +4,7 @@ import {
   createIdentityTransform,
   createSceneId,
   getNode,
+  readMotionConfig,
   type Scene,
   type SceneNode,
 } from '@snap3d/scene'
@@ -192,5 +193,30 @@ describe('V2.1.2 程序化曲面编辑', () => {
     // Q8-A：只换母线、不改形状；参数回到默认值。
     expect(restored.profile).toBe('vase')
     expect(restored.params).toEqual(DEFAULT_PROCEDURAL_PARAMS.surfaceOfRevolution)
+  })
+})
+
+describe('editor store 动效', () => {
+  it('复制节点保留 motion，撤销可依次恢复', () => {
+    const { scene, a } = makeScene()
+    useEditorStore.getState().init(scene)
+    const motion = { type: 'spin', axis: 'y', rpm: 60, phaseDeg: 0, pivot: 'origin' }
+    useEditorStore.getState().patchNode(a, { motion })
+
+    let current = useEditorStore.getState().scene!
+    expect(readMotionConfig(getNode(current, a))).toEqual(motion)
+
+    const cloneId = useEditorStore.getState().duplicateNode(a)
+    expect(cloneId).toBeTruthy()
+    current = useEditorStore.getState().scene!
+    expect(readMotionConfig(getNode(current, cloneId!))).toEqual(motion)
+
+    useEditorStore.getState().undo()
+    current = useEditorStore.getState().scene!
+    expect(getNode(current, cloneId!)).toBeNull()
+
+    useEditorStore.getState().undo()
+    current = useEditorStore.getState().scene!
+    expect(readMotionConfig(getNode(current, a))).toBeNull()
   })
 })

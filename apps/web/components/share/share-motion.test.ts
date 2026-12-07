@@ -1,0 +1,80 @@
+import { createIdentityTransform, type SceneNode } from '@snap3d/scene'
+import { describe, expect, it } from 'vitest'
+
+import { planShareMotion } from './share-motion'
+
+function groupNode(id: string, parentId: string | null, motion = false): SceneNode {
+  return {
+    id,
+    type: 'group',
+    name: id,
+    parentId,
+    transform: createIdentityTransform(),
+    visible: true,
+    locked: false,
+    ...(motion ? { motion: { type: 'spin' as const, axis: 'y' as const, rpm: 30 } } : {}),
+  } as SceneNode
+}
+
+function meshNode(id: string, parentId: string | null, motion = false): SceneNode {
+  return {
+    id,
+    type: 'mesh',
+    name: id,
+    parentId,
+    transform: createIdentityTransform(),
+    geometry: { kind: 'primitive', shape: 'box', params: { width: 1, height: 1, depth: 1 } },
+    materialId: null,
+    castShadow: false,
+    receiveShadow: false,
+    visible: true,
+    locked: false,
+    ...(motion ? { motion: { type: 'spin' as const, axis: 'y' as const, rpm: 30 } } : {}),
+  } as SceneNode
+}
+
+describe('planShareMotion', () => {
+  it('父节点动效覆盖整棵子树，并作为静态合批排除集合', () => {
+    const plan = planShareMotion(
+      [
+        groupNode('n_root', null, true),
+        meshNode('n_a', 'n_root'),
+        groupNode('n_sub', 'n_root'),
+        meshNode('n_b', 'n_sub'),
+      ],
+      new Set(),
+    )
+    expect([...plan.rootIds]).toEqual(['n_root'])
+    expect([...plan.excludedMeshIds].sort()).toEqual(['n_a', 'n_b'])
+    expect([...plan.renderMeshIds].sort()).toEqual(['n_a', 'n_b'])
+  })
+
+  it('子节点动效只标记自己这一支', () => {
+    const plan = planShareMotion(
+      [
+        groupNode('n_root', null),
+        meshNode('n_static', 'n_root'),
+        meshNode('n_spin', 'n_root', true),
+      ],
+      new Set(),
+    )
+    expect([...plan.rootIds]).toEqual(['n_spin'])
+    expect([...plan.excludedMeshIds]).toEqual(['n_spin'])
+  })
+
+  it('自动门优先：门扇不交给动效层渲染，但仍退出静态合批', () => {
+    const plan = planShareMotion(
+      [groupNode('n_root', null, true), meshNode('n_door', 'n_root'), meshNode('n_gear', 'n_root')],
+      new Set(['n_door']),
+    )
+    expect([...plan.renderMeshIds]).toEqual(['n_gear'])
+    expect([...plan.excludedMeshIds].sort()).toEqual(['n_door', 'n_gear'])
+  })
+
+  it('无动效场景返回空集合', () => {
+    const plan = planShareMotion([groupNode('n_root', null), meshNode('n_a', 'n_root')], new Set())
+    expect(plan.rootIds.size).toBe(0)
+    expect(plan.renderMeshIds.size).toBe(0)
+    expect(plan.excludedMeshIds.size).toBe(0)
+  })
+})
