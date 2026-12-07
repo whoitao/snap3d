@@ -128,6 +128,46 @@ describe('V2.1.1 · v3 展示字段持久化契约', () => {
     expect(reopened.presentation).toEqual(runtime.presentation)
   })
 
+  it('autoDoor 组件随保存/读取保留，并在兼容降级时显式丢弃', () => {
+    const parsed = parseSceneV3(SCENE_V1_FULL)
+    expect(parsed.success).toBe(true)
+    if (!parsed.success) return
+
+    const scene = structuredClone(parsed.data)
+    const target = scene.nodes.find((node) => node.type === 'mesh')
+    expect(target).toBeDefined()
+    if (!target || target.type !== 'mesh') return
+    target.autoDoor = {
+      hinge: 'max',
+      openAngleDeg: 120,
+      openDistance: 1.8,
+      closeDistance: 2.6,
+      autoClose: false,
+    }
+
+    const runtime = normalizeSceneForRuntime(scene)
+    const editNode = runtime.scene.nodes.find((node) => node.id === target.id) as
+      { autoDoor?: unknown } | undefined
+    expect(editNode?.autoDoor).toEqual(target.autoDoor)
+
+    const saved = composeSceneV3(runtime.scene, runtime.presentation)
+    expect(saved.success).toBe(true)
+    if (!saved.success) return
+    const savedNode = saved.data.nodes.find((node) => node.id === target.id) as
+      { autoDoor?: unknown } | undefined
+    expect(savedNode?.autoDoor).toEqual(target.autoDoor)
+
+    const downgraded = downgradeSceneV3(persist(saved.data))
+    expect(downgraded.ok).toBe(true)
+    if (!downgraded.ok) return
+    expect(downgraded.warnings.some((warning) => warning.path === 'nodes[].autoDoor')).toBe(true)
+    const downgradedNodes = Array.isArray(downgraded.scene.nodes)
+      ? (downgraded.scene.nodes as Array<{ id?: string; autoDoor?: unknown }>)
+      : []
+    const downgradedNode = downgradedNodes.find((node) => node.id === target.id)
+    expect(downgradedNode?.autoDoor).toBeUndefined()
+  })
+
   it('保存→分享→发布→恢复读取同一份持久化场景，三端展示字段一致', () => {
     const runtime = normalizeSceneForRuntime(customV3())
     const saved = composeSceneV3(runtime.scene, runtime.presentation)

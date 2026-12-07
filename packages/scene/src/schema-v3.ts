@@ -224,10 +224,42 @@ export const geometryV3Schema = z.union([
 
 export type GeometryV3 = z.infer<typeof geometryV3Schema>
 
+/**
+ * 自动门组件（V2.1.5）
+ * =====================
+ *
+ * 挂在 group / mesh 节点上的可选行为：漫游模式靠近自动打开、离开自动关闭。
+ * 组件只描述交互参数，门板几何仍由节点子树提供；铰链按门板水平较宽方向
+ * 的 min/max 端确定，运行时不再依赖节点名称。
+ */
+export const AUTO_DOOR_HINGE_SIDES = ['min', 'max'] as const
+export type AutoDoorHingeSide = (typeof AUTO_DOOR_HINGE_SIDES)[number]
+
+export const autoDoorSchema = z.strictObject({
+  hinge: z.enum(AUTO_DOOR_HINGE_SIDES).default('min'),
+  /** 开启角度（度）。 */
+  openAngleDeg: z.number().min(30).max(150).default(90),
+  /** 玩家进入该距离内开始开门（米）。 */
+  openDistance: z.number().min(0.5).max(10).default(2.2),
+  /** 玩家离开该距离后关门（米）。 */
+  closeDistance: z.number().min(0.8).max(20).default(3.2),
+  autoClose: z.boolean().default(true),
+})
+
+export type AutoDoorConfig = z.infer<typeof autoDoorSchema>
+
+/** 读取节点上的自动门配置；未启用或数据非法时返回 null。 */
+export function readAutoDoorConfig(node: unknown): AutoDoorConfig | null {
+  if (node === null || typeof node !== 'object' || Array.isArray(node)) return null
+  const parsed = autoDoorSchema.safeParse((node as { autoDoor?: unknown }).autoDoor)
+  return parsed.success ? parsed.data : null
+}
+
 export const groupNodeV3Schema = z.strictObject({
   id: nodeIdSchema,
   type: z.literal('group'),
   ...nodeBaseShape,
+  autoDoor: autoDoorSchema.optional(),
 })
 
 export const meshNodeV3Schema = z.strictObject({
@@ -238,6 +270,7 @@ export const meshNodeV3Schema = z.strictObject({
   materialId: materialIdSchema.nullable(),
   castShadow: z.boolean(),
   receiveShadow: z.boolean(),
+  autoDoor: autoDoorSchema.optional(),
 })
 
 export const lightNodeV3Schema = z.strictObject({

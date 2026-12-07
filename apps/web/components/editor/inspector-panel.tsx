@@ -34,7 +34,9 @@ import {
   canReparent,
   createSceneId,
   isModelGeometry,
+  readAutoDoorConfig,
   RENDER_POST_EFFECT_ORDER,
+  type AutoDoorConfig,
   type ModelGeometry,
   type RenderProfilePostEffect,
   type Scene,
@@ -86,6 +88,14 @@ function formatNumber(value: number): string {
   return Number.isInteger(value)
     ? String(value)
     : value.toFixed(3).replace(/0+$/, '').replace(/\.$/, '')
+}
+
+const DEFAULT_AUTO_DOOR: AutoDoorConfig = {
+  hinge: 'min',
+  openAngleDeg: 90,
+  openDistance: 2.2,
+  closeDistance: 3.2,
+  autoClose: true,
 }
 
 /** 长度类几何参数：属性面板按 displayUnit 换算，旋转/缩放/段数不换算。 */
@@ -2945,6 +2955,7 @@ export function InspectorPanel({
     node.type === 'mesh' && !isModelGeometry(node.geometry) && node.geometry.shape === 'wedge'
       ? node.geometry.params
       : null
+  const autoDoor = readAutoDoorConfig(node)
 
   // 素材库中所有可用贴图（七个通道去重），供 Inspector 贴图槽选择。
   const textureOptions: TextureOption[] = []
@@ -3186,6 +3197,134 @@ export function InspectorPanel({
             }
           />
         </InspectorBlock>
+
+        {(node.type === 'group' || node.type === 'mesh') && (
+          <InspectorBlock
+            title={messages.editorAutoDoor}
+            action={
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoDoor !== null}
+                aria-label={messages.editorAutoDoorEnable}
+                title={messages.editorAutoDoorEnable}
+                className="snap-switch"
+                onClick={() =>
+                  patchNode(node.id, {
+                    autoDoor: autoDoor ? undefined : { ...DEFAULT_AUTO_DOOR },
+                  })
+                }
+              >
+                <span className="snap-switch-knob" aria-hidden="true" />
+              </button>
+            }
+          >
+            {autoDoor && (
+              <>
+                <div className="param-grid">
+                  <label className="field">
+                    <TruncatedText text={messages.editorAutoDoorHinge} />
+                    <SelectField
+                      ariaLabel={messages.editorAutoDoorHinge}
+                      value={autoDoor.hinge}
+                      onChange={(next) =>
+                        patchNode(
+                          node.id,
+                          { autoDoor: { ...autoDoor, hinge: next === 'max' ? 'max' : 'min' } },
+                          { record: false },
+                        )
+                      }
+                      options={[
+                        { value: 'min', label: messages.editorAutoDoorHingeMin },
+                        { value: 'max', label: messages.editorAutoDoorHingeMax },
+                      ]}
+                    />
+                  </label>
+                  <NumberField
+                    label={messages.editorAutoDoorAngle}
+                    value={autoDoor.openAngleDeg}
+                    step={5}
+                    min={30}
+                    max={150}
+                    onChange={(value) =>
+                      patchNode(
+                        node.id,
+                        { autoDoor: { ...autoDoor, openAngleDeg: value } },
+                        {
+                          record: false,
+                        },
+                      )
+                    }
+                  />
+                </div>
+                <div className="param-grid">
+                  <NumberField
+                    label={`${messages.editorAutoDoorOpenDistance} (${displayUnitOf(projectType)})`}
+                    value={roundLength(autoDoor.openDistance * displayFactor)}
+                    step={0.1 * displayFactor}
+                    min={0.5 * displayFactor}
+                    max={10 * displayFactor}
+                    onChange={(value) => {
+                      const openDistance = roundLength(value / displayFactor)
+                      patchNode(
+                        node.id,
+                        {
+                          autoDoor: {
+                            ...autoDoor,
+                            openDistance,
+                            // 关闭必须晚于触发，避免门在阈值附近抖动。
+                            closeDistance: Math.max(
+                              autoDoor.closeDistance,
+                              roundLength(openDistance + 0.2),
+                            ),
+                          },
+                        },
+                        { record: false },
+                      )
+                    }}
+                  />
+                  <NumberField
+                    label={`${messages.editorAutoDoorCloseDistance} (${displayUnitOf(projectType)})`}
+                    value={roundLength(autoDoor.closeDistance * displayFactor)}
+                    step={0.1 * displayFactor}
+                    min={0.8 * displayFactor}
+                    max={20 * displayFactor}
+                    onChange={(value) =>
+                      patchNode(
+                        node.id,
+                        {
+                          autoDoor: {
+                            ...autoDoor,
+                            closeDistance: Math.max(
+                              roundLength(value / displayFactor),
+                              roundLength(autoDoor.openDistance + 0.2),
+                            ),
+                          },
+                        },
+                        { record: false },
+                      )
+                    }
+                  />
+                </div>
+                <label className="check-field">
+                  <input
+                    type="checkbox"
+                    checked={autoDoor.autoClose}
+                    onChange={(event) =>
+                      patchNode(
+                        node.id,
+                        { autoDoor: { ...autoDoor, autoClose: event.target.checked } },
+                        { record: false },
+                      )
+                    }
+                  />
+                  <TruncatedText text={messages.editorAutoDoorAutoClose} />
+                </label>
+                <small className="field-hint">{messages.editorAutoDoorHint}</small>
+              </>
+            )}
+          </InspectorBlock>
+        )}
 
         <SnapSettings />
 
