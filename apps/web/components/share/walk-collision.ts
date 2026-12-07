@@ -166,6 +166,38 @@ export function buildWalkWorld(
   }
 }
 
+/** 可漫游地面判定：足够大、足够薄、位于场景底部，且上方留有人的高度。 */
+const WALK_GROUND_MIN_AREA = 1.5
+const WALK_GROUND_MAX_THICKNESS = 0.35
+const WALK_GROUND_MAX_LIFT = 0.5
+const WALK_GROUND_MIN_HEADROOM = 1.6
+
+/**
+ * 场景是否有可漫游的空间（用于决定是否提供漫游）。
+ * 除了要有一块水平地面，上方还要有墙/顶等高于视高的构件；
+ * 展示类场景（自行车、洗衣机放在台座上）即使有台面，
+ * 漫游也会让 1.6 m 的视点悬在模型头顶、模型掉出画面，因此直接禁用。
+ */
+export function hasWalkGround(world: WalkWorld): boolean {
+  if (world.boxes.length === 0) return false
+  let minY = Infinity
+  for (const box of world.boxes) {
+    if (box.min[1] < minY) minY = box.min[1]
+  }
+  const lift = minY + WALK_GROUND_MAX_LIFT
+  for (const slab of world.boxes) {
+    const area = (slab.max[0] - slab.min[0]) * (slab.max[2] - slab.min[2])
+    if (area < WALK_GROUND_MIN_AREA) continue
+    if (slab.max[1] - slab.min[1] > WALK_GROUND_MAX_THICKNESS) continue
+    if (slab.max[1] > lift) continue
+    const headroom = slab.max[1] + WALK_GROUND_MIN_HEADROOM
+    for (const box of world.boxes) {
+      if (box.max[1] >= headroom) return true
+    }
+  }
+  return false
+}
+
 function circleHitsBox(x: number, z: number, radius: number, box: WalkBox): boolean {
   const closestX = Math.max(box.min[0], Math.min(x, box.max[0]))
   const closestZ = Math.max(box.min[2], Math.min(z, box.max[2]))

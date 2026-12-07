@@ -220,3 +220,20 @@ describe('editor store 动效', () => {
     expect(readMotionConfig(getNode(current, a))).toBeNull()
   })
 })
+
+describe('editor store 复制命名', () => {
+  it('复制对象按数字递增命名，复制副本时继续递增', () => {
+    const { scene, a } = makeScene()
+    useEditorStore.getState().init({
+      ...scene,
+      nodes: scene.nodes.map((node) => (node.id === a ? { ...node, name: '桌子' } : node)),
+    })
+
+    const first = useEditorStore.getState().duplicateNode(a)!
+    const second = useEditorStore.getState().duplicateNode(a)!
+    const third = useEditorStore.getState().duplicateNode(first)!
+
+    const nameOf = (id: string) => getNode(useEditorStore.getState().scene!, id)!.name
+    expect([nameOf(first), nameOf(second), nameOf(third)]).toEqual(['桌子1', '桌子2', '桌子3'])
+  })
+})

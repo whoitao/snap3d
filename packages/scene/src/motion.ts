@@ -45,7 +45,31 @@ export function createDefaultMotion(type: MotionType = 'spin'): MotionConfig {
       return { type: 'float', amplitude: 0.05, frequency: 0.5, phaseDeg: 0 }
     case 'pulse':
       return { type: 'pulse', amplitude: 0.05, frequency: 0.8, phaseDeg: 0 }
+    case 'path':
+      return {
+        type: 'path',
+        plane: 'xy',
+        mode: 'closed',
+        points: createDefaultPathPoints(),
+        curve: 'spline',
+        speed: 0.3,
+        loop: 'pingpong',
+        orientation: 'tangent',
+        offsetMode: 'fromPosition',
+        phaseDeg: 0,
+      }
   }
+}
+
+/** 默认路径：半径 0.15 m 的八边形圆环，方便启用后立刻看到行进效果。 */
+export function createDefaultPathPoints(): [number, number][] {
+  return Array.from({ length: 8 }, (_, index) => {
+    const angle = (index / 8) * TAU
+    return [
+      Number((Math.cos(angle) * 0.15).toFixed(4)),
+      Number((Math.sin(angle) * 0.15).toFixed(4)),
+    ]
+  })
 }
 
 /**
@@ -91,6 +115,8 @@ export function changeMotionType(current: MotionConfig | null, type: MotionType)
       return { type: 'float', amplitude, frequency, phaseDeg }
     case 'pulse':
       return { type: 'pulse', amplitude, frequency, phaseDeg }
+    case 'path':
+      return { ...createDefaultMotion('path'), phaseDeg } as MotionConfig
   }
 }
 
@@ -170,6 +196,9 @@ export function evaluateMotion(
       )
       return { rotation: [0, 0, 0], position: [0, 0, 0], scale: [scale, scale, scale] }
     }
+    case 'path':
+      // 路径动效由 `evaluatePathMotion` / `PathMotionNode` 逐子节点求值，这里保持静态。
+      return IDENTITY_MOTION
   }
 }
 

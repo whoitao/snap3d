@@ -263,7 +263,7 @@ export function readAutoDoorConfig(node: unknown): AutoDoorConfig | null {
  * 不承载时间轴、关键帧或资源引用；运行时由编辑器和分享页用同一套纯函数求值。
  * 动效仅视觉，不参与漫游碰撞，也不进入静态合批。
  */
-export const MOTION_TYPES = ['spin', 'oscillate', 'float', 'pulse'] as const
+export const MOTION_TYPES = ['spin', 'oscillate', 'float', 'pulse', 'path'] as const
 export type MotionType = (typeof MOTION_TYPES)[number]
 
 export const MOTION_AXES = ['x', 'y', 'z'] as const
@@ -307,14 +307,46 @@ export const pulseMotionSchema = z.strictObject({
   phaseDeg: motionPhaseSchema,
 })
 
+/**
+ * 沿路径动效（V2.2 · path）
+ * ========================
+ *
+ * 组级动效：动效节点下的每个直接子节点作为一个“行进单元”，沿平面路径按弧长
+ * 前进。链条、同步带、传送带共用这一个类型，编辑器预设只负责生成点集。
+ * 路径点是动效节点内的局部二维坐标；第三轴保留子节点自身数值。
+ */
+export const pathPointSchema = z.tuple([z.number().finite(), z.number().finite()])
+
+export const pathMotionSchema = z.strictObject({
+  type: z.literal('path'),
+  /** xy：竖直面（链条）；xz：地面（传送带、轨道）。 */
+  plane: z.enum(['xy', 'xz']).default('xy'),
+  mode: z.enum(['closed', 'open']).default('closed'),
+  /** 路径控制点（节点局部坐标）。 */
+  points: z.array(pathPointSchema).min(2).max(256),
+  /** spline：centripetal Catmull-Rom；polyline：折线。 */
+  curve: z.enum(['spline', 'polyline']).default('spline'),
+  /** 行进速度（米/秒）；负值反向。 */
+  speed: z.number().finite().min(-5).max(5).default(0.3),
+  /** 开放路径两端的处理方式。 */
+  loop: z.enum(['pingpong', 'clamp']).default('pingpong'),
+  /** tangent：贴切线（保留子节点相对切线的初始偏转）；fixed：保持烘焙朝向。 */
+  orientation: z.enum(['tangent', 'fixed']).default('tangent'),
+  /** 子节点初始相位来源。 */
+  offsetMode: z.enum(['fromPosition', 'even']).default('fromPosition'),
+  phaseDeg: motionPhaseSchema,
+})
+
 export const motionSchema = z.discriminatedUnion('type', [
   spinMotionSchema,
   oscillateMotionSchema,
   floatMotionSchema,
   pulseMotionSchema,
+  pathMotionSchema,
 ])
 
 export type MotionConfig = z.infer<typeof motionSchema>
+export type PathMotionConfig = z.infer<typeof pathMotionSchema>
 
 /** 读取节点上的动效配置；未启用或数据非法时返回 null。 */
 export function readMotionConfig(node: unknown): MotionConfig | null {

@@ -4467,6 +4467,13 @@ html[data-theme='dark'] .button-primary {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* path 拟合按钮：文案在 1/3 列宽下放不开，展开为 2/3 并适度缩小字号。 */
+.path-fit-button {
+  grid-column: span 2;
+  font-size: var(--s3d-font-xs);
+  padding: 4px 8px;
+}
+
 .model-geometry-info {
   display: grid;
   gap: 8px;
@@ -5688,6 +5695,11 @@ html[data-theme='dark'] .button-primary {
   background: var(--s3d-brand);
   color: var(--share-on-accent);
   font-weight: 600;
+}
+
+.share-mode:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .share-lod-toggle {

@@ -22,6 +22,7 @@ import * as THREE from 'three'
 
 import { useWebPreferences } from '@/components/preferences-provider'
 import { MotionNode } from '@/components/scene/motion-node'
+import { PathMotionNode } from '@/components/scene/path-motion-node'
 import { RenderProfileStage } from '@/components/scene/render-profile-stage'
 import { SceneVersionGate } from '@/components/scene-version-gate'
 import { usePageVisible, usePrefersReducedMotion } from '@/components/use-motion-preferences'
@@ -33,13 +34,14 @@ import { useWalkModelBoxes } from './use-walk-model-boxes'
 import { collectSceneDoors } from './walk-doors'
 import {
   buildWalkWorld,
+  hasWalkGround,
   resolveWalkStep,
   walkGroundAt,
   walkSpawn,
   WALK_EYE_HEIGHT,
   WALK_PLAYER_RADIUS,
   WALK_STEP_HEIGHT,
-  type WalkModelBoxes,
+  type WalkWorld,
 } from './walk-collision'
 
 type ShareMode = 'orbit' | 'walk' | 'tour'
@@ -87,6 +89,12 @@ function ShareSceneViewer({
     [scene.nodes, doors.excludedMeshIds],
   )
   const hasMotion = motion.rootIds.size > 0
+  // 漫游世界只构建一次：既是 WalkRig 的碰撞来源，也用来判断场景有没有可站立地面。
+  const walkWorld = useMemo(
+    () => buildWalkWorld(scene, modelBoxes, motion.renderMeshIds),
+    [scene, modelBoxes, motion.renderMeshIds],
+  )
+  const walkAvailable = useMemo(() => hasWalkGround(walkWorld), [walkWorld])
   const excludedMeshIds = useMemo(() => {
     const ids = new Set(doors.excludedMeshIds)
     for (const id of motion.excludedMeshIds) ids.add(id)
@@ -94,6 +102,10 @@ function ShareSceneViewer({
   }, [doors.excludedMeshIds, motion.excludedMeshIds])
 
   const [mode, setMode] = useState<ShareMode>('orbit')
+  // 场景没有可站立地面（悬浮展示模型）时不提供漫游：已进入的也退回轨道。
+  useEffect(() => {
+    if (!walkAvailable && mode === 'walk') setMode('orbit')
+  }, [walkAvailable, mode])
   const [tourPlaying, setTourPlaying] = useState(true)
   const [lodEnabled, setLodEnabled] = useState(false)
   const reducedMotion = usePrefersReducedMotion()
@@ -210,9 +222,7 @@ function ShareSceneViewer({
               start={startPosition}
               target={target}
               moveRef={moveRef}
-              scene={scene}
-              modelBoxes={modelBoxes}
-              motionMeshIds={motion.renderMeshIds}
+              world={walkWorld}
               playerRef={playerRef}
               ignoredDoorMeshesRef={ignoredDoorMeshesRef}
             />
@@ -244,21 +254,28 @@ function ShareSceneViewer({
 
       <div className="share-overlay share-controls">
         <div className="share-modes" role="tablist">
-          {(['orbit', 'walk', 'tour'] as const).map((value) => (
-            <button
-              type="button"
-              key={value}
-              role="tab"
-              aria-selected={mode === value}
-              className={mode === value ? 'share-mode is-active' : 'share-mode'}
-              onClick={() => {
-                setMove(0, 0)
-                setMode(value)
-              }}
-            >
-              {modeLabels[value]}
-            </button>
-          ))}
+          {(['orbit', 'walk', 'tour'] as const).map((value) => {
+            const walkDisabled = value === 'walk' && !walkAvailable
+            return (
+              <button
+                type="button"
+                key={value}
+                role="tab"
+                aria-selected={mode === value}
+                aria-disabled={walkDisabled || undefined}
+                disabled={walkDisabled}
+                title={walkDisabled ? messages.shareWalkUnavailable : undefined}
+                className={mode === value ? 'share-mode is-active' : 'share-mode'}
+                onClick={() => {
+                  if (walkDisabled) return
+                  setMove(0, 0)
+                  setMode(value)
+                }}
+              >
+                {modeLabels[value]}
+              </button>
+            )
+          })}
         </div>
 
         {hasProcedural && (
@@ -447,9 +464,15 @@ function ViewerNode({
       visible={node.visible}
     >
       {motion ? (
-        <MotionNode config={motion} playing={motionActive} resetOnStop={false}>
-          {contents}
-        </MotionNode>
+        motion.type === 'path' ? (
+          <PathMotionNode config={motion} playing={motionActive} resetOnStop={false}>
+            {contents}
+          </PathMotionNode>
+        ) : (
+          <MotionNode config={motion} playing={motionActive} resetOnStop={false}>
+            {contents}
+          </MotionNode>
+        )
       ) : (
         contents
       )}
@@ -566,18 +589,14 @@ function WalkRig({
   start,
   target,
   moveRef,
-  scene,
-  modelBoxes,
-  motionMeshIds,
+  world,
   playerRef,
   ignoredDoorMeshesRef,
 }: {
   start: [number, number, number]
   target: [number, number, number]
   moveRef: RefObject<MoveState>
-  scene: Scene
-  modelBoxes: WalkModelBoxes
-  motionMeshIds: ReadonlySet<string>
+  world: WalkWorld
   playerRef: RefObject<{ x: number; z: number }>
   ignoredDoorMeshesRef: RefObject<ReadonlySet<string>>
 }) {
@@ -587,10 +606,6 @@ function WalkRig({
   const pitch = useRef(0)
   const dragging = useRef(false)
   const keys = useRef(new Set<string>())
-  const world = useMemo(
-    () => buildWalkWorld(scene, modelBoxes, motionMeshIds),
-    [scene, modelBoxes, motionMeshIds],
-  )
   const worldRef = useRef(world)
   worldRef.current = world
   const player = useRef({ x: start[0], z: start[2], feet: 0, eyeY: WALK_EYE_HEIGHT })

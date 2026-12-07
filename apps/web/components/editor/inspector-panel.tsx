@@ -78,6 +78,7 @@ import { TextureUploadValidationError, uploadEditorTexture } from '@/lib/texture
 
 import { buildCompositeAsset, copyToClipboard } from './composite-export'
 import { getSelectedNodes, useEditorStore } from './editor-store'
+import { fitPathPoints } from './motion-path-tools'
 import { useEditorPreviewStore } from './preview-settings'
 import {
   buildSceneMaterialOptionSet,
@@ -3026,6 +3027,21 @@ export function InspectorPanel({
     }, 1500)
   }
 
+  const pathFitCandidates = scene.nodes.filter(
+    (item) => item.parentId === node.id && (item.type === 'mesh' || item.type === 'group'),
+  )
+
+  const fitPathFromChildren = () => {
+    if (motion?.type !== 'path') return
+    const points = fitPathPoints(
+      pathFitCandidates.map((item) => item.transform.position),
+      motion.plane,
+      motion.mode,
+    )
+    if (points.length < 2) return
+    patchNode(node.id, { motion: { ...motion, points } })
+  }
+
   return (
     <section className="editor-inspector">
       <header className="editor-panel-head">
@@ -3375,6 +3391,7 @@ export function InspectorPanel({
                         { value: 'oscillate', label: messages.editorMotionOscillate },
                         { value: 'float', label: messages.editorMotionFloat },
                         { value: 'pulse', label: messages.editorMotionPulse },
+                        { value: 'path', label: messages.editorMotionPath },
                       ]}
                     />
                   </label>
@@ -3406,7 +3423,64 @@ export function InspectorPanel({
                   )}
                 </div>
 
+                {motion.type === 'path' && (
+                  <div className="param-grid">
+                    <label className="field">
+                      <TruncatedText text={messages.editorMotionPathPlane} />
+                      <SelectField
+                        ariaLabel={messages.editorMotionPathPlane}
+                        value={motion.plane}
+                        onChange={(next) =>
+                          patchNode(
+                            node.id,
+                            { motion: { ...motion, plane: next === 'xz' ? 'xz' : 'xy' } },
+                            { record: false },
+                          )
+                        }
+                        options={[
+                          { value: 'xy', label: 'XY' },
+                          { value: 'xz', label: 'XZ' },
+                        ]}
+                      />
+                    </label>
+                    <label className="field">
+                      <TruncatedText text={messages.editorMotionPathMode} />
+                      <SelectField
+                        ariaLabel={messages.editorMotionPathMode}
+                        value={motion.mode}
+                        onChange={(next) =>
+                          patchNode(
+                            node.id,
+                            { motion: { ...motion, mode: next === 'open' ? 'open' : 'closed' } },
+                            { record: false },
+                          )
+                        }
+                        options={[
+                          { value: 'closed', label: messages.editorMotionPathClosed },
+                          { value: 'open', label: messages.editorMotionPathOpen },
+                        ]}
+                      />
+                    </label>
+                  </div>
+                )}
+
                 <div className="param-grid">
+                  {motion.type === 'path' && (
+                    <NumberField
+                      label={`${messages.editorMotionPathSpeed} (m/s)`}
+                      value={motion.speed}
+                      step={0.01}
+                      min={-5}
+                      max={5}
+                      onChange={(value) =>
+                        patchNode(
+                          node.id,
+                          { motion: { ...motion, speed: value } },
+                          { record: false },
+                        )
+                      }
+                    />
+                  )}
                   {motion.type === 'spin' && (
                     <NumberField
                       label={messages.editorMotionRpm}
@@ -3482,7 +3556,7 @@ export function InspectorPanel({
                       }
                     />
                   )}
-                  {motion.type !== 'spin' && (
+                  {motion.type !== 'spin' && motion.type !== 'path' && (
                     <NumberField
                       label={`${messages.editorMotionFrequency} (Hz)`}
                       value={motion.frequency}
@@ -3537,6 +3611,109 @@ export function InspectorPanel({
                       />
                     </label>
                   </div>
+                )}
+
+                {motion.type === 'path' && (
+                  <>
+                    <div className="param-grid">
+                      <label className="field">
+                        <TruncatedText text={messages.editorMotionPathOrientation} />
+                        <SelectField
+                          ariaLabel={messages.editorMotionPathOrientation}
+                          value={motion.orientation}
+                          onChange={(next) =>
+                            patchNode(
+                              node.id,
+                              {
+                                motion: {
+                                  ...motion,
+                                  orientation: next === 'fixed' ? 'fixed' : 'tangent',
+                                },
+                              },
+                              { record: false },
+                            )
+                          }
+                          options={[
+                            { value: 'tangent', label: messages.editorMotionPathTangent },
+                            { value: 'fixed', label: messages.editorMotionPathFixed },
+                          ]}
+                        />
+                      </label>
+                      <label className="field">
+                        <TruncatedText text={messages.editorMotionPathOffset} />
+                        <SelectField
+                          ariaLabel={messages.editorMotionPathOffset}
+                          value={motion.offsetMode}
+                          onChange={(next) =>
+                            patchNode(
+                              node.id,
+                              {
+                                motion: {
+                                  ...motion,
+                                  offsetMode: next === 'even' ? 'even' : 'fromPosition',
+                                },
+                              },
+                              { record: false },
+                            )
+                          }
+                          options={[
+                            {
+                              value: 'fromPosition',
+                              label: messages.editorMotionPathOffsetFromPosition,
+                            },
+                            { value: 'even', label: messages.editorMotionPathOffsetEven },
+                          ]}
+                        />
+                      </label>
+                    </div>
+
+                    {motion.mode === 'open' && (
+                      <div className="param-grid">
+                        <label className="field">
+                          <TruncatedText text={messages.editorMotionPathLoop} />
+                          <SelectField
+                            ariaLabel={messages.editorMotionPathLoop}
+                            value={motion.loop}
+                            onChange={(next) =>
+                              patchNode(
+                                node.id,
+                                {
+                                  motion: {
+                                    ...motion,
+                                    loop: next === 'clamp' ? 'clamp' : 'pingpong',
+                                  },
+                                },
+                                { record: false },
+                              )
+                            }
+                            options={[
+                              { value: 'pingpong', label: messages.editorMotionPathPingpong },
+                              { value: 'clamp', label: messages.editorMotionPathClamp },
+                            ]}
+                          />
+                        </label>
+                      </div>
+                    )}
+
+                    <div className="param-grid">
+                      <button
+                        type="button"
+                        className="button button-ghost button-sm path-fit-button"
+                        disabled={pathFitCandidates.length < 2}
+                        onClick={fitPathFromChildren}
+                      >
+                        {messages.editorMotionPathFit}
+                      </button>
+                    </div>
+                    <small className="field-hint">
+                      {messages.editorMotionPathPoints}: {motion.points.length}
+                      {' · '}
+                      {pathFitCandidates.length < 2
+                        ? messages.editorMotionPathFitEmpty
+                        : messages.editorMotionPathFitHint}
+                    </small>
+                    <small className="field-hint">{messages.editorMotionPathHint}</small>
+                  </>
                 )}
 
                 <label className="check-field">

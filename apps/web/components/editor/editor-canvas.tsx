@@ -21,6 +21,7 @@ import * as THREE from 'three'
 
 import { materialSide, materialTransparent } from '../scene/material-appearance'
 import { MotionNode } from '../scene/motion-node'
+import { PathMotionNode } from '../scene/path-motion-node'
 import { RenderProfileStage } from '../scene/render-profile-stage'
 import { useDistanceLod } from '../scene/use-distance-lod'
 import { useSharedGeometry } from '../scene/use-shared-geometry'
@@ -376,9 +377,15 @@ function SceneNodeView({
       visible={node.visible}
     >
       {motion ? (
-        <MotionNode config={motion} playing={motionPlaying} resetOnStop>
-          {content}
-        </MotionNode>
+        motion.type === 'path' ? (
+          <PathMotionNode config={motion} playing={motionPlaying} resetOnStop>
+            {content}
+          </PathMotionNode>
+        ) : (
+          <MotionNode config={motion} playing={motionPlaying} resetOnStop>
+            {content}
+          </MotionNode>
+        )
       ) : (
         content
       )}

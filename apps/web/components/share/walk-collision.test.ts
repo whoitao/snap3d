@@ -9,6 +9,7 @@ import * as THREE from 'three'
 
 import {
   buildWalkWorld,
+  hasWalkGround,
   modelBoxKey,
   resolveWalkStep,
   walkBlockedAt,
@@ -296,5 +297,67 @@ describe('walkSpawn', () => {
     expect(spawn.fallback).toBe(true)
     expect(walkBlockedAt(blockedCenter.boxes, spawn.x, spawn.z, spawn.feet)).toBe(false)
     expect(Math.hypot(spawn.x, spawn.z)).toBeGreaterThan(3)
+  })
+})
+
+describe('hasWalkGround', () => {
+  it('室内场景的大地板视为可漫游地面', () => {
+    const world = {
+      boxes: [floor, box([-5, 0, -0.1], [5, 2.6, 0.1]), box([-0.6, 0, -0.6], [0.6, 0.75, 0.6])],
+      bounds: null,
+    }
+    expect(hasWalkGround(world)).toBe(true)
+  })
+
+  it('悬浮展示模型（只有小构件）没有地面', () => {
+    // 类似自行车：轮胎、车架管件都是细长小盒，没有任何大面积水平面。
+    const world = {
+      boxes: [
+        box([-0.6, -0.03, -0.03], [0.2, 0.7, 0.03]),
+        box([0.2, -0.03, -0.03], [0.6, 0.7, 0.03]),
+        box([-0.03, 0.3, -0.02], [0.5, 0.9, 0.02]),
+      ],
+      bounds: null,
+    }
+    expect(hasWalkGround(world)).toBe(false)
+  })
+
+  it('摆件放在展示台座上时没有可漫游空间', () => {
+    // 类似自行车：有 2.2 m 见方的台座台面，但整个模型都不足 1 m 高。
+    const world = {
+      boxes: [
+        box([-1.12, -0.1, -1.12], [1.12, 0, 1.12]), // 台座底板
+        box([-1.06, 0, -1.06], [1.06, 0.014, 1.06]), // 台面
+        box([-0.6, 0, -0.05], [0.2, 0.7, 0.05]), // 车轮
+        box([-0.05, 0.3, -0.02], [0.5, 0.99, 0.02]), // 车架/鞍座
+      ],
+      bounds: null,
+    }
+    expect(hasWalkGround(world)).toBe(false)
+  })
+
+  it('室内地面但有家具把头顶空间抬过视高时仍算可漫游', () => {
+    const world = {
+      boxes: [floor, box([-0.8, 0, -0.4], [0.8, 1.9, 0.4])], // 高柜，超过 1.6 m
+      bounds: null,
+    }
+    expect(hasWalkGround(world)).toBe(true)
+  })
+
+  it('桌面、墙顶、天花板不算地面', () => {
+    const world = {
+      boxes: [
+        box([-0.8, 0.73, -0.4], [0.8, 0.76, 0.4]), // 1.28 m² 桌面，但面积/高度不够
+        box([-5, 2.5, -2], [5, 2.6, 2]), // 天花板，高于场景底部 0.5 m 以上
+        box([-0.1, -1, -5], [0.1, 2, 5]), // 墙：薄但不水平
+      ],
+      bounds: null,
+    }
+    // 场景底部取墙底 -1，天花板 2.6 超限；桌面 1.28 m² 低于面积阈值。
+    expect(hasWalkGround(world)).toBe(false)
+  })
+
+  it('空场景没有地面', () => {
+    expect(hasWalkGround({ boxes: [], bounds: null })).toBe(false)
   })
 })

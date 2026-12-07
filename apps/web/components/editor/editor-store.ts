@@ -188,6 +188,17 @@ function replaceNode(scene: Scene, id: string, transform: (node: SceneNode) => S
   })
 }
 
+/**
+ * 复制节点时的数字递增命名：`桌子` → `桌子1`、`桌子2`。
+ * 源名称已带数字后缀（如 `桌子2`）时，以去掉后缀的基名继续递增，避免出现 `桌子21`。
+ */
+function nextCopyName(name: string, used: Set<string>): string {
+  const base = name.replace(/[\s._-]*\d+$/, '') || name
+  let index = 1
+  while (used.has(`${base}${index}`)) index += 1
+  return `${base}${index}`.slice(0, 120)
+}
+
 export const useEditorStore = create<EditorState>((set, get) => {
   const commit = (next: Scene, options?: PatchOptions) => {
     const state = get()
@@ -616,6 +627,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const root = getNode(state.scene, id)
       if (!root) return null
 
+      const usedNames = new Set(state.scene.nodes.map((item) => item.name))
+
       const map = new Map<string, string>()
       const subtree: SceneNode[] = []
       // 材质也要复制：新节点引用独立材质，避免改副本影响原对象。
@@ -644,7 +657,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
           }
         }
         if (nodeId === id) {
-          cloned.name = `${node.name} 副本`.slice(0, 120)
+          cloned.name = nextCopyName(node.name, usedNames)
           cloned.transform = {
             ...cloned.transform,
             position: [
