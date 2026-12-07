@@ -582,8 +582,8 @@ M0 → M1 → M2 ─┐
 ### 11.6 发布与回滚
 
 - 发布前确认线上没有依赖旧版严格 v3 的缓存页面；如有，先处理缓存或改用 v4 门禁。
-- 生产先关闭 Inspector 动效入口，只保留读取/渲染；用齿轮箱演示验证后再开启入口。
-- 入口开关：生产需显式设置 `NEXT_PUBLIC_ENABLE_MOTION_INSPECTOR=1`；开发环境默认开启。
+- Inspector 动效入口已在齿轮箱演示验证完成，生产与开发环境默认开启。
+- 入口开关已移除，无需再设置 `NEXT_PUBLIC_ENABLE_MOTION_INSPECTOR`。
 - 回滚只关闭入口和预览，不撤掉 schema 与分享页读取，避免已保存场景被旧逻辑判为非法。
 - 若必须回滚到不认识 `motion` 的构建，先导出并清理含动效的场景，或临时降级为 v2；不能直接回滚。
 - 不写生产 `scene_templates`；模板回填必须单独确认、备份、回查。
@@ -666,7 +666,6 @@ MVP 上线并拿到真实使用数据后再启动，不提前混入第一版：
 | 编辑器 Inspector | `apps/web/components/editor/inspector-panel.tsx` |
 | 编辑器画布 | `apps/web/components/editor/editor-canvas.tsx` |
 | 编辑器预览状态 | `apps/web/components/editor/preview-settings.ts` |
-| 动效入口开关 | `apps/web/lib/motion-feature.ts` |
 | 分享页场景 | `apps/web/components/share/share-viewer.tsx` |
 | 动效渲染包装 | `apps/web/components/scene/motion-node.tsx` |
 | 分享页动效排除 | `apps/web/components/share/share-motion.ts` |

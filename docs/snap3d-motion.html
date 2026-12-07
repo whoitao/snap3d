@@ -1249,8 +1249,8 @@ type MotionConfig =
 <h3 id="s11-6">11.6 发布与回滚</h3>
 <ul>
 <li>发布前确认线上没有依赖旧版严格 v3 的缓存页面；如有，先处理缓存或改用 v4 门禁。</li>
-<li>生产先关闭 Inspector 动效入口，只保留读取/渲染；用齿轮箱演示验证后再开启入口。</li>
-<li>入口开关：生产需显式设置 <code>NEXT_PUBLIC_ENABLE_MOTION_INSPECTOR=1</code>；开发环境默认开启。</li>
+<li>Inspector 动效入口已在齿轮箱演示验证完成，生产与开发环境默认开启。</li>
+<li>入口开关已移除，无需再设置 <code>NEXT_PUBLIC_ENABLE_MOTION_INSPECTOR</code>。</li>
 <li>回滚只关闭入口和预览，不撤掉 schema 与分享页读取，避免已保存场景被旧逻辑判为非法。</li>
 <li>若必须回滚到不认识 <code>motion</code> 的构建，先导出并清理含动效的场景，或临时降级为 v2；不能直接回滚。</li>
 <li>不写生产 <code>scene_templates</code>；模板回填必须单独确认、备份、回查。</li>
@@ -1427,10 +1427,6 @@ type MotionConfig =
 <tr>
 <td>编辑器预览状态</td>
 <td><code>apps/web/components/editor/preview-settings.ts</code></td>
-</tr>
-<tr>
-<td>动效入口开关</td>
-<td><code>apps/web/lib/motion-feature.ts</code></td>
 </tr>
 <tr>
 <td>分享页场景</td>

@@ -17,7 +17,7 @@ export default async function WorkspacePage() {
 
   return (
     <>
-      <main className="container main-content">
+      <main className="container main-content workspace-main">
         <WorkspacePanel />
       </main>
       <SiteFooter messages={messages} />

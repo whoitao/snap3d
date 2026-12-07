@@ -69,7 +69,6 @@ import { createPortal } from 'react-dom'
 import * as THREE from 'three'
 
 import { ApiError } from '@/lib/api'
-import { MOTION_INSPECTOR_ENABLED } from '@/lib/motion-feature'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
@@ -2966,9 +2965,7 @@ export function InspectorPanel({
       : null
   const autoDoor = readAutoDoorConfig(node)
   const motion = readMotionConfig(node)
-  const motionNodeCount = MOTION_INSPECTOR_ENABLED
-    ? scene.nodes.filter((item) => readMotionConfig(item) !== null).length
-    : 0
+  const motionNodeCount = scene.nodes.filter((item) => readMotionConfig(item) !== null).length
 
   // 素材库中所有可用贴图（七个通道去重），供 Inspector 贴图槽选择。
   const textureOptions: TextureOption[] = []
@@ -3339,7 +3336,7 @@ export function InspectorPanel({
           </InspectorBlock>
         )}
 
-        {MOTION_INSPECTOR_ENABLED && (node.type === 'group' || node.type === 'mesh') && (
+        {(node.type === 'group' || node.type === 'mesh') && (
           <InspectorBlock
             title={messages.editorMotion}
             action={
