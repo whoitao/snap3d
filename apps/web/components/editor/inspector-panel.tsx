@@ -778,7 +778,8 @@ function MaterialFields({
                 }, false)
 
               return (
-                <details className="texture-transform" key={channel}>
+                // 基础贴图默认展开；只在挂载时写入 open，用户仍可手动折叠。
+                <details className="texture-transform" key={channel} open={channel === 'map'}>
                   <summary>
                     <span>{materialChannelLabel(messages, channel)}</span>
                   </summary>
@@ -2100,6 +2101,31 @@ function MultiNodeInspector({
     }
   }
 
+  // 紧固件参数显隐必须先于 geometryFields 计算，filter 回调会同步读取该集合。
+  const fastenerValues =
+    shape === 'threadedFastener'
+      ? meshNodes.map((node) =>
+          !isModelGeometry(node.geometry) && node.geometry.shape === 'threadedFastener'
+            ? {
+                partType: node.geometry.partType,
+                headType: node.geometry.headType,
+                threadGrade: node.geometry.threadGrade,
+              }
+            : null,
+        )
+      : []
+  const commonFastener =
+    fastenerValues.length > 0 &&
+    fastenerValues.every(
+      (value) => value !== null && JSON.stringify(value) === JSON.stringify(fastenerValues[0]),
+    )
+      ? fastenerValues[0]
+      : null
+  const fastenerVisibleKeys = visibleFastenerParamKeys(
+    commonFastener?.partType ?? null,
+    commonFastener?.headType ?? null,
+  )
+
   const geometryParams =
     sameMeshShape && shape && firstMeshGeometry && !isModelGeometry(firstMeshGeometry)
       ? (firstMeshGeometry.params as Record<string, number>)
@@ -2142,30 +2168,6 @@ function MultiNodeInspector({
     revolutionProfiles.every((profile) => profile === revolutionProfiles[0])
       ? revolutionProfiles[0]
       : null
-
-  const fastenerValues =
-    shape === 'threadedFastener'
-      ? meshNodes.map((node) =>
-          !isModelGeometry(node.geometry) && node.geometry.shape === 'threadedFastener'
-            ? {
-                partType: node.geometry.partType,
-                headType: node.geometry.headType,
-                threadGrade: node.geometry.threadGrade,
-              }
-            : null,
-        )
-      : []
-  const commonFastener =
-    fastenerValues.length > 0 &&
-    fastenerValues.every(
-      (value) => value !== null && JSON.stringify(value) === JSON.stringify(fastenerValues[0]),
-    )
-      ? fastenerValues[0]
-      : null
-  const fastenerVisibleKeys = visibleFastenerParamKeys(
-    commonFastener?.partType ?? null,
-    commonFastener?.headType ?? null,
-  )
 
   const collapseButton = onCollapse ? (
     <button

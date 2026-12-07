@@ -141,7 +141,9 @@ export function buildWorldMatrices(scene: Scene): Map<string, THREE.Matrix4> {
     return world
   }
 
-  for (const node of scene.nodes) compute(node.id, new Set([node.id]))
+  // 初始访问集合必须为空：若预置自身 id，环检测会把所有非根节点直接判成环，
+  // 导致父链不展开、世界矩阵缺失，对齐/分布对组内子节点全部失效。
+  for (const node of scene.nodes) compute(node.id, new Set())
   return cache
 }
 
