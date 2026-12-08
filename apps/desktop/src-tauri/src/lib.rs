@@ -246,22 +246,30 @@ pub fn run() {
         .expect("failed to build Snap3D desktop");
 
     app.run(|handle, event| {
-        if let tauri::RunEvent::Opened { urls } = event {
-            for url in urls {
-                let Ok(path) = url.to_file_path() else {
-                    continue;
-                };
-                if !opening::is_scene_file(&path) {
-                    continue;
-                }
-                if let Err(error) = opening::queue(handle, &path, true) {
-                    logging::write(
-                        "warn",
-                        "open",
-                        &format!("open {} failed: {error}", path.display()),
-                    );
+        // Opened 只在 macOS/iOS/Android 存在；Windows 的文件关联走单实例转发 argv。
+        #[cfg(target_os = "macos")]
+        {
+            if let tauri::RunEvent::Opened { urls } = event {
+                for url in urls {
+                    let Ok(path) = url.to_file_path() else {
+                        continue;
+                    };
+                    if !opening::is_scene_file(&path) {
+                        continue;
+                    }
+                    if let Err(error) = opening::queue(handle, &path, true) {
+                        logging::write(
+                            "warn",
+                            "open",
+                            &format!("open {} failed: {error}", path.display()),
+                        );
+                    }
                 }
             }
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (handle, event);
         }
     });
 }
