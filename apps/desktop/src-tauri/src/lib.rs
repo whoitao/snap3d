@@ -200,6 +200,7 @@ pub fn run() {
             });
 
             let navigation_handle = app.handle().clone();
+            let new_window_handle = app.handle().clone();
             let script = bridge_script();
 
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.clone()))
@@ -218,6 +219,47 @@ pub fn run() {
                     } else {
                         logging::write("warn", "navigation", &format!("blocked {}", target));
                         false
+                    }
+                })
+                // 分享预览等 target="_blank" 链接：复用独立的 preview 窗口，
+                // 不占主窗口，也不触发主窗口的离线看门狗。
+                .on_new_window(move |url, features| {
+                    if !allowed_navigation(&url) {
+                        logging::write("warn", "navigation", &format!("blocked new window {url}"));
+                        return tauri::webview::NewWindowResponse::Deny;
+                    }
+
+                    if let Some(window) = new_window_handle.get_webview_window("preview") {
+                        logging::write("info", "navigation", &format!("preview window {url}"));
+                        let _ = window.navigate(url);
+                        let _ = window.unminimize();
+                        let _ = window.show();
+                        let _ = window.set_focus();
+                        return tauri::webview::NewWindowResponse::Deny;
+                    }
+
+                    logging::write("info", "navigation", &format!("open preview window {url}"));
+                    match WebviewWindowBuilder::new(
+                        &new_window_handle,
+                        "preview",
+                        WebviewUrl::External(url),
+                    )
+                    .title("Snap3D")
+                    .inner_size(1200.0, 800.0)
+                    .min_inner_size(900.0, 600.0)
+                    .window_features(features)
+                    .on_navigation(|target| allowed_navigation(target))
+                    .build()
+                    {
+                        Ok(window) => tauri::webview::NewWindowResponse::Create { window },
+                        Err(error) => {
+                            logging::write(
+                                "error",
+                                "navigation",
+                                &format!("open preview window failed: {error}"),
+                            );
+                            tauri::webview::NewWindowResponse::Deny
+                        }
                     }
                 })
                 .build()?;
