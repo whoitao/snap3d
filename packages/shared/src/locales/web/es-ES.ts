@@ -744,9 +744,6 @@ const esES: WebMessages = {
   sceneVersionGateReload: 'Recargar página',
   navDownload: 'Descargar',
 
-  downloadTitle: 'Snap3D Desktop',
-  downloadSubtitle:
-    'Ejecuta el editor en su propia ventana con gestión nativa de archivos y exportaciones locales. El contenido de la página se actualiza con el sitio, sin reinstalar.',
   downloadDetected: 'Mostrando primero los instaladores para {platform}',
   downloadPlatformMac: 'macOS 13+',
   downloadPlatformWindows: 'Windows 10/11',
@@ -760,15 +757,6 @@ const esES: WebMessages = {
   downloadSha: 'SHA256',
   downloadCopySha: 'Copiar suma de comprobación',
   downloadCopied: 'Copiado',
-  downloadNotes: 'Notas de la versión',
-  downloadFirstRun: 'Primer inicio',
-  downloadMacFirstRun:
-    'La app no está notarizada por Apple. En el primer inicio, haz clic derecho en la app desde Finder y elige «Abrir», o permítela en Ajustes del Sistema → Privacidad y seguridad.',
-  downloadWindowsFirstRun:
-    'Si aparece SmartScreen, elige «Más información → Ejecutar de todos modos». El instalador descargará automáticamente el runtime WebView2.',
-  downloadAutoUpdateTitle: 'Actualizaciones automáticas',
-  downloadAutoUpdate:
-    'Tras la instalación, la app de escritorio busca actualizaciones cada 24 horas. También puedes hacerlo desde Snap3D → Buscar actualizaciones…',
   downloadAllReleases: 'Todas las versiones',
   downloadLoading: 'Cargando información de la versión…',
   downloadNoReleaseTitle: 'La app de escritorio llegará pronto',

@@ -738,9 +738,6 @@ const idID: WebMessages = {
   sceneVersionGateReload: 'Muat ulang halaman',
   navDownload: 'Unduh',
 
-  downloadTitle: 'Snap3D Desktop',
-  downloadSubtitle:
-    'Jalankan editor di jendela sendiri dengan penanganan file native dan ekspor lokal. Konten halaman mengikuti pembaruan situs, tanpa perlu memasang ulang.',
   downloadDetected: 'Menampilkan penginstal untuk {platform} lebih dulu',
   downloadPlatformMac: 'macOS 13+',
   downloadPlatformWindows: 'Windows 10/11',
@@ -754,15 +751,6 @@ const idID: WebMessages = {
   downloadSha: 'SHA256',
   downloadCopySha: 'Salin checksum',
   downloadCopied: 'Tersalin',
-  downloadNotes: 'Catatan rilis',
-  downloadFirstRun: 'Peluncuran pertama',
-  downloadMacFirstRun:
-    'Aplikasi belum dinotarisasi Apple. Saat pertama dibuka, klik kanan aplikasi di Finder lalu pilih «Buka», atau izinkan di Pengaturan Sistem → Privasi & Keamanan.',
-  downloadWindowsFirstRun:
-    'Jika SmartScreen muncul, pilih «Info selengkapnya → Tetap jalankan». Penginstal akan mengunduh runtime WebView2 secara otomatis.',
-  downloadAutoUpdateTitle: 'Pembaruan otomatis',
-  downloadAutoUpdate:
-    'Setelah dipasang, aplikasi desktop memeriksa pembaruan setiap 24 jam. Anda juga dapat memeriksa manual di Snap3D → Periksa Pembaruan…',
   downloadAllReleases: 'Semua rilis',
   downloadLoading: 'Memuat informasi rilis…',
   downloadNoReleaseTitle: 'Aplikasi desktop segera hadir',

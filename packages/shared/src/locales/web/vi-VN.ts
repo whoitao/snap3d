@@ -732,9 +732,6 @@ const viVN: WebMessages = {
   sceneVersionGateReload: 'Tải lại trang',
   navDownload: 'Tải xuống',
 
-  downloadTitle: 'Snap3D Desktop',
-  downloadSubtitle:
-    'Chạy trình biên tập trong cửa sổ riêng với xử lý tệp gốc và xuất cục bộ. Nội dung trang cập nhật theo website, không cần cài lại.',
   downloadDetected: 'Đang ưu tiên hiển thị bộ cài cho {platform}',
   downloadPlatformMac: 'macOS 13+',
   downloadPlatformWindows: 'Windows 10/11',
@@ -748,15 +745,6 @@ const viVN: WebMessages = {
   downloadSha: 'SHA256',
   downloadCopySha: 'Sao chép mã kiểm tra',
   downloadCopied: 'Đã sao chép',
-  downloadNotes: 'Ghi chú phát hành',
-  downloadFirstRun: 'Lần mở đầu tiên',
-  downloadMacFirstRun:
-    'Ứng dụng chưa được Apple công chứng. Lần đầu mở, nhấp chuột phải vào ứng dụng trong Finder và chọn «Mở», hoặc cho phép trong Cài đặt Hệ thống → Quyền riêng tư & Bảo mật.',
-  downloadWindowsFirstRun:
-    'Nếu SmartScreen xuất hiện, chọn «Thông tin thêm → Vẫn chạy». Bộ cài sẽ tự động tải WebView2 runtime.',
-  downloadAutoUpdateTitle: 'Tự động cập nhật',
-  downloadAutoUpdate:
-    'Sau khi cài, ứng dụng kiểm tra cập nhật mỗi 24 giờ. Bạn cũng có thể kiểm tra thủ công tại Snap3D → Kiểm tra cập nhật…',
   downloadAllReleases: 'Tất cả phiên bản',
   downloadLoading: 'Đang tải thông tin phát hành…',
   downloadNoReleaseTitle: 'Ứng dụng sắp ra mắt',

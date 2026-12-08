@@ -726,9 +726,6 @@ const koKR: WebMessages = {
   sceneVersionGateReload: '페이지 새로고침',
   navDownload: '다운로드',
 
-  downloadTitle: 'Snap3D 데스크톱',
-  downloadSubtitle:
-    '편집기를 독립 창에서 실행해 파일 읽기/쓰기와 로컬 내보내기가 더 편리합니다. 페이지 내용은 웹사이트 업데이트를 따르므로 다시 설치할 필요가 없습니다.',
   downloadDetected: '{platform}용 설치 파일을 먼저 표시합니다',
   downloadPlatformMac: 'macOS 13+',
   downloadPlatformWindows: 'Windows 10/11',
@@ -742,15 +739,6 @@ const koKR: WebMessages = {
   downloadSha: 'SHA256',
   downloadCopySha: '체크섬 복사',
   downloadCopied: '복사됨',
-  downloadNotes: '업데이트 노트',
-  downloadFirstRun: '첫 실행',
-  downloadMacFirstRun:
-    'Apple 공증이 없는 앱입니다. 첫 실행 시 Finder에서 앱을 오른쪽 클릭해 "열기"를 선택하거나 "시스템 설정 → 개인정보 보호 및 보안"에서 허용하세요.',
-  downloadWindowsFirstRun:
-    'SmartScreen이 표시되면 "추가 정보 → 실행"을 선택하세요. 설치 프로그램이 WebView2 런타임을 자동으로 설치합니다.',
-  downloadAutoUpdateTitle: '자동 업데이트',
-  downloadAutoUpdate:
-    '설치 후 데스크톱 앱은 24시간마다 업데이트를 확인합니다. 메뉴 "Snap3D → 업데이트 확인…"에서 수동으로 확인할 수도 있습니다.',
   downloadAllReleases: '이전 버전',
   downloadLoading: '릴리스 정보를 불러오는 중…',
   downloadNoReleaseTitle: '데스크톱 앱 출시 예정',

@@ -735,9 +735,6 @@ const jaJP: WebMessages = {
   sceneVersionGateReload: 'ページを再読み込み',
   navDownload: 'ダウンロード',
 
-  downloadTitle: 'Snap3D デスクトップ',
-  downloadSubtitle:
-    'エディターを独立したウィンドウで起動し、ファイル操作とローカル書き出しがスムーズになります。ページ内容はサイトの更新に追従するため、再インストールは不要です。',
   downloadDetected: '{platform} 向けのインストーラーを優先表示しています',
   downloadPlatformMac: 'macOS 13+',
   downloadPlatformWindows: 'Windows 10/11',
@@ -751,15 +748,6 @@ const jaJP: WebMessages = {
   downloadSha: 'SHA256',
   downloadCopySha: 'チェックサムをコピー',
   downloadCopied: 'コピーしました',
-  downloadNotes: '更新内容',
-  downloadFirstRun: '初回起動',
-  downloadMacFirstRun:
-    'Apple の公証を受けていないため、初回起動時は Finder でアプリを右クリックして「開く」を選ぶか、「システム設定 → プライバシーとセキュリティ」で許可してください。',
-  downloadWindowsFirstRun:
-    'SmartScreen が表示された場合は「詳細情報 → 実行」を選択してください。インストーラーが WebView2 ランタイムを自動で導入します。',
-  downloadAutoUpdateTitle: '自動アップデート',
-  downloadAutoUpdate:
-    'インストール後、デスクトップアプリは 24 時間ごとに更新を確認します。メニューの「Snap3D → アップデートを確認…」から手動確認もできます。',
   downloadAllReleases: '過去のリリース',
   downloadLoading: 'リリース情報を読み込み中…',
   downloadNoReleaseTitle: 'デスクトップ版は近日公開',

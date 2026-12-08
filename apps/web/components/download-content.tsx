@@ -2,16 +2,7 @@
 
 import { formatWebMessage, type WebMessages } from '@snap3d/shared'
 import { track } from '@vercel/analytics'
-import {
-  ArrowUpRight,
-  Check,
-  Copy,
-  Download,
-  Laptop,
-  Monitor,
-  RefreshCw,
-  ShieldCheck,
-} from 'lucide-react'
+import { ArrowUpRight, Check, Copy, Download, Laptop, Monitor } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
@@ -86,12 +77,6 @@ export function DownloadContent({ messages }: { messages: WebMessages }) {
 
   return (
     <div className="download-page">
-      <header className="download-head">
-        <span className="eyebrow">macOS · Windows</span>
-        <h1>{messages.downloadTitle}</h1>
-        <p>{messages.downloadSubtitle}</p>
-      </header>
-
       {status === 'loading' && (
         <div className="download-state">
           <p>{messages.downloadLoading}</p>
@@ -167,38 +152,7 @@ export function DownloadContent({ messages }: { messages: WebMessages }) {
                 />
               ))}
             </ul>
-
-            {release.notes && (
-              <div className="download-notes">
-                <h3>{messages.downloadNotes}</h3>
-                <p>{release.notes}</p>
-              </div>
-            )}
           </article>
-
-          <div className="download-guides">
-            <article className="download-guide">
-              <h3>
-                <ShieldCheck size={16} aria-hidden="true" />
-                {messages.downloadFirstRun}
-              </h3>
-              <p>
-                <strong>{messages.downloadPlatformMac}</strong>
-                {messages.downloadMacFirstRun}
-              </p>
-              <p>
-                <strong>{messages.downloadPlatformWindows}</strong>
-                {messages.downloadWindowsFirstRun}
-              </p>
-            </article>
-            <article className="download-guide">
-              <h3>
-                <RefreshCw size={16} aria-hidden="true" />
-                {messages.downloadAutoUpdateTitle}
-              </h3>
-              <p>{messages.downloadAutoUpdate}</p>
-            </article>
-          </div>
         </>
       )}
     </div>

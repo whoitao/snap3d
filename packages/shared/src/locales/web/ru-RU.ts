@@ -738,9 +738,6 @@ const ruRU: WebMessages = {
   sceneVersionGateReload: 'Обновить страницу',
   navDownload: 'Скачать',
 
-  downloadTitle: 'Snap3D Desktop',
-  downloadSubtitle:
-    'Редактор в отдельном окне с нативной работой с файлами и локальным экспортом. Содержимое страницы обновляется вместе с сайтом, переустанавливать не нужно.',
   downloadDetected: 'Сначала показаны установщики для {platform}',
   downloadPlatformMac: 'macOS 13+',
   downloadPlatformWindows: 'Windows 10/11',
@@ -754,15 +751,6 @@ const ruRU: WebMessages = {
   downloadSha: 'SHA256',
   downloadCopySha: 'Скопировать контрольную сумму',
   downloadCopied: 'Скопировано',
-  downloadNotes: 'Примечания к выпуску',
-  downloadFirstRun: 'Первый запуск',
-  downloadMacFirstRun:
-    'Приложение не нотаризовано Apple. При первом запуске щёлкните приложение правой кнопкой в Finder и выберите «Открыть» или разрешите его в «Системные настройки → Конфиденциальность и безопасность».',
-  downloadWindowsFirstRun:
-    'Если появится SmartScreen, выберите «Подробнее → Выполнить в любом случае». Установщик автоматически загрузит среду WebView2.',
-  downloadAutoUpdateTitle: 'Автообновление',
-  downloadAutoUpdate:
-    'После установки приложение проверяет обновления каждые 24 часа. Также можно вручную: Snap3D → Проверить обновления…',
   downloadAllReleases: 'Все версии',
   downloadLoading: 'Загрузка информации о версии…',
   downloadNoReleaseTitle: 'Приложение скоро выйдет',

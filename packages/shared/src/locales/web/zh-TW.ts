@@ -709,9 +709,6 @@ const zhTW: WebMessages = {
   sceneVersionGateReload: '重新整理頁面',
   navDownload: '下載',
 
-  downloadTitle: 'Snap3D 桌面端',
-  downloadSubtitle:
-    '把編輯器裝進獨立視窗，檔案讀寫與本機匯出更順手。頁面內容隨官網更新，無需重新安裝。',
   downloadDetected: '已為 {platform} 優先顯示安裝包',
   downloadPlatformMac: 'macOS 13+',
   downloadPlatformWindows: 'Windows 10/11',
@@ -725,15 +722,6 @@ const zhTW: WebMessages = {
   downloadSha: 'SHA256',
   downloadCopySha: '複製校驗值',
   downloadCopied: '已複製',
-  downloadNotes: '更新說明',
-  downloadFirstRun: '首次開啟',
-  downloadMacFirstRun:
-    '安裝包未做 Apple 公證：首次開啟請在 Finder 中右鍵應用並選擇「打開」，或到「系統設定 → 隱私與安全性」中允許。',
-  downloadWindowsFirstRun:
-    '如出現 SmartScreen 提示，選擇「更多資訊 → 仍要執行」；安裝器會自動補齊 WebView2 執行階段。',
-  downloadAutoUpdateTitle: '自動更新',
-  downloadAutoUpdate:
-    '安裝後桌面端每 24 小時自動檢查更新，也可在選單「Snap3D → 檢查更新…」手動檢查。',
   downloadAllReleases: '歷史版本',
   downloadLoading: '正在讀取發佈資訊…',
   downloadNoReleaseTitle: '桌面端即將發佈',

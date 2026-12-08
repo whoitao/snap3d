@@ -729,9 +729,6 @@ const hiIN: WebMessages = {
 
   navDownload: 'डाउनलोड',
 
-  downloadTitle: 'Snap3D डेस्कटॉप',
-  downloadSubtitle:
-    'एडिटर को अपनी अलग विंडो में चलाएँ, जिसमें नेटिव फ़ाइल हैंडलिंग और लोकल एक्सपोर्ट उपलब्ध हैं। पेज सामग्री वेबसाइट के अपडेट के साथ बदलती है, दोबारा इंस्टॉल करने की ज़रूरत नहीं।',
   downloadDetected: '{platform} के लिए इंस्टॉलर पहले दिखाए जा रहे हैं',
   downloadPlatformMac: 'macOS 13+',
   downloadPlatformWindows: 'Windows 10/11',
@@ -745,15 +742,6 @@ const hiIN: WebMessages = {
   downloadSha: 'SHA256',
   downloadCopySha: 'चेकसम कॉपी करें',
   downloadCopied: 'कॉपी हो गया',
-  downloadNotes: 'रिलीज़ नोट्स',
-  downloadFirstRun: 'पहली बार खोलना',
-  downloadMacFirstRun:
-    'ऐप Apple द्वारा नोटराइज़्ड नहीं है। पहली बार खोलते समय Finder में ऐप पर राइट-क्लिक करके «खोलें» चुनें, या सिस्टम सेटिंग्स → गोपनीयता और सुरक्षा में अनुमति दें।',
-  downloadWindowsFirstRun:
-    'अगर SmartScreen दिखे, तो «अधिक जानकारी → फिर भी चलाएँ» चुनें। इंस्टॉलर WebView2 रनटाइम अपने आप डाउनलोड कर लेगा।',
-  downloadAutoUpdateTitle: 'स्वचालित अपडेट',
-  downloadAutoUpdate:
-    'इंस्टॉल के बाद डेस्कटॉप ऐप हर 24 घंटे में अपडेट जाँचता है। आप Snap3D → अपडेट जाँचें… से मैन्युअल रूप से भी जाँच सकते हैं।',
   downloadAllReleases: 'सभी रिलीज़',
   downloadLoading: 'रिलीज़ जानकारी लोड हो रही है…',
   downloadNoReleaseTitle: 'डेस्कटॉप ऐप जल्द आ रहा है',
