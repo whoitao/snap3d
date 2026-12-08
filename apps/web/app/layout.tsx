@@ -47,9 +47,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <SiteHeader user={session?.user ?? null} />
             {children}
           </div>
+          <DesktopRuntime />
+          <DesktopOpenScene />
         </WebPreferencesProvider>
-        <DesktopRuntime />
-        <DesktopOpenScene />
         <Analytics />
       </body>
     </html>
