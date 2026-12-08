@@ -196,6 +196,15 @@ html[data-shell='desktop'] .page:has(.editor-shell) {
   padding-inline-start: 0;
 }
 
+/* 桌面壳的预览窗口同样保持沉浸式：不显示左侧栏，也不留内容偏移。 */
+html[data-shell='desktop'] .page:has(.share-viewer) {
+  padding-inline-start: 0;
+}
+
+html[data-shell='desktop'] .page:has(.share-viewer) .desktop-sidebar {
+  display: none;
+}
+
 /* 桌面壳内主内容铺满可用宽度，不再套 1280px 容器上限。 */
 html[data-shell='desktop'] .main-content.container,
 html[data-shell='desktop'] .site-footer .container {
