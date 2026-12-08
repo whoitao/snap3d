@@ -26,15 +26,6 @@ const esES: WebMessages = {
   homeTitle: 'Compón modelos y escenas 3D en minutos',
   homeCtaWorkspace: 'Abrir espacio de trabajo',
   homeCtaSignIn: 'Iniciar sesión / Registrarse',
-  homeFeatureEditorTitle: 'Plantillas y recursos',
-  homeFeatureEditorDesc:
-    'Tres plantillas de proyecto, 36 recursos predefinidos y materiales editables, listos para usar.',
-  homeFeatureLibraryTitle: 'Exportación y entrega',
-  homeFeatureLibraryDesc:
-    'Las exportaciones GLB, PNG y JSON de escena cubren la entrega de diseño y el uso compartido.',
-  homeFeatureAccountTitle: 'Publicación y recorrido',
-  homeFeatureAccountDesc:
-    'Instantáneas de publicación inmutables con enlaces para compartir y modos de visualización órbita, recorrido y visita guiada.',
   loginTitle: 'Inicia sesión en Snap3D',
   loginSubtitle: 'Usa tu correo electrónico registrado y tu contraseña para continuar.',
   registerTitle: 'Crea una cuenta de Snap3D',

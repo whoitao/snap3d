@@ -42,12 +42,6 @@ const zhCN = {
   homeTitle: '分钟级完成 3D 模型组合与场景布置',
   homeCtaWorkspace: '进入工作台',
   homeCtaSignIn: '登录 / 注册',
-  homeFeatureEditorTitle: '模板与素材',
-  homeFeatureEditorDesc: '三类项目模板、36 个预设素材与可调材质，打开即可开始拼装。',
-  homeFeatureLibraryTitle: '导出与交付',
-  homeFeatureLibraryDesc: 'GLB、PNG、场景 JSON 三种导出，覆盖设计交付与分享场景。',
-  homeFeatureAccountTitle: '发布与漫游',
-  homeFeatureAccountDesc: '发布快照与分享链接，轨道、漫游、巡游三种展示模式。',
 
   loginTitle: '登录 Snap3D',
   loginSubtitle: '使用注册邮箱与密码登录，继续你的项目。',
@@ -796,14 +790,6 @@ const enUS: WebMessages = {
   homeTitle: 'Compose 3D models and scenes in minutes',
   homeCtaWorkspace: 'Open workspace',
   homeCtaSignIn: 'Sign in / Sign up',
-  homeFeatureEditorTitle: 'Templates and assets',
-  homeFeatureEditorDesc:
-    'Three project templates, 36 preset assets and editable materials, ready out of the box.',
-  homeFeatureLibraryTitle: 'Export and delivery',
-  homeFeatureLibraryDesc: 'GLB, PNG and scene JSON exports cover design handoff and sharing.',
-  homeFeatureAccountTitle: 'Publish and walkthrough',
-  homeFeatureAccountDesc:
-    'Immutable publish snapshots with share links and orbit, walk and tour viewing modes.',
 
   loginTitle: 'Sign in to Snap3D',
   loginSubtitle: 'Use your registered email and password to continue.',

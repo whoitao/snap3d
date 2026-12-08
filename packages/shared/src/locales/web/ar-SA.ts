@@ -27,14 +27,6 @@ const arSA: WebMessages = {
   homeTitle: 'ركّب نماذج ومشاهد ثلاثية الأبعاد في دقائق',
   homeCtaWorkspace: 'فتح مساحة العمل',
   homeCtaSignIn: 'تسجيل الدخول / إنشاء حساب',
-  homeFeatureEditorTitle: 'القوالب والأصول',
-  homeFeatureEditorDesc:
-    'ثلاثة قوالب مشاريع و36 أصلًا جاهزًا ومواد قابلة للتعديل، جاهزة للاستخدام فورًا.',
-  homeFeatureLibraryTitle: 'التصدير والتسليم',
-  homeFeatureLibraryDesc: 'تغطي صادرات GLB وPNG وJSON المشهد تسليم التصاميم والمشاركة.',
-  homeFeatureAccountTitle: 'النشر والجولات',
-  homeFeatureAccountDesc:
-    'لقطات نشر غير قابلة للتغيير مع روابط مشاركة وأوضاع عرض المدار والمشي والجولة.',
 
   loginTitle: 'تسجيل الدخول إلى Snap3D',
   loginSubtitle: 'استخدم بريدك الإلكتروني المسجّل وكلمة المرور للمتابعة.',

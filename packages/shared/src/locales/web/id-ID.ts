@@ -26,15 +26,6 @@ const idID: WebMessages = {
   homeTitle: 'Susun model dan adegan 3D dalam hitungan menit',
   homeCtaWorkspace: 'Buka ruang kerja',
   homeCtaSignIn: 'Masuk / Daftar',
-  homeFeatureEditorTitle: 'Templat dan aset',
-  homeFeatureEditorDesc:
-    'Tiga templat proyek, 36 aset preset, dan material yang dapat diedit, siap digunakan.',
-  homeFeatureLibraryTitle: 'Ekspor dan pengiriman',
-  homeFeatureLibraryDesc:
-    'Ekspor GLB, PNG, dan JSON adegan mencakup serah terima desain dan berbagi.',
-  homeFeatureAccountTitle: 'Publikasikan dan jelajahi',
-  homeFeatureAccountDesc:
-    'Snapshot publikasi yang tidak dapat diubah dengan tautan berbagi dan mode tampilan orbit, jalan, serta tur.',
   loginTitle: 'Masuk ke Snap3D',
   loginSubtitle: 'Gunakan email dan kata sandi terdaftar Anda untuk melanjutkan.',
   registerTitle: 'Buat akun Snap3D',

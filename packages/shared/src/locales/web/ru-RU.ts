@@ -26,15 +26,6 @@ const ruRU: WebMessages = {
   homeTitle: 'Создавайте 3D-модели и сцены за считанные минуты',
   homeCtaWorkspace: 'Открыть рабочую область',
   homeCtaSignIn: 'Войти / Зарегистрироваться',
-  homeFeatureEditorTitle: 'Шаблоны и ресурсы',
-  homeFeatureEditorDesc:
-    'Три шаблона проектов, 36 предустановленных ресурсов и редактируемые материалы — всё готово к работе.',
-  homeFeatureLibraryTitle: 'Экспорт и передача',
-  homeFeatureLibraryDesc:
-    'Экспорт в GLB, PNG и JSON сцены покрывает передачу дизайна и общий доступ.',
-  homeFeatureAccountTitle: 'Публикация и прогулка',
-  homeFeatureAccountDesc:
-    'Неизменяемые снимки публикаций со ссылками и режимами просмотра «орбита», «прогулка» и «тур».',
   loginTitle: 'Вход в Snap3D',
   loginSubtitle: 'Продолжите, указав зарегистрированные эл. почту и пароль.',
   registerTitle: 'Создание учётной записи Snap3D',

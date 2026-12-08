@@ -26,14 +26,6 @@ const koKR: WebMessages = {
   homeTitle: '몇 분 만에 3D 모델과 장면을 구성하세요',
   homeCtaWorkspace: '작업 공간 열기',
   homeCtaSignIn: '로그인 / 회원가입',
-  homeFeatureEditorTitle: '템플릿과 에셋',
-  homeFeatureEditorDesc:
-    '세 가지 프로젝트 템플릿, 36개의 프리셋 에셋, 편집 가능한 머티리얼이 바로 준비되어 있습니다.',
-  homeFeatureLibraryTitle: '내보내기와 전달',
-  homeFeatureLibraryDesc: 'GLB, PNG, 장면 JSON 내보내기로 디자인 전달과 공유를 지원합니다.',
-  homeFeatureAccountTitle: '게시와 둘러보기',
-  homeFeatureAccountDesc:
-    '공유 링크가 있는 불변 게시 스냅샷과 궤도, 걷기, 투어 보기 모드를 제공합니다.',
   loginTitle: 'Snap3D에 로그인',
   loginSubtitle: '등록한 이메일과 비밀번호로 계속하세요.',
   registerTitle: 'Snap3D 계정 만들기',

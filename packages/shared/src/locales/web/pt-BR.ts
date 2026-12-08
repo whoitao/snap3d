@@ -26,15 +26,6 @@ const ptBR: WebMessages = {
   homeTitle: 'Componha modelos 3D e cenas em minutos',
   homeCtaWorkspace: 'Abrir área de trabalho',
   homeCtaSignIn: 'Entrar / Cadastrar-se',
-  homeFeatureEditorTitle: 'Modelos e recursos',
-  homeFeatureEditorDesc:
-    'Três modelos de projeto, 36 recursos predefinidos e materiais editáveis, prontos para uso.',
-  homeFeatureLibraryTitle: 'Exportação e entrega',
-  homeFeatureLibraryDesc:
-    'As exportações GLB, PNG e JSON de cena atendem à entrega de design e ao compartilhamento.',
-  homeFeatureAccountTitle: 'Publicação e navegação',
-  homeFeatureAccountDesc:
-    'Snapshots de publicação imutáveis com links de compartilhamento e modos de visualização órbita, caminhada e tour.',
   loginTitle: 'Entrar no Snap3D',
   loginSubtitle: 'Use seu e-mail e senha cadastrados para continuar.',
   registerTitle: 'Criar uma conta Snap3D',

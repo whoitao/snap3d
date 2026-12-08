@@ -26,14 +26,6 @@ const viVN: WebMessages = {
   homeTitle: 'Tạo mô hình và cảnh 3D trong vài phút',
   homeCtaWorkspace: 'Mở không gian làm việc',
   homeCtaSignIn: 'Đăng nhập / Đăng ký',
-  homeFeatureEditorTitle: 'Mẫu và tài nguyên',
-  homeFeatureEditorDesc:
-    'Ba mẫu dự án, 36 tài nguyên đặt trước và vật liệu có thể chỉnh sửa, sẵn sàng sử dụng.',
-  homeFeatureLibraryTitle: 'Xuất và bàn giao',
-  homeFeatureLibraryDesc: 'Xuất GLB, PNG và JSON cảnh đáp ứng bàn giao thiết kế và chia sẻ.',
-  homeFeatureAccountTitle: 'Xuất bản và tham quan',
-  homeFeatureAccountDesc:
-    'Ảnh chụp xuất bản bất biến với liên kết chia sẻ và chế độ xem quỹ đạo, đi bộ và tham quan.',
   loginTitle: 'Đăng nhập vào Snap3D',
   loginSubtitle: 'Dùng email và mật khẩu đã đăng ký để tiếp tục.',
   registerTitle: 'Tạo tài khoản Snap3D',

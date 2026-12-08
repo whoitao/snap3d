@@ -26,15 +26,6 @@ const jaJP: WebMessages = {
   homeTitle: '3D モデルとシーンを数分で制作',
   homeCtaWorkspace: 'ワークスペースを開く',
   homeCtaSignIn: 'サインイン / 新規登録',
-  homeFeatureEditorTitle: 'テンプレートとアセット',
-  homeFeatureEditorDesc:
-    '3 つのプロジェクトテンプレート、36 のプリセットアセット、編集可能なマテリアルをすぐに利用できます。',
-  homeFeatureLibraryTitle: '書き出しと受け渡し',
-  homeFeatureLibraryDesc:
-    'GLB、PNG、シーン JSON の書き出しで、デザインの受け渡しと共有に対応します。',
-  homeFeatureAccountTitle: '公開とウォークスルー',
-  homeFeatureAccountDesc:
-    '変更不可の公開スナップショット、共有リンク、オービット・ウォーク・ツアーの表示モード。',
   loginTitle: 'Snap3D にサインイン',
   loginSubtitle: '登録済みのメールアドレスとパスワードで続行します。',
   registerTitle: 'Snap3D アカウントを作成',

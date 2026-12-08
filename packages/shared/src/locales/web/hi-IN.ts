@@ -27,13 +27,6 @@ const hiIN: WebMessages = {
   homeTitle: 'मिनटों में 3D मॉडल और दृश्य बनाएँ',
   homeCtaWorkspace: 'वर्कस्पेस खोलें',
   homeCtaSignIn: 'साइन इन / साइन अप',
-  homeFeatureEditorTitle: 'टेम्पलेट और एसेट',
-  homeFeatureEditorDesc:
-    'तीन प्रोजेक्ट टेम्पलेट, 36 प्रीसेट एसेट और संपादन योग्य मटेरियल, तुरंत उपयोग के लिए तैयार।',
-  homeFeatureLibraryTitle: 'एक्सपोर्ट और डिलीवरी',
-  homeFeatureLibraryDesc: 'GLB, PNG और दृश्य JSON एक्सपोर्ट डिज़ाइन हैंडऑफ़ और साझाकरण को कवर करते हैं।',
-  homeFeatureAccountTitle: 'प्रकाशन और वॉकथ्रू',
-  homeFeatureAccountDesc: 'शेयर लिंक के साथ अपरिवर्तनीय प्रकाशन स्नैपशॉट और ऑर्बिट, वॉक तथा टूर व्यू मोड।',
 
   loginTitle: 'Snap3D में साइन इन करें',
   loginSubtitle: 'जारी रखने के लिए अपना पंजीकृत ईमेल और पासवर्ड उपयोग करें।',

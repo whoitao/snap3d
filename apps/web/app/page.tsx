@@ -9,21 +9,6 @@ export default async function HomePage() {
   const [{ locale }, session] = await Promise.all([getWebPreferences(), getWebSession()])
   const messages = getWebMessages(locale)
 
-  const features = [
-    {
-      title: messages.homeFeatureEditorTitle,
-      description: messages.homeFeatureEditorDesc,
-    },
-    {
-      title: messages.homeFeatureLibraryTitle,
-      description: messages.homeFeatureLibraryDesc,
-    },
-    {
-      title: messages.homeFeatureAccountTitle,
-      description: messages.homeFeatureAccountDesc,
-    },
-  ]
-
   const primaryHref = session ? '/workspace' : '/register'
   const primaryLabel = session ? messages.homeCtaWorkspace : messages.homeCtaSignIn
 
@@ -39,18 +24,6 @@ export default async function HomePage() {
             <Link className="button button-ghost" href="/editor/new?type=appliance">
               {messages.homeTryFree}
             </Link>
-          </div>
-          <span className="status">{messages.homeTryFreeHint}</span>
-        </section>
-
-        <section className="section">
-          <div className="grid">
-            {features.map((item) => (
-              <article className="card" key={item.title}>
-                <h3>{item.title}</h3>
-                <p>{item.description}</p>
-              </article>
-            ))}
           </div>
         </section>
       </main>

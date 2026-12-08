@@ -26,15 +26,6 @@ const frFR: WebMessages = {
   homeTitle: 'Composez des modèles et des scènes 3D en quelques minutes',
   homeCtaWorkspace: 'Ouvrir l’espace de travail',
   homeCtaSignIn: 'Se connecter / S’inscrire',
-  homeFeatureEditorTitle: 'Modèles et actifs',
-  homeFeatureEditorDesc:
-    'Trois modèles de projet, 36 actifs prédéfinis et des matériaux modifiables, prêts à l’emploi.',
-  homeFeatureLibraryTitle: 'Export et livraison',
-  homeFeatureLibraryDesc:
-    'Les exports GLB, PNG et JSON de scène couvrent la livraison de design et le partage.',
-  homeFeatureAccountTitle: 'Publication et visite',
-  homeFeatureAccountDesc:
-    'Instantanés de publication immuables avec liens de partage et modes de vue orbite, marche et visite.',
   loginTitle: 'Se connecter à Snap3D',
   loginSubtitle: 'Utilisez votre e-mail et votre mot de passe enregistrés pour continuer.',
   registerTitle: 'Créer un compte Snap3D',

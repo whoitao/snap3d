@@ -26,14 +26,6 @@ const deDE: WebMessages = {
   homeTitle: '3D-Modelle und Szenen in Minuten zusammenstellen',
   homeCtaWorkspace: 'Arbeitsbereich öffnen',
   homeCtaSignIn: 'Anmelden / Registrieren',
-  homeFeatureEditorTitle: 'Vorlagen und Assets',
-  homeFeatureEditorDesc:
-    'Drei Projektvorlagen, 36 voreingestellte Assets und bearbeitbare Materialien, sofort einsatzbereit.',
-  homeFeatureLibraryTitle: 'Export und Auslieferung',
-  homeFeatureLibraryDesc: 'GLB-, PNG- und Szenen-JSON-Exporte für Designübergabe und Freigabe.',
-  homeFeatureAccountTitle: 'Veröffentlichen und Rundgang',
-  homeFeatureAccountDesc:
-    'Unveränderliche Veröffentlichungs-Snapshots mit Freigabelinks und den Ansichtsmodi Orbit, Rundgang und Tour.',
   loginTitle: 'Bei Snap3D anmelden',
   loginSubtitle: 'Melden Sie sich mit Ihrer registrierten E-Mail-Adresse und Ihrem Passwort an.',
   registerTitle: 'Snap3D-Konto erstellen',
