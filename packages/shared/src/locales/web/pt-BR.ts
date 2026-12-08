@@ -370,6 +370,7 @@ const ptBR: WebMessages = {
   editorRenderPerfHint:
     'O pós-processamento está a {fps} FPS. Reduza a qualidade ou desative efeitos pesados.',
   editorEnvironment: 'Ambiente',
+  editorEnvironmentShort: 'Ambiente',
   editorEnvironmentBackground: 'Fundo',
   editorEnvironmentBackgroundType: 'Tipo de fundo',
   editorEnvironmentSolid: 'Sólido',

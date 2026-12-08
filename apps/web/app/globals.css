@@ -4371,6 +4371,9 @@ html[data-theme='dark'] .download-badge {
   text-align: end;
   font-size: var(--s3d-font-xs);
   color: var(--s3d-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hierarchy-icon {
@@ -6355,13 +6358,12 @@ html[data-theme='dark'] .download-badge {
 }
 
 .share-controls {
-  left: 50%;
+  inset-inline-start: 24px;
   bottom: 22px;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
-  transform: translateX(-50%);
   pointer-events: auto;
 }
 

@@ -64,7 +64,15 @@ import {
   Unlock,
   Upload,
 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  Children,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { createPortal } from 'react-dom'
 import * as THREE from 'three'
 
@@ -1240,6 +1248,8 @@ function InspectorBlock({
   defaultOpen?: boolean
 }) {
   const [open, setOpen] = useState(defaultOpen)
+  // children 可能是 [false, false] 这类数组（truthy），要用 Children 过滤出真正的节点。
+  const hasBody = Children.toArray(children).length > 0
 
   return (
     <section className={open ? 'inspector-block is-open' : 'inspector-block'}>
@@ -1260,7 +1270,8 @@ function InspectorBlock({
         )}
         {action && <div className="inspector-block-actions">{action}</div>}
       </div>
-      {open && <div className="inspector-block-body">{children}</div>}
+      {/* 开关关闭时内容为空，不渲染空 body，避免比手动折叠时多出一段间距。 */}
+      {open && hasBody ? <div className="inspector-block-body">{children}</div> : null}
     </section>
   )
 }

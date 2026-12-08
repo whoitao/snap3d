@@ -369,6 +369,7 @@ const arSA: WebMessages = {
   editorRenderPerfHint:
     'تعمل المعالجة اللاحقة عند {fps} إطار/ثانية. جرّب جودة أقل أو عطّل التأثيرات الثقيلة.',
   editorEnvironment: 'البيئة',
+  editorEnvironmentShort: 'البيئة',
   editorEnvironmentBackground: 'الخلفية',
   editorEnvironmentBackgroundType: 'نوع الخلفية',
   editorEnvironmentSolid: 'لون واحد',

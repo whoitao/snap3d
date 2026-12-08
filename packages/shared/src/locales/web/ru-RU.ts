@@ -369,6 +369,7 @@ const ruRU: WebMessages = {
   editorRenderPerfHint:
     'Постобработка работает на {fps} FPS. Снизьте качество или отключите тяжёлые эффекты.',
   editorEnvironment: 'Окружение',
+  editorEnvironmentShort: 'Окружение',
   editorEnvironmentBackground: 'Фон',
   editorEnvironmentBackgroundType: 'Тип фона',
   editorEnvironmentSolid: 'Сплошной',

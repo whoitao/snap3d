@@ -364,6 +364,7 @@ const koKR: WebMessages = {
   editorRenderQualityHigh: '높음',
   editorRenderPerfHint: '후처리가 {fps} FPS로 실행 중입니다. 품질을 낮추거나 무거운 효과를 끄세요.',
   editorEnvironment: '환경',
+  editorEnvironmentShort: '환경',
   editorEnvironmentBackground: '배경',
   editorEnvironmentBackgroundType: '배경 유형',
   editorEnvironmentSolid: '단색',

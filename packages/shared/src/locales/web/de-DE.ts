@@ -369,6 +369,7 @@ const deDE: WebMessages = {
   editorRenderPerfHint:
     'Post-Processing läuft mit {fps} FPS. Niedrigere Qualitätsstufe wählen oder teure Effekte deaktivieren.',
   editorEnvironment: 'Umgebung',
+  editorEnvironmentShort: 'Umgebung',
   editorEnvironmentBackground: 'Hintergrund',
   editorEnvironmentBackgroundType: 'Hintergrundtyp',
   editorEnvironmentSolid: 'Einfarbig',

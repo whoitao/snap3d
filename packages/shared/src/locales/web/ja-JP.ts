@@ -369,6 +369,7 @@ const jaJP: WebMessages = {
   editorRenderPerfHint:
     'ポストプロセスが {fps} FPS で動作しています。品質を下げるか重い効果を無効にしてください。',
   editorEnvironment: '環境',
+  editorEnvironmentShort: '環境',
   editorEnvironmentBackground: '背景',
   editorEnvironmentBackgroundType: '背景タイプ',
   editorEnvironmentSolid: '単色',

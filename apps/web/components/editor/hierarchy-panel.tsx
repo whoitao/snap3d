@@ -220,7 +220,7 @@ export function HierarchyPanel({
           </span>
           <TruncatedText
             className="hierarchy-name is-env-label"
-            text={messages.editorEnvironment}
+            text={messages.editorEnvironmentShort}
           />
           <TruncatedText
             className="hierarchy-env-name"

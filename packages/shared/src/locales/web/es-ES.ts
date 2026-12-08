@@ -372,6 +372,7 @@ const esES: WebMessages = {
   editorRenderPerfHint:
     'El posprocesado va a {fps} FPS. Baja la calidad o desactiva los efectos costosos.',
   editorEnvironment: 'Entorno',
+  editorEnvironmentShort: 'Entorno',
   editorEnvironmentBackground: 'Fondo',
   editorEnvironmentBackgroundType: 'Tipo de fondo',
   editorEnvironmentSolid: 'Sólido',

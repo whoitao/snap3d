@@ -375,6 +375,7 @@ const zhCN = {
   editorRenderQualityHigh: '高',
   editorRenderPerfHint: '后处理帧率偏低（{fps} FPS），建议降低质量档或关闭高开销效果。',
   editorEnvironment: '环境',
+  editorEnvironmentShort: '环境',
   editorEnvironmentBackground: '背景色',
   editorEnvironmentBackgroundType: '背景类型',
   editorEnvironmentSolid: '单色',
@@ -1139,6 +1140,7 @@ const enUS: WebMessages = {
   editorRenderPerfHint:
     'Post-processing is running at {fps} FPS. Lower the quality tier or disable expensive effects.',
   editorEnvironment: 'Environment',
+  editorEnvironmentShort: 'Env',
   editorEnvironmentBackground: 'Background',
   editorEnvironmentBackgroundType: 'Background type',
   editorEnvironmentSolid: 'Solid',
