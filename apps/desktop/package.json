@@ -4,6 +4,7 @@
   "private": true,
   "description": "Snap3D desktop shell (Tauri 2)",
   "scripts": {
+    "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
     "tauri:icons": "tauri icon"
