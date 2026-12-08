@@ -50,6 +50,7 @@ fn workspace_url(start: &Url) -> Result<Url, String> {
 fn bridge_script() -> String {
     format!(
         r#"(function () {{
+  try {{ document.documentElement.dataset.shell = "desktop"; }} catch (error) {{}}
   if (window.__SNAP3D_DESKTOP__) return;
 
   function resolveInvoke() {{

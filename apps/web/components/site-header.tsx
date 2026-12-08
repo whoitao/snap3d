@@ -11,6 +11,7 @@ import { useWebPreferences } from '@/components/preferences-provider'
 import { TruncatedText } from '@/components/truncated-text'
 import { apiFetch } from '@/lib/api'
 import { getDocsMessages } from '@/lib/docs'
+import { storageUrl } from '@/lib/storage'
 
 interface SiteHeaderProps {
   user: SessionUser | null
@@ -111,6 +112,7 @@ export function SiteHeader({ user }: SiteHeaderProps) {
   )
 
   const sections = ACCOUNT_MENU_SECTIONS(messages)
+  const avatarSrc = user ? storageUrl(user.avatarUrl) : null
 
   return (
     <header className="site-header">
@@ -146,7 +148,11 @@ export function SiteHeader({ user }: SiteHeaderProps) {
                 onBlur={closeMenu}
               >
                 <span className="account-avatar" aria-hidden="true">
-                  {user.displayName.slice(0, 1).toUpperCase()}
+                  {avatarSrc ? (
+                    <img src={avatarSrc} alt="" />
+                  ) : (
+                    user.displayName.slice(0, 1).toUpperCase()
+                  )}
                 </span>
                 <ChevronDown size={14} className="account-caret" aria-hidden="true" />
               </button>

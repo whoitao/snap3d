@@ -435,91 +435,96 @@ export function WorkspacePanel() {
       </div>
 
       <div className={loading ? 'project-list-area is-loading' : 'project-list-area'}>
-        {projects.length === 0 ? (
-          loading ? null : (
-            <section className="empty-state">
-              <h2>{messages.emptyProjectsTitle}</h2>
-              <p>{messages.emptyProjectsDesc}</p>
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={openCreate}
-                disabled={types.length === 0}
-              >
-                {messages.createProject}
-              </button>
-            </section>
-          )
-        ) : (
-          <div className="project-list">
-            {projects.map((project) => (
-              <article className="project-row" key={project.id}>
-                <ProjectCover path={project.thumbnailUrl} name={project.name} />
-                <div className="project-row-main">
-                  <TruncatedText as="h2" text={project.name} />
-                  <p className="project-desc">{project.description || '-'}</p>
-                  <TruncatedText
-                    className="tag project-type-tag"
-                    text={typeNameById.get(project.projectTypeId) ?? project.projectTypeName}
-                  />
-                </div>
-
-                <div className="project-row-side">
-                  <div className="project-row-status">
-                    <TruncatedText className="project-meta" text={formatDate(project.updatedAt)} />
+        <div className="project-list-scroll">
+          {projects.length === 0 ? (
+            loading ? null : (
+              <section className="empty-state">
+                <h2>{messages.emptyProjectsTitle}</h2>
+                <p>{messages.emptyProjectsDesc}</p>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={openCreate}
+                  disabled={types.length === 0}
+                >
+                  {messages.createProject}
+                </button>
+              </section>
+            )
+          ) : (
+            <div className="project-list">
+              {projects.map((project) => (
+                <article className="project-row" key={project.id}>
+                  <ProjectCover path={project.thumbnailUrl} name={project.name} />
+                  <div className="project-row-main">
+                    <TruncatedText as="h2" text={project.name} />
+                    <p className="project-desc">{project.description || '-'}</p>
+                    <TruncatedText
+                      className="tag project-type-tag"
+                      text={typeNameById.get(project.projectTypeId) ?? project.projectTypeName}
+                    />
                   </div>
-                  <div className="project-actions">
-                    <span className={`tag tag-${project.status}`}>
-                      {statusLabels[project.status]}
-                    </span>
-                    {project.status === 'published' && project.shareUrl && (
+
+                  <div className="project-row-side">
+                    <div className="project-row-status">
+                      <TruncatedText
+                        className="project-meta"
+                        text={formatDate(project.updatedAt)}
+                      />
+                    </div>
+                    <div className="project-actions">
+                      <span className={`tag tag-${project.status}`}>
+                        {statusLabels[project.status]}
+                      </span>
+                      {project.status === 'published' && project.shareUrl && (
+                        <Link
+                          className="link-button"
+                          href={project.shareUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={messages.previewProject}
+                          aria-label={messages.previewProject}
+                        >
+                          <Eye className="action-icon" size={15} aria-hidden="true" />
+                          <span className="action-label">{messages.previewProject}</span>
+                        </Link>
+                      )}
                       <Link
                         className="link-button"
-                        href={project.shareUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        title={messages.previewProject}
-                        aria-label={messages.previewProject}
+                        href={`/editor/${project.id}`}
+                        title={messages.openEditor}
+                        aria-label={messages.openEditor}
                       >
-                        <Eye className="action-icon" size={15} aria-hidden="true" />
-                        <span className="action-label">{messages.previewProject}</span>
+                        <Pencil className="action-icon" size={15} aria-hidden="true" />
+                        <span className="action-label">{messages.openEditor}</span>
                       </Link>
-                    )}
-                    <Link
-                      className="link-button"
-                      href={`/editor/${project.id}`}
-                      title={messages.openEditor}
-                      aria-label={messages.openEditor}
-                    >
-                      <Pencil className="action-icon" size={15} aria-hidden="true" />
-                      <span className="action-label">{messages.openEditor}</span>
-                    </Link>
-                    <button
-                      type="button"
-                      className="link-button"
-                      onClick={() => startRename(project)}
-                      title={messages.renameProject}
-                      aria-label={messages.renameProject}
-                    >
-                      <Type className="action-icon" size={15} aria-hidden="true" />
-                      <span className="action-label">{messages.renameProject}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="link-button danger"
-                      onClick={() => setDeletingProject(project)}
-                      title={messages.deleteProject}
-                      aria-label={messages.deleteProject}
-                    >
-                      <Trash2 className="action-icon" size={15} aria-hidden="true" />
-                      <span className="action-label">{messages.deleteProject}</span>
-                    </button>
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() => startRename(project)}
+                        title={messages.renameProject}
+                        aria-label={messages.renameProject}
+                      >
+                        <Type className="action-icon" size={15} aria-hidden="true" />
+                        <span className="action-label">{messages.renameProject}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="link-button danger"
+                        onClick={() => setDeletingProject(project)}
+                        title={messages.deleteProject}
+                        aria-label={messages.deleteProject}
+                      >
+                        <Trash2 className="action-icon" size={15} aria-hidden="true" />
+                        <span className="action-label">{messages.deleteProject}</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
 
         {loading && (
           <div className="project-list-loading" role="status" aria-live="polite">

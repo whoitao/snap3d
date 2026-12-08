@@ -70,10 +70,20 @@ export const registerBodySchema = z.strictObject({
 
 export type RegisterBody = z.infer<typeof registerBodySchema>
 
+/**
+ * 头像存两种形态：上传接口返回的存储相对路径（`avatars/...`），
+ * 或兼容历史数据/外链的 http(s) 绝对地址。
+ */
+const avatarUrlSchema = z
+  .string()
+  .trim()
+  .max(2048)
+  .refine((value) => value.startsWith('avatars/') || /^https?:\/\//i.test(value), '头像地址不合法')
+
 export const updateProfileBodySchema = z
   .strictObject({
     displayName: z.string().trim().min(1, '显示名不能为空').max(80).optional(),
-    avatarUrl: z.string().trim().url('头像必须是合法 URL').max(2048).nullable().optional(),
+    avatarUrl: avatarUrlSchema.nullable().optional(),
     preferredLocale: preferredLocaleSchema.optional(),
   })
   .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个可更新字段' })

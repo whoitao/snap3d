@@ -15,8 +15,8 @@ interface LanguageOption {
 }
 
 interface AppearanceControlsProps {
-  /** header：滑动开关 + 下拉；panel：设置页的三态主题与语言下拉。 */
-  variant?: 'header' | 'panel'
+  /** header：滑动开关 + 下拉；panel：设置页的三态主题与语言下拉；sidebar：桌面壳侧栏的两行控件。 */
+  variant?: 'header' | 'panel' | 'sidebar'
 }
 
 const FALLBACK_LANGUAGES: LanguageOption[] = Object.entries(LOCALE_LABELS).map(
@@ -52,6 +52,43 @@ export function AppearanceControls({ variant = 'header' }: AppearanceControlsPro
     }
   }, [])
 
+  const isDark = resolvedTheme === 'dark'
+  const themeActionLabel = isDark ? messages.themeLight : messages.themeDark
+  const themeSwitch = (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isDark}
+      className="theme-switch"
+      aria-label={`${messages.themeLabel}: ${themeActionLabel}`}
+      title={`${messages.themeLabel}: ${themeActionLabel}`}
+      onClick={() => setThemeMode(isDark ? 'light' : 'dark')}
+    >
+      <span className="theme-switch-icon is-sun" aria-hidden="true">
+        <Sun size={14} />
+      </span>
+      <span className="theme-switch-icon is-moon" aria-hidden="true">
+        <Moon size={14} />
+      </span>
+      <span className="theme-switch-knob" aria-hidden="true" />
+    </button>
+  )
+
+  if (variant === 'sidebar') {
+    return (
+      <div className="sidebar-appearance">
+        <div className="sidebar-appearance-row">
+          <span className="sidebar-appearance-label">{messages.themeLabel}</span>
+          {themeSwitch}
+        </div>
+        <div className="sidebar-appearance-row">
+          <span className="sidebar-appearance-label">{messages.languageLabel}</span>
+          <LocaleSwitcher languages={languages} />
+        </div>
+      </div>
+    )
+  }
+
   if (variant === 'panel') {
     const themeLabel: Record<ThemeMode, string> = {
       light: messages.themeLight,
@@ -84,29 +121,9 @@ export function AppearanceControls({ variant = 'header' }: AppearanceControlsPro
     )
   }
 
-  const isDark = resolvedTheme === 'dark'
-  const themeActionLabel = isDark ? messages.themeLight : messages.themeDark
-
   return (
     <div className="appearance-controls">
-      <button
-        type="button"
-        role="switch"
-        aria-checked={isDark}
-        className="theme-switch"
-        aria-label={`${messages.themeLabel}: ${themeActionLabel}`}
-        title={`${messages.themeLabel}: ${themeActionLabel}`}
-        onClick={() => setThemeMode(isDark ? 'light' : 'dark')}
-      >
-        <span className="theme-switch-icon is-sun" aria-hidden="true">
-          <Sun size={14} />
-        </span>
-        <span className="theme-switch-icon is-moon" aria-hidden="true">
-          <Moon size={14} />
-        </span>
-        <span className="theme-switch-knob" aria-hidden="true" />
-      </button>
-
+      {themeSwitch}
       <LocaleSwitcher languages={languages} />
     </div>
   )

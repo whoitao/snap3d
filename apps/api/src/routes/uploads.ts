@@ -1,4 +1,6 @@
 import {
+  AVATAR_UPLOAD_MAX_BYTES,
+  AVATAR_UPLOAD_MIME_TYPES,
   ERROR_CODES,
   MODEL_UPLOAD_MAX_BYTES,
   ModelValidationError,
@@ -7,6 +9,7 @@ import {
   detectModelFormat,
   inspectModelBytes,
   successResponse,
+  type AvatarUploadResult,
   type ModelManifest,
   type ModelUploadResult,
   type TextureUploadResult,
@@ -147,6 +150,50 @@ export function createUploadRouter(options: UploadRouteOptions) {
         }
       }
       return fail(c, ERROR_CODES.INTERNAL_ERROR, 500, '贴图上传失败')
+    }
+  })
+
+  /**
+   * 用户头像上传：客户端已裁剪为 180×180 并压缩到 10KB 以内，服务端只做兜底校验。
+   * - png/jpeg/webp，≤ 64 KB；
+   * - 二进制进对象存储，资料接口只保存相对路径。
+   */
+  router.post('/uploads/avatar', options.requireSession, options.requireCsrf, async (c) => {
+    let form: FormData
+    try {
+      form = await c.req.formData()
+    } catch {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '请求必须是 multipart/form-data')
+    }
+
+    const file = form.get('file')
+    if (!(file instanceof File)) {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '缺少 file 字段', {
+        file: '缺少 file 字段',
+      })
+    }
+    if (!(AVATAR_UPLOAD_MIME_TYPES as readonly string[]).includes(file.type)) {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 422, '仅支持 PNG / JPEG / WebP', {
+        file: '仅支持 PNG / JPEG / WebP',
+      })
+    }
+    if (file.size > AVATAR_UPLOAD_MAX_BYTES) {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 422, '头像不能超过 64 KB', {
+        file: '头像不能超过 64 KB',
+      })
+    }
+
+    try {
+      const uploaded = await uploadPublicImage(await file.arrayBuffer(), file.type, 'avatars')
+      const result: AvatarUploadResult = {
+        path: uploaded.path,
+        bytes: file.size,
+        mimeType: file.type,
+      }
+      return c.json(successResponse(result), 201)
+    } catch (error) {
+      console.error('[snap3d-api] upload avatar failed', error)
+      return fail(c, ERROR_CODES.INTERNAL_ERROR, 500, '头像上传失败')
     }
   })
 

@@ -9,8 +9,8 @@ import {
 
 import { loadEnv } from './env'
 
-/** 唯一公开桶下的路径分类前缀，用于区分封面 / 缩略图 / 纹理。 */
-export type StorageCategory = 'covers' | 'thumbnails' | 'textures'
+/** 唯一公开桶下的路径分类前缀，用于区分封面 / 缩略图 / 纹理 / 头像。 */
+export type StorageCategory = 'covers' | 'thumbnails' | 'textures' | 'avatars'
 
 /** 后台缩略图上传允许的 MIME 与落库扩展名。 */
 export const IMAGE_EXTENSIONS: Record<string, string> = {

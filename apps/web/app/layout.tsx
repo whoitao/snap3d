@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 
 import { DesktopOpenScene } from '@/components/desktop-open-scene'
 import { DesktopRuntime } from '@/components/desktop-runtime'
+import { DesktopSidebar } from '@/components/desktop-sidebar'
 import { SiteHeader } from '@/components/site-header'
 import { WebPreferencesProvider } from '@/components/preferences-provider'
 import { getWebPreferences } from '@/lib/server-preferences'
@@ -45,6 +46,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         >
           <div className="page">
             <SiteHeader user={session?.user ?? null} />
+            <DesktopSidebar user={session?.user ?? null} />
             {children}
           </div>
           <DesktopRuntime />

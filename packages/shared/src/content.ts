@@ -589,6 +589,15 @@ const texturePathSchema = z.string().trim().max(2048).nullable().default(null)
 export const TEXTURE_UPLOAD_MAX_BYTES = 2 * 1024 * 1024
 export const TEXTURE_UPLOAD_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
 
+/** 用户头像：客户端裁剪为 180×180 的方形，并压缩到 10 KB 以内。 */
+export const AVATAR_IMAGE_SIZE = 180
+export const AVATAR_TARGET_MAX_BYTES = 10 * 1024
+/** 服务端兜底上限；客户端正常产物远小于该值。 */
+export const AVATAR_UPLOAD_MAX_BYTES = 64 * 1024
+/** 原始图片选择上限，避免浏览器解码超大图片。 */
+export const AVATAR_UPLOAD_INPUT_MAX_BYTES = 5 * 1024 * 1024
+export const AVATAR_UPLOAD_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
+
 /** B5 每个项目的贴图配额：文件数与总字节数（数据库只记元数据，不含二进制）。 */
 export const TEXTURE_QUOTA_MAX_FILES = 50
 export const TEXTURE_QUOTA_MAX_BYTES = 20 * 1024 * 1024
@@ -1858,6 +1867,15 @@ export const textureUploadResultSchema = z.strictObject({
 })
 
 export type TextureUploadResult = z.infer<typeof textureUploadResultSchema>
+
+/** 头像上传结果：只回相对存储路径，渲染时再解析公开 URL。 */
+export const avatarUploadResultSchema = z.strictObject({
+  path: z.string().trim().min(1),
+  bytes: z.number().int().nonnegative(),
+  mimeType: z.string().trim().min(1),
+})
+
+export type AvatarUploadResult = z.infer<typeof avatarUploadResultSchema>
 
 // —— 请求契约 ——
 const displayUnitSchema = projectTypeUnitSchema

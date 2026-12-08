@@ -119,6 +119,22 @@ function describeValue(value) {
   return String(value)
 }
 
+function normalizeRenderer(renderer) {
+  return String(renderer ?? '')
+    .trim()
+    .toLowerCase()
+}
+
+/**
+ * 基线与本次必须在同一渲染器下才有可比性（例如 Metal 硬件 GPU vs CI 的 SwiftShader 软件渲染，
+ * 帧时间会相差一个数量级以上）。任一侧缺失时不做判定，避免误杀历史基线。
+ */
+function compareRenderers(baselineEnv, currentEnv) {
+  const before = normalizeRenderer(baselineEnv?.renderer)
+  const after = normalizeRenderer(currentEnv?.renderer)
+  return { comparable: !before || !after || before === after, before, after }
+}
+
 function buildReport({ baseline, current, options }) {
   const warnings = []
   const nodes = [
@@ -131,6 +147,7 @@ function buildReport({ baseline, current, options }) {
   const lines = []
   const baselineEnv = baseline.environment ?? {}
   const currentEnv = current.environment ?? {}
+  const rendererCheck = compareRenderers(baselineEnv, currentEnv)
   const baselineLabel = options.baselineLabel ?? baseline.label ?? 'baseline'
   const currentLabel = options.currentLabel ?? current.label ?? 'current'
   const sceneVersion =
@@ -168,6 +185,13 @@ function buildReport({ baseline, current, options }) {
   )
   lines.push('')
 
+  if (!rendererCheck.comparable) {
+    lines.push('> ⚠️ 基线与本次渲染器不一致，数值不可横向比较，已跳过阈值判定。')
+    lines.push(`> 基线：${describeValue(baselineEnv.renderer)}`)
+    lines.push(`> 本次：${describeValue(currentEnv.renderer)}`)
+    lines.push('')
+  }
+
   const thresholds = Object.fromEntries(
     METRICS.map((metric) => [metric.key, options.threshold ?? metric.threshold]),
   )
@@ -198,7 +222,9 @@ function buildReport({ baseline, current, options }) {
       const threshold = thresholds[metric.key]
       let verdict = '—'
       if (degradation !== null) {
-        if (degradation > threshold) {
+        if (!rendererCheck.comparable) {
+          verdict = '—（渲染器不同）'
+        } else if (degradation > threshold) {
           verdict = '⚠️ 超阈值'
           warnings.push(
             `${node} 节点 · ${metric.label} 退化 ${degradation.toFixed(1)}%（阈值 ${threshold}%）：` +
@@ -233,7 +259,12 @@ function buildReport({ baseline, current, options }) {
 
   lines.push('## 判定')
   lines.push('')
-  if (warnings.length === 0) {
+  if (!rendererCheck.comparable) {
+    lines.push('基线与本次渲染器不一致，已跳过阈值判定，不产生告警。')
+    lines.push(
+      '如需真实回归对比，请在相同渲染环境（同 GPU 或同软件渲染）采集 baseline 后重新对比。',
+    )
+  } else if (warnings.length === 0) {
     lines.push('所有指标均在阈值内。')
   } else {
     lines.push(`发现 ${warnings.length} 项超过阈值，请先排查机器负载/散热，再看代码改动：`)
@@ -243,14 +274,14 @@ function buildReport({ baseline, current, options }) {
   lines.push('')
   lines.push('> 本报告由 `apps/web/scripts/perf/compare.mjs` 生成；CI 中该任务非阻断，仅告警。')
 
-  return { markdown: `${lines.join('\n')}\n`, warnings }
+  return { markdown: `${lines.join('\n')}\n`, warnings, comparable: rendererCheck.comparable }
 }
 
 function main() {
   const options = parseArgs(process.argv.slice(2))
   const baseline = readReport(options.baseline)
   const current = readReport(options.current)
-  const { markdown, warnings } = buildReport({ baseline, current, options })
+  const { markdown, warnings, comparable } = buildReport({ baseline, current, options })
 
   if (options.out) {
     const outPath = resolve(REPO_ROOT, options.out)
@@ -264,7 +295,9 @@ function main() {
   for (const warning of warnings) {
     console.warn(`::warning title=性能回归::${warning}`)
   }
-  if (warnings.length > 0) {
+  if (!comparable) {
+    console.log('[perf-compare] 渲染器不一致，已跳过阈值判定。')
+  } else if (warnings.length > 0) {
     console.warn(`[perf-compare] ${warnings.length} 项超过阈值（默认非阻断）。`)
     if (options.fail) process.exitCode = 1
   } else {

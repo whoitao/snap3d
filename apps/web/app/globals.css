@@ -160,6 +160,363 @@ p {
   margin-inline-start: auto;
 }
 
+/* —— 桌面壳左侧导航（Tauri 注入 data-shell=desktop 或 ?shell=desktop 预览） —— */
+:root {
+  --s3d-sidebar-width: 232px;
+}
+
+html[data-sidebar='collapsed'] {
+  --s3d-sidebar-width: 68px;
+}
+
+.desktop-sidebar {
+  display: none;
+}
+
+html[data-shell='desktop'] .site-header {
+  display: none;
+}
+
+/* 桌面端入口由侧栏承担，页脚不再露出下载入口。 */
+html[data-shell='desktop'] .site-footer a[href='/download'] {
+  display: none;
+}
+
+html[data-shell='desktop'] .page {
+  padding-inline-start: var(--s3d-sidebar-width);
+  transition: padding-inline-start 0.18s ease;
+}
+
+html[data-shell='desktop'] .page:has(.editor-shell) {
+  padding-inline-start: 0;
+}
+
+/* 桌面壳内主内容铺满可用宽度，不再套 1280px 容器上限。 */
+html[data-shell='desktop'] .main-content.container,
+html[data-shell='desktop'] .site-footer .container {
+  max-width: none;
+}
+
+html[data-shell='desktop'] .desktop-sidebar {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: var(--s3d-sidebar-width);
+  padding: 10px 8px 12px;
+  border-inline-end: 1px solid var(--s3d-border);
+  background: var(--s3d-surface);
+  transition: width 0.18s ease;
+}
+
+.dsb-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.dsb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 4px 6px;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dsb-brand img {
+  width: 26px;
+  height: 26px;
+}
+
+.dsb-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--s3d-text-muted);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.dsb-toggle:hover {
+  border-color: var(--s3d-border);
+  background: var(--s3d-elevated);
+  color: var(--s3d-text);
+}
+
+.dsb-toggle:focus-visible {
+  outline: none;
+  border-color: var(--s3d-brand);
+  box-shadow: var(--s3d-ring);
+}
+
+.dsb-nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding-top: 4px;
+  overflow-y: auto;
+}
+
+.dsb-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-sm);
+  white-space: nowrap;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.dsb-link svg {
+  flex: 0 0 auto;
+}
+
+.dsb-link:hover {
+  background: var(--s3d-elevated);
+  color: var(--s3d-text);
+}
+
+.dsb-link.is-active {
+  background: var(--s3d-brand-soft);
+  color: var(--s3d-brand-strong);
+  font-weight: 600;
+}
+
+.dsb-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--s3d-border);
+}
+
+.sidebar-appearance {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar-appearance-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.sidebar-appearance-label {
+  font-size: var(--s3d-font-sm);
+  color: var(--s3d-text-muted);
+  white-space: nowrap;
+}
+
+.desktop-sidebar .locale-menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.dsb-account {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dsb-account-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+  padding: 5px 6px;
+  border-radius: 8px;
+  transition: background-color 0.15s ease;
+}
+
+.dsb-account-link:hover,
+.dsb-account-link.is-active {
+  background: var(--s3d-elevated);
+}
+
+.dsb-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--s3d-brand);
+  color: var(--s3d-on-brand);
+  font-size: var(--s3d-font-sm);
+  font-weight: 600;
+}
+
+.dsb-account-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.dsb-account-text strong {
+  overflow: hidden;
+  font-size: var(--s3d-font-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsb-account-text span {
+  overflow: hidden;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsb-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--s3d-text-muted);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.dsb-icon-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--s3d-danger) 10%, transparent);
+  color: var(--s3d-danger);
+}
+
+.dsb-icon-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dsb-signin {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--s3d-border);
+  border-radius: 8px;
+  background: var(--s3d-elevated);
+  color: var(--s3d-text);
+  font-size: var(--s3d-font-sm);
+  white-space: nowrap;
+}
+
+.dsb-signin:hover {
+  border-color: var(--s3d-brand);
+  color: var(--s3d-brand-strong);
+}
+
+/* 折叠态：只留图标，控件收成方形 */
+.desktop-sidebar[data-collapsed='true'] .dsb-head {
+  flex-direction: column;
+  gap: 8px;
+}
+
+.desktop-sidebar[data-collapsed='true'] .dsb-brand {
+  justify-content: center;
+  padding: 4px;
+}
+
+.desktop-sidebar[data-collapsed='true'] .dsb-brand span {
+  display: none;
+}
+
+.desktop-sidebar[data-collapsed='true'] .dsb-toggle {
+  margin: 0 auto;
+}
+
+.desktop-sidebar[data-collapsed='true'] .dsb-link {
+  justify-content: center;
+  padding: 0;
+}
+
+.desktop-sidebar[data-collapsed='true'] .dsb-label {
+  display: none;
+}
+
+.desktop-sidebar[data-collapsed='true'] .sidebar-appearance-label {
+  display: none;
+}
+
+.desktop-sidebar[data-collapsed='true'] .sidebar-appearance-row {
+  justify-content: center;
+}
+
+.desktop-sidebar[data-collapsed='true'] .locale-switcher summary {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.desktop-sidebar[data-collapsed='true'] .locale-chevron {
+  display: none;
+}
+
+.desktop-sidebar[data-collapsed='true'] .dsb-account {
+  flex-direction: column;
+}
+
+.desktop-sidebar[data-collapsed='true'] .dsb-account-link {
+  flex: 0 0 auto;
+  justify-content: center;
+  padding: 4px;
+}
+
+.desktop-sidebar[data-collapsed='true'] .dsb-account-text {
+  display: none;
+}
+
+.desktop-sidebar[data-collapsed='true'] .dsb-signin {
+  justify-content: center;
+  padding: 0;
+}
+
+.desktop-sidebar[data-collapsed='true'] .dsb-signin span {
+  display: none;
+}
+
 .appearance-controls {
   display: flex;
   align-items: center;
@@ -1534,6 +1891,59 @@ html[data-theme='dark'] .download-badge {
   font-weight: 400;
 }
 
+/* —— 头像上传 —— */
+.field-label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 问号紧跟标签文字，提示框从图标左侧起向右展开，避免溢出面板。 */
+.settings-content .field-help-tooltip {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+}
+
+.avatar-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--s3d-brand);
+  color: var(--s3d-on-brand);
+  font-size: var(--s3d-font-base);
+  font-weight: 600;
+}
+
+.avatar-preview img,
+.account-avatar img,
+.dsb-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.account-avatar,
+.dsb-avatar {
+  overflow: hidden;
+}
+
 /* —— 自定义下拉框 —— */
 .select-field {
   position: relative;
@@ -1696,21 +2106,43 @@ html[data-theme='dark'] .download-badge {
   font-weight: 600;
 }
 
-/* 工作台滚动条与编辑器属性面板保持一致：6px 圆角细条。 */
+/* 工作台：主区域不滚动，搜索栏固定，滚动条落在项目列表上。 */
 .workspace-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.workspace {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.workspace .toolbar {
+  flex: none;
+}
+
+/* 项目列表滚动条与编辑器属性面板保持一致：6px 圆角细条。 */
+.project-list-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--s3d-border-strong) transparent;
 }
 
-.workspace-main::-webkit-scrollbar {
+.project-list-scroll::-webkit-scrollbar {
   width: 6px;
 }
 
-.workspace-main::-webkit-scrollbar-track {
+.project-list-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.workspace-main::-webkit-scrollbar-thumb {
+.project-list-scroll::-webkit-scrollbar-thumb {
   border-radius: 999px;
   background: var(--s3d-border-strong);
 }
@@ -1747,6 +2179,10 @@ html[data-theme='dark'] .download-badge {
 
 .project-list-area {
   position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
 /* 首屏无旧列表时给蒙层一个可显示的高度；有旧列表时保持原高度。 */
@@ -1932,6 +2368,7 @@ html[data-theme='dark'] .download-badge {
 
 .pager {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;

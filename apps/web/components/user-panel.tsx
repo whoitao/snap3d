@@ -8,18 +8,21 @@ import {
   type SessionView,
 } from '@snap3d/shared'
 import { Lock, Palette, User, type LucideIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { AppearanceControls } from '@/components/appearance-controls'
+import { FieldHelp } from '@/components/field-help'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
 import { Toast } from '@/components/toast'
 import { ApiError, apiFetch } from '@/lib/api'
+import { AvatarUploadValidationError, uploadAvatar } from '@/lib/avatar-upload'
 import {
   DEFAULT_PROJECT_TYPE_COOKIE,
   readClientCookie,
   writeClientPreference,
 } from '@/lib/preferences'
+import { storageUrl } from '@/lib/storage'
 
 interface UserPanelProps {
   user: SessionUser
@@ -60,6 +63,8 @@ export function UserPanel({ user }: UserPanelProps) {
 
   const [displayName, setDisplayName] = useState(user.displayName)
   const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl ?? '')
+  const [avatarUploading, setAvatarUploading] = useState(false)
+  const avatarInputRef = useRef<HTMLInputElement>(null)
   const [preferredLocale, setPreferredLocale] = useState(user.preferredLocale)
   const [languages, setLanguages] = useState<LanguageOption[]>(FALLBACK_LANGUAGES)
   const [profileSaving, setProfileSaving] = useState(false)
@@ -161,6 +166,29 @@ export function UserPanel({ user }: UserPanelProps) {
     }
   }
 
+  const handleAvatarChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || avatarUploading) return
+
+    setProfileError('')
+    setProfileNotice('')
+    setAvatarUploading(true)
+
+    try {
+      const result = await uploadAvatar(file)
+      setAvatarUrl(result.path)
+    } catch (caught) {
+      if (caught instanceof AvatarUploadValidationError) {
+        setProfileError(messages.avatarUploadInvalid)
+      } else {
+        setProfileError(caught instanceof ApiError ? caught.message : messages.avatarUploadFailed)
+      }
+    } finally {
+      setAvatarUploading(false)
+    }
+  }
+
   const changePassword = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (passwordSaving) return
@@ -225,6 +253,8 @@ export function UserPanel({ user }: UserPanelProps) {
               }
             : null
 
+  const avatarSrc = storageUrl(avatarUrl)
+
   return (
     <div className="settings">
       {toast && (
@@ -269,15 +299,48 @@ export function UserPanel({ user }: UserPanelProps) {
                   />
                 </label>
 
-                <label className="field">
-                  <span>{messages.avatarUrlLabel}</span>
-                  <input
-                    type="url"
-                    value={avatarUrl}
-                    placeholder={messages.avatarUrlPlaceholder}
-                    onChange={(event) => setAvatarUrl(event.target.value)}
-                  />
-                </label>
+                <div className="field">
+                  <span className="field-label-row">
+                    {messages.avatarUrlLabel}
+                    <FieldHelp text={messages.avatarUploadHint} />
+                  </span>
+                  <div className="avatar-field">
+                    <span className="avatar-preview" aria-hidden="true">
+                      {avatarSrc ? (
+                        <img src={avatarSrc} alt="" />
+                      ) : (
+                        displayName.trim().slice(0, 1).toUpperCase() || '?'
+                      )}
+                    </span>
+                    <div className="avatar-actions">
+                      <button
+                        type="button"
+                        className="button button-ghost"
+                        disabled={avatarUploading}
+                        onClick={() => avatarInputRef.current?.click()}
+                      >
+                        {avatarUploading ? `${messages.avatarUpload}…` : messages.avatarUpload}
+                      </button>
+                      {avatarUrl && (
+                        <button
+                          type="button"
+                          className="button button-ghost danger"
+                          disabled={avatarUploading}
+                          onClick={() => setAvatarUrl('')}
+                        >
+                          {messages.avatarRemove}
+                        </button>
+                      )}
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        hidden
+                        onChange={handleAvatarChange}
+                      />
+                    </div>
+                  </div>
+                </div>
 
                 <div className="field">
                   <span>{messages.preferredLocaleLabel}</span>
