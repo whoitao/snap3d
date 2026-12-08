@@ -20,6 +20,8 @@
     "perf:visual": "node apps/web/scripts/perf/visual-check.mjs",
     "perf:demand": "node apps/web/scripts/perf/editor-demand.mjs",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck",
+    "changeset": "changeset",
+    "version": "changeset version && node scripts/sync-desktop-version.mjs",
     "db:generate": "pnpm --filter @snap3d/db generate",
     "db:migrate": "pnpm --filter @snap3d/db migrate",
     "db:seed": "pnpm --filter @snap3d/db seed",
@@ -31,6 +33,7 @@
     "prepare": "husky"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.1.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.1",
     "prettier": "3.10.1",

@@ -1,8 +1,9 @@
 name: Desktop Release
 
-# 打 tag desktop-vX.Y.Z 即构建 macOS Universal + Windows NSIS，
-# 产物进同版本草稿 Release，并生成 updater / 下载页清单。
-# 草稿不会参与 releases/latest，需人工核对后发布。
+# Pushing a desktop-vX.Y.Z tag builds macOS Universal + Windows NSIS,
+# attaches the artifacts to a draft release of the same version, and generates
+# the updater / download page manifests.
+# Drafts are excluded from releases/latest until a human reviews and publishes them.
 
 on:
   push:
@@ -24,10 +25,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: 校验收到的 tag 与版本号
+      - name: Validate tag and versions
         run: node scripts/check-desktop-version.mjs "$GITHUB_REF_NAME"
 
-      - name: 创建或复用草稿 Release
+      - name: Create or reuse draft release
         id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -35,7 +36,7 @@ jobs:
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release create "$GITHUB_REF_NAME" \
               --draft \
-              --title "Snap3D 桌面端 ${GITHUB_REF_NAME#desktop-v}" \
+              --title "Snap3D Desktop ${GITHUB_REF_NAME#desktop-v}" \
               --notes-file docs/desktop-release-notes.md
           fi
           release_id=$(gh release view "$GITHUB_REF_NAME" --json databaseId --jq .databaseId)
@@ -92,12 +93,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: 下载 Release 产物
+      - name: Download release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release download "$GITHUB_REF_NAME" --dir release-assets
 
-      - name: 生成 latest.json / desktop.json
+      - name: Generate latest.json / desktop.json
         run: |
           node scripts/desktop-manifest.mjs \
             --dir release-assets \
@@ -105,7 +106,7 @@ jobs:
             --notes docs/desktop-release-notes.md \
             --out release-manifest
 
-      - name: 上传清单到 Release
+      - name: Upload manifests to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

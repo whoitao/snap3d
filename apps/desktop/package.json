@@ -1,6 +1,6 @@
 {
   "name": "@snap3d/desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Snap3D desktop shell (Tauri 2)",
   "scripts": {

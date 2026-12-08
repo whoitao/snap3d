@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * 从 GitHub Release 资产生成两份清单：
- * - latest.json：Tauri updater 静态清单（version/notes/pub_date/platforms）。
- * - desktop.json：官网下载页清单（版本、日期、大小、SHA256、下载地址）。
+ * Generate both manifests from GitHub Release assets:
+ * - latest.json: Tauri updater static manifest (version/notes/pub_date/platforms).
+ * - desktop.json: site download page manifest (version, date, size, SHA256, download URLs).
  *
- * 用法：
+ * Usage:
  *   node scripts/desktop-manifest.mjs \
  *     --dir release-assets --tag desktop-v0.1.0 \
  *     --notes docs/desktop-release-notes.md --out release-manifest
@@ -22,7 +22,7 @@ function parseArgs(argv) {
     const key = argv[index]
     const value = argv[index + 1]
     if (!key?.startsWith('--') || value === undefined) {
-      throw new Error(`参数不完整：${key ?? '(空)'}`)
+      throw new Error(`incomplete arguments: ${key ?? '(empty)'}`)
     }
     args[key.slice(2)] = value
   }
@@ -32,7 +32,7 @@ function parseArgs(argv) {
 function versionFromTag(tag) {
   const match = /^desktop-v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.exec(tag)
   if (!match) {
-    throw new Error(`tag 必须是 desktop-v<semver>，收到 ${tag}`)
+    throw new Error(`tag must be desktop-v<semver>, got ${tag}`)
   }
   return match[1]
 }
@@ -49,7 +49,7 @@ async function readSignature(dir, asset) {
   const signature = await readFile(join(dir, `${asset}.sig`), 'utf8')
   const trimmed = signature.trim()
   if (!trimmed) {
-    throw new Error(`${asset}.sig 为空，签名生成失败？`)
+    throw new Error(`${asset}.sig is empty; did signing fail?`)
   }
   return trimmed
 }
@@ -59,7 +59,7 @@ function assetUrl(tag, name) {
 }
 
 async function readNotes(path, version) {
-  if (!path) return `Snap3D 桌面端 ${version}`
+  if (!path) return `Snap3D Desktop ${version}`
   const text = await readFile(path, 'utf8')
   const body = text
     .replace(/<!--[\s\S]*?-->/g, '')
@@ -68,14 +68,14 @@ async function readNotes(path, version) {
     .map((line) => line.replace(/^#{2,6}\s+/, ''))
     .join('\n')
     .trim()
-  return body || `Snap3D 桌面端 ${version}`
+  return body || `Snap3D Desktop ${version}`
 }
 
 async function main() {
   const args = parseArgs(process.argv.slice(2))
   for (const required of ['dir', 'tag', 'out']) {
     if (!args[required]) {
-      throw new Error(`缺少 --${required}`)
+      throw new Error(`missing --${required}`)
     }
   }
 
@@ -108,7 +108,7 @@ async function main() {
   }
 
   if (Object.keys(platforms).length === 0) {
-    throw new Error('没有找到可用的更新包（.app.tar.gz 或 *-setup.exe）')
+    throw new Error('no updater bundles found (.app.tar.gz or *-setup.exe)')
   }
 
   if (macDmg) {
@@ -136,7 +136,7 @@ async function main() {
   }
 
   if (downloads.length === 0) {
-    throw new Error('没有找到安装包（.dmg 或 *-setup.exe）')
+    throw new Error('no installers found (.dmg or *-setup.exe)')
   }
 
   const pubDate = args.date ? new Date(args.date).toISOString() : new Date().toISOString()

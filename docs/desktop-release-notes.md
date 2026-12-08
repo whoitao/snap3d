@@ -1,12 +1,12 @@
-# Snap3D 桌面端发布说明
+# Snap3D Desktop Release Notes
 
-<!-- 一个新的起点... -->
+<!-- A new beginning... -->
 
-## 产品简介
+## Overview
 
-Snap3D 桌面端是 Snap3D 3D 场景编辑器的原生客户端：登录同一账号即可继续编辑网页端项目，提供原生菜单与系统文件对话框，可直接保存、打开 `.snap3d` 场景文件，并在启动时自动检查更新。
+Snap3D Desktop is the native client for the Snap3D 3D scene editor: sign in with the same account to continue editing your web projects, use native menus and system file dialogs, save and open `.snap3d` scene files directly, and check for updates automatically on launch.
 
-## 安装
+## Installation
 
-- macOS 13 及以上：下载 `.dmg`，拖入「应用程序」；首次打开请右键选择「打开」（暂未做 Apple 公证）。
-- Windows 10/11 x64：下载 `-setup.exe` 运行安装，如出现 SmartScreen 提示请选择「仍要运行」。
+- macOS 13 or later: download the `.dmg` and drag it into Applications; on first launch, right-click and choose "Open" (the app is not notarized yet).
+- Windows 10/11 x64: run the `-setup.exe` installer; if SmartScreen appears, choose "Run anyway".

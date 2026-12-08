@@ -1,109 +1,110 @@
-# Snap3D 桌面端发布手册
+# Snap3D Desktop Release Guide
 
-对应方案：`docs/snap3d-desktop-plan.html`（M3）。桌面端外壳只承载 `https://snap3d.top`，因此 Web 功能随官网部署即时生效；只有外壳、更新逻辑、打包配置变化时才需要发版。
+Design doc: `docs/snap3d-desktop-plan.html` (M3). The desktop shell only loads `https://snap3d.top`, so web features go live as soon as the site is deployed; a new desktop release is only needed when the shell, update logic, or packaging configuration changes.
 
-## 1. 一次性准备
+## 1. One-time setup
 
-### 1.1 更新签名密钥
+### 1.1 Updater signing key
 
-已生成于本机：
+Generated locally:
 
-- 私钥：`~/.tauri/snap3d-updater.key`
-- 公钥：`~/.tauri/snap3d-updater.key.pub`（已写入 `apps/desktop/src-tauri/tauri.conf.json` 的 `plugins.updater.pubkey`）
+- Private key: `~/.tauri/snap3d-updater.key`
+- Public key: `~/.tauri/snap3d-updater.key.pub` (already written to `plugins.updater.pubkey` in `apps/desktop/src-tauri/tauri.conf.json`)
 
-把**私钥全文**加入 GitHub 仓库 Secrets：
+Add the **full private key** to the GitHub repository secrets:
 
-| Secret | 值 |
+| Secret | Value |
 | --- | --- |
-| `TAURI_SIGNING_PRIVATE_KEY` | `~/.tauri/snap3d-updater.key` 的完整内容 |
-| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 生成密钥时设置的密码；生成时未设密码则**不要创建**该 Secret |
+| `TAURI_SIGNING_PRIVATE_KEY` | Full contents of `~/.tauri/snap3d-updater.key` |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The password set when generating the key; if no password was set, **do not create** this secret |
 
-注意事项：
+Notes:
 
-- 私钥只进 GitHub Secrets 和离线备份，不提交、不粘贴到聊天/文档/日志。
-- 丢失私钥后，已安装的旧版本无法验证新包签名，只能让用户手动下载重装；重新生成密钥意味着换公钥，必须随新版本发布并接受一次「手动升级断点」。
-- 轮换密钥时同步更新 `tauri.conf.json` 的 `pubkey`。
+- The private key goes only into GitHub Secrets and an offline backup. Never commit it or paste it into chats, docs, or logs.
+- If the private key is lost, installed older versions cannot verify signatures for new builds, and users must reinstall manually. Rotating the key also means a new public key, which must ship with a new version and causes a one-time "manual upgrade break".
+- When rotating the key, update `pubkey` in `tauri.conf.json` as well.
 
-### 1.2 GitHub 仓库与下载代理
+### 1.2 GitHub repository and download proxy
 
-- 官网 `/desktop/latest.json`、`/desktop/releases.json` 由 `apps/web/next.config.ts` 的 `rewrites` 代理到
-  `https://github.com/whoitao/snap3d/releases/latest/download/...`。
-- 仓库必须公开，否则代理无法匿名读取 Release 资产。
-- 更新器端点是 `https://snap3d.top/desktop/latest.json`，与 GitHub 域名解耦；以后换托管只改下一版外壳配置。
+- The site's `/desktop/latest.json` and `/desktop/releases.json` are proxied by `rewrites` in `apps/web/next.config.ts` to
+  `https://github.com/whoitao/snap3d/releases/latest/download/...`.
+- The repository must be public; otherwise the proxy cannot read Release assets anonymously.
+- The updater endpoint is `https://snap3d.top/desktop/latest.json`, decoupled from the GitHub domain; future hosting changes only require updating the shell config in the next version.
 
-### 1.3 构建平台
+### 1.3 Build platforms
 
-| 平台 | Runner | 产物 |
+| Platform | Runner | Artifacts |
 | --- | --- | --- |
-| macOS 13+（Intel + Apple Silicon） | `macos-14` | `Snap3D.app.tar.gz`、`Snap3D.dmg`（Universal） |
-| Windows 10/11 x64 | `windows-latest` | `Snap3D_<version>_x64-setup.exe`（NSIS） |
+| macOS 13+ (Intel + Apple Silicon) | `macos-14` | `Snap3D.app.tar.gz`, `Snap3D.dmg` (Universal) |
+| Windows 10/11 x64 | `windows-latest` | `Snap3D_<version>_x64-setup.exe` (NSIS) |
 
-Windows 的打包目标由 `apps/desktop/src-tauri/tauri.windows.conf.json` 覆盖为 `nsis`，并声明 WebView2 `downloadBootstrapper`。
+The Windows packaging target is overridden to `nsis` by `apps/desktop/src-tauri/tauri.windows.conf.json`, which also declares WebView2 `downloadBootstrapper`.
 
-## 2. 发布流程
+## 2. Release process
 
-1. **确认要发的内容**：`git status` 干净，桌面端改动已合并到 `main`。
-2. **同步版本号**（两处必须一致，CI 会校验）：
-   - `apps/desktop/src-tauri/tauri.conf.json` → `"version"`
-   - `apps/desktop/src-tauri/Cargo.toml` → `[package] version`
-3. **更新发布说明**：编辑 `docs/desktop-release-notes.md`，保留标题结构，替换「本次更新 / 修复 / 已知问题」。这份内容会进入 Release 正文和两份清单。
-4. **本地自检**（建议，非 CI 替代）：
+1. **Confirm what to release**: `git status` is clean and desktop changes are merged into `main`.
+2. **Update the version**: desktop versions are managed by Changesets.
+   - Add a changeset under `.changeset/` (interactive: `pnpm changeset`) declaring `"@snap3d/desktop": patch|minor|major`. Summaries default to English and feed into `CHANGELOG.md`.
+   - Run `pnpm run version`: `changeset version` updates `apps/desktop/package.json` and generates `apps/desktop/CHANGELOG.md`, then `scripts/sync-desktop-version.mjs` syncs the version to `tauri.conf.json` and `Cargo.toml`.
+   - All three versions (package.json / tauri.conf.json / Cargo.toml) must match the tag; CI validates the tag against the two Tauri configs.
+3. **Update release notes**: edit `docs/desktop-release-notes.md`, keep the heading structure, and replace the "What's new / Fixes / Known issues" sections. This content is used for the Release body and both manifests.
+4. **Local smoke test** (recommended, not a substitute for CI):
    ```bash
    pnpm --filter @snap3d/desktop tauri:dev
    ```
-   确认菜单「关于 Snap3D」「检查更新…」可用；更新检查在开发环境会请求线上 `latest.json`，没有新版本时应提示「已是最新版本」。不要用 `tauri build` 自检：`createUpdaterArtifacts` 需要签名私钥，CI 才有。
-5. **提交并打 tag**（tag 必须形如 `desktop-v0.1.0`）：
+   Verify the "About Snap3D" and "Check for Updates…" menu items. In development the update check requests the production `latest.json`; when no update is available it should say "You're up to date". Do not use `tauri build` for local checks: `createUpdaterArtifacts` needs the signing private key, which only CI has.
+5. **Commit and tag** (the tag must look like `desktop-v0.1.0`):
    ```bash
    git add apps/desktop apps/web .github/workflows/desktop.yml scripts docs/desktop-release.md docs/desktop-release-notes.md
    git commit -m "release(desktop): v0.1.0"
    git tag desktop-v0.1.0
    git push origin main --tags
    ```
-6. **等 CI**：`.github/workflows/desktop.yml`
-   - `prepare`：校验 tag 与两处版本号，创建**草稿** Release。
-   - `build`：macOS Universal + Windows NSIS，Tauri 用 Secrets 里的私钥生成 `.sig`。
-   - `manifest`：下载草稿资产，运行 `scripts/desktop-manifest.mjs`，把 `latest.json`、`desktop.json` 传回 Release。
-7. **核对草稿**（发布前必做）：
-   - 资产齐全：`.dmg`、`.app.tar.gz`、`*-setup.exe`，以及三个 `.sig`。
-   - `latest.json`：`version` 与 tag 一致；`platforms` 含 `darwin-aarch64`、`darwin-x86_64`、`windows-x86_64`，`signature` 非空。
-   - `desktop.json`：`downloads[].sha256` 为 64 位十六进制，`size` 与资产一致。
-   - 本地抽验 SHA256：
+6. **Wait for CI**: `.github/workflows/desktop.yml`
+   - `prepare`: validates the tag against both version fields and creates a **draft** release.
+   - `build`: macOS Universal + Windows NSIS; Tauri signs `.sig` files with the private key from Secrets.
+   - `manifest`: downloads draft assets, runs `scripts/desktop-manifest.mjs`, and uploads `latest.json` and `desktop.json` back to the release.
+7. **Review the draft** (required before publishing):
+   - All assets present: `.dmg`, `.app.tar.gz`, `*-setup.exe`, and three `.sig` files.
+   - `latest.json`: `version` matches the tag; `platforms` includes `darwin-aarch64`, `darwin-x86_64`, `windows-x86_64`; `signature` is non-empty.
+   - `desktop.json`: `downloads[].sha256` is a 64-character hex string and `size` matches the asset.
+   - Spot-check SHA256 locally:
      ```bash
      shasum -a 256 Snap3D.dmg
      ```
-8. **发布**：在 GitHub 把草稿 Release 点「Publish release」。
-   - 只有发布后 `releases/latest` 才会指向它，官网下载页与更新器随之切换。
-   - 发布后立刻验证：
+8. **Publish**: click "Publish release" on the draft in GitHub.
+   - Only after publishing does `releases/latest` point to it, switching the download page and updater.
+   - Verify immediately after publishing:
      ```bash
      curl -sL https://snap3d.top/desktop/latest.json | head
      curl -sIL https://snap3d.top/desktop/releases.json | head -n 1
      ```
-9. **安装验证**：全新安装 macOS/Windows 各一次；旧版本覆盖升级一次（确认下载、签名校验、重启后版本号变化）。
+9. **Install verification**: clean install on macOS and Windows once each; upgrade over an older version once (confirm download, signature verification, and version change after restart).
 
-## 3. 回滚
+## 3. Rollback
 
-更新器只进不退，已升级用户无法自动降级；目标是尽快止血。
+The updater only moves forward; users who already upgraded cannot be downgraded automatically. The goal is to contain the issue as quickly as possible.
 
-- **草稿阶段发现问题**：直接删除草稿 Release 与 tag，修复后重新打 tag。
-- **已发布但尚未有人升级**：把该 Release 改为 **prerelease**。`releases/latest` 会回退到上一个稳定版，下载页和更新器随之中止分发。
-- **已有人升级**：不要删除 Release 资产（已安装客户端的更新历史依赖它）；发一个更高版本号修复版，走正常流程。
-- 若 `releases/latest` 因 CDN 缓存未立即回退，等待数分钟后重试并用 `curl -sIL` 确认 `Location` 指向旧 tag。
+- **Problem found during draft**: delete the draft release and tag, fix, and tag again.
+- **Published but nobody upgraded yet**: mark the release as **prerelease**. `releases/latest` falls back to the previous stable version, and the download page and updater stop distributing it.
+- **Users already upgraded**: do not delete release assets (installed clients depend on them for update history); ship a higher version with the fix through the normal process.
+- If `releases/latest` does not fall back immediately due to CDN caching, wait a few minutes and retry, then use `curl -sIL` to confirm `Location` points to the older tag.
 
-## 4. 允许的简化与已知限制
+## 4. Allowed simplifications and known limitations
 
-- **没有 OS 代码签名/公证**：macOS 首次打开需右键「打开」，Windows 可能触发 SmartScreen；与方案一致，商店上架不在当前范围。
-- **macOS 更新包为 Universal**：同一份 `.app.tar.gz` 同时登记到 `darwin-aarch64`、`darwin-x86_64`、`darwin-universal`，避免拆分双架构构建。
-- **自动检查节流**：启动 12 秒后检查，24 小时内不重复；手动「检查更新…」不受节流。开关状态持久化在应用配置目录 `update.json`。
-- **签名失败**：更新器在下载/安装阶段校验 `.sig`，失败会拒绝安装并提示到官网手动下载；没有静默降级。
-- **Web 与外壳解耦**：网页构建标识通过 `set_web_build` 上报，「关于」面板同时显示外壳版本与 Web 构建，便于区分问题归属。
+- **No OS code signing/notarization**: macOS requires right-click → "Open" on first launch, and Windows may show SmartScreen. Consistent with the plan; store distribution is out of scope for now.
+- **macOS update bundle is Universal**: the same `.app.tar.gz` is registered under `darwin-aarch64`, `darwin-x86_64`, and `darwin-universal` to avoid separate per-architecture builds.
+- **Automatic check throttling**: checks run 12 seconds after launch and repeat at most once every 24 hours; manual "Check for Updates…" is not throttled. The enabled flag is persisted as `update.json` in the app config directory.
+- **Signature failure**: the updater verifies `.sig` during download/install; on failure it refuses to install and points users to a manual download from the site. There is no silent fallback.
+- **Web and shell are decoupled**: the web build identifier is reported via `set_web_build`, and the "About" panel shows both the shell version and the web build to make it easier to attribute issues.
 
-## 5. 发布检查清单
+## 5. Release checklist
 
-- [ ] `tauri.conf.json` 与 `Cargo.toml` 版本一致且大于上一版
-- [ ] `docs/desktop-release-notes.md` 已更新
-- [ ] tag 为 `desktop-vX.Y.Z`
-- [ ] CI 三个 job 全绿
-- [ ] 草稿资产、`.sig`、两份清单齐全
-- [ ] SHA256 与下载页展示一致
-- [ ] 发布后 `/desktop/latest.json` 返回新版本
-- [ ] 旧版本升级与全新安装各验证一次
+- [ ] `tauri.conf.json` and `Cargo.toml` versions match and are greater than the previous version
+- [ ] `docs/desktop-release-notes.md` updated
+- [ ] Tag is `desktop-vX.Y.Z`
+- [ ] All three CI jobs green
+- [ ] Draft assets, `.sig` files, and both manifests present
+- [ ] SHA256 matches what the download page shows
+- [ ] `/desktop/latest.json` returns the new version after publishing
+- [ ] Verified both upgrade from an older version and a clean install
