@@ -12,3 +12,7 @@ apps/admin/next-env.d.ts
 apps/web/next-env.d.ts
 # drizzle-kit 生成的迁移元数据，格式由工具维护
 packages/db/migrations/meta/
+
+# Rust 构建产物
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/

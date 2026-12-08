@@ -570,6 +570,13 @@ const ptBR: WebMessages = {
   editorExportLossLightsCameras: 'Luzes e câmeras',
   editorExportObjNote: 'OBJ é empacotado como ZIP com MTL e texturas.',
   editorExportStlNote: 'STL exporta uma malha de triângulos mesclada.',
+  desktopSceneImportTitle: 'Importar cena local',
+  desktopSceneImportDesc: 'Importar “{name}” como novo projeto ({count} nós).',
+  desktopSceneImportAction: 'Importar como novo projeto',
+  desktopSceneImporting: 'Importando…',
+  desktopSceneImportFailed: 'Falha ao importar a cena',
+  desktopSceneImportTypeMissing: 'Não foi possível encontrar o tipo de projeto da cena ({type})',
+  desktopRevealInFolder: 'Mostrar na pasta',
   editorImportTitle: 'Importar modelo',
   editorImportHint:
     'Compatível com GLB, glTF com recursos incorporados, OBJ e STL. Draco, Meshopt, KTX2, texturas externas e animações não são suportados.',
@@ -730,6 +737,41 @@ const ptBR: WebMessages = {
   sceneVersionGateDesc:
     'Esta cena foi salva por uma versão mais recente do Snap3D (v{current}). Esta página suporta até v{supported}. Recarregue a página para obter a versão mais recente.',
   sceneVersionGateReload: 'Recarregar página',
+  navDownload: 'Baixar',
+
+  downloadTitle: 'Snap3D Desktop',
+  downloadSubtitle:
+    'Execute o editor em uma janela própria, com leitura de arquivos nativa e exportações locais. O conteúdo da página acompanha as atualizações do site, sem reinstalar.',
+  downloadDetected: 'Mostrando primeiro os instaladores para {platform}',
+  downloadPlatformMac: 'macOS 13+',
+  downloadPlatformWindows: 'Windows 10/11',
+  downloadArchUniversal: 'Universal (Apple silicon e Intel)',
+  downloadArchX64: 'x64',
+  downloadDownload: 'Baixar',
+  downloadRecommended: 'Recomendado',
+  downloadVersion: 'Versão {version}',
+  downloadPublished: 'Publicado em {date}',
+  downloadSize: 'Tamanho {size}',
+  downloadSha: 'SHA256',
+  downloadCopySha: 'Copiar checksum',
+  downloadCopied: 'Copiado',
+  downloadNotes: 'Notas da versão',
+  downloadFirstRun: 'Primeira execução',
+  downloadMacFirstRun:
+    'O app não é notarizado pela Apple. Na primeira execução, clique com o botão direito no app pelo Finder e escolha «Abrir», ou permita em Ajustes do Sistema → Privacidade e Segurança.',
+  downloadWindowsFirstRun:
+    'Se o SmartScreen aparecer, escolha «Mais informações → Executar mesmo assim». O instalador baixa o runtime WebView2 automaticamente.',
+  downloadAutoUpdateTitle: 'Atualizações automáticas',
+  downloadAutoUpdate:
+    'Após a instalação, o app desktop verifica atualizações a cada 24 horas. Você também pode verificar em Snap3D → Verificar atualizações…',
+  downloadAllReleases: 'Todas as versões',
+  downloadLoading: 'Carregando informações da versão…',
+  downloadNoReleaseTitle: 'App desktop em breve',
+  downloadNoReleaseDesc: 'O primeiro instalador ainda está sendo preparado. Volte mais tarde.',
+  downloadLoadError:
+    'Não foi possível carregar as informações da versão. Tente novamente mais tarde.',
+  downloadRetry: 'Tentar novamente',
+
   notFoundTitle: 'Página não encontrada',
   notFoundDesc: 'O endereço que você acessou não existe ou foi removido.',
   unauthorizedTitle: 'Login necessário',

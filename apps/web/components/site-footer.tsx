@@ -10,6 +10,7 @@ export function SiteFooter({ messages }: { messages: WebMessages }) {
           {formatWebMessage(messages.footerCopyright, { year: new Date().getFullYear() })}
         </span>
         <div className="site-footer-links">
+          <Link href="/download">{messages.navDownload}</Link>
           <Link href="/help">{messages.help}</Link>
         </div>
       </div>

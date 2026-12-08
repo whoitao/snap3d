@@ -563,6 +563,14 @@ const viVN: WebMessages = {
   editorExportLossLightsCameras: 'Đèn và camera',
   editorExportObjNote: 'OBJ được đóng gói thành ZIP kèm MTL và họa tiết.',
   editorExportStlNote: 'STL xuất lưới tam giác đã gộp.',
+  desktopSceneImportTitle: 'Nhập cảnh cục bộ',
+  desktopSceneImportDesc: 'Nhập “{name}” thành dự án mới ({count} nút).',
+  desktopSceneImportAction: 'Nhập thành dự án mới',
+  desktopSceneImporting: 'Đang nhập…',
+  desktopSceneImportFailed: 'Nhập cảnh thất bại',
+  desktopSceneImportTypeMissing: 'Không tìm thấy loại dự án của cảnh ({type})',
+  desktopRevealInFolder: 'Hiển thị trong thư mục',
+
   editorImportTitle: 'Nhập mô hình',
   editorImportHint:
     'Hỗ trợ GLB, glTF có tài nguyên nhúng, OBJ và STL. Không hỗ trợ Draco, Meshopt, KTX2, họa tiết bên ngoài và hoạt ảnh.',
@@ -722,6 +730,40 @@ const viVN: WebMessages = {
   sceneVersionGateDesc:
     'Cảnh này được lưu bởi phiên bản Snap3D mới hơn (v{current}). Trang này chỉ hỗ trợ đến v{supported}. Hãy tải lại trang để nhận phiên bản mới nhất.',
   sceneVersionGateReload: 'Tải lại trang',
+  navDownload: 'Tải xuống',
+
+  downloadTitle: 'Snap3D Desktop',
+  downloadSubtitle:
+    'Chạy trình biên tập trong cửa sổ riêng với xử lý tệp gốc và xuất cục bộ. Nội dung trang cập nhật theo website, không cần cài lại.',
+  downloadDetected: 'Đang ưu tiên hiển thị bộ cài cho {platform}',
+  downloadPlatformMac: 'macOS 13+',
+  downloadPlatformWindows: 'Windows 10/11',
+  downloadArchUniversal: 'Universal (Apple silicon và Intel)',
+  downloadArchX64: 'x64',
+  downloadDownload: 'Tải xuống',
+  downloadRecommended: 'Đề xuất',
+  downloadVersion: 'Phiên bản {version}',
+  downloadPublished: 'Phát hành {date}',
+  downloadSize: 'Dung lượng {size}',
+  downloadSha: 'SHA256',
+  downloadCopySha: 'Sao chép mã kiểm tra',
+  downloadCopied: 'Đã sao chép',
+  downloadNotes: 'Ghi chú phát hành',
+  downloadFirstRun: 'Lần mở đầu tiên',
+  downloadMacFirstRun:
+    'Ứng dụng chưa được Apple công chứng. Lần đầu mở, nhấp chuột phải vào ứng dụng trong Finder và chọn «Mở», hoặc cho phép trong Cài đặt Hệ thống → Quyền riêng tư & Bảo mật.',
+  downloadWindowsFirstRun:
+    'Nếu SmartScreen xuất hiện, chọn «Thông tin thêm → Vẫn chạy». Bộ cài sẽ tự động tải WebView2 runtime.',
+  downloadAutoUpdateTitle: 'Tự động cập nhật',
+  downloadAutoUpdate:
+    'Sau khi cài, ứng dụng kiểm tra cập nhật mỗi 24 giờ. Bạn cũng có thể kiểm tra thủ công tại Snap3D → Kiểm tra cập nhật…',
+  downloadAllReleases: 'Tất cả phiên bản',
+  downloadLoading: 'Đang tải thông tin phát hành…',
+  downloadNoReleaseTitle: 'Ứng dụng sắp ra mắt',
+  downloadNoReleaseDesc: 'Bộ cài đầu tiên đang được chuẩn bị. Vui lòng quay lại sau.',
+  downloadLoadError: 'Không thể tải thông tin phát hành. Vui lòng thử lại sau.',
+  downloadRetry: 'Thử lại',
+
   notFoundTitle: 'Không tìm thấy trang',
   notFoundDesc: 'Địa chỉ bạn truy cập không tồn tại hoặc đã bị xóa.',
   unauthorizedTitle: 'Cần đăng nhập',

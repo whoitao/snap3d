@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "desktop-main",
+  "description": "Snap3D 主窗口：仅 snap3d.top 与本地调试源可调用原生桥",
+  "windows": ["main"],
+  "remote": {
+    "urls": [
+      "https://snap3d.top",
+      "https://*.snap3d.top",
+      "http://127.0.0.1:*",
+      "http://localhost:*"
+    ]
+  },
+  "permissions": ["core:default", "dialog:default", "desktop-bridge"]
+}

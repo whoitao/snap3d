@@ -1232,6 +1232,305 @@ html[data-theme='dark'] .button-primary {
   color: var(--s3d-brand-strong);
 }
 
+/* —— 桌面端下载 —— */
+.download-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: clamp(28px, 5vw, 56px) 0 8px;
+}
+
+.download-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.download-head h1 {
+  margin: 0;
+  font-size: clamp(28px, 3.6vw, 40px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.download-head > p {
+  max-width: 640px;
+  margin: 0;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-md);
+  line-height: 1.65;
+}
+
+.download-state {
+  padding: 32px 24px;
+  border: 1px dashed var(--s3d-border-strong);
+  border-radius: var(--s3d-radius-overlay);
+  background: color-mix(in srgb, var(--s3d-surface) 82%, transparent);
+  text-align: center;
+}
+
+.download-state h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+
+.download-state p {
+  margin: 0;
+  color: var(--s3d-text-muted);
+}
+
+.download-state .button {
+  margin-top: 14px;
+}
+
+.download-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-overlay);
+  background: var(--s3d-surface);
+}
+
+.download-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.download-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.download-card-title h2 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+
+.download-version {
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.download-all {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-sm);
+  white-space: nowrap;
+}
+
+.download-all:hover {
+  color: var(--s3d-brand-strong);
+}
+
+.download-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-sm);
+}
+
+.download-detected {
+  color: var(--s3d-brand-strong);
+  font-weight: 600;
+}
+
+.download-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.download-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: var(--s3d-bg);
+}
+
+.download-item.is-current {
+  border-color: var(--s3d-brand);
+  background: color-mix(in srgb, var(--s3d-brand-soft) 55%, var(--s3d-bg));
+}
+
+.download-item-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--s3d-radius-control);
+  background: var(--s3d-brand-soft);
+  color: var(--s3d-brand-strong);
+}
+
+.download-item-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.download-item-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.download-item-name strong {
+  font-size: var(--s3d-font-md);
+}
+
+.download-badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--s3d-brand);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+html[data-theme='dark'] .download-badge {
+  color: #04202c;
+}
+
+.download-item-meta {
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-sm);
+}
+
+.download-sha {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin-top: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--s3d-text-muted);
+  font: inherit;
+  font-family: var(--oc-font-mono);
+  font-size: 11px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.download-sha span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.download-sha:hover {
+  color: var(--s3d-brand-strong);
+}
+
+.download-sha.is-copied {
+  color: var(--s3d-success);
+}
+
+.download-button {
+  flex: none;
+}
+
+.download-notes {
+  padding-top: 12px;
+  border-top: 1px solid var(--s3d-border);
+}
+
+.download-notes h3 {
+  margin: 0 0 6px;
+  font-size: var(--s3d-font-sm);
+}
+
+.download-notes p {
+  margin: 0;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-sm);
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.download-guides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.download-guide {
+  padding: 16px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-overlay);
+  background: var(--s3d-surface);
+}
+
+.download-guide h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: var(--s3d-font-md);
+}
+
+.download-guide h3 svg {
+  color: var(--s3d-brand-strong);
+}
+
+.download-guide p {
+  margin: 0;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-sm);
+  line-height: 1.65;
+}
+
+.download-guide p strong {
+  margin-inline-end: 6px;
+  color: var(--s3d-text);
+}
+
+.download-guide p + p {
+  margin-top: 10px;
+}
+
+@media (max-width: 720px) {
+  .download-item {
+    flex-wrap: wrap;
+  }
+
+  .download-button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .download-guides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 900px) {
   .auth-stage {
     grid-template-columns: minmax(0, 1fr);
@@ -1810,6 +2109,11 @@ html[data-theme='dark'] .button-primary {
   justify-content: center;
   padding: 24px;
   background: rgba(5, 14, 22, 0.55);
+}
+
+/* 全局导入框挂在 layout 根节点，需要盖过编辑器顶栏与浮层。 */
+.desktop-import-backdrop {
+  z-index: 90;
 }
 
 .modal {
@@ -2685,6 +2989,22 @@ html[data-theme='dark'] .button-primary {
   border-color: transparent;
   background: transparent;
   color: inherit;
+}
+
+.web-toast .toast-action {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.web-toast .toast-action:hover {
+  opacity: 0.8;
 }
 
 .editor-conflict {

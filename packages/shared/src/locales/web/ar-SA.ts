@@ -564,6 +564,14 @@ const arSA: WebMessages = {
   editorExportLossLightsCameras: 'الأضواء والكاميرات',
   editorExportObjNote: 'يُحزم OBJ كملف ZIP مع MTL والنسيج.',
   editorExportStlNote: 'يصدّر STL شبكة مثلثات مدمجة.',
+  desktopSceneImportTitle: 'استيراد مشهد محلي',
+  desktopSceneImportDesc: 'استيراد «{name}» كمشروع جديد ({count} عقدة).',
+  desktopSceneImportAction: 'استيراد كمشروع جديد',
+  desktopSceneImporting: 'جارٍ الاستيراد…',
+  desktopSceneImportFailed: 'تعذّر استيراد المشهد',
+  desktopSceneImportTypeMissing: 'لم يتم العثور على نوع مشروع المشهد ({type})',
+  desktopRevealInFolder: 'إظهار في المجلد',
+
   editorImportTitle: 'استيراد نموذج',
   editorImportHint:
     'يدعم GLB وglTF بالموارد المدمجة وOBJ وSTL؛ لا يدعم ضغط Draco أو Meshopt أو KTX2 أو النسيج الخارجي أو الرسوم المتحركة.',
@@ -722,6 +730,40 @@ const arSA: WebMessages = {
   sceneVersionGateDesc:
     'تم حفظ هذا المشهد بواسطة إصدار أحدث من Snap3D (v{current})، وهذه الصفحة تدعم حتى v{supported}. حدّث الصفحة للحصول على أحدث إصدار.',
   sceneVersionGateReload: 'تحديث الصفحة',
+
+  navDownload: 'تنزيل',
+
+  downloadTitle: 'Snap3D لسطح المكتب',
+  downloadSubtitle:
+    'شغّل المحرر في نافذة مستقلة مع معالجة أصلية للملفات وتصدير محلي. يتحدّث محتوى الصفحة مع الموقع دون الحاجة إلى إعادة التثبيت.',
+  downloadDetected: 'يتم عرض مثبّتات {platform} أولاً',
+  downloadPlatformMac: 'macOS 13+',
+  downloadPlatformWindows: 'Windows 10/11',
+  downloadArchUniversal: 'Universal (Apple silicon وIntel)',
+  downloadArchX64: 'x64',
+  downloadDownload: 'تنزيل',
+  downloadRecommended: 'موصى به',
+  downloadVersion: 'الإصدار {version}',
+  downloadPublished: 'نُشر في {date}',
+  downloadSize: 'الحجم {size}',
+  downloadSha: 'SHA256',
+  downloadCopySha: 'نسخ بصمة التحقق',
+  downloadCopied: 'تم النسخ',
+  downloadNotes: 'ملاحظات الإصدار',
+  downloadFirstRun: 'أول تشغيل',
+  downloadMacFirstRun:
+    'التطبيق غير موثّق من Apple. عند أول تشغيل، انقر بزر الفأرة الأيمن على التطبيق في Finder واختر «فتح»، أو اسمح به من إعدادات النظام → الخصوصية والأمان.',
+  downloadWindowsFirstRun:
+    'إذا ظهر SmartScreen، اختر «مزيد من المعلومات → تشغيل على أي حال». سيقوم المثبّت بتنزيل WebView2 تلقائياً.',
+  downloadAutoUpdateTitle: 'التحديثات التلقائية',
+  downloadAutoUpdate:
+    'بعد التثبيت، يتحقق تطبيق سطح المكتب من التحديثات كل 24 ساعة. يمكنك أيضاً التحقق يدوياً من Snap3D → التحقق من التحديثات…',
+  downloadAllReleases: 'جميع الإصدارات',
+  downloadLoading: 'جارٍ تحميل معلومات الإصدار…',
+  downloadNoReleaseTitle: 'تطبيق سطح المكتب قريباً',
+  downloadNoReleaseDesc: 'لا يزال المثبّت الأول قيد الإعداد. تحقق مرة أخرى لاحقاً.',
+  downloadLoadError: 'تعذّر تحميل معلومات الإصدار. حاول مرة أخرى لاحقاً.',
+  downloadRetry: 'إعادة المحاولة',
 
   notFoundTitle: 'الصفحة غير موجودة',
   notFoundDesc: 'العنوان الذي زرته غير موجود أو تمت إزالته.',

@@ -18,6 +18,7 @@ import { useSceneModelCatalog } from '@/components/scene/use-scene-model-catalog
 import { SelectField } from '@/components/select-field'
 import { Toast } from '@/components/toast'
 import { ApiError, apiFetch } from '@/lib/api'
+import { copyText } from '@/lib/desktop-bridge'
 
 import { PublishCheck } from './publish-check'
 
@@ -101,12 +102,12 @@ export function PublishDialog({
     typeof window === 'undefined' ? url : `${window.location.origin}${url}`
 
   const copyLink = async (share: ProjectShareView) => {
-    try {
-      await navigator.clipboard.writeText(absoluteUrl(share.url))
+    const copied = await copyText(absoluteUrl(share.url))
+    if (copied) {
       setCopiedId(share.id)
       setNotice(messages.editorShareCopied)
       window.setTimeout(() => setCopiedId(''), 2000)
-    } catch {
+    } else {
       setNotice(absoluteUrl(share.url))
     }
   }

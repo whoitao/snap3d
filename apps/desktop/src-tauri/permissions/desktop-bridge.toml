@@ -1,0 +1,17 @@
+[[permission]]
+identifier = "desktop-bridge"
+description = "允许 snap3d.top 页面调用桌面端导出、本地场景读取、文件定位、剪贴板、页面就绪与日志命令。"
+commands.allow = [
+  "save_export_file",
+  "read_scene_file",
+  "take_pending_scene",
+  "queue_dropped_scene",
+  "record_recent_project",
+  "reveal_in_folder",
+  "copy_text",
+  "set_web_build",
+  "log_web_event",
+  "desktop_page_ready",
+  "retry_remote",
+  "open_logs",
+]

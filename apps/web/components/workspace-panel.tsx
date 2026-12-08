@@ -20,6 +20,7 @@ import { SelectField } from '@/components/select-field'
 import { Toast } from '@/components/toast'
 import { TruncatedText } from '@/components/truncated-text'
 import { ApiError, apiFetch } from '@/lib/api'
+import { onDesktopMenu } from '@/lib/desktop-bridge'
 import { clearPendingGuestProject, loadPendingGuestProject } from '@/lib/editor-storage'
 import { DEFAULT_PROJECT_TYPE_COOKIE, readClientCookie } from '@/lib/preferences'
 import { buildStarterScene } from '@/lib/starter-scene'
@@ -105,6 +106,14 @@ export function WorkspacePanel() {
   const [actionError, setActionError] = useState('')
   const [claiming, setClaiming] = useState(false)
   const claimStartedRef = useRef(false)
+
+  // 桌面端菜单“新建项目”与 /workspace?new=1 都直接打开创建弹窗。
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('new') === '1') setCreateOpen(true)
+    return onDesktopMenu((action) => {
+      if (action === 'new') setCreateOpen(true)
+    })
+  }, [])
 
   const statusLabels = useMemo<Record<ProjectSummary['status'], string>>(
     () => ({

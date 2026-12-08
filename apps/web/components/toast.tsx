@@ -12,10 +12,19 @@ interface ToastProps {
   closeLabel?: string
   /** 毫秒；默认 4200，错误提示稍长。 */
   duration?: number
+  /** 可选行内动作，如“在文件夹中显示”。 */
+  action?: { label: string; onClick: () => void }
 }
 
 /** 浮层吐司：提示不参与页面布局，不挤压内容。 */
-export function Toast({ message, tone = 'success', onClose, closeLabel, duration }: ToastProps) {
+export function Toast({
+  message,
+  tone = 'success',
+  onClose,
+  closeLabel,
+  duration,
+  action,
+}: ToastProps) {
   const closeRef = useRef(onClose)
   closeRef.current = onClose
 
@@ -29,6 +38,11 @@ export function Toast({ message, tone = 'success', onClose, closeLabel, duration
   return (
     <div className={`web-toast is-${tone}`} role={tone === 'error' ? 'alert' : 'status'}>
       <span>{message}</span>
+      {action && (
+        <button type="button" className="toast-action" onClick={action.onClick}>
+          {action.label}
+        </button>
+      )}
       <button
         type="button"
         className="icon-button"

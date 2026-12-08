@@ -561,6 +561,14 @@ const hiIN: WebMessages = {
   editorExportLossLightsCameras: 'रोशनी और कैमरे',
   editorExportObjNote: 'OBJ को MTL और टेक्सचर के साथ ZIP में पैक किया जाता है।',
   editorExportStlNote: 'STL मिलाया गया त्रिभुज मेश निर्यात करता है।',
+  desktopSceneImportTitle: 'स्थानीय सीन आयात करें',
+  desktopSceneImportDesc: '“{name}” को नए प्रोजेक्ट के रूप में आयात करें ({count} नोड)।',
+  desktopSceneImportAction: 'नए प्रोजेक्ट के रूप में आयात करें',
+  desktopSceneImporting: 'आयात हो रहा है…',
+  desktopSceneImportFailed: 'सीन आयात नहीं हो सका',
+  desktopSceneImportTypeMissing: 'सीन का प्रोजेक्ट प्रकार नहीं मिला ({type})',
+  desktopRevealInFolder: 'फ़ोल्डर में दिखाएँ',
+
   editorImportTitle: 'मॉडल आयात करें',
   editorImportHint:
     'GLB, एम्बेडेड संसाधनों वाला glTF, OBJ और STL समर्थित हैं। Draco, Meshopt, KTX2, बाहरी टेक्सचर और एनिमेशन समर्थित नहीं हैं।',
@@ -718,6 +726,40 @@ const hiIN: WebMessages = {
   sceneVersionGateDesc:
     'यह दृश्य Snap3D के नए संस्करण (v{current}) से सहेजा गया है। यह पृष्ठ केवल v{supported} तक समर्थन करता है। नवीनतम संस्करण पाने के लिए पृष्ठ रीफ़्रेश करें।',
   sceneVersionGateReload: 'पृष्ठ रीफ़्रेश करें',
+
+  navDownload: 'डाउनलोड',
+
+  downloadTitle: 'Snap3D डेस्कटॉप',
+  downloadSubtitle:
+    'एडिटर को अपनी अलग विंडो में चलाएँ, जिसमें नेटिव फ़ाइल हैंडलिंग और लोकल एक्सपोर्ट उपलब्ध हैं। पेज सामग्री वेबसाइट के अपडेट के साथ बदलती है, दोबारा इंस्टॉल करने की ज़रूरत नहीं।',
+  downloadDetected: '{platform} के लिए इंस्टॉलर पहले दिखाए जा रहे हैं',
+  downloadPlatformMac: 'macOS 13+',
+  downloadPlatformWindows: 'Windows 10/11',
+  downloadArchUniversal: 'Universal (Apple silicon और Intel)',
+  downloadArchX64: 'x64',
+  downloadDownload: 'डाउनलोड',
+  downloadRecommended: 'अनुशंसित',
+  downloadVersion: 'संस्करण {version}',
+  downloadPublished: '{date} को जारी',
+  downloadSize: 'आकार {size}',
+  downloadSha: 'SHA256',
+  downloadCopySha: 'चेकसम कॉपी करें',
+  downloadCopied: 'कॉपी हो गया',
+  downloadNotes: 'रिलीज़ नोट्स',
+  downloadFirstRun: 'पहली बार खोलना',
+  downloadMacFirstRun:
+    'ऐप Apple द्वारा नोटराइज़्ड नहीं है। पहली बार खोलते समय Finder में ऐप पर राइट-क्लिक करके «खोलें» चुनें, या सिस्टम सेटिंग्स → गोपनीयता और सुरक्षा में अनुमति दें।',
+  downloadWindowsFirstRun:
+    'अगर SmartScreen दिखे, तो «अधिक जानकारी → फिर भी चलाएँ» चुनें। इंस्टॉलर WebView2 रनटाइम अपने आप डाउनलोड कर लेगा।',
+  downloadAutoUpdateTitle: 'स्वचालित अपडेट',
+  downloadAutoUpdate:
+    'इंस्टॉल के बाद डेस्कटॉप ऐप हर 24 घंटे में अपडेट जाँचता है। आप Snap3D → अपडेट जाँचें… से मैन्युअल रूप से भी जाँच सकते हैं।',
+  downloadAllReleases: 'सभी रिलीज़',
+  downloadLoading: 'रिलीज़ जानकारी लोड हो रही है…',
+  downloadNoReleaseTitle: 'डेस्कटॉप ऐप जल्द आ रहा है',
+  downloadNoReleaseDesc: 'पहला इंस्टॉलर अभी तैयार हो रहा है। बाद में फिर देखें।',
+  downloadLoadError: 'रिलीज़ जानकारी लोड नहीं हो सकी। बाद में फिर प्रयास करें।',
+  downloadRetry: 'फिर प्रयास करें',
 
   notFoundTitle: 'पृष्ठ नहीं मिला',
   notFoundDesc: 'आपके द्वारा खोला गया पता मौजूद नहीं है या हटा दिया गया है।',

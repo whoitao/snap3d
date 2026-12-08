@@ -122,6 +122,7 @@ export function SiteHeader({ user }: SiteHeaderProps) {
 
         <nav className="site-nav">
           {user && navLink('/workspace', messages.navWorkspace)}
+          {navLink('/download', messages.navDownload)}
           {navLink('/docs', docsMessages.navDocs)}
         </nav>
 

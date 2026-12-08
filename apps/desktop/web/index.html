@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>无法连接 · Snap3D</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        display: grid;
+        place-items: center;
+        font:
+          14px/1.7 -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          'Microsoft YaHei',
+          sans-serif;
+        color: #5c6f86;
+        background: #f2f6fb;
+      }
+      .card {
+        width: min(380px, calc(100vw - 64px));
+        padding: 32px 32px 28px;
+        border: 1px solid #dce6f1;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 18px 50px rgba(18, 44, 78, 0.08);
+        text-align: center;
+      }
+      .mark {
+        width: 44px;
+        height: 44px;
+        margin: 0 auto 14px;
+        display: grid;
+        place-items: center;
+        border-radius: 12px;
+        background: #1f9cf0;
+        color: #fff;
+        font-size: 22px;
+        font-weight: 700;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 18px;
+        color: #0b172a;
+      }
+      p {
+        margin: 0 0 20px;
+      }
+      .status {
+        min-height: 20px;
+        margin: 14px 0 0;
+        font-size: 12px;
+        color: #8a9bb0;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+      }
+      button {
+        height: 32px;
+        padding: 0 16px;
+        border-radius: 7px;
+        cursor: pointer;
+        font: inherit;
+        font-size: 13px;
+        border: 1px solid #cfe0f5;
+        color: #1d4f8f;
+        background: #f4f9ff;
+      }
+      button.primary {
+        border-color: #1f9cf0;
+        background: #1f9cf0;
+        color: #fff;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      .meta {
+        margin-top: 16px;
+        font-size: 11px;
+        color: #9fb0c2;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="mark">3D</div>
+      <h1>暂时无法连接 Snap3D</h1>
+      <p>请检查网络后重试。Snap3D 桌面端是在线客户端，首次打开需要联网加载工作台。</p>
+      <div class="actions">
+        <button id="retry" class="primary" type="button">重试</button>
+        <button id="logs" type="button">打开日志目录</button>
+      </div>
+      <div id="status" class="status"></div>
+      <div id="meta" class="meta">Snap3D 桌面端</div>
+    </div>
+    <script>
+      ;(function () {
+        var invoke =
+          (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) ||
+          (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke) ||
+          null
+        var status = document.getElementById('status')
+        var retry = document.getElementById('retry')
+        var logs = document.getElementById('logs')
+        var meta = document.getElementById('meta')
+
+        if (window.__SNAP3D_DESKTOP__) {
+          meta.textContent =
+            'Snap3D 桌面端 ' +
+            window.__SNAP3D_DESKTOP__.version +
+            ' · ' +
+            window.__SNAP3D_DESKTOP__.platform
+        }
+
+        function call(command) {
+          if (!invoke) return Promise.reject(new Error('请在 Snap3D 桌面端中打开此页面'))
+          return invoke(command)
+        }
+
+        retry.addEventListener('click', function () {
+          retry.disabled = true
+          status.textContent = '正在重新连接…'
+          call('retry_remote').catch(function (error) {
+            retry.disabled = false
+            status.textContent = '重试失败：' + error
+          })
+        })
+
+        logs.addEventListener('click', function () {
+          call('open_logs').catch(function (error) {
+            status.textContent = '无法打开日志目录：' + error
+          })
+        })
+      })()
+    </script>
+  </body>
+</html>

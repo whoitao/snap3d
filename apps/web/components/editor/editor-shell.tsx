@@ -63,6 +63,7 @@ import { SceneVersionGate } from '@/components/scene-version-gate'
 import { Toast } from '@/components/toast'
 import { TruncatedText } from '@/components/truncated-text'
 import { ApiError, apiFetch } from '@/lib/api'
+import { onDesktopMenu, recordRecentProject, revealInFolder, saveBlob } from '@/lib/desktop-bridge'
 import {
   clearLocalDraft,
   isLocalDraftCompatible,
@@ -176,6 +177,8 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [publishOpen, setPublishOpen] = useState(false)
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
+  /** 桌面端导出成功后记录文件路径，Toast 提供「在文件夹中显示」。 */
+  const [revealHint, setRevealHint] = useState<{ message: string; path: string } | null>(null)
 
   const fullPrecision = useEditorPreviewStore((state) => state.fullPrecision)
   const [dockOpen, setDockOpen] = useState(true)
@@ -683,14 +686,15 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       )
       if (!blob) throw new Error('png encode failed')
 
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
       const base = (projectName.trim() || 'snap3d').replace(/[^\w\u4e00-\u9fa5-]+/g, '-')
-      link.href = url
-      link.download = `${base}-${Date.now()}.png`
-      link.click()
-      URL.revokeObjectURL(url)
-      setNotice(messages.editorExportPng)
+      const outputName = `${base}-${Date.now()}.png`
+      const outcome = await saveBlob(blob, outputName)
+      if (outcome.saved) {
+        setNotice(messages.editorExportPng)
+        setRevealHint(
+          outcome.path ? { message: messages.editorExportPng, path: outcome.path } : null,
+        )
+      }
     } catch {
       setActionError(messages.editorExportPngFailed)
     } finally {
@@ -698,7 +702,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     }
   }, [exportingPng, messages.editorExportPng, messages.editorExportPngFailed, projectName, scene])
 
-  const handleExportJson = useCallback(() => {
+  const handleExportJson = useCallback(async () => {
     if (!scene) return
 
     setActionError('')
@@ -708,18 +712,51 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       const blob = new Blob([JSON.stringify(sceneToExport, null, 2)], {
         type: 'application/json',
       })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
       const base = (projectName.trim() || 'snap3d').replace(/[^\w\u4e00-\u9fa5-]+/g, '-')
-      link.href = url
-      link.download = `${base}-${Date.now()}.snap3d.json`
-      link.click()
-      URL.revokeObjectURL(url)
-      setNotice(messages.editorExportJson)
+      const outputName = `${base}-${Date.now()}.snap3d.json`
+      const outcome = await saveBlob(blob, outputName)
+      if (outcome.saved) {
+        setNotice(messages.editorExportJson)
+        setRevealHint(
+          outcome.path ? { message: messages.editorExportJson, path: outcome.path } : null,
+        )
+      }
     } catch {
       setActionError(messages.editorExportJsonFailed)
     }
   }, [messages.editorExportJson, messages.editorExportJsonFailed, projectName, scene])
+
+  // 桌面端菜单：快捷键由原生菜单承接，这里只负责执行编辑器动作。
+  useEffect(() => {
+    return onDesktopMenu((action) => {
+      switch (action) {
+        case 'new':
+          window.location.assign('/workspace?new=1')
+          break
+        case 'save':
+          void saveCloud(conflict)
+          break
+        case 'save-as':
+          void handleExportJson()
+          break
+        case 'export':
+          setExportOpen(true)
+          break
+        case 'publish':
+          if (!isGuest) setPublishOpen(true)
+          break
+      }
+    })
+  }, [conflict, handleExportJson, isGuest, saveCloud])
+
+  // 桌面端：把当前项目登记到原生菜单的「最近项目」，改名后防抖同步。
+  useEffect(() => {
+    if (isGuest) return
+    const id = window.setTimeout(() => {
+      recordRecentProject(project.id, projectName.trim() || project.name)
+    }, 800)
+    return () => window.clearTimeout(id)
+  }, [isGuest, project.id, project.name, projectName])
 
   const handleImportedModel = useCallback(
     (payload: {
@@ -1120,7 +1157,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [focusSelected, saveCloud, messages.editorNewGroup])
+  }, [conflict, focusSelected, saveCloud, messages.editorNewGroup])
 
   if (versionGate) {
     return <SceneVersionGate gate={versionGate} backTo={isGuest ? 'home' : 'workspace'} />
@@ -1517,9 +1554,20 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           message={actionError || notice}
           tone={actionError ? 'error' : 'success'}
           closeLabel={messages.cancel}
+          action={
+            !actionError && revealHint && revealHint.message === notice
+              ? {
+                  label: messages.desktopRevealInFolder,
+                  onClick: () => {
+                    void revealInFolder(revealHint.path)
+                  },
+                }
+              : undefined
+          }
           onClose={() => {
             setNotice('')
             setActionError('')
+            setRevealHint(null)
           }}
         />
       )}
@@ -1785,7 +1833,10 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           defaults={projectType.config.exportDefaults}
           selectedIds={[...selectedIds]}
           onClose={() => setExportOpen(false)}
-          onExported={(notice) => setNotice(notice)}
+          onExported={(notice, path) => {
+            setNotice(notice)
+            setRevealHint(path ? { message: notice, path } : null)
+          }}
           onError={(message) => setActionError(message)}
         />
       )}

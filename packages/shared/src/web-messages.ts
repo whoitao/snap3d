@@ -566,6 +566,13 @@ const zhCN = {
   editorExportLossLightsCameras: '灯光与相机',
   editorExportObjNote: 'OBJ 将打包为 ZIP（含 MTL 与贴图）。',
   editorExportStlNote: 'STL 导出合并后的三角网格。',
+  desktopSceneImportTitle: '导入本地场景',
+  desktopSceneImportDesc: '将「{name}」导入为新项目（{count} 个节点）。',
+  desktopSceneImportAction: '导入为新项目',
+  desktopSceneImporting: '正在导入…',
+  desktopSceneImportFailed: '场景导入失败',
+  desktopSceneImportTypeMissing: '找不到场景所属的项目类型（{type}）',
+  desktopRevealInFolder: '在文件夹中显示',
   editorImportTitle: '导入模型',
   editorImportHint:
     '支持 GLB、内嵌资源的 glTF、OBJ、STL；不支持 Draco / Meshopt / KTX2 压缩、外部贴图和动画。',
@@ -723,6 +730,40 @@ const zhCN = {
   sceneVersionGateDesc:
     '该场景由更新版本的 Snap3D 保存（v{current}），当前页面最高支持 v{supported}。请刷新页面获取新版本。',
   sceneVersionGateReload: '刷新页面',
+
+  navDownload: '下载',
+
+  downloadTitle: 'Snap3D 桌面端',
+  downloadSubtitle:
+    '把编辑器装进独立窗口，文件读写与本地导出更顺手。页面内容随官网更新，无需重新安装。',
+  downloadDetected: '已为 {platform} 优先显示安装包',
+  downloadPlatformMac: 'macOS 13+',
+  downloadPlatformWindows: 'Windows 10/11',
+  downloadArchUniversal: 'Universal（Apple 芯片与 Intel）',
+  downloadArchX64: 'x64',
+  downloadDownload: '下载',
+  downloadRecommended: '推荐',
+  downloadVersion: '版本 {version}',
+  downloadPublished: '发布于 {date}',
+  downloadSize: '大小 {size}',
+  downloadSha: 'SHA256',
+  downloadCopySha: '复制校验值',
+  downloadCopied: '已复制',
+  downloadNotes: '更新说明',
+  downloadFirstRun: '首次打开',
+  downloadMacFirstRun:
+    '安装包未做 Apple 公证：首次打开请在 Finder 中右键应用并选择「打开」，或到「系统设置 → 隐私与安全性」中允许。',
+  downloadWindowsFirstRun:
+    '如出现 SmartScreen 提示，选择「更多信息 → 仍要运行」；安装器会自动补齐 WebView2 运行时。',
+  downloadAutoUpdateTitle: '自动更新',
+  downloadAutoUpdate:
+    '安装后桌面端每 24 小时自动检查更新，也可在菜单「Snap3D → 检查更新…」手动检查。',
+  downloadAllReleases: '历史版本',
+  downloadLoading: '正在读取发布信息…',
+  downloadNoReleaseTitle: '桌面端即将发布',
+  downloadNoReleaseDesc: '首个安装包还在准备中，稍后再来看看。',
+  downloadLoadError: '无法读取发布信息，请稍后重试。',
+  downloadRetry: '重试',
 
   notFoundTitle: '页面不存在',
   notFoundDesc: '你访问的地址不存在或已被移除。',
@@ -1304,6 +1345,13 @@ const enUS: WebMessages = {
   editorExportLossLightsCameras: 'Lights and cameras',
   editorExportObjNote: 'OBJ is packaged as a ZIP with MTL and textures.',
   editorExportStlNote: 'STL exports a merged triangle mesh.',
+  desktopSceneImportTitle: 'Import local scene',
+  desktopSceneImportDesc: 'Import “{name}” as a new project ({count} nodes).',
+  desktopSceneImportAction: 'Import as new project',
+  desktopSceneImporting: 'Importing…',
+  desktopSceneImportFailed: 'Scene import failed',
+  desktopSceneImportTypeMissing: 'The project type for this scene could not be found ({type})',
+  desktopRevealInFolder: 'Show in folder',
   editorImportTitle: 'Import model',
   editorImportHint:
     'Supports GLB, glTF with embedded resources, OBJ and STL. Draco, Meshopt, KTX2, external textures and animations are not supported.',
@@ -1465,6 +1513,40 @@ const enUS: WebMessages = {
   sceneVersionGateDesc:
     'This scene was saved by a newer Snap3D client (v{current}). This page supports up to v{supported}. Refresh to load the latest version.',
   sceneVersionGateReload: 'Refresh page',
+
+  navDownload: 'Download',
+
+  downloadTitle: 'Snap3D Desktop',
+  downloadSubtitle:
+    'Run the editor in its own window with native file handling and local exports. Page content follows website updates, so no reinstall is needed.',
+  downloadDetected: 'Showing installers for {platform} first',
+  downloadPlatformMac: 'macOS 13+',
+  downloadPlatformWindows: 'Windows 10/11',
+  downloadArchUniversal: 'Universal (Apple silicon and Intel)',
+  downloadArchX64: 'x64',
+  downloadDownload: 'Download',
+  downloadRecommended: 'Recommended',
+  downloadVersion: 'Version {version}',
+  downloadPublished: 'Released {date}',
+  downloadSize: 'Size {size}',
+  downloadSha: 'SHA256',
+  downloadCopySha: 'Copy checksum',
+  downloadCopied: 'Copied',
+  downloadNotes: 'Release notes',
+  downloadFirstRun: 'First launch',
+  downloadMacFirstRun:
+    'The app is not notarized by Apple. On first launch, right-click the app in Finder and choose Open, or allow it in System Settings → Privacy & Security.',
+  downloadWindowsFirstRun:
+    'If SmartScreen appears, choose More info → Run anyway. The installer fetches the WebView2 runtime automatically.',
+  downloadAutoUpdateTitle: 'Automatic updates',
+  downloadAutoUpdate:
+    'After installation the desktop app checks for updates every 24 hours. You can also check manually from Snap3D → Check for Updates….',
+  downloadAllReleases: 'All releases',
+  downloadLoading: 'Loading release information…',
+  downloadNoReleaseTitle: 'Desktop app coming soon',
+  downloadNoReleaseDesc: 'The first installer is still being prepared. Please check back later.',
+  downloadLoadError: 'Could not load release information. Please try again later.',
+  downloadRetry: 'Retry',
 
   notFoundTitle: 'Page not found',
   notFoundDesc: 'The address you visited does not exist or has been removed.',

@@ -12,6 +12,7 @@ import { Download, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { saveBlob } from '@/lib/desktop-bridge'
 import { resolveModelGeometry } from '@/lib/model-loader'
 import { resolveSceneTextures } from '@/lib/storage'
 
@@ -24,7 +25,7 @@ interface ExportDialogProps {
   defaults: ProjectTypeConfig['exportDefaults']
   selectedIds: readonly string[]
   onClose: () => void
-  onExported: (notice: string) => void
+  onExported: (notice: string, path?: string) => void
   onError: (message: string) => void
 }
 
@@ -116,14 +117,12 @@ export function ExportDialog({
       })
 
       const blob = new Blob([result.data as BlobPart], { type: result.mimeType })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
       const extension = FORMAT_EXTENSIONS[result.extension]
-      link.href = url
-      link.download = `${sanitizeFileName(filename)}.${extension}`
-      link.click()
-      URL.revokeObjectURL(url)
-      onExported(messages.editorExportDone.replace('{name}', link.download))
+      const outputName = `${sanitizeFileName(filename)}.${extension}`
+      const outcome = await saveBlob(blob, outputName)
+      if (outcome.saved) {
+        onExported(messages.editorExportDone.replace('{name}', outputName), outcome.path)
+      }
       onClose()
     } catch (caught) {
       setError(
