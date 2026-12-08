@@ -5,10 +5,10 @@ import {
   type PublicAssetPreset,
   type PublicProjectType,
   type PublicSceneTemplate,
-  type PublicShowcase,
 } from '@snap3d/shared'
 
 import { EditorShell } from '@/components/editor/editor-shell'
+import applianceGuestScene from '@/lib/guest-scenes/appliance.json'
 import { buildStarterScene } from '@/lib/starter-scene'
 import { getWebPreferences } from '@/lib/server-preferences'
 import { getWebSession } from '@/lib/session'
@@ -20,9 +20,12 @@ interface NewEditorPageProps {
 
 const EMPTY_UUID = '00000000-0000-0000-0000-000000000000'
 
-/** 免登录试用场景取自对应类型的公开发布快照；缺失时回退到代码内置模板。 */
-const GUEST_TEMPLATE_SLUGS: Record<string, string> = {
-  appliance: 'appliance-showcase',
+/**
+ * 免登录试用场景：内置在代码里的场景副本，不依赖任何项目数据。
+ * appliance 使用自行车演示场景；其它类型回退代码内置模板。
+ */
+const GUEST_SCENES: Record<string, Record<string, unknown>> = {
+  appliance: applianceGuestScene as unknown as Record<string, unknown>,
 }
 
 /** 免登录模板编辑器：打开即进入模板场景，作品只保存在当前浏览器。 */
@@ -47,12 +50,6 @@ export default async function NewEditorPage({ searchParams }: NewEditorPageProps
     )
   }
 
-  const templateSlug = GUEST_TEMPLATE_SLUGS[projectType.code]
-  const showcase = templateSlug
-    ? (await serverApiFetch<PublicShowcase>(`/v1/showcase/${encodeURIComponent(templateSlug)}`))
-        .data
-    : null
-
   const [assets, templates] = await Promise.all([
     projectType.code === 'interior'
       ? serverApiFetch<{ items: PublicAssetPreset[] }>(
@@ -67,7 +64,7 @@ export default async function NewEditorPage({ searchParams }: NewEditorPageProps
 
   const now = new Date().toISOString()
   const scene =
-    showcase?.scene ??
+    GUEST_SCENES[projectType.code] ??
     buildStarterScene(projectType.code, {
       camera: projectType.config.defaultCamera,
       unitScale: projectType.config.exportDefaults.unitScale,
@@ -78,8 +75,7 @@ export default async function NewEditorPage({ searchParams }: NewEditorPageProps
   const project: ProjectDetail = {
     id: `guest:${projectType.code}`,
     ownerId: session?.user.id ?? EMPTY_UUID,
-    name:
-      showcase?.name ?? formatWebMessage(messages.editorTemplateName, { type: projectType.name }),
+    name: formatWebMessage(messages.editorTemplateName, { type: projectType.name }),
     description: null,
     projectTypeId: projectType.id,
     projectTypeCode: projectType.code,
