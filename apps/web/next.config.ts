@@ -30,16 +30,6 @@ if (existsSync(ROOT_ENV)) {
  */
 const hasPublicApiUrl = Boolean(process.env.NEXT_PUBLIC_S3D_CLIENT_API_BASE_URL)
 
-/**
- * 桌面端发布清单托管在 GitHub Release；同源代理给下载页与 Tauri updater 使用，
- * 避免浏览器跨域，也不用每次发版手动同步站点文件。
- */
-const DESKTOP_RELEASES_BASE = 'https://github.com/whoitao/snap3d/releases/latest/download'
-const desktopRewrites = [
-  { source: '/desktop/latest.json', destination: `${DESKTOP_RELEASES_BASE}/latest.json` },
-  { source: '/desktop/releases.json', destination: `${DESKTOP_RELEASES_BASE}/desktop.json` },
-]
-
 /** 桌面端「关于」面板显示的 Web 构建标识。 */
 const webBuild =
   process.env.NEXT_PUBLIC_S3D_WEB_BUILD || process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'dev'
@@ -55,13 +45,12 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     if (hasPublicApiUrl) {
-      return [{ source: '/favicon.ico', destination: '/favicon.svg' }, ...desktopRewrites]
+      return [{ source: '/favicon.ico', destination: '/favicon.svg' }]
     }
     const apiBaseUrl = process.env.S3D_SERVER_API_BASE_URL ?? 'http://localhost:3001'
     return [
       { source: '/v1/:path*', destination: `${apiBaseUrl}/v1/:path*` },
       { source: '/favicon.ico', destination: '/favicon.svg' },
-      ...desktopRewrites,
     ]
   },
 }
