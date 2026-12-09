@@ -1,5 +1,11 @@
 # @snap3d/desktop
 
+## 0.1.2
+
+### Patch Changes
+
+- Fix the Windows startup crash: the fullscreen menu item used the macOS-only `Cmd` accelerator; Windows/Linux now use `F11`.
+
 ## 0.1.1
 
 ### Patch Changes

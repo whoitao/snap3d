@@ -119,8 +119,14 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     let zoom_reset = MenuItemBuilder::with_id("view-zoom-reset", "实际大小")
         .accelerator("CmdOrCtrl+0")
         .build(app)?;
+    // Windows/Linux 的加速键解析器不接受 Meta（Cmd）修饰键，全屏用平台各自惯例快捷键。
+    let fullscreen_accelerator = if cfg!(target_os = "macos") {
+        "Ctrl+Cmd+F"
+    } else {
+        "F11"
+    };
     let fullscreen = MenuItemBuilder::with_id("view-fullscreen", "切换全屏")
-        .accelerator("Ctrl+Cmd+F")
+        .accelerator(fullscreen_accelerator)
         .build(app)?;
     let view_menu = SubmenuBuilder::new(app, "视图")
         .item(&zoom_in)
