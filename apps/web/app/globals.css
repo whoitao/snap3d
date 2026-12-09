@@ -83,6 +83,30 @@ a {
   text-decoration: none;
 }
 
+/* 统一细滚动条：与编辑器面板一致（深色/浅色都取主题边框色，轨道透明） */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--s3d-border-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--s3d-border-strong);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--s3d-text-muted);
+}
+
 code {
   font-family: var(--oc-font-mono);
   font-size: 0.9em;
