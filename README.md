@@ -1,28 +1,59 @@
-**English** | [简体中文](README.zh-CN.md)
+**English** | [简体中文](docs/readme/README.zh-CN.md) | [繁體中文](docs/readme/README.zh-TW.md) | [日本語](docs/readme/README.ja-JP.md) | [한국어](docs/readme/README.ko-KR.md) | [Français](docs/readme/README.fr-FR.md) | [Deutsch](docs/readme/README.de-DE.md) | [Español](docs/readme/README.es-ES.md) | [Português](docs/readme/README.pt-BR.md) | [Русский](docs/readme/README.ru-RU.md) | [العربية](docs/readme/README.ar-SA.md) | [हिन्दी](docs/readme/README.hi-IN.md) | [Bahasa Indonesia](docs/readme/README.id-ID.md) | [Tiếng Việt](docs/readme/README.vi-VN.md)
 
 # Snap3D
 
-A ready-to-use, lightweight 3D modeling and scene composition tool. Drag basic assets, tweak parameters, and assemble 3D models and arrange scenes in minutes, then export to standard formats.
+A ready-to-use, lightweight 3D modeling and scene composition tool. Drag in basic assets, tweak parameters, and assemble 3D models and scenes in minutes, then export to standard formats.
 
 ## Live Demo
 
-Visit: [https://www.snap3d.top](https://www.snap3d.top)
+[https://www.snap3d.top](https://www.snap3d.top)
 
-## Structure
+## Interface Overview
 
-```text
-apps/
-  admin/    # Platform admin console (port 3000)
-  web/      # User workspace and showcase (port 3002)
-  api/      # REST API (port 3001)
-packages/
-  config/   # Shared ESLint / TypeScript / Tailwind config
-  db/       # Drizzle schema, migrations, seed, Storage and backups
-  scene/    # Default scenes, hierarchy utilities, Three.js builders and GLB export
-  shared/   # Zod contracts, error codes, permissions and UI copy
-  ui/       # Design tokens
-docs/       # PRD and design documents
-```
+### Project Types
+
+- **General Scene** (m): products, installations, concept work
+- **Appliance Showcase** (cm): product detail pages, e-commerce hero images
+- **Space Layout** (m): residential and commercial spaces
+- **Industrial Parts** (mm): fasteners, gears, bearings
+
+When you create a project, you pick a type; the editor initializes the unit, default camera, available materials and environments, asset categories, and scene limits (node count, triangle count, shadow light count) for that type.
+
+### Editor Layout
+
+![Snap3D editor layout](docs/images/en/editor-layout.png)
+
+The editor is a single-page workspace: project and actions at the top, the asset library on the left, the 3D canvas with its view toolbar in the middle, the hierarchy and inspector dock on the right, and the status bar at the bottom. The splitters between Hierarchy and Inspector, and between the canvas and the dock, are draggable.
+
+### Area Guide
+
+- **Top bar** (page top): project name and back on the left; save status centered; undo / redo, version history, save, publish / share, export menu, and account avatar on the right.
+- **Asset library** (left): a single-column panel with Geometry, Assets, Materials, and Scene tabs plus a shared search box; click or drag to add objects; opens on Materials by default.
+- **3D canvas** (center): view navigation, picking, drop preview, and single / multi-select transform handles; a collapse button for the right dock sits at the top-right.
+- **View toolbar** (top of canvas): move / rotate / scale, world / local space, snapping, grid, focus selected, and align, distribute, group / ungroup buttons.
+- **Right dock** (right): hierarchy on the left and inspector on the right, each collapsible; the hierarchy manages parent-child relationships, visibility, and locking, while the inspector edits transforms, geometry parameters, materials, lights, cameras, and the environment.
+- **Status bar** (page bottom): current user on the left, copyright in the middle, and object count / triangle count, project rev, and shortcut help on the right.
+
+## Object Editing
+
+### Align
+
+![Align diagram](docs/images/en/align.png)
+
+With two or more unlocked top-level nodes selected, use the align buttons in the view toolbar to move one edge of each item to the same side of the selection bounds: left / right along X, bottom / top along Y, back / front along Z.
+
+### Distribute
+
+![Distribute diagram](docs/images/en/distribute.png)
+
+With three or more items selected, use Horizontal Spacing (X) or Vertical Spacing (Y): items are sorted by their current center, the first and last centers stay fixed, and the remaining centers are inserted evenly so the spacing is equal.
+
+## Project Previews
+
+Publishing / sharing creates an immutable snapshot that can be viewed in the browser via a link, no sign-in required.
+
+- **Bicycle**: [Open preview](https://www.snap3d.top/share/p1bYsYWyphMz-w0iSIBebLmBUfDC_PBk)
+- **Electric fan**: [Open preview](https://www.snap3d.top/share/_l_-S3sWHc9zn4wkLQwqH-OlNpngK4Ru)
 
 ## Getting Started
 
@@ -31,16 +62,9 @@ Requires Node.js ≥ 22.23.4 and pnpm 12.
 ```bash
 pnpm install
 cp .env.example .env
-# Fill in Supabase DATABASE_URL, SUPABASE_URL, SERVICE_ROLE_KEY and SEED_ADMIN_*
-pnpm db:bootstrap  # migrate + seed + Storage buckets (first-time setup)
+pnpm db:bootstrap
 pnpm dev
 ```
-
-Once started:
-
-- Admin: http://localhost:3000
-- Web: http://localhost:3002
-- API: http://localhost:3001/healthz
 
 ## Scripts
 
