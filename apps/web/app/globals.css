@@ -4725,18 +4725,32 @@ html[data-theme='dark'] .download-badge {
 
 .inspector-name-row {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
 }
 
 .inspector-name-row .field {
-  flex: 1;
+  flex: none;
+  width: 100%;
   min-width: 0;
 }
 
+.inspector-name-row .field.inline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 8px;
+}
+
+.inspector-name-row .field.inline > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .inspector-name-row .field input {
-  width: auto;
-  flex: 1;
+  width: 100%;
   min-width: 0;
 }
 
