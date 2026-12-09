@@ -7,7 +7,10 @@ export function SiteFooter({ messages }: { messages: WebMessages }) {
     <footer className="site-footer">
       <div className="container site-footer-inner">
         <span>
-          {formatWebMessage(messages.footerCopyright, { year: new Date().getFullYear() })}
+          {formatWebMessage(messages.footerCopyright, { year: new Date().getFullYear() })} @
+          <a href="https://github.com/whoitao" target="_blank" rel="noreferrer">
+            whoitao
+          </a>
         </span>
         <div className="site-footer-links">
           <Link href="/help">{messages.help}</Link>

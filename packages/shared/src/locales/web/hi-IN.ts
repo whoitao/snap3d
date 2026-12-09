@@ -24,7 +24,9 @@ const hiIN: WebMessages = {
   themeSystem: 'सिस्टम',
   appearanceLabel: 'रूप',
 
+  homeEyebrow: 'हल्का 3D मॉडलिंग',
   homeTitle: 'मिनटों में 3D मॉडल और दृश्य बनाएँ',
+  homeSubtitle: 'विचार से विज़ुअलाइज़ेशन तक, 3D क्रिएशन अब आसान और तेज़।',
   homeCtaWorkspace: 'वर्कस्पेस खोलें',
   homeCtaSignIn: 'साइन इन / साइन अप',
 
@@ -60,7 +62,7 @@ const hiIN: WebMessages = {
   passwordStrengthMedium: 'मध्यम',
   passwordStrengthStrong: 'मज़बूत',
   passwordStrengthGreat: 'बहुत मज़बूत',
-  footerCopyright: '© {year} Snap3D. सर्वाधिकार सुरक्षित।',
+  footerCopyright: '© {year} Snap3D.',
   privacyPolicy: 'गोपनीयता नीति',
   termsOfService: 'सेवा की शर्तें',
   help: 'सहायता',

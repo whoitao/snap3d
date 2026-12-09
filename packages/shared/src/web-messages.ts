@@ -39,7 +39,9 @@ const zhCN = {
   themeSystem: '跟随系统',
   appearanceLabel: '外观',
 
+  homeEyebrow: '轻量级 3D 建模',
   homeTitle: '分钟级完成 3D 模型组合与场景布置',
+  homeSubtitle: '从创意到可视化，让 3D 创作更简单高效。',
   homeCtaWorkspace: '进入工作台',
   homeCtaSignIn: '登录 / 注册',
 
@@ -75,7 +77,7 @@ const zhCN = {
   passwordStrengthMedium: '中',
   passwordStrengthStrong: '强',
   passwordStrengthGreat: '很强',
-  footerCopyright: '© {year} Snap3D. 保留所有权利。',
+  footerCopyright: '© {year} Snap3D.',
   privacyPolicy: '隐私政策',
   termsOfService: '服务条款',
   help: '帮助',
@@ -806,7 +808,9 @@ const enUS: WebMessages = {
   themeSystem: 'System',
   appearanceLabel: 'Appearance',
 
+  homeEyebrow: 'Lightweight 3D modeling',
   homeTitle: 'Compose 3D models and scenes in minutes',
+  homeSubtitle: 'From idea to visualization — 3D creation made simple and fast.',
   homeCtaWorkspace: 'Open workspace',
   homeCtaSignIn: 'Sign in / Sign up',
 
@@ -842,7 +846,7 @@ const enUS: WebMessages = {
   passwordStrengthMedium: 'Medium',
   passwordStrengthStrong: 'Strong',
   passwordStrengthGreat: 'Very strong',
-  footerCopyright: '© {year} Snap3D. All rights reserved.',
+  footerCopyright: '© {year} Snap3D.',
   privacyPolicy: 'Privacy policy',
   termsOfService: 'Terms of service',
   help: 'Help',

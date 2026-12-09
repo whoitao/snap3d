@@ -24,7 +24,9 @@ const arSA: WebMessages = {
   themeSystem: 'النظام',
   appearanceLabel: 'المظهر',
 
+  homeEyebrow: 'نمذجة ثلاثية الأبعاد خفيفة',
   homeTitle: 'ركّب نماذج ومشاهد ثلاثية الأبعاد في دقائق',
+  homeSubtitle: 'من الفكرة إلى التصوّر، اجعل الإبداع ثلاثي الأبعاد أبسط وأسرع.',
   homeCtaWorkspace: 'فتح مساحة العمل',
   homeCtaSignIn: 'تسجيل الدخول / إنشاء حساب',
 
@@ -60,7 +62,7 @@ const arSA: WebMessages = {
   passwordStrengthMedium: 'متوسطة',
   passwordStrengthStrong: 'قوية',
   passwordStrengthGreat: 'قوية جدًا',
-  footerCopyright: '© {year} Snap3D. جميع الحقوق محفوظة.',
+  footerCopyright: '© {year} Snap3D.',
   privacyPolicy: 'سياسة الخصوصية',
   termsOfService: 'شروط الخدمة',
   help: 'المساعدة',
