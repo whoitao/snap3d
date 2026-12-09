@@ -3,6 +3,7 @@ import {
   modelGeometrySchema,
   primitiveGeometrySchema,
   proceduralGeometrySchema,
+  sweepGeometrySchema,
   vec3Schema,
 } from '@snap3d/shared'
 import { z } from 'zod'
@@ -216,9 +217,17 @@ export {
 /** C1.2：model geometry 已下沉到 shared；这里保留同名导出作为兼容别名。 */
 export { isModelGeometry, modelGeometrySchema, type ModelGeometry } from '@snap3d/shared'
 
+export {
+  isSweepGeometry,
+  sweepGeometrySchema,
+  type SweepCurveMode,
+  type SweepGeometry,
+} from '@snap3d/shared'
+
 export const geometryV3Schema = z.union([
   primitiveGeometrySchema,
   proceduralGeometrySchema,
+  sweepGeometrySchema,
   modelGeometrySchema,
 ])
 

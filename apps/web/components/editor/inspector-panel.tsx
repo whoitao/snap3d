@@ -10,12 +10,18 @@ import {
   FASTENER_THREAD_GRADES,
   EXTRUSION_SERIES,
   EXTRUSION_SERIES_SPECS,
+  SWEEP_POINT_MAX,
+  SWEEP_POINT_MIN,
+  SWEEP_RADIAL_SEGMENTS_MAX,
+  SWEEP_RADIAL_SEGMENTS_MIN,
+  SWEEP_TUBULAR_SEGMENTS_MAX,
   UNIT_TO_METERS,
   resolveTextureTransform,
   formatWebMessage,
   visibleFastenerParamKeys,
   fastenerPlanFromGeometry,
   getGeometryDefinition,
+  isSweepGeometry,
   type AssetPresetView,
   type EditableGeometry,
   type FastenerHeadType,
@@ -27,6 +33,8 @@ import {
   type PublicMaterial,
   type PublicProjectType,
   type RevolutionProfile,
+  type SweepCurveMode,
+  type SweepGeometry,
   type TextureChannel,
   type TextureTransform,
 } from '@snap3d/shared'
@@ -58,6 +66,8 @@ import {
   EyeOff,
   HelpCircle,
   Lock,
+  Minus,
+  Plus,
   RotateCcw,
   Trash2,
   Ungroup,
@@ -1176,7 +1186,7 @@ function rotationDegrees(rotation: [number, number, number, number]): [number, n
 }
 
 function hasGeometryParams(geometry: EditableGeometry | ModelGeometry): boolean {
-  if (isModelGeometry(geometry)) return false
+  if (isModelGeometry(geometry) || isSweepGeometry(geometry)) return false
   return (
     (getGeometryDefinition(geometry.shape)?.params.length ?? 0) > 0 ||
     Object.keys(geometry.params).length > 0
@@ -1184,10 +1194,10 @@ function hasGeometryParams(geometry: EditableGeometry | ModelGeometry): boolean 
 }
 
 function geometryDiffersFromDefaults(geometry: EditableGeometry | ModelGeometry): boolean {
-  if (isModelGeometry(geometry)) return false
+  if (isModelGeometry(geometry) || isSweepGeometry(geometry)) return false
   const defaults = resetGeometryToDefaults(geometry)
   const currentParams = geometry.params as Record<string, number>
-  const defaultParams = defaults.params as Record<string, number>
+  const defaultParams = ('params' in defaults ? defaults.params : {}) as Record<string, number>
   const keys = new Set([...Object.keys(currentParams), ...Object.keys(defaultParams)])
   if ([...keys].some((key) => currentParams[key] !== defaultParams[key])) return true
 
@@ -1231,6 +1241,254 @@ function ModelGeometryInfo({ geometry }: { geometry: ModelGeometry }) {
       {status === 'loading' && <p className="muted small">{messages.editorModelLoading}</p>}
       {status === 'missing' && <p className="alert alert-error">{messages.editorModelMissing}</p>}
     </div>
+  )
+}
+
+/** 曲线管（sweep）参数：支点列表、截面半径、分段与曲线模式。 */
+function SweepGeometryEditor({
+  node,
+  displayFactor,
+}: {
+  node: Extract<SceneNode, { type: 'mesh' }>
+  displayFactor: number
+}) {
+  const { messages } = useWebPreferences()
+  const setGeometry = useEditorStore((state) => state.setGeometry)
+  const editingSweepPoints = useEditorStore((state) => state.editingSweepPoints)
+  const setEditingSweepPoints = useEditorStore((state) => state.setEditingSweepPoints)
+
+  if (!isSweepGeometry(node.geometry)) return null
+  const geometry = node.geometry
+  const factor = displayFactor
+
+  const update = (patch: Partial<SweepGeometry>) => {
+    setGeometry(node.id, { ...geometry, ...patch }, { record: false })
+  }
+
+  const updatePoint = (index: number, next: [number, number, number]) => {
+    const points = geometry.points.map((point, current) => {
+      if (current !== index) return point
+      return [
+        roundLength(next[0] / factor),
+        roundLength(next[1] / factor),
+        roundLength(next[2] / factor),
+      ] as [number, number, number]
+    })
+    update({ points })
+  }
+
+  const addPoint = () => {
+    if (geometry.points.length >= SWEEP_POINT_MAX) return
+    const last = geometry.points[geometry.points.length - 1]!
+    const previous = geometry.points[geometry.points.length - 2] ?? last
+    const delta: [number, number, number] = [
+      last[0] - previous[0],
+      last[1] - previous[1],
+      last[2] - previous[2],
+    ]
+    const length = Math.hypot(delta[0], delta[1], delta[2])
+    const step: [number, number, number] =
+      length > 1e-6
+        ? [(delta[0] / length) * 0.05, (delta[1] / length) * 0.05, (delta[2] / length) * 0.05]
+        : [0.05, 0, 0]
+    update({
+      points: [
+        ...geometry.points,
+        [
+          roundLength(last[0] + step[0]),
+          roundLength(last[1] + step[1]),
+          roundLength(last[2] + step[2]),
+        ],
+      ],
+    })
+  }
+
+  const removePoint = (index: number) => {
+    if (geometry.points.length <= SWEEP_POINT_MIN) return
+    update({ points: geometry.points.filter((_, current) => current !== index) })
+  }
+
+  return (
+    <div className="param-grid sweep-params">
+      <NumberField
+        label={messages.editorParamRadius}
+        value={roundLength(geometry.radius * factor)}
+        step={0.0001 * factor}
+        min={0.0001 * factor}
+        onChange={(next) => update({ radius: Math.max(0.0001, next / factor) })}
+      />
+      <NumberField
+        label={messages.editorParamTubularSegments}
+        value={geometry.tubularSegments}
+        step={1}
+        min={2}
+        max={SWEEP_TUBULAR_SEGMENTS_MAX}
+        integer
+        onChange={(next) => update({ tubularSegments: Math.round(next) })}
+      />
+      <NumberField
+        label={messages.editorParamRadialSegments}
+        value={geometry.radialSegments}
+        step={1}
+        min={SWEEP_RADIAL_SEGMENTS_MIN}
+        max={SWEEP_RADIAL_SEGMENTS_MAX}
+        integer
+        onChange={(next) => update({ radialSegments: Math.round(next) })}
+      />
+      <label className="field geometry-profile-field">
+        <TruncatedText text={messages.editorSweepCurveMode} />
+        <SelectField
+          value={geometry.curve}
+          ariaLabel={messages.editorSweepCurveMode}
+          options={[
+            { value: 'catmullrom', label: messages.editorSweepCurveSmooth },
+            { value: 'polyline', label: messages.editorSweepCurvePolyline },
+          ]}
+          onChange={(value) => update({ curve: value as SweepCurveMode })}
+        />
+      </label>
+      <label className="check-field">
+        <input
+          type="checkbox"
+          checked={geometry.closed}
+          disabled={geometry.points.length < 3}
+          onChange={(event) => update({ closed: event.target.checked })}
+        />
+        <TruncatedText text={messages.editorMotionPathClosed} />
+      </label>
+      <label className="check-field">
+        <input
+          type="checkbox"
+          checked={editingSweepPoints}
+          onChange={(event) => setEditingSweepPoints(event.target.checked)}
+        />
+        <TruncatedText text={messages.editorSweepEditPoints} />
+      </label>
+
+      <div className="sweep-points">
+        <div className="sweep-points-head">
+          <TruncatedText
+            text={`${messages.editorSweepPoints} (${geometry.points.length}/${SWEEP_POINT_MAX})`}
+          />
+          <button
+            type="button"
+            className="icon-button tiny"
+            title={messages.editorSweepAddPoint}
+            aria-label={messages.editorSweepAddPoint}
+            disabled={geometry.points.length >= SWEEP_POINT_MAX}
+            onClick={addPoint}
+          >
+            <Plus size={12} aria-hidden="true" />
+          </button>
+        </div>
+        {geometry.points.map((point, index) => (
+          <div className="sweep-point-row" key={index}>
+            <VectorField
+              label={`P${index + 1}`}
+              value={point.map((item) => roundLength(item * factor)) as [number, number, number]}
+              step={0.001 * factor}
+              onChange={(next) => updatePoint(index, next)}
+            />
+            <button
+              type="button"
+              className="icon-button tiny danger"
+              title={messages.editorSweepRemovePoint}
+              aria-label={messages.editorSweepRemovePoint}
+              disabled={geometry.points.length <= SWEEP_POINT_MIN}
+              onClick={() => removePoint(index)}
+            >
+              <Minus size={12} aria-hidden="true" />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** 绕轴阵列：以节点自身为原型，按角度复制若干份（不复制子树）。 */
+function RadialArrayForm({ node }: { node: Extract<SceneNode, { type: 'mesh' }> }) {
+  const { messages } = useWebPreferences()
+  const addNodes = useEditorStore((state) => state.addNodes)
+  const [count, setCount] = useState(12)
+  const [angle, setAngle] = useState(360)
+  const [axis, setAxis] = useState<'x' | 'y' | 'z'>('y')
+
+  const apply = () => {
+    const total = Math.max(2, Math.min(64, Math.round(count)))
+    const sweep = Math.max(0, Math.min(360, angle))
+    const closed = sweep >= 360
+    const step = closed ? sweep / total : sweep / (total - 1)
+    const axisVector = new THREE.Vector3(
+      axis === 'x' ? 1 : 0,
+      axis === 'y' ? 1 : 0,
+      axis === 'z' ? 1 : 0,
+    )
+    const copies: SceneNode[] = []
+    for (let index = 1; index < total; index += 1) {
+      if (!Number.isFinite(step) || step === 0) break
+      const quaternion = new THREE.Quaternion().setFromAxisAngle(
+        axisVector,
+        THREE.MathUtils.degToRad(step * index),
+      )
+      const clone = structuredClone(node) as SceneNode
+      clone.id = createSceneId('n')
+      clone.name = `${node.name} ${index + 1}`.slice(0, 120)
+      const position = new THREE.Vector3(...node.transform.position).applyQuaternion(quaternion)
+      clone.transform.position = [position.x, position.y, position.z]
+      clone.transform.rotation = new THREE.Quaternion(...node.transform.rotation)
+        .premultiply(quaternion)
+        .normalize()
+        .toArray() as [number, number, number, number]
+      copies.push(clone)
+    }
+    if (copies.length > 0) addNodes(copies)
+  }
+
+  return (
+    <InspectorBlock title={messages.editorArray} defaultOpen={false}>
+      <div className="param-grid">
+        <NumberField
+          label={messages.editorArrayCount}
+          value={count}
+          step={1}
+          min={2}
+          max={64}
+          integer
+          onChange={setCount}
+        />
+        <NumberField
+          label={messages.editorArrayAngle}
+          value={angle}
+          step={15}
+          min={0}
+          max={360}
+          onChange={setAngle}
+        />
+        <label className="field geometry-profile-field">
+          <TruncatedText text={messages.editorMotionAxis} />
+          <SelectField
+            value={axis}
+            ariaLabel={messages.editorMotionAxis}
+            options={[
+              { value: 'x', label: 'X' },
+              { value: 'y', label: 'Y' },
+              { value: 'z', label: 'Z' },
+            ]}
+            onChange={(value) => setAxis(value as 'x' | 'y' | 'z')}
+          />
+        </label>
+        <button
+          type="button"
+          className="button button-ghost button-sm"
+          disabled={!Number.isFinite(angle) || angle <= 0}
+          onClick={apply}
+        >
+          {messages.editorArrayApply}
+        </button>
+      </div>
+      <small className="field-hint">{messages.editorArrayHint}</small>
+    </InspectorBlock>
   )
 }
 
@@ -1928,9 +2186,10 @@ function MultiNodeInspector({
     (node): node is Extract<SceneNode, { type: 'camera' }> => node.type === 'camera',
   )
   const allMeshes = meshNodes.length === nodes.length
+  const allSweeps = allMeshes && meshNodes.every((node) => isSweepGeometry(node.geometry))
   const sameMeshShape =
     allMeshes &&
-    meshNodes.every((node) => !isModelGeometry(node.geometry)) &&
+    meshNodes.every((node) => !isModelGeometry(node.geometry) && !isSweepGeometry(node.geometry)) &&
     new Set(meshNodes.map((node) => ('shape' in node.geometry ? node.geometry.shape : null)))
       .size === 1
   const firstMeshGeometry = meshNodes[0]?.geometry
@@ -2099,7 +2358,11 @@ function MultiNodeInspector({
   )
 
   const geometryParams =
-    sameMeshShape && shape && firstMeshGeometry && !isModelGeometry(firstMeshGeometry)
+    sameMeshShape &&
+    shape &&
+    firstMeshGeometry &&
+    !isModelGeometry(firstMeshGeometry) &&
+    !isSweepGeometry(firstMeshGeometry)
       ? (firstMeshGeometry.params as Record<string, number>)
       : null
   const geometryFields =
@@ -2112,7 +2375,9 @@ function MultiNodeInspector({
           .map((param) => {
             const aggregate = aggregateNumber(
               meshNodes.map((node) => {
-                if (isModelGeometry(node.geometry)) return param.default
+                if (isModelGeometry(node.geometry) || isSweepGeometry(node.geometry)) {
+                  return param.default
+                }
                 const params = node.geometry.params as Record<string, number>
                 return (
                   params[param.key] ??
@@ -2271,6 +2536,12 @@ function MultiNodeInspector({
 
         <SnapSettings />
 
+        {allSweeps && (
+          <InspectorBlock title={messages.editorSweep} defaultOpen={false}>
+            <small className="field-hint">{messages.editorSweepMultiHint}</small>
+          </InspectorBlock>
+        )}
+
         {shape && geometryFields.length > 0 && (
           <InspectorBlock
             title={
@@ -2290,6 +2561,7 @@ function MultiNodeInspector({
                     if (
                       node.type !== 'mesh' ||
                       isModelGeometry(node.geometry) ||
+                      isSweepGeometry(node.geometry) ||
                       node.geometry.shape !== shape
                     ) {
                       return null
@@ -2325,6 +2597,7 @@ function MultiNodeInspector({
                           if (
                             node.type !== 'mesh' ||
                             isModelGeometry(node.geometry) ||
+                            isSweepGeometry(node.geometry) ||
                             node.geometry.shape !== shape
                           ) {
                             return null
@@ -3701,6 +3974,10 @@ export function InspectorPanel({
                     {messages.editorModel} (
                     <span className="block-title-code">{node.geometry.meshKey}</span>)
                   </>
+                ) : isSweepGeometry(node.geometry) ? (
+                  <>
+                    {messages.editorSweep} (<span className="block-title-code">sweep</span>)
+                  </>
                 ) : (
                   <>
                     {messages.editorGeometry} (
@@ -3709,7 +3986,7 @@ export function InspectorPanel({
                 )
               }
               action={
-                isModelGeometry(node.geometry) ? undefined : (
+                isModelGeometry(node.geometry) || isSweepGeometry(node.geometry) ? undefined : (
                   <button
                     type="button"
                     className="icon-button tiny"
@@ -3729,6 +4006,8 @@ export function InspectorPanel({
             >
               {isModelGeometry(node.geometry) ? (
                 <ModelGeometryInfo geometry={node.geometry} />
+              ) : isSweepGeometry(node.geometry) ? (
+                <SweepGeometryEditor node={node} displayFactor={displayFactor} />
               ) : (
                 <div className="param-grid">
                   {(() => {
@@ -4002,6 +4281,8 @@ export function InspectorPanel({
                 </div>
               )}
             </InspectorBlock>
+
+            <RadialArrayForm node={node} />
 
             <InspectorBlock title={messages.editorMaterial}>
               <MaterialFieldRow

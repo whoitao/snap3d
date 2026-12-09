@@ -25,7 +25,12 @@ import type {
   RestoreProjectVersionResult,
   SessionUser,
 } from '@snap3d/shared'
-import { TEXTURE_CHANNELS, UNIT_TO_METERS, formatWebMessage } from '@snap3d/shared'
+import {
+  TEXTURE_CHANNELS,
+  UNIT_TO_METERS,
+  createDefaultSweepGeometry,
+  formatWebMessage,
+} from '@snap3d/shared'
 import {
   ArrowLeft,
   Camera,
@@ -42,6 +47,7 @@ import {
   Redo2,
   RotateCw,
   Scaling,
+  Spline,
   Undo2,
 } from 'lucide-react'
 import Link from 'next/link'
@@ -95,11 +101,13 @@ import {
   createLightNode,
   createPrimitiveNode,
   createProceduralNode,
+  createSweepNode,
   ensureDefaultMaterial,
   instantiateAsset,
   type DragPayload,
 } from './scene-factory'
 import { SelectionTools } from './selection-tools'
+import { SweepDrawOverlay } from './sweep-draw-overlay'
 import { VersionDrawer } from './version-drawer'
 
 interface EditorShellProps {
@@ -155,6 +163,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const space = useEditorStore((state) => state.space)
   const snapEnabled = useEditorStore((state) => state.snapEnabled)
   const gridVisible = useEditorStore((state) => state.gridVisible)
+  const sweepDrawActive = useEditorStore((state) => state.sweepDrawActive)
   const saveStatus = useEditorStore((state) => state.saveStatus)
   const dirty = useEditorStore((state) => state.dirty)
   const pastLength = useEditorStore((state) => state.past.length)
@@ -912,6 +921,69 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     [messages, unitScale],
   )
 
+  /** 曲线管：默认形状直接落地；绘制工具则传入世界支点。 */
+  const addSweep = useCallback(
+    (position: [number, number, number] = [0, 0, 0]) => {
+      const current = useEditorStore.getState().scene
+      if (!current) return
+
+      const ensured = ensureDefaultMaterial(current)
+      const node = createSweepNode({
+        name: messages.editorSweep,
+        position,
+        materialId: ensured.materialId,
+      })
+
+      useEditorStore.getState().applyScene({
+        ...ensured.scene,
+        nodes: [...ensured.scene.nodes, node],
+      })
+      useEditorStore.getState().select(node.id)
+    },
+    [messages.editorSweep],
+  )
+
+  /** 绘制完成：把世界支点换算成节点局部坐标，节点原点放在支点重心。 */
+  const addSweepFromPoints = useCallback(
+    (worldPoints: Array<[number, number, number]>) => {
+      const current = useEditorStore.getState().scene
+      if (!current || worldPoints.length < 2) return
+
+      const ensured = ensureDefaultMaterial(current)
+      const count = worldPoints.length
+      const center: [number, number, number] = [
+        worldPoints.reduce((sum, point) => sum + point[0], 0) / count,
+        worldPoints.reduce((sum, point) => sum + point[1], 0) / count,
+        worldPoints.reduce((sum, point) => sum + point[2], 0) / count,
+      ]
+      const geometry = {
+        ...createDefaultSweepGeometry(),
+        points: worldPoints.map(
+          (point) =>
+            [
+              Number((point[0] - center[0]).toFixed(6)),
+              Number((point[1] - center[1]).toFixed(6)),
+              Number((point[2] - center[2]).toFixed(6)),
+            ] as [number, number, number],
+        ),
+      }
+      const node = createSweepNode({
+        name: messages.editorSweep,
+        position: center,
+        materialId: ensured.materialId,
+        geometry,
+        ground: false,
+      })
+
+      useEditorStore.getState().applyScene({
+        ...ensured.scene,
+        nodes: [...ensured.scene.nodes, node],
+      })
+      useEditorStore.getState().select(node.id)
+    },
+    [messages.editorSweep],
+  )
+
   const addAsset = useCallback(
     (asset: PublicAssetPreset, position: [number, number, number] = [0, 0, 0]) => {
       const current = useEditorStore.getState().scene
@@ -1040,6 +1112,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     (payload: DragPayload, position: [number, number, number]) => {
       if (payload.kind === 'primitive') addPrimitive(payload.shape, position)
       if (payload.kind === 'procedural') addProcedural(payload.shape, position)
+      if (payload.kind === 'sweep') addSweep(position)
       if (payload.kind === 'light' && library) {
         const light = library.lights.find((item) => item.id === payload.lightId)
         if (light) addLight(light, position)
@@ -1058,7 +1131,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         }
       }
     },
-    [addAsset, addLight, addPrimitive, addProcedural, library],
+    [addAsset, addLight, addPrimitive, addProcedural, addSweep, library],
   )
 
   const focusSelected = useCallback(() => {
@@ -1094,6 +1167,9 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       const editing = target?.closest('input, textarea, select, [contenteditable="true"]') !== null
       const mod = event.metaKey || event.ctrlKey
       const state = useEditorStore.getState()
+
+      // 绘制曲线管时由覆盖层独占 Enter/Esc/Backspace，禁止这里删节点或清选中。
+      if (state.sweepDrawActive) return
 
       if (mod && event.key.toLowerCase() === 's') {
         event.preventDefault()
@@ -1341,6 +1417,15 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
               aria-label={messages.editorGrid}
             >
               <Grid3x3 size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={sweepDrawActive ? 'tool-button is-icon is-active' : 'tool-button is-icon'}
+              onClick={() => useEditorStore.getState().setSweepDrawActive(!sweepDrawActive)}
+              title={messages.editorToolSweep}
+              aria-label={messages.editorToolSweep}
+            >
+              <Spline size={15} aria-hidden="true" />
             </button>
           </div>
 
@@ -1625,6 +1710,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           lights={library.lights}
           onAddPrimitive={(shape) => addPrimitive(shape, [0, 0, 0])}
           onAddProcedural={(shape) => addProcedural(shape, [0, 0, 0])}
+          onAddSweep={() => addSweep([0, 0, 0])}
           onAddAsset={(asset) => addAsset(asset, [0, 0, 0])}
           onApplyMaterial={applyMaterial}
           onApplyEnvironment={applyEnvironment}
@@ -1654,6 +1740,16 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
             gridStep={gridStep}
             onDrop={handleDrop}
           />
+
+          {sweepDrawActive && (
+            <SweepDrawOverlay
+              onFinish={(points) => {
+                addSweepFromPoints(points)
+                useEditorStore.getState().setSweepDrawActive(false)
+              }}
+              onCancel={() => useEditorStore.getState().setSweepDrawActive(false)}
+            />
+          )}
 
           <button
             type="button"

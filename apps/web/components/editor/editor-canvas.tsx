@@ -1,7 +1,7 @@
 'use client'
 
 import { Edges, OrbitControls, Outlines, TransformControls } from '@react-three/drei'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import {
   getNode,
   isLodEligible,
@@ -47,9 +47,20 @@ const ObjectRegistryContext = createContext<ObjectRegistry | null>(null)
 /** 编辑器画布截图入口：由 Canvas 内组件注册，供 PNG 导出读取。 */
 let captureHandler: (() => HTMLCanvasElement) | null = null
 let invalidateHandler: (() => void) | null = null
+/** 曲线管绘制拾取：HTML 覆盖层把屏幕坐标交给 Canvas 内的相机/平面求交。 */
+let sweepWorldPicker:
+  ((clientX: number, clientY: number) => [number, number, number] | null) | null = null
 
 export function captureEditorCanvas(): HTMLCanvasElement | null {
   return captureHandler ? captureHandler() : null
+}
+
+/** 在朝相机的草图平面上拾取世界坐标（带吸附）；绘制层不直接依赖 three。 */
+export function pickSweepWorldPoint(
+  clientX: number,
+  clientY: number,
+): [number, number, number] | null {
+  return sweepWorldPicker ? sweepWorldPicker(clientX, clientY) : null
 }
 
 /**
@@ -200,10 +211,12 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
         )}
 
         <DropTarget onDrop={onDrop} />
+        <SweepWorldPicker />
         <CameraHelpers scene={scene} />
         <CameraRig scene={scene} />
         <GizmoController scene={scene} objectsVersion={objectsVersion} />
         <MultiGizmoController scene={scene} objectsVersion={objectsVersion} />
+        <SweepPointHandles scene={scene} />
       </Canvas>
       <ViewportOverlay scene={scene} environments={environments} />
     </ObjectRegistryContext.Provider>
@@ -664,12 +677,14 @@ function GizmoController({ scene, objectsVersion }: { scene: Scene; objectsVersi
   const space = useEditorStore((state) => state.space)
   const snapEnabled = useEditorStore((state) => state.snapEnabled)
   const lookThrough = useEditorStore((state) => state.lookThroughId)
+  const editingSweepPoints = useEditorStore((state) => state.editingSweepPoints)
 
   const node = getNode(scene, selectedId)
   const object = selectedId ? registry.get(selectedId) : undefined
   void objectsVersion
 
-  if (lookThrough || selectedCount > 1 || !node || !object || node.locked) return null
+  if (lookThrough || selectedCount > 1 || !node || !object || node.locked || editingSweepPoints)
+    return null
 
   const snap = scene.editor.snap
 
@@ -1206,6 +1221,212 @@ function CameraRig({ scene }: { scene: Scene }) {
         }}
       />
     </>
+  )
+}
+
+/**
+ * 曲线管绘制的世界坐标拾取器：以 OrbitControls 的观察点为草图平面中心，
+ * 平面法线朝相机，点击落在与屏幕平行的平面上。用户先转到想要的视角，
+ * 再沿轮廓点支点；绘制期间暂停轨道旋转，避免点击被当成拖拽。
+ */
+function SweepWorldPicker() {
+  const camera = useThree((state) => state.camera)
+  const gl = useThree((state) => state.gl)
+  const controls = useThree((state) => state.controls) as {
+    enabled: boolean
+    target?: THREE.Vector3
+  } | null
+  const sweepDrawActive = useEditorStore((state) => state.sweepDrawActive)
+  const raycaster = useRef(new THREE.Raycaster())
+
+  useEffect(() => {
+    const hitPoint = new THREE.Vector3()
+    const normal = new THREE.Vector3()
+    const target = new THREE.Vector3()
+    sweepWorldPicker = (clientX, clientY) => {
+      const element = gl.domElement
+      const rect = element.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) return null
+      const ndc = new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1,
+      )
+      raycaster.current.setFromCamera(ndc, camera)
+
+      if (controls?.target) target.copy(controls.target)
+      else target.set(0, 0, 0)
+      camera.getWorldDirection(normal)
+      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, target)
+      if (!raycaster.current.ray.intersectPlane(plane, hitPoint)) return null
+
+      const snap = useEditorStore.getState().scene?.editor.snap.translate ?? 0.01
+      const step = snap > 0 ? snap : 0.01
+      const round = (value: number) => Number((Math.round(value / step) * step).toFixed(6))
+      return [round(hitPoint.x), round(hitPoint.y), round(hitPoint.z)]
+    }
+    return () => {
+      sweepWorldPicker = null
+    }
+  }, [camera, gl, controls])
+
+  useEffect(() => {
+    if (!controls) return
+    if (!sweepDrawActive) return
+    const previous = controls.enabled
+    controls.enabled = false
+    return () => {
+      controls.enabled = previous
+    }
+  }, [controls, sweepDrawActive])
+
+  return null
+}
+
+function SweepPointHandles({ scene }: { scene: Scene }) {
+  const registry = useObjectRegistry()
+  const selectedId = useEditorStore((state) => state.selectedId)
+  const editingSweepPoints = useEditorStore((state) => state.editingSweepPoints)
+  const node = selectedId ? getNode(scene, selectedId) : null
+  const object = selectedId ? registry.get(selectedId) : undefined
+
+  if (
+    !editingSweepPoints ||
+    !node ||
+    node.type !== 'mesh' ||
+    node.geometry.kind !== 'sweep' ||
+    !object
+  ) {
+    return null
+  }
+
+  return (
+    <>
+      {node.geometry.points.map((point, index) => (
+        <SweepPointHandle
+          key={`${node.id}-${index}`}
+          nodeId={node.id}
+          object={object}
+          index={index}
+          point={point}
+        />
+      ))}
+    </>
+  )
+}
+
+function SweepPointHandle({
+  nodeId,
+  object,
+  index,
+  point,
+}: {
+  nodeId: string
+  object: THREE.Object3D
+  index: number
+  point: readonly [number, number, number]
+}) {
+  const camera = useThree((state) => state.camera)
+  const gl = useThree((state) => state.gl)
+  const controls = useThree((state) => state.controls) as { enabled: boolean } | null
+  const [hovered, setHovered] = useState(false)
+  const dragging = useRef(false)
+  const plane = useRef<THREE.Plane | null>(null)
+
+  const [pointX, pointY, pointZ] = point
+  const world = useMemo(
+    () => new THREE.Vector3(pointX, pointY, pointZ).applyMatrix4(object.matrixWorld),
+    [object, pointX, pointY, pointZ],
+  )
+  const radius = useMemo(
+    () => Math.min(0.04, Math.max(0.006, camera.position.distanceTo(world) * 0.008)),
+    [camera, world],
+  )
+
+  const handleDown = (event: ThreeEvent<PointerEvent>) => {
+    event.stopPropagation()
+    dragging.current = true
+    const normal = camera.getWorldDirection(new THREE.Vector3())
+    plane.current = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, world)
+    if (controls) controls.enabled = false
+    gl.domElement.style.cursor = 'grabbing'
+    useEditorStore.getState().beginInteraction()
+  }
+
+  useEffect(() => {
+    const element = gl.domElement
+    const raycaster = new THREE.Raycaster()
+
+    const handleMove = (event: PointerEvent) => {
+      if (!dragging.current || !plane.current) return
+      const rect = element.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) return
+      const ndc = new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      )
+      raycaster.setFromCamera(ndc, camera)
+      const hit = new THREE.Vector3()
+      if (!raycaster.ray.intersectPlane(plane.current, hit)) return
+
+      const local = object.worldToLocal(hit.clone())
+      const state = useEditorStore.getState()
+      const currentScene = state.scene
+      const node = currentScene?.nodes.find((item) => item.id === nodeId)
+      if (!node || node.type !== 'mesh' || node.geometry.kind !== 'sweep' || !currentScene) return
+
+      const snap = currentScene.editor.snap.translate
+      const step = state.snapEnabled && snap > 0 ? snap : 0
+      const round = (value: number) =>
+        Number((step > 0 ? Math.round(value / step) * step : value).toFixed(6))
+      const nextPoint: [number, number, number] = [round(local.x), round(local.y), round(local.z)]
+      const points = node.geometry.points.map((item, itemIndex) =>
+        itemIndex === index ? nextPoint : item,
+      )
+      state.setGeometry(nodeId, { ...node.geometry, points }, { record: false })
+    }
+
+    const handleUp = () => {
+      if (!dragging.current) return
+      dragging.current = false
+      plane.current = null
+      if (controls) controls.enabled = true
+      gl.domElement.style.cursor = ''
+      useEditorStore.getState().endInteraction()
+    }
+
+    element.addEventListener('pointermove', handleMove)
+    element.addEventListener('pointerup', handleUp)
+    element.addEventListener('pointercancel', handleUp)
+    return () => {
+      element.removeEventListener('pointermove', handleMove)
+      element.removeEventListener('pointerup', handleUp)
+      element.removeEventListener('pointercancel', handleUp)
+      if (dragging.current) {
+        dragging.current = false
+        if (controls) controls.enabled = true
+        gl.domElement.style.cursor = ''
+      }
+    }
+  }, [camera, controls, gl, index, nodeId, object])
+
+  return (
+    <mesh
+      position={world}
+      onPointerDown={handleDown}
+      onPointerOver={(event) => {
+        event.stopPropagation()
+        setHovered(true)
+      }}
+      onPointerOut={() => setHovered(false)}
+    >
+      <sphereGeometry args={[radius, 16, 12]} />
+      <meshBasicMaterial
+        color={hovered || dragging.current ? '#38bdf8' : '#0ea5e9'}
+        depthTest={false}
+        transparent
+        opacity={0.92}
+      />
+    </mesh>
   )
 }
 

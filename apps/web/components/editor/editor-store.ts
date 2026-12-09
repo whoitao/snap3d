@@ -63,6 +63,10 @@ export interface EditorState {
   frameRate: number
   /** 看穿模式：主视图临时使用该相机节点的 POV，不修改活动相机。 */
   lookThroughId: string | null
+  /** 曲线管绘制：画布被 HTML 拾取层覆盖，暂停选择/轨道旋转。 */
+  sweepDrawActive: boolean
+  /** 曲线管支点手柄；单选曲线管时由 Inspector 打开。 */
+  editingSweepPoints: boolean
   /** 轴视图 / Fit 命令；nonce 保证同一命令可重复触发。 */
   viewCommand: { type: EditorViewCommand; nonce: number } | null
   /** 书签跳转等任意视角命令；不写入活动相机。 */
@@ -115,6 +119,8 @@ export interface EditorState {
   setActiveCamera: (id: string | null, options?: PatchOptions) => void
   setRendering: (rendering: SceneRendering, options?: PatchOptions) => void
   setLookThrough: (id: string | null) => void
+  setSweepDrawActive: (active: boolean) => void
+  setEditingSweepPoints: (editing: boolean) => void
   requestView: (type: EditorViewCommand) => void
   requestPose: (view: EditorViewSnapshot) => void
   setParent: (id: string, parentId: string | null) => void
@@ -230,6 +236,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       selectedId,
       selectionAnchorId: anchor === undefined ? selectedId : anchor,
       environmentSelected: false,
+      editingSweepPoints: false,
     }
   }
 
@@ -247,6 +254,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
     saveStatus: 'saved',
     frameRate: 60,
     lookThroughId: null,
+    sweepDrawActive: false,
+    editingSweepPoints: false,
     viewCommand: null,
     poseCommand: null,
     viewPinned: false,
@@ -265,6 +274,8 @@ export const useEditorStore = create<EditorState>((set, get) => {
         dirty: false,
         saveStatus: 'saved',
         lookThroughId: null,
+        sweepDrawActive: false,
+        editingSweepPoints: false,
         viewCommand: null,
         poseCommand: null,
         past: [],
@@ -470,6 +481,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
     },
 
     setLookThrough: (id) => set({ lookThroughId: id, viewPinned: false }),
+
+    setSweepDrawActive: (active) =>
+      set(
+        active ? { sweepDrawActive: true, editingSweepPoints: false } : { sweepDrawActive: false },
+      ),
+
+    setEditingSweepPoints: (editing) => set({ editingSweepPoints: editing }),
 
     requestView: (type) =>
       set((state) => ({

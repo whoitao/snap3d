@@ -1,4 +1,9 @@
-import { estimateTriangles, geometryEnumFields, getGeometryDefinition } from '@snap3d/shared'
+import {
+  estimateSweepTriangles,
+  estimateTriangles,
+  geometryEnumFields,
+  getGeometryDefinition,
+} from '@snap3d/shared'
 
 import { createSceneId } from './defaults'
 import type { Scene, SceneNode } from './schema'
@@ -126,6 +131,9 @@ export function estimateTriangleCount(scene: Scene): number {
   return scene.nodes.reduce((total, node) => {
     if (node.type !== 'mesh') return total
     if (isModelGeometry(node.geometry)) return total
+    if (node.geometry.kind === 'sweep') {
+      return total + estimateSweepTriangles(node.geometry)
+    }
     return (
       total +
       estimateTriangles(
@@ -141,6 +149,12 @@ export function estimateTriangleCount(scene: Scene): number {
 export function getGroundOffset(node: SceneNode): number {
   if (node.type !== 'mesh') return 0
   if (isModelGeometry(node.geometry)) return 0
+  if (node.geometry.kind === 'sweep') {
+    const { points, radius } = node.geometry
+    const minY = points.reduce((min, point) => Math.min(min, point[1]), Infinity)
+    const base = Number.isFinite(minY) ? -minY : 0
+    return (base + (Number.isFinite(radius) ? radius : 0.01)) * node.transform.scale[1]
+  }
 
   const definition = getGeometryDefinition(node.geometry.shape)
   if (!definition) return 0

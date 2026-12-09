@@ -578,8 +578,94 @@ export const DEFAULT_FASTENER_PART_TYPE: FastenerPartType = 'bolt'
 export const DEFAULT_FASTENER_HEAD_TYPE: FastenerHeadType = 'hex'
 export const DEFAULT_FASTENER_THREAD_GRADE: FastenerThreadGrade = 'L1'
 
-/** 编辑器可编辑几何：v2 primitive + v3 procedural（model 分支留给 D12）。 */
-export type EditableGeometry = PrimitiveGeometry | ProceduralGeometry
+// —— 通用曲线扫掠（v3 增量）：支点定义 3D 曲线，沿路径扫掠圆形截面 ——
+//
+// 与 extrusionProfile 的直线拉伸不同，sweep 的路径在 3D 空间里由支点决定；
+// 曲线模式固定为两种：centripetal Catmull-Rom（默认，支点即控制点）与折线。
+// 点数上限 32 与场景节点上限的取舍一致：足够画风扇辐条/线缆/弯管，又不会
+// 让 Inspector 与序列化失控。
+
+export const SWEEP_CURVE_MODES = ['catmullrom', 'polyline'] as const
+export type SweepCurveMode = (typeof SWEEP_CURVE_MODES)[number]
+
+export const SWEEP_POINT_MIN = 2
+export const SWEEP_POINT_MAX = 32
+export const SWEEP_TUBULAR_SEGMENTS_MAX = 256
+export const SWEEP_RADIAL_SEGMENTS_MIN = 3
+export const SWEEP_RADIAL_SEGMENTS_MAX = 32
+
+const sweepPointSchema = z.tuple([z.number().finite(), z.number().finite(), z.number().finite()])
+
+export const sweepGeometrySchema = z.strictObject({
+  kind: z.literal('sweep').default('sweep'),
+  shape: z.literal('sweep'),
+  /** 局部空间的支点（米），至少 2 个；Catmull-Rom 直接作为控制点。 */
+  points: z.array(sweepPointSchema).min(SWEEP_POINT_MIN).max(SWEEP_POINT_MAX),
+  radius: z.number().positive().max(10).default(0.01),
+  radialSegments: z
+    .number()
+    .int()
+    .min(SWEEP_RADIAL_SEGMENTS_MIN)
+    .max(SWEEP_RADIAL_SEGMENTS_MAX)
+    .default(8),
+  tubularSegments: z.number().int().min(2).max(SWEEP_TUBULAR_SEGMENTS_MAX).default(48),
+  curve: z.enum(SWEEP_CURVE_MODES).default('catmullrom'),
+  closed: z.boolean().default(false),
+})
+
+export type SweepGeometry = z.infer<typeof sweepGeometrySchema>
+
+export function isSweepGeometry(value: unknown): value is SweepGeometry {
+  if (!value || typeof value !== 'object') return false
+  const geometry = value as { kind?: unknown; shape?: unknown; points?: unknown }
+  return geometry.kind === 'sweep' && geometry.shape === 'sweep' && Array.isArray(geometry.points)
+}
+
+/** 新建曲线管的默认形状：一段朝向 +X 的缓弧，落到场景后可直接拖支点。 */
+export function createDefaultSweepGeometry(): SweepGeometry {
+  return {
+    kind: 'sweep',
+    shape: 'sweep',
+    points: [
+      [-0.15, 0, 0],
+      [0, 0.06, 0],
+      [0.15, 0, 0],
+    ],
+    radius: 0.01,
+    radialSegments: 8,
+    tubularSegments: 48,
+    curve: 'catmullrom',
+    closed: false,
+  }
+}
+
+/**
+ * 曲线管三角面估算：与 THREE.TubeGeometry 的索引数一致。
+ * 开放曲线另加两端的圆盘封口（每端 radialSegments 个三角形），避免空心。
+ */
+export function estimateSweepTriangles(geometry: {
+  tubularSegments?: unknown
+  radialSegments?: unknown
+  closed?: unknown
+}): number {
+  const tubular = clampInt(geometry.tubularSegments, 2, SWEEP_TUBULAR_SEGMENTS_MAX, 48)
+  const radial = clampInt(
+    geometry.radialSegments,
+    SWEEP_RADIAL_SEGMENTS_MIN,
+    SWEEP_RADIAL_SEGMENTS_MAX,
+    8,
+  )
+  const closed = geometry.closed === true
+  return tubular * radial * 2 + (closed ? 0 : radial * 2)
+}
+
+function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
+  return Math.min(max, Math.max(min, Math.round(value)))
+}
+
+/** 编辑器可编辑几何：v2 primitive + v3 procedural / sweep（model 分支留给 D12）。 */
+export type EditableGeometry = PrimitiveGeometry | ProceduralGeometry | SweepGeometry
 
 // —— 材质模板 ——
 // 贴图存相对路径（如 textures/uploads/...），渲染时由 resolveStorageUrl 解析，不做 URL 校验。

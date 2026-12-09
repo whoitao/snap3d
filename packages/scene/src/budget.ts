@@ -1,5 +1,6 @@
 import {
   getGeometryDefinition,
+  estimateSweepTriangles,
   estimateTriangles,
   type SceneBudgetAdvice,
   type SceneBudgetFailureDetail,
@@ -127,9 +128,10 @@ export function findUnknownGeometryNodes(scene: unknown): Array<{
       id?: unknown
       name?: unknown
       type?: unknown
-      geometry?: { shape?: unknown }
+      geometry?: { kind?: unknown; shape?: unknown }
     }
     if (node.type !== 'mesh') continue
+    if (node.geometry?.kind === 'sweep') continue
     const shape = node.geometry?.shape
     if (typeof shape !== 'string') continue
     if (getGeometryDefinition(shape)) continue
@@ -194,7 +196,18 @@ export function computeSceneBudget(
     if (materialMissing) missingMaterialNodeIds.push(node.id)
 
     const geometry = node.geometry as
-      { kind?: unknown; shape?: unknown; params?: unknown; modelId?: unknown } | null | undefined
+      | {
+          kind?: unknown
+          shape?: unknown
+          params?: unknown
+          modelId?: unknown
+          points?: unknown
+          tubularSegments?: unknown
+          radialSegments?: unknown
+          closed?: unknown
+        }
+      | null
+      | undefined
 
     // D13.7：导入模型按项目台账里的三角面计入；同一个模型只计一次，
     // 避免多 mesh 引用同一文件时重复累加文件总量。
@@ -224,6 +237,23 @@ export function computeSceneBudget(
     const shape = geometry?.shape
     // 结构损坏的节点交给 Schema 校验报 400，这里不猜几何类型。
     if (typeof shape !== 'string') continue
+
+    // 曲线管没有 params 表，按 TubeGeometry + 两端封口公式精确估算。
+    if (geometry?.kind === 'sweep') {
+      const estimate = estimateSweepTriangles(geometry)
+      triangles += estimate
+      if (collectBreakdown) {
+        breakdown.push({
+          id: node.id,
+          name: node.name,
+          shape: 'sweep',
+          triangles: estimate,
+          source: 'exact',
+        })
+      }
+      continue
+    }
+
     const params =
       geometry?.params && typeof geometry.params === 'object'
         ? (geometry.params as Record<string, unknown>)

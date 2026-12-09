@@ -292,6 +292,28 @@ const frFR: WebMessages = {
   editorMotionPathFitEmpty: 'Aucun maillage enfant à ajuster',
   editorMotionPathHint:
     'Le chemin utilise des coordonnées locales 2D ; regroupez d’abord les maillons.',
+  editorSweep: 'Tube balayé',
+  editorSweepDesc: 'Tube généré le long de points de contrôle',
+  editorToolSweep: 'Dessiner un tube balayé',
+  editorSweepDrawHint:
+    'Réglez d’abord la vue, puis cliquez pour placer des points. Entrée termine, Échap annule, Retour arrière retire le dernier point.',
+  editorSweepPoints: 'Points de contrôle',
+  editorSweepAddPoint: 'Ajouter un point',
+  editorSweepRemovePoint: 'Supprimer le point',
+  editorSweepCurveMode: 'Courbe',
+  editorSweepCurveSmooth: 'Lissée',
+  editorSweepCurvePolyline: 'Polyligne',
+  editorSweepEditPoints: 'Modifier les points de contrôle',
+  editorSweepMultiHint:
+    'L’édition groupée de plusieurs tubes n’est pas disponible ; ajustez-les un par un.',
+  editorSweepFinish: 'Terminer',
+  editorCurveGroup: 'Courbes',
+  editorArray: 'Réseau radial',
+  editorArrayCount: 'Nombre (avec l’original)',
+  editorArrayAngle: 'Angle total',
+  editorArrayApply: 'Créer le réseau',
+  editorArrayHint:
+    'Copie le nœud autour de l’axe choisi. Les nœuds enfants ne sont pas dupliqués ; les copies restent modifiables séparément.',
   editorReceiveShadow: 'Recevoir une ombre',
   editorLight: 'Lumière',
   editorLightKind: 'Type',

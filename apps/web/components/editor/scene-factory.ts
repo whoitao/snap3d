@@ -6,6 +6,7 @@ import {
   DEFAULT_PROCEDURAL_PARAMS,
   DEFAULT_REVOLUTION_PROFILE,
   createDefaultGeometryParams,
+  createDefaultSweepGeometry,
   scaleGeometryParams,
   type CompositeNodeMaterial,
   type EditableGeometry,
@@ -16,6 +17,7 @@ import {
   type PublicAssetPreset,
   type PublicLight,
   type PublicMaterial,
+  type SweepGeometry,
 } from '@snap3d/shared'
 import {
   createIdentityTransform,
@@ -33,6 +35,7 @@ export type LightKind = LightNodeConfig['kind']
 export type DragPayload =
   | { kind: 'primitive'; shape: PrimitiveShape }
   | { kind: 'procedural'; shape: ProceduralShape }
+  | { kind: 'sweep' }
   | { kind: 'asset'; assetId: string }
   | { kind: 'light'; lightId: string }
 
@@ -56,6 +59,7 @@ export function readDragPayload(event: DragPayloadSource): DragPayload | null {
     if (
       parsed.kind === 'primitive' ||
       parsed.kind === 'procedural' ||
+      parsed.kind === 'sweep' ||
       parsed.kind === 'asset' ||
       parsed.kind === 'light'
     ) {
@@ -69,7 +73,7 @@ export function readDragPayload(event: DragPayloadSource): DragPayload | null {
 
 /** 后台素材以项目类型单位保存，入场景前统一换算为米。 */
 export function scaleGeometry(geometry: EditableGeometry, scale: number): EditableGeometry {
-  if (scale === 1) return geometry
+  if (scale === 1 || geometry.kind === 'sweep') return geometry
 
   return {
     ...geometry,
@@ -87,6 +91,7 @@ export function createPrimitiveGeometry(shape: PrimitiveShape): PrimitiveGeometr
 
 /** Inspector “恢复默认”：保留 primitive/procedural 类型与 shape，重置参数。 */
 export function resetGeometryToDefaults(geometry: EditableGeometry): EditableGeometry {
+  if (geometry.kind === 'sweep') return geometry
   if (geometry.kind === 'procedural') return createProceduralGeometry(geometry.shape)
   return createPrimitiveGeometry(geometry.shape)
 }
@@ -146,21 +151,22 @@ export function createPrimitiveNode(options: CreatePrimitiveNodeOptions): SceneN
   if (options.shape === 'plane') {
     position[1] = 0
   } else {
-    position[1] += geometry.params
-      ? getGroundOffset({
-          id: createSceneId('n'),
-          type: 'mesh',
-          name: options.name,
-          parentId: null,
-          transform: createIdentityTransform(position),
-          geometry,
-          materialId: options.materialId,
-          visible: true,
-          locked: false,
-          castShadow: true,
-          receiveShadow: true,
-        })
-      : 0
+    position[1] +=
+      'params' in geometry
+        ? getGroundOffset({
+            id: createSceneId('n'),
+            type: 'mesh',
+            name: options.name,
+            parentId: null,
+            transform: createIdentityTransform(position),
+            geometry,
+            materialId: options.materialId,
+            visible: true,
+            locked: false,
+            castShadow: true,
+            receiveShadow: true,
+          })
+        : 0
   }
 
   return {
@@ -218,6 +224,38 @@ export function createProceduralNode(options: CreateProceduralNodeOptions): Scen
     receiveShadow: true,
   }
   node.transform.position[1] += getGroundOffset(node)
+  return node
+}
+
+export interface CreateSweepNodeOptions {
+  name: string
+  position: [number, number, number]
+  materialId: string | null
+  geometry?: SweepGeometry
+  /** 默认落地；绘制工具给的是世界坐标，不能再按最低点抬升。 */
+  ground?: boolean
+}
+
+/** 曲线管：支点存局部米制坐标；落地规则与 primitive/procedural 一致。 */
+export function createSweepNode(options: CreateSweepNodeOptions): SceneNode {
+  const node: SceneNode = {
+    id: createSceneId('n'),
+    type: 'mesh',
+    name: options.name,
+    parentId: null,
+    transform: {
+      position: [...options.position],
+      rotation: [0, 0, 0, 1],
+      scale: [1, 1, 1],
+    },
+    geometry: options.geometry ?? createDefaultSweepGeometry(),
+    materialId: options.materialId,
+    visible: true,
+    locked: false,
+    castShadow: true,
+    receiveShadow: true,
+  }
+  if (options.ground !== false) node.transform.position[1] += getGroundOffset(node)
   return node
 }
 

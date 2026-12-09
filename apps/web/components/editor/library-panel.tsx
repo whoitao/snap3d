@@ -13,7 +13,7 @@ import {
   type PublicMaterial,
 } from '@snap3d/shared'
 import type { Scene, SceneNode } from '@snap3d/scene'
-import { ChevronDown, ChevronLeft, HelpCircle, Upload } from 'lucide-react'
+import { ChevronDown, ChevronLeft, HelpCircle, Spline, Upload } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
@@ -36,6 +36,7 @@ export interface LibraryPanelProps {
   lights: PublicLight[]
   onAddPrimitive: (shape: PrimitiveShape) => void
   onAddProcedural: (shape: ProceduralShape) => void
+  onAddSweep: () => void
   onAddAsset: (asset: PublicAssetPreset) => void
   onApplyMaterial: (material: PublicMaterial) => void
   onApplyEnvironment: (environment: PublicEnvironment) => void
@@ -197,6 +198,12 @@ export function LibraryPanel(props: LibraryPanelProps) {
       matchesSearch(proceduralDescriptions[shape], keyword),
   )
 
+  const sweepMatches =
+    !keyword ||
+    matchesSearch('sweep', keyword) ||
+    matchesSearch(messages.editorSweep, keyword) ||
+    matchesSearch(messages.editorSweepDesc, keyword)
+
   const searchPlaceholder =
     tab === 'primitives'
       ? messages.editorSearchPrimitives
@@ -270,12 +277,33 @@ export function LibraryPanel(props: LibraryPanelProps) {
         )}
 
         {tab === 'primitives' &&
-          (filteredPrimitives.length === 0 && filteredProcedural.length === 0 ? (
+          (filteredPrimitives.length === 0 && filteredProcedural.length === 0 && !sweepMatches ? (
             <p className="editor-empty">
               {keyword ? messages.editorNoSearchResults : messages.editorNoAssets}
             </p>
           ) : (
             <div className="asset-groups">
+              {sweepMatches && (
+                <section className="asset-group">
+                  <p className="asset-group-head">{messages.editorCurveGroup}</p>
+                  <div className="asset-list">
+                    <button
+                      type="button"
+                      draggable
+                      className="asset-card primitive-row"
+                      onDragStart={(event) => setDragPayload(event, { kind: 'sweep' })}
+                      onClick={() => props.onAddSweep()}
+                      title={messages.editorDragHint}
+                    >
+                      <Spline size={18} className="sweep-card-icon" aria-hidden="true" />
+                      <span className="asset-meta">
+                        <TruncatedText as="strong" text={messages.editorSweep} />
+                        <TruncatedText as="small" text={messages.editorSweepDesc} />
+                      </span>
+                    </button>
+                  </div>
+                </section>
+              )}
               {filteredProcedural.length > 0 && (
                 <section className="asset-group">
                   <p className="asset-group-head">

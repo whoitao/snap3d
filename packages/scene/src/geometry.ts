@@ -11,6 +11,7 @@ import {
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three-stdlib'
 
+import { buildSweepGeometry } from './geometry/sweep'
 import { createProceduralGeometryObject, type ProceduralGeometryOptions } from './procedural'
 
 /**
@@ -146,6 +147,9 @@ export function createGeometryObject(
 ): THREE.BufferGeometry {
   if (geometry.kind === 'procedural') {
     return createProceduralGeometryObject(geometry, options)
+  }
+  if (geometry.kind === 'sweep') {
+    return buildSweepGeometry(geometry)
   }
   return createPrimitiveGeometryObject(geometry)
 }

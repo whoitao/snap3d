@@ -3917,6 +3917,113 @@ html[data-theme='dark'] .download-badge {
   display: block;
 }
 
+/* —— 曲线管绘制层：盖住画布接管点击，避免 OrbitControls 与选择抢事件 —— */
+.sweep-draw-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: rgba(8, 20, 30, 0.08);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.sweep-draw-overlay svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sweep-draw-line,
+.sweep-draw-preview {
+  fill: none;
+  stroke: var(--s3d-brand);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sweep-draw-preview {
+  stroke-dasharray: 4 4;
+  opacity: 0.7;
+}
+
+.sweep-draw-point {
+  fill: #ffffff;
+  stroke: var(--s3d-brand);
+  stroke-width: 2;
+}
+
+.sweep-draw-bar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 6px 8px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-overlay);
+  background: var(--s3d-surface);
+  box-shadow: var(--s3d-shadow);
+  transform: translateX(-50%);
+}
+
+.sweep-draw-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--s3d-font-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sweep-draw-title em {
+  color: var(--s3d-brand);
+  font-style: normal;
+}
+
+.sweep-draw-tip {
+  overflow: hidden;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sweep-card-icon {
+  flex: none;
+  color: var(--s3d-brand);
+}
+
+/* 曲线管参数：支点列表跨两栏，行内坐标框占满剩余宽度。 */
+.sweep-points {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sweep-points-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 20px;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+}
+
+.sweep-point-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sweep-point-row .vector-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* 工具栏位于顶栏内、返回按钮右侧；窄屏允许组内换行不溢出。 */
 .editor-toolbar {
   display: flex;
