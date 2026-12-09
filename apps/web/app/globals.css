@@ -5107,6 +5107,21 @@ html[data-theme='dark'] .download-badge {
   background: var(--s3d-brand);
 }
 
+.snap-switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 开关型字段：上方标签、下方开关，与输入框字段保持同一套标签样式。 */
+.param-grid > .switch-field,
+.inspector-body .switch-field {
+  gap: 2px;
+}
+
+.switch-field .snap-switch {
+  align-self: flex-start;
+}
+
 /* 固定行高并居中内容，折叠/展开状态不产生垂直位移。 */
 .inspector-block-toggle {
   display: inline-flex;
@@ -5175,6 +5190,15 @@ html[data-theme='dark'] .download-badge {
   display: flex;
   flex-direction: column;
   gap: 3px;
+}
+
+/* 点位名称行：名称在左，删除等操作图标紧随名称之后。 */
+.vector-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  min-height: 16px;
 }
 
 .vector-label {
@@ -5290,6 +5314,12 @@ html[data-theme='dark'] .download-badge {
   grid-column: span 2;
   font-size: var(--s3d-font-xs);
   padding: 4px 8px;
+}
+
+/* 绕轴阵列：数量/角度/轴三等分，生成按钮独占一行并保持自然宽度，避免撑宽网格。 */
+.array-apply-button {
+  grid-column: 1 / -1;
+  justify-self: start;
 }
 
 .model-geometry-info {

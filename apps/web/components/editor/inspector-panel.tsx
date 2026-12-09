@@ -277,6 +277,7 @@ function VectorField({
   step = 0.01,
   min,
   mixed,
+  action,
 }: {
   label: string
   value: [number, number, number]
@@ -285,10 +286,14 @@ function VectorField({
   step?: number
   min?: number
   mixed?: [boolean, boolean, boolean]
+  action?: ReactNode
 }) {
   return (
     <div className="vector-field">
-      <TruncatedText className="vector-label" text={label} />
+      <div className="vector-label-row">
+        <TruncatedText className="vector-label" text={label} />
+        {action}
+      </div>
       <div className="vector-inputs">
         {(['x', 'y', 'z'] as const).map((axis, index) => (
           <NumberField
@@ -1335,7 +1340,7 @@ function SweepGeometryEditor({
         integer
         onChange={(next) => update({ radialSegments: Math.round(next) })}
       />
-      <label className="field geometry-profile-field">
+      <label className="field">
         <TruncatedText text={messages.editorSweepCurveMode} />
         <SelectField
           value={geometry.curve}
@@ -1347,23 +1352,35 @@ function SweepGeometryEditor({
           onChange={(value) => update({ curve: value as SweepCurveMode })}
         />
       </label>
-      <label className="check-field">
-        <input
-          type="checkbox"
-          checked={geometry.closed}
-          disabled={geometry.points.length < 3}
-          onChange={(event) => update({ closed: event.target.checked })}
-        />
+      <div className="field switch-field">
         <TruncatedText text={messages.editorMotionPathClosed} />
-      </label>
-      <label className="check-field">
-        <input
-          type="checkbox"
-          checked={editingSweepPoints}
-          onChange={(event) => setEditingSweepPoints(event.target.checked)}
-        />
+        <button
+          type="button"
+          role="switch"
+          aria-checked={geometry.closed}
+          aria-label={messages.editorMotionPathClosed}
+          title={messages.editorMotionPathClosed}
+          className="snap-switch"
+          disabled={geometry.points.length < 3}
+          onClick={() => update({ closed: !geometry.closed })}
+        >
+          <span className="snap-switch-knob" aria-hidden="true" />
+        </button>
+      </div>
+      <div className="field switch-field">
         <TruncatedText text={messages.editorSweepEditPoints} />
-      </label>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={editingSweepPoints}
+          aria-label={messages.editorSweepEditPoints}
+          title={messages.editorSweepEditPoints}
+          className="snap-switch"
+          onClick={() => setEditingSweepPoints(!editingSweepPoints)}
+        >
+          <span className="snap-switch-knob" aria-hidden="true" />
+        </button>
+      </div>
 
       <div className="sweep-points">
         <div className="sweep-points-head">
@@ -1388,17 +1405,19 @@ function SweepGeometryEditor({
               value={point.map((item) => roundLength(item * factor)) as [number, number, number]}
               step={0.001 * factor}
               onChange={(next) => updatePoint(index, next)}
+              action={
+                <button
+                  type="button"
+                  className="icon-button tiny danger"
+                  title={messages.editorSweepRemovePoint}
+                  aria-label={messages.editorSweepRemovePoint}
+                  disabled={geometry.points.length <= SWEEP_POINT_MIN}
+                  onClick={() => removePoint(index)}
+                >
+                  <Minus size={12} aria-hidden="true" />
+                </button>
+              }
             />
-            <button
-              type="button"
-              className="icon-button tiny danger"
-              title={messages.editorSweepRemovePoint}
-              aria-label={messages.editorSweepRemovePoint}
-              disabled={geometry.points.length <= SWEEP_POINT_MIN}
-              onClick={() => removePoint(index)}
-            >
-              <Minus size={12} aria-hidden="true" />
-            </button>
           </div>
         ))}
       </div>
@@ -1447,7 +1466,7 @@ function RadialArrayForm({ node }: { node: Extract<SceneNode, { type: 'mesh' }> 
 
   return (
     <InspectorBlock title={messages.editorArray} defaultOpen={false}>
-      <div className="param-grid">
+      <div className="param-grid equal-3">
         <NumberField
           label={messages.editorArrayCount}
           value={count}
@@ -1465,7 +1484,7 @@ function RadialArrayForm({ node }: { node: Extract<SceneNode, { type: 'mesh' }> 
           max={360}
           onChange={setAngle}
         />
-        <label className="field geometry-profile-field">
+        <label className="field">
           <TruncatedText text={messages.editorMotionAxis} />
           <SelectField
             value={axis}
@@ -1480,7 +1499,7 @@ function RadialArrayForm({ node }: { node: Extract<SceneNode, { type: 'mesh' }> 
         </label>
         <button
           type="button"
-          className="button button-ghost button-sm"
+          className="button button-ghost button-sm array-apply-button"
           disabled={!Number.isFinite(angle) || angle <= 0}
           onClick={apply}
         >
