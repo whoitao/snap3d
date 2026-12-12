@@ -637,7 +637,7 @@ export function ProjectTypePanel() {
                 name={['config', 'sceneLimits', 'maxNodes']}
                 label={t.projectTypeMaxNodesLabel}
               >
-                <InputNumber min={1} max={500} style={{ width: '100%' }} />
+                <InputNumber min={1} max={1000} style={{ width: '100%' }} />
               </Form.Item>
               <Form.Item
                 name={['config', 'sceneLimits', 'maxTriangles']}

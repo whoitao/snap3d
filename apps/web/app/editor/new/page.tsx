@@ -28,6 +28,13 @@ const GUEST_SCENES: Record<string, Record<string, unknown>> = {
   appliance: applianceGuestScene as unknown as Record<string, unknown>,
 }
 
+/**
+ * 免登录演示场景的种子版本。更换内置场景时递增：
+ * 访客草稿按 project.id 存在浏览器里，沿用旧 ID 会让旧演示场景覆盖新种子
+ * （例如历史冰箱演示草稿会盖住现在的自行车场景）。
+ */
+const GUEST_SCENE_SEED = 'bike-2026-12-08'
+
 /** 免登录模板编辑器：打开即进入模板场景，作品只保存在当前浏览器。 */
 export default async function NewEditorPage({ searchParams }: NewEditorPageProps) {
   const [{ type }, session, preferences, result] = await Promise.all([
@@ -73,7 +80,7 @@ export default async function NewEditorPage({ searchParams }: NewEditorPageProps
     })
 
   const project: ProjectDetail = {
-    id: `guest:${projectType.code}`,
+    id: `guest:${projectType.code}:${GUEST_SCENE_SEED}`,
     ownerId: session?.user.id ?? EMPTY_UUID,
     name: formatWebMessage(messages.editorTemplateName, { type: projectType.name }),
     description: null,

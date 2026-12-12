@@ -1038,7 +1038,7 @@ export const exportDefaultsSchema = z.strictObject({
 })
 
 export const sceneLimitsSchema = z.strictObject({
-  maxNodes: z.number().int().min(1).max(500).default(500),
+  maxNodes: z.number().int().min(1).max(1000).default(500),
   maxTriangles: z.number().int().min(1000).max(300000).default(300000),
   maxShadowLights: z.number().int().min(0).max(8).default(8),
 })
