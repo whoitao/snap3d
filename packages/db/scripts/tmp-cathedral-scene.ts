@@ -99,18 +99,27 @@ const nodes: NodeIn[] = []
 let seq = 0
 const nid = () => `n_cat${String(++seq).padStart(5, '0')}`
 
-function group(name: string, parentId: string | null): string {
+function groupAt(
+  name: string,
+  parentId: string | null,
+  position: Vec3 = [0, 0, 0],
+  rotation: Quat = IDENTITY,
+): string {
   const id = nid()
   nodes.push({
     id,
     type: 'group',
     name,
     parentId,
-    transform: { position: [0, 0, 0], rotation: IDENTITY, scale: [1, 1, 1] },
+    transform: { position, rotation, scale: [1, 1, 1] },
     visible: true,
     locked: false,
   })
   return id
+}
+
+function group(name: string, parentId: string | null): string {
+  return groupAt(name, parentId)
 }
 
 interface MeshOptions {
@@ -395,52 +404,53 @@ interface RoseOptions {
   petalGlass?: boolean
 }
 
-/** 玫瑰窗：玻璃圆盘 + 外圈 + 内圈 + 花瓣石环（可选花瓣彩色玻璃）。 */
+/** 玫瑰窗：整组（玻璃圆盘 + 外圈 + 内圈 + 花瓣石环 + 可选花瓣彩玻）挂在一个分组下。 */
 function addRose(o: RoseOptions) {
-  const disc = place(o.origin, o.yaw, [0, 0, 0.02], qx(90))
+  // 分组承担 origin/yaw，子节点只写局部坐标，便于在编辑器里整体选中、移动。
+  const rose = groupAt(o.name, o.parent, o.origin, qy(o.yaw))
+
   mesh({
     name: `${o.name}玻璃`,
-    parent: o.parent,
+    parent: rose,
     material: 'mat_catglass2',
     geometry: cylinderGeo(o.radius, o.radius, 0.1, 48),
-    ...disc,
+    position: [0, 0, 0.02],
+    rotation: qx(90),
   })
-  const outer = place(o.origin, o.yaw, [0, 0, 0.14])
   mesh({
     name: `${o.name}外圈`,
-    parent: o.parent,
+    parent: rose,
     material: 'mat_catcream2',
     geometry: torusGeo(o.radius + 0.08, 0.2, 10, 48),
-    ...outer,
+    position: [0, 0, 0.14],
   })
-  const inner = place(o.origin, o.yaw, [0, 0, 0.14])
   mesh({
     name: `${o.name}内圈`,
-    parent: o.parent,
+    parent: rose,
     material: 'mat_catcream2',
     geometry: torusGeo(o.radius * 0.27, 0.1, 8, 32),
-    ...inner,
+    position: [0, 0, 0.14],
   })
   const ringR = o.radius * 0.62
   const petalR = o.radius * 0.19
   for (let i = 0; i < o.petals; i += 1) {
     const a = (i * Math.PI * 2) / o.petals
-    const p = place(o.origin, o.yaw, [Math.cos(a) * ringR, Math.sin(a) * ringR, 0.15])
+    const local: Vec3 = [Math.cos(a) * ringR, Math.sin(a) * ringR, 0.15]
     mesh({
       name: `${o.name}花瓣`,
-      parent: o.parent,
+      parent: rose,
       material: 'mat_catcream2',
       geometry: torusGeo(petalR, 0.075, 6, 20),
-      ...p,
+      position: local,
     })
     if (o.petalGlass) {
-      const pg = place(o.origin, o.yaw, [Math.cos(a) * ringR, Math.sin(a) * ringR, 0.1], qx(90))
       mesh({
         name: `${o.name}彩玻`,
-        parent: o.parent,
+        parent: rose,
         material: 'mat_catroseglass',
         geometry: cylinderGeo(petalR * 0.86, petalR * 0.86, 0.06, 16),
-        ...pg,
+        position: [local[0], local[1], 0.1],
+        rotation: qx(90),
       })
     }
   }
