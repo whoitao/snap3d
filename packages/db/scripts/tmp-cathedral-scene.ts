@@ -1595,7 +1595,6 @@ async function main() {
   console.log(`生成节点：${nodes.length}`)
   const parsed = parseSceneV3(scene, {
     maxNodes: limits.maxNodes,
-    maxTriangles: limits.maxTriangles,
     maxShadowLights: limits.maxShadowLights,
   })
   if (!parsed.success) {
@@ -1642,7 +1641,6 @@ async function main() {
     .where(eq(projects.id, PROJECT_ID))
   const checkParsed = parseSceneV3(check.scene, {
     maxNodes: limits.maxNodes,
-    maxTriangles: limits.maxTriangles,
     maxShadowLights: limits.maxShadowLights,
   })
   if (!checkParsed.success) throw new Error('写后回读校验失败')
