@@ -182,6 +182,17 @@ function toEditorBase(value: SceneV3): Scene {
 }
 
 /**
+ * 读取侧不做项目类型预算校验：节点/阴影灯/体积上限只在保存、发布时按类型配置执行。
+ * 否则调低上限（或历史上限较低时写入的数据）会让已有项目和分享页直接打不开。
+ * ID、父子关系、材质引用等结构校验仍然保留。
+ */
+const READ_SCENE_LIMITS: SceneValidationLimits = {
+  maxNodes: Number.MAX_SAFE_INTEGER,
+  maxShadowLights: Number.MAX_SAFE_INTEGER,
+  maxBytes: Number.MAX_SAFE_INTEGER,
+}
+
+/**
  * 读取任意版本场景：
  * - v3：`parseSceneV3` 严格校验，返回 v2 底稿 + 展示字段；
  * - v1/v2/缺失版本：走原有 `normalizeScene`，展示字段为默认值；
@@ -194,7 +205,7 @@ export function normalizeSceneForRuntime(input: unknown, fallback?: Scene): Scen
   const detected = version.ok ? version.version : 1
 
   if (detected === SCENE_V3_SCHEMA_VERSION) {
-    const parsed = parseSceneV3(input)
+    const parsed = parseSceneV3(input, READ_SCENE_LIMITS)
     if (parsed.success === false) {
       throw new Error(`场景 v3 校验失败：${parsed.issues[0]?.message ?? '未知错误'}`)
     }

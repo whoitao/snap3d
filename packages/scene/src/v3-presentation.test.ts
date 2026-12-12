@@ -261,4 +261,22 @@ describe('V2.1.1 · v3 展示字段持久化契约', () => {
     ).toBe('#112233')
     expect(RENDER_PROFILE_HEMISPHERE_GROUND_COLOR).toMatch(/^#[0-9a-f]{6}$/i)
   })
+
+  it('读取侧不执行项目节点预算：超过默认 500 的 v3 场景仍能打开', () => {
+    const scene = customV3()
+    const template = scene.nodes.find((node) => node.type === 'mesh')
+    if (!template) throw new Error('fixture 缺少网格')
+
+    for (let i = 0; i < 501; i += 1) {
+      scene.nodes.push({
+        ...structuredClone(template),
+        id: `n_bulk_${String(i).padStart(8, '0')}`,
+        parentId: null,
+      })
+    }
+
+    expect(scene.nodes.length).toBeGreaterThan(500)
+    expect(parseSceneV3(scene).success).toBe(false)
+    expect(normalizeSceneForRuntime(scene).scene.nodes.length).toBe(scene.nodes.length)
+  })
 })
