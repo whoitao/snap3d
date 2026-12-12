@@ -173,6 +173,10 @@ const zhCN = {
   editorUnsaved: '有未保存修改',
   editorLocalSaved: '已保存到本地草稿',
   editorSaveFailed: '保存失败',
+  editorSceneShrinkTitle: '确认大幅缩小场景？',
+  editorSceneShrinkBody:
+    '场景将从 {existing} 个节点减少到 {incoming} 个节点。保存前会自动创建一份备份。',
+  editorSceneShrinkBlocked: '场景规模大幅缩小，自动保存已暂停；请手动保存并确认。',
   editorConflictTitle: '云端版本已更新',
   editorConflictDesc: '当前项目在别处被保存过。请选择覆盖云端、另存副本或放弃本地修改。',
   editorConflictOverwrite: '覆盖云端',
@@ -945,6 +949,11 @@ const enUS: WebMessages = {
   editorUnsaved: 'Unsaved changes',
   editorLocalSaved: 'Saved to local draft',
   editorSaveFailed: 'Save failed',
+  editorSceneShrinkTitle: 'Shrink the scene significantly?',
+  editorSceneShrinkBody:
+    'The scene will go from {existing} nodes to {incoming} nodes. A backup will be created before saving.',
+  editorSceneShrinkBlocked:
+    'The scene shrank significantly, so autosave is paused. Save manually to confirm.',
   editorConflictTitle: 'Cloud version changed',
   editorConflictDesc:
     'This project was saved elsewhere. Overwrite the cloud, save a copy, or discard local changes.',

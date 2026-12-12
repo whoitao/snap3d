@@ -203,6 +203,7 @@ const frFR: AdminMessages = {
   actionLightCreate: 'Lumière créée',
   actionLightUpdate: 'Lumière mise à jour',
   actionProjectUnpublish: 'Projet dépublié',
+  actionProjectSave: 'Projet enregistré',
   noData: 'Aucune donnée',
   allTypes: 'Tous les types',
   allAssetCategories: 'Toutes les catégories',

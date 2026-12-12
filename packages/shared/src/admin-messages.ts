@@ -197,6 +197,7 @@ const zhCN = {
   actionLightCreate: '创建灯光',
   actionLightUpdate: '更新灯光',
   actionProjectUnpublish: '下架项目',
+  actionProjectSave: '保存项目',
 
   noData: '暂无数据',
   allTypes: '全部类型',
@@ -842,6 +843,7 @@ const enUS: AdminMessages = {
   actionLightCreate: 'Light created',
   actionLightUpdate: 'Light updated',
   actionProjectUnpublish: 'Project unpublished',
+  actionProjectSave: 'Project saved',
 
   noData: 'No data',
   allTypes: 'All types',

@@ -195,6 +195,7 @@ const idID: AdminMessages = {
   actionLightCreate: 'Lampu dibuat',
   actionLightUpdate: 'Lampu diperbarui',
   actionProjectUnpublish: 'Proyek dibatalkan publikasinya',
+  actionProjectSave: 'Proyek disimpan',
   noData: 'Tidak ada data',
   allTypes: 'Semua jenis',
   allAssetCategories: 'Semua kategori',

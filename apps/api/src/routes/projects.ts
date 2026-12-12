@@ -1,4 +1,5 @@
 import {
+  AUDIT_ACTIONS,
   ERROR_CODES,
   buildPagination,
   createProjectBodySchema,
@@ -22,10 +23,12 @@ import {
 import { Hono, type MiddlewareHandler } from 'hono'
 
 import type { ContentStore } from '../content/store'
+import { recordAudit } from '../audit'
+import type { AuthStore } from '../auth/store'
 import { fail, readJson, type AppContext } from '../http'
 import type { ModelStore } from '../models/store'
 import { guardSceneForProjectType, validateSceneForType } from '../projects/scene-guard'
-import type { ProjectStore } from '../projects/store'
+import { sceneNodeCount, type ProjectStore } from '../projects/store'
 import type { AppEnv } from '../types'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -50,6 +53,8 @@ export interface ProjectRouteOptions {
   modelStore?: Pick<ModelStore, 'projectModelCatalog'>
   /** 测试注入；默认删除公开桶 `covers/` 下的文件。 */
   removeCover?: (path: string) => Promise<void>
+  /** M3：保存成功后的 `project.save` 审计；测试可省略。 */
+  auditStore?: Pick<AuthStore, 'writeAudit'>
 }
 
 export function readId(c: AppContext): string | null {
@@ -77,7 +82,7 @@ function hasVisibleMesh(scene: Record<string, unknown>): boolean {
 }
 
 export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> {
-  const { store, contentStore } = options
+  const { store, contentStore, auditStore } = options
   const removeCover = options.removeCover ?? ((path) => removePublicImage(path, 'covers'))
   const router = new Hono<AppEnv>()
   const guard = [options.requireSession, options.requireCsrf] as const
@@ -239,10 +244,74 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
       payload = { ...body.data, scene: scene.scene }
     }
 
-    const updated = await store.updateProject(id, ownerId, payload)
-    if (!updated) return fail(c, ERROR_CODES.NOT_FOUND, 404)
+    // 规模在保存前取快照：内存实现会原地替换 scene，保存后再读 existing 已不是旧场景。
+    const existingNodes = payload.scene ? sceneNodeCount(existing.scene) : 0
+    const incomingNodes = payload.scene ? sceneNodeCount(payload.scene) : 0
 
-    return c.json(successResponse(updated))
+    const updated = await (async () => {
+      if (payload.scene) {
+        return store.saveProjectScene(
+          id,
+          ownerId,
+          payload as typeof payload & { scene: Record<string, unknown> },
+          {
+            expectedRevision,
+            allowSceneShrink: body.data.allowSceneShrink === true,
+          },
+        )
+      }
+      const project = await store.updateProject(id, ownerId, payload)
+      return project
+        ? ({ ok: true, project, backupVersion: null } as const)
+        : ({ ok: false, reason: 'not_found' } as const)
+    })()
+
+    if (updated.ok === false) {
+      if (updated.reason === 'scene_shrink') {
+        return fail(
+          c,
+          ERROR_CODES.SCENE_SHRINK_BLOCKED,
+          409,
+          `场景规模从 ${updated.existingNodes} 个节点降到 ${updated.incomingNodes} 个节点，已阻止自动覆盖；确认要大幅删除请允许后重新保存`,
+          {
+            scene: '场景规模大幅缩小，已阻止覆盖',
+            existingNodes: String(updated.existingNodes),
+            incomingNodes: String(updated.incomingNodes),
+          },
+        )
+      }
+      if (updated.reason === 'revision_mismatch') {
+        return fail(c, ERROR_CODES.REVISION_MISMATCH, 409, '项目已被更新，请刷新后重试')
+      }
+      return fail(c, ERROR_CODES.NOT_FOUND, 404)
+    }
+
+    if (updated.backupVersion !== null) {
+      c.header('x-snap3d-backup-version', String(updated.backupVersion))
+    }
+
+    // M3：只记录成功落库的场景保存；拦截/冲突不写审计，避免把未发生的覆盖记混。
+    if (payload.scene && auditStore) {
+      await recordAudit(auditStore, {
+        actorId: ownerId,
+        actorEmail: c.get('user').email,
+        action: AUDIT_ACTIONS.PROJECT_SAVE,
+        targetType: 'project',
+        targetId: id,
+        ip: c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ?? null,
+        userAgent: c.req.header('user-agent') ?? null,
+        requestId: c.get('requestId'),
+        metadata: {
+          revision: updated.project.revision,
+          existingNodes,
+          incomingNodes,
+          allowedShrink: body.data.allowSceneShrink === true,
+          backupVersion: updated.backupVersion,
+        },
+      })
+    }
+
+    return c.json(successResponse(updated.project))
   }
 
   router.patch('/projects/:id', ...guard, saveProject)

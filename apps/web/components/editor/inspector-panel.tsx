@@ -4439,10 +4439,13 @@ export function InspectorPanel({
         )}
 
         {node.type === 'light' && (
-          <div className="inspector-section">
-            <h3>
-              {messages.editorLight} (<span className="block-title-code">{node.light.kind}</span>)
-            </h3>
+          <InspectorBlock
+            title={
+              <>
+                {messages.editorLight} (<span className="block-title-code">{node.light.kind}</span>)
+              </>
+            }
+          >
             <div className="param-grid equal-3">
               <label className="field">
                 <TruncatedText text={messages.editorLightColor} />
@@ -4504,14 +4507,16 @@ export function InspectorPanel({
               </div>
             )}
             {node.light.kind === 'hemisphere' && (
-              <label className="field">
-                <TruncatedText text={messages.editorLightGroundColor} />
-                <input
-                  type="color"
-                  value={hemisphereGroundColors[node.id] ?? '#444444'}
-                  onChange={(event) => setHemisphereGroundColor(node.id, event.target.value)}
-                />
-              </label>
+              <div className="param-grid equal-3">
+                <label className="field">
+                  <TruncatedText text={messages.editorLightGroundColor} />
+                  <input
+                    type="color"
+                    value={hemisphereGroundColors[node.id] ?? '#444444'}
+                    onChange={(event) => setHemisphereGroundColor(node.id, event.target.value)}
+                  />
+                </label>
+              </div>
             )}
             <VectorField
               layout="rows"
@@ -4524,14 +4529,18 @@ export function InspectorPanel({
               checked={node.light.castShadow}
               onChange={(next) => setLight(node.id, { castShadow: next }, { record: true })}
             />
-          </div>
+          </InspectorBlock>
         )}
 
         {node.type === 'camera' && (
-          <div className="inspector-section">
-            <h3>
-              {messages.editorCamera} (<span className="block-title-code">{node.camera.kind}</span>)
-            </h3>
+          <InspectorBlock
+            title={
+              <>
+                {messages.editorCamera} (
+                <span className="block-title-code">{node.camera.kind}</span>)
+              </>
+            }
+          >
             <div className="param-grid equal-3">
               <div className="field">
                 <TruncatedText text={messages.editorCameraKind} />
@@ -4628,7 +4637,7 @@ export function InspectorPanel({
                 {messages.editorCameraSetActive}
               </button>
             </div>
-          </div>
+          </InspectorBlock>
         )}
       </div>
 

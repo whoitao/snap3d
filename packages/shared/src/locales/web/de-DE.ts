@@ -156,6 +156,11 @@ const deDE: WebMessages = {
   editorUnsaved: 'Ungespeicherte Änderungen',
   editorLocalSaved: 'Im lokalen Entwurf gespeichert',
   editorSaveFailed: 'Speichern fehlgeschlagen',
+  editorSceneShrinkTitle: 'Szene deutlich verkleinern?',
+  editorSceneShrinkBody:
+    'Die Szene wird von {existing} Knoten auf {incoming} Knoten reduziert. Vor dem Speichern wird eine Sicherung erstellt.',
+  editorSceneShrinkBlocked:
+    'Die Szene wurde deutlich verkleinert, daher ist die automatische Speicherung pausiert. Manuell speichern, um zu bestätigen.',
   editorConflictTitle: 'Cloud-Version geändert',
   editorConflictDesc:
     'Dieses Projekt wurde andernorts gespeichert. Cloud überschreiben, Kopie speichern oder lokale Änderungen verwerfen.',

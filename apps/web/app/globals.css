@@ -4922,9 +4922,42 @@ html[data-theme='dark'] .download-badge {
   font-size: var(--s3d-font-sm);
 }
 
+/* 下拉触发器和数字/颜色输入使用同一个 24px 盒模型，避免 WebKit 按原生按钮把高度撑大。 */
 .editor-shell .editor-inspector .inspector-body .select-trigger {
+  height: 24px;
   min-height: 24px;
+  padding-block: 0;
   font-size: var(--s3d-font-sm);
+}
+
+/* WebKit（macOS 桌面端）把原生颜色选择器画成圆角胶囊；改用与输入框一致的控件圆角。 */
+.editor-shell .editor-inspector .inspector-body input[type='color'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: transparent;
+  cursor: pointer;
+}
+
+.editor-shell .editor-inspector .inspector-body input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+  border-radius: 0;
+}
+
+.editor-shell .editor-inspector .inspector-body input[type='color']::-webkit-color-swatch {
+  border: 0;
+  border-radius: 0;
+}
+
+.editor-shell .editor-inspector .inspector-body input[type='color']::-moz-color-swatch {
+  border: 0;
+  border-radius: 0;
 }
 
 .inspector-body .field.inline > span {
@@ -5777,8 +5810,9 @@ html[data-theme='dark'] .download-badge {
   border-radius: var(--s3d-radius-control);
 }
 
+/* 只收紧上下间距；列间距必须与数字输入一致，否则颜色选择器的控件列会宽 4px。 */
 .param-grid > .field {
-  gap: 2px;
+  row-gap: 2px;
 }
 
 .param-grid input[type='color'] {

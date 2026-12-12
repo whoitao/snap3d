@@ -207,6 +207,7 @@ const arSA: AdminMessages = {
   actionLightCreate: 'إنشاء ضوء',
   actionLightUpdate: 'تحديث ضوء',
   actionProjectUnpublish: 'إلغاء نشر مشروع',
+  actionProjectSave: 'تم حفظ المشروع',
 
   noData: 'لا توجد بيانات',
   allTypes: 'جميع الأنواع',

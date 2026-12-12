@@ -193,6 +193,7 @@ const koKR: AdminMessages = {
   actionLightCreate: '조명 생성됨',
   actionLightUpdate: '조명 업데이트됨',
   actionProjectUnpublish: '프로젝트 게시 취소됨',
+  actionProjectSave: '프로젝트 저장됨',
   noData: '데이터 없음',
   allTypes: '모든 유형',
   allAssetCategories: '모든 카테고리',

@@ -763,6 +763,46 @@ class MemoryProjectStore implements ProjectStore {
     return project
   }
 
+  async saveProjectScene(
+    id: string,
+    ownerId: string,
+    patch: { name?: string; description?: string | null; scene: Record<string, unknown> },
+    options: { expectedRevision: number; allowSceneShrink?: boolean },
+  ) {
+    const project = this.projects.get(id)
+    if (!project || project.ownerId !== ownerId) {
+      return { ok: false as const, reason: 'not_found' as const }
+    }
+    if (project.revision !== options.expectedRevision) {
+      return { ok: false as const, reason: 'revision_mismatch' as const }
+    }
+
+    const existingNodes = Array.isArray(project.scene.nodes) ? project.scene.nodes.length : 0
+    const incomingNodes = Array.isArray(patch.scene.nodes) ? patch.scene.nodes.length : 0
+    const shrink =
+      existingNodes >= 50 && incomingNodes < Math.max(20, Math.floor(existingNodes * 0.1))
+
+    if (shrink && options.allowSceneShrink !== true) {
+      return { ok: false as const, reason: 'scene_shrink' as const, existingNodes, incomingNodes }
+    }
+
+    let backupVersion: number | null = null
+    if (shrink) {
+      backupVersion = this.addVersion(
+        id,
+        project.scene,
+        `覆盖前备份 rev ${project.revision}`,
+        ownerId,
+        'Owner',
+        project.thumbnailUrl,
+      ).version
+    }
+
+    const updated = await this.updateProject(id, ownerId, patch)
+    if (!updated) return { ok: false as const, reason: 'not_found' as const }
+    return { ok: true as const, project: updated, backupVersion }
+  }
+
   async softDeleteProject(id: string, ownerId: string) {
     const project = await this.findProjectForOwner(id, ownerId)
     if (!project) return false
@@ -912,9 +952,9 @@ describe('M5 注册与项目接口', () => {
     findProjectTypeById: async (id: string) => (id === PROJECT_TYPE_ID ? PROJECT_TYPE : null),
   } as unknown as ContentStore
 
-  function buildWebApp() {
+  function buildWebApp(authStore = new MemoryAuthStore()) {
     return createApp({
-      store: new MemoryAuthStore(),
+      store: authStore,
       sessionSecret: SECRET,
       secureCookies: false,
       modelStore: EMPTY_MODEL_STORE,
@@ -1111,6 +1151,128 @@ describe('M5 注册与项目接口', () => {
         key.startsWith('scene.'),
       ),
     ).toBe(true)
+  })
+
+  it('场景灾难性缩小时拦截，显式允许后写入覆盖前备份', async () => {
+    const authStore = new MemoryAuthStore()
+    const app = buildWebApp(authStore)
+    const email = 'shrink@snap3d.local'
+
+    const registered = await app.request('/v1/auth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'http://localhost:3002' },
+      body: JSON.stringify({ email, password: 'Passw0rd!' }),
+    })
+    const registeredBody = await readBody(registered)
+    const userId = (registeredBody.data?.user as { id: string }).id
+    const cookie = cookieHeader(registered, ['s3d_user_session', 's3d_user_csrf'])
+    const token = readCookie(registered, 's3d_user_csrf') ?? ''
+
+    const base = createDefaultScene({ projectType: PROJECT_TYPE.code })
+    const materialId = Object.keys(base.materials)[0] ?? ''
+    const mesh = (index: number) => ({
+      id: createSceneId('n'),
+      type: 'mesh' as const,
+      name: `方块 ${index}`,
+      parentId: null,
+      transform: { position: [index, 0.5, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
+      geometry: {
+        kind: 'primitive' as const,
+        shape: 'box' as const,
+        params: { width: 1, height: 1, depth: 1 },
+      },
+      materialId,
+      visible: true,
+      locked: false,
+      castShadow: true,
+      receiveShadow: true,
+    })
+    const largeScene = {
+      ...base,
+      nodes: [...base.nodes, ...Array.from({ length: 60 }, (_, index) => mesh(index))],
+    }
+
+    const created = await app.request('/v1/projects', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie,
+        'x-csrf-token': token,
+      },
+      body: JSON.stringify({
+        name: '缩小保护验收',
+        projectTypeId: PROJECT_TYPE_ID,
+        scene: largeScene,
+      }),
+    })
+    expect(created.status).toBe(201)
+    const projectId = ((await readBody(created)).data as { id: string }).id
+
+    const tinyScene = { ...largeScene, nodes: largeScene.nodes.slice(0, 1) }
+
+    const blocked = await app.request(`/v1/projects/${projectId}`, {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/json',
+        cookie,
+        'x-csrf-token': token,
+        'if-match': '1',
+      },
+      body: JSON.stringify({ scene: tinyScene }),
+    })
+    const blockedBody = await readBody(blocked)
+    expect(blocked.status).toBe(409)
+    expect(blockedBody.code).toBe(ERROR_CODES.SCENE_SHRINK_BLOCKED)
+    expect(authStore.auditLogs.some((log) => log.action === 'project.save')).toBe(false)
+
+    const unchanged = await app.request(`/v1/projects/${projectId}`, {
+      headers: { cookie },
+    })
+    const unchangedBody = await readBody(unchanged)
+    expect((unchangedBody.data as { revision: number }).revision).toBe(1)
+    expect((unchangedBody.data as { scene: { nodes: unknown[] } }).scene.nodes.length).toBe(61)
+
+    const allowed = await app.request(`/v1/projects/${projectId}`, {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/json',
+        cookie,
+        'x-csrf-token': token,
+        'if-match': '1',
+      },
+      body: JSON.stringify({ scene: tinyScene, allowSceneShrink: true }),
+    })
+    const allowedBody = await readBody(allowed)
+    expect(allowed.status).toBe(200)
+    expect((allowedBody.data as { revision: number }).revision).toBe(2)
+    expect((allowedBody.data as { scene: { nodes: unknown[] } }).scene.nodes.length).toBe(1)
+    expect(allowed.headers.get('x-snap3d-backup-version')).toBe('1')
+
+    const versions = await app.request(`/v1/projects/${projectId}/versions`, {
+      headers: { cookie },
+    })
+    const versionsBody = await readBody(versions)
+    const items = (versionsBody.data as { items: { label: string; nodeCount: number }[] }).items
+    expect(versions.status).toBe(200)
+    expect(items).toHaveLength(1)
+    expect(items[0]?.label).toBe('覆盖前备份 rev 1')
+    expect(items[0]?.nodeCount).toBe(61)
+
+    const saveAudits = authStore.auditLogs.filter((log) => log.action === 'project.save')
+    expect(saveAudits).toHaveLength(1)
+    expect(saveAudits[0]).toMatchObject({
+      actorId: userId,
+      actorEmail: email,
+      targetType: 'project',
+      targetId: projectId,
+      metadata: {
+        revision: 2,
+        existingNodes: 61,
+        incomingNodes: 1,
+        allowedShrink: true,
+        backupVersion: 1,
+      },
+    })
   })
 
   it('重复邮箱注册返回 409，未登录访问项目返回 401', async () => {

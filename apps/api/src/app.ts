@@ -285,6 +285,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
       featureFlags,
       removeCover: options.projectCoverRemover,
       modelStore,
+      auditStore: store,
     }),
   )
   app.route(

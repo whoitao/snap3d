@@ -157,6 +157,11 @@ const idID: WebMessages = {
   editorUnsaved: 'Perubahan belum disimpan',
   editorLocalSaved: 'Disimpan ke draf lokal',
   editorSaveFailed: 'Penyimpanan gagal',
+  editorSceneShrinkTitle: 'Kecilkan scene secara signifikan?',
+  editorSceneShrinkBody:
+    'Scene akan berkurang dari {existing} node menjadi {incoming} node. Cadangan akan dibuat sebelum menyimpan.',
+  editorSceneShrinkBlocked:
+    'Scene mengecil secara signifikan, jadi simpan otomatis dijeda. Simpan secara manual untuk mengonfirmasi.',
   editorConflictTitle: 'Versi cloud berubah',
   editorConflictDesc:
     'Proyek ini disimpan di tempat lain. Timpa cloud, simpan salinan, atau buang perubahan lokal.',

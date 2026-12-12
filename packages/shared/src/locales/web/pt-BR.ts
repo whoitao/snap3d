@@ -157,6 +157,11 @@ const ptBR: WebMessages = {
   editorUnsaved: 'Alterações não salvas',
   editorLocalSaved: 'Salvo no rascunho local',
   editorSaveFailed: 'Falha ao salvar',
+  editorSceneShrinkTitle: 'Reduzir bastante a cena?',
+  editorSceneShrinkBody:
+    'A cena passará de {existing} nós para {incoming} nós. Um backup será criado antes de salvar.',
+  editorSceneShrinkBlocked:
+    'A cena diminuiu bastante, então o salvamento automático está pausado. Salve manualmente para confirmar.',
   editorConflictTitle: 'A versão na nuvem foi alterada',
   editorConflictDesc:
     'Este projeto foi salvo em outro lugar. Sobrescreva a nuvem, salve uma cópia ou descarte as alterações locais.',

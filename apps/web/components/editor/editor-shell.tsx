@@ -27,6 +27,7 @@ import type {
   SessionUser,
 } from '@snap3d/shared'
 import {
+  ERROR_CODES,
   TEXTURE_CHANNELS,
   UNIT_TO_METERS,
   createDefaultSweepGeometry,
@@ -144,6 +145,13 @@ function writeLimitsFor(type: PublicProjectType | null): SceneValidationLimits |
   }
 }
 
+/** 服务端缩小保护在 fields 里回传节点数，用于确认弹窗展示规模变化。 */
+function parseNodeCount(value: string | undefined): number | null {
+  if (value === undefined) return null
+  const count = Number(value)
+  return Number.isFinite(count) ? count : null
+}
+
 /**
  * 所有写入口（保存/副本/访客认领/离开页面/JSON 导出）统一把编辑底稿与
  * 渲染覆盖层合成为 v3；校验失败直接抛错，禁止把半成品写进服务端。
@@ -197,6 +205,13 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [publishOpen, setPublishOpen] = useState(false)
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
+  /** 服务端拦截灾难性缩小后，等待用户确认的“保存前”节点数。 */
+  const [shrinkConfirm, setShrinkConfirm] = useState<{
+    existingNodes: number | null
+    incomingNodes: number | null
+    /** 用户本来点的就是「覆盖云端」时，确认后继续按覆盖流程重取 revision。 */
+    overwrite: boolean
+  } | null>(null)
   /** 桌面端导出成功后记录文件路径，Toast 提供「在文件夹中显示」。 */
   const [revealHint, setRevealHint] = useState<{ message: string; path: string } | null>(null)
 
@@ -216,6 +231,8 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const readyProjectIdRef = useRef<string | null>(null)
   const fallbackRef = useRef<Scene>(createDefaultScene({ projectType: project.projectTypeCode }))
   const savingRef = useRef(false)
+  /** 自动保存被缩小保护拦截后暂停，直到用户手动保存成功。 */
+  const autoSavePausedRef = useRef(false)
   const guestSavingRef = useRef(false)
   const allowUnloadRef = useRef(false)
 
@@ -261,7 +278,9 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     // 切换项目时必须先清掉单例 store：否则上一个项目的场景会在异步加载期间
     // 被本地草稿/云端自动保存写进当前项目（表现为场景项目类型与项目不一致）。
     readyProjectIdRef.current = null
+    autoSavePausedRef.current = false
     setLibrary(null)
+    setShrinkConfirm(null)
     useEditorStore.getState().init(createDefaultScene({ projectType: project.projectTypeCode }))
     // 同路由切换项目时组件实例会被复用，同步重置修订号与名称，避免把旧项目状态带到新项目。
     revisionRef.current = project.revision
@@ -435,7 +454,11 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   }, [dirty, messages.editorUnsaved])
 
   const saveCloud = useCallback(
-    async (overwrite = false, source: 'manual' | 'auto' = 'manual'): Promise<boolean> => {
+    async (
+      overwrite = false,
+      source: 'manual' | 'auto' = 'manual',
+      options?: { allowSceneShrink?: boolean },
+    ): Promise<boolean> => {
       if (readyProjectIdRef.current !== project.id) return false
       if (isGuest || !scene || savingRef.current) return false
       if (scene.projectType !== project.projectTypeCode) {
@@ -468,6 +491,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           body: JSON.stringify({
             name: projectName.trim() || project.name,
             scene: sceneToSave,
+            ...(options?.allowSceneShrink ? { allowSceneShrink: true } : {}),
           }),
         })
 
@@ -476,6 +500,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         setProjectName(saved.name)
         setConflict(false)
         setServerRevision(null)
+        autoSavePausedRef.current = false
         useEditorStore.getState().markSaved()
 
         // 自动保存保持静默；手动保存成功才弹窗提示。
@@ -489,6 +514,23 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         })
         return true
       } catch (caught) {
+        if (caught instanceof ApiError && caught.code === ERROR_CODES.SCENE_SHRINK_BLOCKED) {
+          // 缩小保护命中：自动保存暂停，手动保存必须先确认。
+          autoSavePausedRef.current = true
+          setSaveStatus('error')
+          if (source === 'manual') {
+            setShrinkConfirm({
+              existingNodes: parseNodeCount(caught.fields?.existingNodes),
+              incomingNodes: parseNodeCount(caught.fields?.incomingNodes),
+              overwrite,
+            })
+            setActionError('')
+          } else {
+            setActionError(messages.editorSceneShrinkBlocked)
+          }
+          return false
+        }
+
         if (caught instanceof ApiError && caught.status === 409) {
           let latestRev: number | null = null
           try {
@@ -512,6 +554,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     [
       isGuest,
       messages.editorSaveFailed,
+      messages.editorSceneShrinkBlocked,
       project.id,
       project.name,
       project.projectTypeCode,
@@ -535,6 +578,8 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
     const timer = window.setInterval(() => {
       if (readyProjectIdRef.current !== project.id) return
+      // 缩小保护命中后暂停自动保存，避免每 10s 重复撞 409。
+      if (autoSavePausedRef.current) return
       if (!useEditorStore.getState().dirty || savingRef.current) return
       void saveCloudRef.current(false, 'auto')
     }, AUTO_CLOUD_INTERVAL_MS)
@@ -596,6 +641,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       setProjectName(latest.name)
       setConflict(false)
       setServerRevision(null)
+      autoSavePausedRef.current = false
       clearLocalDraft(project.id)
       useEditorRenderSettings
         .getState()
@@ -622,6 +668,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       setProjectName(result.project.name)
       setConflict(false)
       setServerRevision(null)
+      autoSavePausedRef.current = false
       clearLocalDraft(project.id)
       useEditorRenderSettings
         .getState()
@@ -1947,6 +1994,33 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           onError={(message) => setActionError(message)}
         />
       )}
+
+      <ConfirmDialog
+        open={shrinkConfirm !== null}
+        title={messages.editorSceneShrinkTitle}
+        message={
+          shrinkConfirm
+            ? formatWebMessage(messages.editorSceneShrinkBody, {
+                existing: shrinkConfirm.existingNodes ?? '—',
+                incoming: shrinkConfirm.incomingNodes ?? '—',
+              })
+            : undefined
+        }
+        confirmLabel={messages.editorSave}
+        cancelLabel={messages.cancel}
+        tone="danger"
+        onConfirm={() => {
+          const overwrite = shrinkConfirm?.overwrite ?? false
+          setShrinkConfirm(null)
+          void saveCloudRef.current(overwrite, 'manual', { allowSceneShrink: true })
+        }}
+        onClose={() => {
+          setShrinkConfirm(null)
+          autoSavePausedRef.current = true
+          setSaveStatus('dirty')
+          setActionError(messages.editorSceneShrinkBlocked)
+        }}
+      />
 
       <ConfirmDialog
         open={saveDialogOpen}

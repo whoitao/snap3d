@@ -152,6 +152,10 @@ const zhTW: WebMessages = {
   editorUnsaved: '有未儲存的變更',
   editorLocalSaved: '已儲存至本機草稿',
   editorSaveFailed: '儲存失敗',
+  editorSceneShrinkTitle: '確認大幅縮小場景？',
+  editorSceneShrinkBody:
+    '場景將從 {existing} 個節點減少到 {incoming} 個節點。儲存前會自動建立一份備份。',
+  editorSceneShrinkBlocked: '場景規模大幅縮小，自動儲存已暫停；請手動儲存並確認。',
   editorConflictTitle: '雲端版本已變更',
   editorConflictDesc: '此專案已在其他位置儲存。你可以覆寫雲端、另存副本，或捨棄本機變更。',
   editorConflictOverwrite: '覆寫雲端',

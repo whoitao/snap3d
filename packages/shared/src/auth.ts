@@ -276,6 +276,7 @@ export const AUDIT_ACTIONS = {
   SCENE_TEMPLATE_UPDATE: 'scene_template.update',
   PROJECT_CREATE: 'project.create',
   PROJECT_UPDATE: 'project.update',
+  PROJECT_SAVE: 'project.save',
   PROJECT_DELETE: 'project.delete',
   PROJECT_UNPUBLISH: 'project.unpublish',
   PROJECT_FEATURE: 'project.feature',

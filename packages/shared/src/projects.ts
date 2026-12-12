@@ -70,8 +70,17 @@ export const updateProjectBodySchema = z
     name: z.string().trim().min(1, '项目名称不能为空').max(120).optional(),
     description: z.string().trim().max(2000).nullable().optional(),
     scene: z.record(z.string(), z.unknown()).optional(),
+    /**
+     * 保存会把大场景缩成极少节点时的显式确认。
+     * 自动保存不得携带；只有用户确认“大幅删除”后才允许服务端覆盖。
+     */
+    allowSceneShrink: z.boolean().optional(),
   })
-  .refine((value) => Object.keys(value).length > 0, { message: '至少提供一个可更新字段' })
+  .refine(
+    (value) =>
+      value.name !== undefined || value.description !== undefined || value.scene !== undefined,
+    { message: '至少提供一个可更新字段' },
+  )
 
 export type UpdateProjectBody = z.infer<typeof updateProjectBodySchema>
 

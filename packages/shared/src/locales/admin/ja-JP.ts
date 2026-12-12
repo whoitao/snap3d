@@ -195,6 +195,7 @@ const jaJP: AdminMessages = {
   actionLightCreate: 'ライト作成',
   actionLightUpdate: 'ライト更新',
   actionProjectUnpublish: 'プロジェクト非公開化',
+  actionProjectSave: 'プロジェクト保存',
   noData: 'データがありません',
   allTypes: 'すべての種別',
   allAssetCategories: 'すべてのカテゴリ',

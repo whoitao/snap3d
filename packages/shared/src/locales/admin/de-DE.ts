@@ -196,6 +196,7 @@ const deDE: AdminMessages = {
   actionLightCreate: 'Licht erstellt',
   actionLightUpdate: 'Licht aktualisiert',
   actionProjectUnpublish: 'Projekt zurückgezogen',
+  actionProjectSave: 'Projekt gespeichert',
   noData: 'Keine Daten',
   allTypes: 'Alle Typen',
   allAssetCategories: 'Alle Kategorien',

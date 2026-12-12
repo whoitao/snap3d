@@ -189,6 +189,7 @@ const zhTW: AdminMessages = {
   actionLightCreate: '建立燈光',
   actionLightUpdate: '更新燈光',
   actionProjectUnpublish: '下架專案',
+  actionProjectSave: '儲存專案',
   noData: '尚無資料',
   allTypes: '所有類型',
   allAssetCategories: '所有分類',

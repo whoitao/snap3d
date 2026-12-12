@@ -198,6 +198,7 @@ const ptBR: AdminMessages = {
   actionLightCreate: 'Luz criada',
   actionLightUpdate: 'Luz atualizada',
   actionProjectUnpublish: 'Projeto despublicado',
+  actionProjectSave: 'Projeto salvo',
   noData: 'Sem dados',
   allTypes: 'Todos os tipos',
   allAssetCategories: 'Todas as categorias',

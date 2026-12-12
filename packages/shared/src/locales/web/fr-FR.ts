@@ -159,6 +159,11 @@ const frFR: WebMessages = {
   editorUnsaved: 'Modifications non enregistrées',
   editorLocalSaved: 'Enregistré dans le brouillon local',
   editorSaveFailed: 'Échec de l’enregistrement',
+  editorSceneShrinkTitle: 'Réduire fortement la scène ?',
+  editorSceneShrinkBody:
+    'La scène passera de {existing} nœuds à {incoming} nœuds. Une sauvegarde sera créée avant l’enregistrement.',
+  editorSceneShrinkBlocked:
+    'La scène a été fortement réduite ; l’enregistrement automatique est suspendu. Enregistrez manuellement pour confirmer.',
   editorConflictTitle: 'La version cloud a changé',
   editorConflictDesc:
     'Ce projet a été enregistré ailleurs. Écrasez le cloud, enregistrez une copie ou abandonnez les modifications locales.',

@@ -159,6 +159,11 @@ const esES: WebMessages = {
   editorUnsaved: 'Cambios sin guardar',
   editorLocalSaved: 'Guardado en borrador local',
   editorSaveFailed: 'Error al guardar',
+  editorSceneShrinkTitle: '¿Reducir mucho la escena?',
+  editorSceneShrinkBody:
+    'La escena pasará de {existing} nodos a {incoming} nodos. Se creará una copia de seguridad antes de guardar.',
+  editorSceneShrinkBlocked:
+    'La escena se redujo mucho, así que el guardado automático está en pausa. Guarda manualmente para confirmar.',
   editorConflictTitle: 'La versión en la nube ha cambiado',
   editorConflictDesc:
     'Este proyecto se ha guardado en otro lugar. Sobrescribe la nube, guarda una copia o descarta los cambios locales.',

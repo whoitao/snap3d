@@ -26,6 +26,11 @@ const ERROR_MESSAGES: Record<ErrorCode, Record<Locale, string>> = {
     'zh-CN': '项目已在其他位置更新，请刷新后重试',
     'en-US': 'The project was updated elsewhere. Refresh and try again.',
   },
+  [ERROR_CODES.SCENE_SHRINK_BLOCKED]: {
+    'zh-CN': '场景规模会大幅缩小，已阻止覆盖；确认删除请显式允许后重试',
+    'en-US':
+      'This save would drastically shrink the scene and was blocked. Confirm the deletion and retry with explicit permission.',
+  },
   [ERROR_CODES.SHARE_REVOKED]: {
     'zh-CN': '分享链接已失效',
     'en-US': 'This share link is no longer available',

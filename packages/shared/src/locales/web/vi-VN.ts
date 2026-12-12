@@ -155,6 +155,11 @@ const viVN: WebMessages = {
   editorUnsaved: 'Thay đổi chưa lưu',
   editorLocalSaved: 'Đã lưu vào bản nháp cục bộ',
   editorSaveFailed: 'Lưu thất bại',
+  editorSceneShrinkTitle: 'Xác nhận thu nhỏ cảnh đáng kể?',
+  editorSceneShrinkBody:
+    'Cảnh sẽ giảm từ {existing} nút xuống {incoming} nút. Bản sao lưu sẽ được tạo trước khi lưu.',
+  editorSceneShrinkBlocked:
+    'Cảnh đã thu nhỏ đáng kể nên tự động lưu đã tạm dừng. Hãy lưu thủ công để xác nhận.',
   editorConflictTitle: 'Phiên bản đám mây đã thay đổi',
   editorConflictDesc:
     'Dự án này đã được lưu ở nơi khác. Ghi đè đám mây, lưu bản sao hoặc bỏ thay đổi cục bộ.',

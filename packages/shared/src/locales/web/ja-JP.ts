@@ -155,6 +155,11 @@ const jaJP: WebMessages = {
   editorUnsaved: '未保存の変更があります',
   editorLocalSaved: 'ローカル下書きに保存しました',
   editorSaveFailed: '保存に失敗しました',
+  editorSceneShrinkTitle: 'シーンを大幅に縮小しますか？',
+  editorSceneShrinkBody:
+    'シーンは {existing} ノードから {incoming} ノードに減ります。保存前にバックアップを自動作成します。',
+  editorSceneShrinkBlocked:
+    'シーンが大幅に縮小されたため、自動保存を一時停止しました。手動で保存して確認してください。',
   editorConflictTitle: 'クラウド版が変更されました',
   editorConflictDesc:
     'このプロジェクトは別の場所で保存されました。クラウドを上書きするか、コピーを保存するか、ローカルの変更を破棄してください。',

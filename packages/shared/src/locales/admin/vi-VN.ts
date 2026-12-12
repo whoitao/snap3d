@@ -196,6 +196,7 @@ const viVN: AdminMessages = {
   actionLightCreate: 'Đã tạo đèn',
   actionLightUpdate: 'Đã cập nhật đèn',
   actionProjectUnpublish: 'Đã hủy xuất bản dự án',
+  actionProjectSave: 'Đã lưu dự án',
   noData: 'Không có dữ liệu',
   allTypes: 'Tất cả loại',
   allAssetCategories: 'Tất cả danh mục',

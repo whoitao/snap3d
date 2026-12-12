@@ -44,6 +44,39 @@ export interface RestoreVersionInput {
   authorName: string | null
 }
 
+/** 保存场景时的并发与缩小保护参数。 */
+export interface SaveProjectSceneOptions {
+  expectedRevision: number
+  /** 用户已确认大幅删除；自动保存不得传 true。 */
+  allowSceneShrink?: boolean
+}
+
+export type SaveProjectSceneResult =
+  | { ok: true; project: ProjectDetail; backupVersion: number | null }
+  | { ok: false; reason: 'not_found' | 'revision_mismatch' }
+  | { ok: false; reason: 'scene_shrink'; existingNodes: number; incomingNodes: number }
+
+/** 旧场景达到该节点数才启用缩小保护，避免小场景频繁误伤。 */
+const SCENE_SHRINK_MIN_EXISTING_NODES = 50
+/** 新场景低于旧场景的该比例时视为灾难性缩小。 */
+const SCENE_SHRINK_MIN_RATIO = 0.1
+/** 新场景节点数下限；低于它且旧场景够大就必须确认。 */
+const SCENE_SHRINK_FLOOR_NODES = 20
+
+export function sceneNodeCount(scene: unknown): number {
+  if (!scene || typeof scene !== 'object') return 0
+  const nodes = (scene as { nodes?: unknown }).nodes
+  return Array.isArray(nodes) ? nodes.length : 0
+}
+
+function isCatastrophicSceneShrink(existingNodes: number, incomingNodes: number): boolean {
+  if (existingNodes < SCENE_SHRINK_MIN_EXISTING_NODES) return false
+  return (
+    incomingNodes <
+    Math.max(SCENE_SHRINK_FLOOR_NODES, Math.floor(existingNodes * SCENE_SHRINK_MIN_RATIO))
+  )
+}
+
 /** 每个项目最多同时存在的有效分享数（PRD 4.9）。 */
 export const MAX_ACTIVE_SHARES = 5
 
@@ -58,6 +91,16 @@ export interface ProjectStore {
     ownerId: string,
     patch: UpdateProjectBody,
   ): Promise<ProjectDetail | null>
+  /**
+   * 场景保存：revision 校验、灾难性缩小拦截、覆盖前快照与落库在同一事务内完成。
+   * 只有 name/description 的 PATCH 仍走 updateProject。
+   */
+  saveProjectScene(
+    id: string,
+    ownerId: string,
+    patch: UpdateProjectBody & { scene: Record<string, unknown> },
+    options: SaveProjectSceneOptions,
+  ): Promise<SaveProjectSceneResult>
   softDeleteProject(id: string, ownerId: string): Promise<boolean>
 
   publishProject(
@@ -378,6 +421,101 @@ export function createDrizzleProjectStore(getDb: () => Database): ProjectStore {
 
       if (updated.length === 0) return null
       return findProjectForOwner(id, ownerId)
+    },
+
+    async saveProjectScene(id, ownerId, patch, options) {
+      const db = getDb()
+
+      const saved = await db.transaction(async (tx) => {
+        // 行锁 + 显式 revision 条件：并发保存只有一个能成功，另一个拿到 409。
+        const [row] = await tx
+          .select({
+            ownerId: projects.ownerId,
+            revision: projects.revision,
+            scene: projects.scene,
+            thumbnailUrl: projects.thumbnailUrl,
+            deletedAt: projects.deletedAt,
+          })
+          .from(projects)
+          .where(eq(projects.id, id))
+          .for('update')
+
+        if (!row || row.ownerId !== ownerId || row.deletedAt !== null) {
+          return { ok: false as const, reason: 'not_found' as const }
+        }
+        if (row.revision !== options.expectedRevision) {
+          return { ok: false as const, reason: 'revision_mismatch' as const }
+        }
+
+        const existingNodes = sceneNodeCount(row.scene)
+        const incomingNodes = sceneNodeCount(patch.scene)
+        const shrink = isCatastrophicSceneShrink(existingNodes, incomingNodes)
+
+        if (shrink && options.allowSceneShrink !== true) {
+          return {
+            ok: false as const,
+            reason: 'scene_shrink' as const,
+            existingNodes,
+            incomingNodes,
+          }
+        }
+
+        const set: Partial<typeof projects.$inferInsert> = {
+          scene: patch.scene,
+          schemaVersion:
+            typeof patch.scene.schemaVersion === 'number' ? patch.scene.schemaVersion : 1,
+          lastSavedAt: new Date(),
+          updatedAt: new Date(),
+          revision: sql`${projects.revision} + 1` as unknown as number,
+        }
+        if (patch.name !== undefined) set.name = patch.name
+        if (patch.description !== undefined) set.description = patch.description
+
+        const updated = await tx
+          .update(projects)
+          .set(set)
+          .where(
+            and(
+              eq(projects.id, id),
+              eq(projects.ownerId, ownerId),
+              eq(projects.revision, options.expectedRevision),
+              isNull(projects.deletedAt),
+            ),
+          )
+          .returning({ id: projects.id })
+
+        if (updated.length === 0) {
+          return { ok: false as const, reason: 'revision_mismatch' as const }
+        }
+
+        // 只有用户显式允许的灾难性缩小才留“覆盖前备份”，避免每次保存都涨版本。
+        let backupVersion: number | null = null
+        if (shrink) {
+          const [maxRow] = await tx
+            .select({ value: sql<number>`coalesce(max(${projectVersions.version}), 0)::int` })
+            .from(projectVersions)
+            .where(eq(projectVersions.projectId, id))
+
+          backupVersion = (maxRow?.value ?? 0) + 1
+          await tx.insert(projectVersions).values({
+            projectId: id,
+            version: backupVersion,
+            scene: row.scene,
+            label: `覆盖前备份 rev ${row.revision}`,
+            thumbnailUrl: row.thumbnailUrl,
+            createdBy: ownerId,
+          })
+        }
+
+        return { ok: true as const, backupVersion }
+      })
+
+      if (saved.ok === false) return saved
+
+      const project = await findProjectForOwner(id, ownerId)
+      if (!project) return { ok: false, reason: 'not_found' }
+
+      return { ok: true, project, backupVersion: saved.backupVersion }
     },
 
     async softDeleteProject(id, ownerId) {

@@ -158,6 +158,11 @@ const hiIN: WebMessages = {
   editorUnsaved: 'बिना सहेजे परिवर्तन',
   editorLocalSaved: 'स्थानीय ड्राफ़्ट में सहेजा गया',
   editorSaveFailed: 'सहेजना विफल',
+  editorSceneShrinkTitle: 'दृश्य को बहुत छोटा करने की पुष्टि करें?',
+  editorSceneShrinkBody:
+    'दृश्य {existing} नोड्स से घटकर {incoming} नोड्स हो जाएगा। सहेजने से पहले बैकअप बनाया जाएगा।',
+  editorSceneShrinkBlocked:
+    'दृश्य बहुत छोटा हो गया है, इसलिए ऑटोसेव रोक दिया गया है। पुष्टि के लिए मैन्युअल रूप से सहेजें।',
   editorConflictTitle: 'क्लाउड संस्करण बदल गया',
   editorConflictDesc:
     'यह प्रोजेक्ट कहीं और सहेजा गया था। क्लाउड को ओवरराइट करें, प्रति सहेजें या स्थानीय परिवर्तन छोड़ें।',

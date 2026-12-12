@@ -201,6 +201,7 @@ const esES: AdminMessages = {
   actionLightCreate: 'Luz creada',
   actionLightUpdate: 'Luz actualizada',
   actionProjectUnpublish: 'Proyecto retirado de publicación',
+  actionProjectSave: 'Proyecto guardado',
   noData: 'Sin datos',
   allTypes: 'Todos los tipos',
   allAssetCategories: 'Todas las categorías',

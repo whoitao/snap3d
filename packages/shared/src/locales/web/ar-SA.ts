@@ -158,6 +158,11 @@ const arSA: WebMessages = {
   editorUnsaved: 'تغييرات غير محفوظة',
   editorLocalSaved: 'تم الحفظ في المسودة المحلية',
   editorSaveFailed: 'فشل الحفظ',
+  editorSceneShrinkTitle: 'تأكيد تقليص المشهد بشكل كبير؟',
+  editorSceneShrinkBody:
+    'سينخفض المشهد من {existing} عقدة إلى {incoming} عقدة. سيتم إنشاء نسخة احتياطية قبل الحفظ.',
+  editorSceneShrinkBlocked:
+    'تم تقليص المشهد بشكل كبير، لذا تم إيقاف الحفظ التلقائي مؤقتًا. احفظ يدويًا للتأكيد.',
   editorConflictTitle: 'تغيّر إصدار السحابة',
   editorConflictDesc:
     'تم حفظ هذا المشروع في مكان آخر. اختر الكتابة فوق السحابة أو حفظ نسخة أو تجاهل التغييرات المحلية.',

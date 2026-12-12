@@ -206,6 +206,7 @@ const hiIN: AdminMessages = {
   actionLightCreate: 'रोशनी बनाई गई',
   actionLightUpdate: 'रोशनी अपडेट की गई',
   actionProjectUnpublish: 'प्रोजेक्ट अप्रकाशित किया गया',
+  actionProjectSave: 'प्रोजेक्ट सहेजा गया',
 
   noData: 'कोई डेटा नहीं',
   allTypes: 'सभी प्रकार',

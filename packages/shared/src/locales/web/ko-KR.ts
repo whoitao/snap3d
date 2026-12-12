@@ -153,6 +153,11 @@ const koKR: WebMessages = {
   editorUnsaved: '저장되지 않은 변경 사항',
   editorLocalSaved: '로컬 초안에 저장됨',
   editorSaveFailed: '저장에 실패했습니다',
+  editorSceneShrinkTitle: '장면을 크게 줄일까요?',
+  editorSceneShrinkBody:
+    '장면이 {existing}개 노드에서 {incoming}개 노드로 줄어듭니다. 저장 전에 백업이 자동 생성됩니다.',
+  editorSceneShrinkBlocked:
+    '장면이 크게 줄어 자동 저장이 일시 중지되었습니다. 확인하려면 수동으로 저장하세요.',
   editorConflictTitle: '클라우드 버전이 변경되었습니다',
   editorConflictDesc:
     '이 프로젝트가 다른 곳에서 저장되었습니다. 클라우드 덮어쓰기, 사본 저장 또는 로컬 변경 사항 버리기 중 하나를 선택하세요.',

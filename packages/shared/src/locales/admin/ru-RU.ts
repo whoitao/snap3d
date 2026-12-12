@@ -200,6 +200,7 @@ const ruRU: AdminMessages = {
   actionLightCreate: 'Свет создан',
   actionLightUpdate: 'Свет обновлён',
   actionProjectUnpublish: 'Проект снят с публикации',
+  actionProjectSave: 'Проект сохранён',
   noData: 'Нет данных',
   allTypes: 'Все типы',
   allAssetCategories: 'Все категории',
