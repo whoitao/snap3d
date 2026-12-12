@@ -10,6 +10,7 @@ import {
   SCENE_V3_SCHEMA_VERSION,
   type Scene,
   type SceneMaterial,
+  type SceneValidationLimits,
   type SceneVersionGate as SceneVersionGateInfo,
 } from '@snap3d/scene'
 import type {
@@ -134,14 +135,24 @@ const INSPECTOR_WIDTH = 270
 const DOCK_STRIP_WIDTH = 40
 const AUTO_CLOUD_INTERVAL_MS = 10_000
 
+/** 保存/导出按项目类型配置校验，不能落回 parseSceneV3 写死的默认上限。 */
+function writeLimitsFor(type: PublicProjectType | null): SceneValidationLimits | undefined {
+  if (!type) return undefined
+  return {
+    maxNodes: type.config.sceneLimits.maxNodes,
+    maxShadowLights: type.config.sceneLimits.maxShadowLights,
+  }
+}
+
 /**
  * 所有写入口（保存/副本/访客认领/离开页面/JSON 导出）统一把编辑底稿与
  * 渲染覆盖层合成为 v3；校验失败直接抛错，禁止把半成品写进服务端。
  */
-function composeSceneForWrite(scene: Scene) {
+function composeSceneForWrite(scene: Scene, limits?: SceneValidationLimits) {
   const composed = composeSceneV3(
     scene,
     presentationFromEditorRenderSettings(useEditorRenderSettings.getState()),
+    limits,
   )
   if (composed.success === false) {
     const issue = composed.issues[0]
@@ -443,7 +454,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       setActionError('')
 
       try {
-        const sceneToSave = composeSceneForWrite(scene)
+        const sceneToSave = composeSceneForWrite(scene, writeLimitsFor(projectTypeRef.current))
         let expected = revisionRef.current
         if (overwrite) {
           const latest = await apiFetch<ProjectDetail>(`/v1/projects/${project.id}`)
@@ -546,7 +557,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       if (!savingRef.current) {
         let sceneToSave: ReturnType<typeof composeSceneForWrite>
         try {
-          sceneToSave = composeSceneForWrite(scene)
+          sceneToSave = composeSceneForWrite(scene, writeLimitsFor(projectTypeRef.current))
         } catch {
           return
         }
@@ -630,7 +641,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     if (!scene) return
 
     try {
-      const sceneToSave = composeSceneForWrite(scene)
+      const sceneToSave = composeSceneForWrite(scene, writeLimitsFor(projectTypeRef.current))
       const copy = await apiFetch<ProjectDetail>('/v1/projects', {
         method: 'POST',
         body: JSON.stringify({
@@ -717,7 +728,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     setActionError('')
 
     try {
-      const sceneToExport = composeSceneForWrite(scene)
+      const sceneToExport = composeSceneForWrite(scene, writeLimitsFor(projectTypeRef.current))
       const blob = new Blob([JSON.stringify(sceneToExport, null, 2)], {
         type: 'application/json',
       })
@@ -804,7 +815,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     setActionError('')
 
     try {
-      const sceneToSave = composeSceneForWrite(scene)
+      const sceneToSave = composeSceneForWrite(scene, writeLimitsFor(projectTypeRef.current))
       if (user) {
         const created = await apiFetch<ProjectDetail>('/v1/projects', {
           method: 'POST',
