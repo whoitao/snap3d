@@ -391,6 +391,7 @@ const idID: WebMessages = {
   editorEnvironmentGradient: 'Gradien',
   editorEnvironmentGradientFrom: 'Awal gradien',
   editorEnvironmentGradientTo: 'Akhir gradien',
+  editorEnvironmentGradientPreview: 'Pratinjau',
   editorEnvironmentExposure: 'Eksposur',
   editorEnvironmentToneMapping: 'Pemetaan nada',
   editorApplyEnvironment: 'Terapkan lingkungan',

@@ -229,6 +229,36 @@ function NumberField({
     />
   )
 
+  const nudge = (direction: 1 | -1) => {
+    const next = clamp(Number((value + direction * step).toFixed(6)))
+    setText(formatNumber(next))
+    onChange(next)
+  }
+
+  const stepperInput = (
+    <span className="number-field-stepper">
+      {numberInput}
+      <button
+        type="button"
+        className="axis-step is-minus"
+        aria-label={`${label} −`}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => nudge(-1)}
+      >
+        −
+      </button>
+      <button
+        type="button"
+        className="axis-step is-plus"
+        aria-label={`${label} +`}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => nudge(1)}
+      >
+        +
+      </button>
+    </span>
+  )
+
   return (
     <label
       className={
@@ -260,10 +290,10 @@ function NumberField({
               onChange(next)
             }}
           />
-          {numberInput}
+          {stepperInput}
         </span>
       ) : (
-        numberInput
+        stepperInput
       )}
     </label>
   )
@@ -278,6 +308,7 @@ function VectorField({
   min,
   mixed,
   action,
+  layout = 'inline',
 }: {
   label: string
   value: [number, number, number]
@@ -287,9 +318,11 @@ function VectorField({
   min?: number
   mixed?: [boolean, boolean, boolean]
   action?: ReactNode
+  /** rows：标签占 1/3 宽，X/Y/Z 纵向排列在右侧 2/3。 */
+  layout?: 'inline' | 'rows'
 }) {
   return (
-    <div className="vector-field">
+    <div className={`vector-field${layout === 'rows' ? ' is-rows' : ''}`}>
       <div className="vector-label-row">
         <TruncatedText className="vector-label" text={label} />
         {action}
@@ -325,11 +358,13 @@ function EulerField({
   rotation,
   onChange,
   mixed,
+  layout = 'inline',
 }: {
   label: string
   rotation: [number, number, number, number]
   onChange: (value: [number, number, number, number]) => void
   mixed?: [boolean, boolean, boolean]
+  layout?: 'inline' | 'rows'
 }) {
   const quaternion = new THREE.Quaternion(...rotation)
   const euler = new THREE.Euler().setFromQuaternion(quaternion, 'XYZ')
@@ -345,6 +380,7 @@ function EulerField({
       value={degrees}
       step={1}
       mixed={mixed}
+      layout={layout}
       onChange={(next) => {
         const nextEuler = new THREE.Euler(
           THREE.MathUtils.degToRad(next[0]),
@@ -1074,30 +1110,30 @@ function MaterialCreatePicker({
 function TriStateCheck({
   label,
   checked,
-  mixed,
+  mixed = false,
   onChange,
 }: {
   label: string
   checked: boolean
-  mixed: boolean
+  /** 多选节点取值不一致时显示半程开关，点击后统一为开启。 */
+  mixed?: boolean
   onChange: (checked: boolean) => void
 }) {
-  const ref = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (ref.current) ref.current.indeterminate = mixed
-  }, [mixed])
-
   return (
-    <label className="check-field">
-      <input
-        ref={ref}
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
+    <div className={`field switch-field${mixed ? ' is-mixed' : ''}`}>
       <TruncatedText text={label} />
-    </label>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        title={label}
+        className="snap-switch"
+        onClick={() => onChange(!checked)}
+      >
+        <span className="snap-switch-knob" aria-hidden="true" />
+      </button>
+    </div>
   )
 }
 
@@ -1401,6 +1437,7 @@ function SweepGeometryEditor({
         {geometry.points.map((point, index) => (
           <div className="sweep-point-row" key={index}>
             <VectorField
+              layout="rows"
               label={`P${index + 1}`}
               value={point.map((item) => roundLength(item * factor)) as [number, number, number]}
               step={0.001 * factor}
@@ -1783,11 +1820,14 @@ function EnvironmentForm({
                   onChange={(event) => patchBackground({ to: event.target.value })}
                 />
               </label>
-              <span
-                className="environment-gradient-preview"
-                style={{ background: `linear-gradient(${background.from}, ${background.to})` }}
-                aria-hidden="true"
-              />
+              <div className="field">
+                <TruncatedText text={messages.editorEnvironmentGradientPreview} />
+                <span
+                  className="environment-gradient-preview"
+                  style={{ background: `linear-gradient(${background.from}, ${background.to})` }}
+                  aria-hidden="true"
+                />
+              </div>
             </div>
           ) : (
             <div className="environment-grid">
@@ -1972,14 +2012,11 @@ function EnvironmentForm({
               const effect = effectFor(type)
               return (
                 <div className="inspector-post-effect" key={type}>
-                  <label className="check-field">
-                    <input
-                      type="checkbox"
-                      checked={effect?.enabled === true}
-                      onChange={() => toggleEffect(type)}
-                    />
-                    <TruncatedText text={messages[labelKey]} />
-                  </label>
+                  <TriStateCheck
+                    label={messages[labelKey]}
+                    checked={effect?.enabled === true}
+                    onChange={() => toggleEffect(type)}
+                  />
                   {effect?.enabled && (
                     <EffectParams
                       effect={effect}
@@ -2509,6 +2546,7 @@ function MultiNodeInspector({
 
         <InspectorBlock title={messages.editorTransform}>
           <VectorField
+            layout="rows"
             label={`${messages.editorPosition} (${displayUnitOf(projectType)})`}
             value={
               position.value.map((item) => roundLength(item * displayFactor)) as [
@@ -2530,12 +2568,14 @@ function MultiNodeInspector({
             }
           />
           <EulerField
+            layout="rows"
             label={`${messages.editorRotation}°`}
             rotation={nodes[0].transform.rotation}
             mixed={rotation.mixed}
             onChange={(next) => updateTransform('rotation', next)}
           />
           <VectorField
+            layout="rows"
             label={messages.editorScale}
             value={scale.value}
             mixed={scale.mixed}
@@ -2914,6 +2954,7 @@ function MultiNodeInspector({
               />
             </div>
             <VectorField
+              layout="rows"
               label={messages.editorLightTarget}
               value={aggregateVector(lightNodes.map((node) => node.light.target)).value}
               mixed={aggregateVector(lightNodes.map((node) => node.light.target)).mixed}
@@ -2992,6 +3033,7 @@ function MultiNodeInspector({
               />
             </div>
             <VectorField
+              layout="rows"
               label={messages.editorCameraTarget}
               value={aggregateVector(cameraNodes.map((node) => node.camera.target)).value}
               mixed={aggregateVector(cameraNodes.map((node) => node.camera.target)).mixed}
@@ -3422,6 +3464,7 @@ export function InspectorPanel({
 
         <InspectorBlock title={messages.editorTransform}>
           <VectorField
+            layout="rows"
             label={`${messages.editorPosition} (${displayUnitOf(projectType)})`}
             value={
               node.transform.position.map((item) => roundLength(item * displayFactor)) as [
@@ -3447,6 +3490,7 @@ export function InspectorPanel({
             }
           />
           <EulerField
+            layout="rows"
             label={`${messages.editorRotation}°`}
             rotation={node.transform.rotation}
             onChange={(rotation) =>
@@ -3454,6 +3498,7 @@ export function InspectorPanel({
             }
           />
           <VectorField
+            layout="rows"
             label={messages.editorScale}
             value={node.transform.scale}
             step={0.05}
@@ -3579,20 +3624,17 @@ export function InspectorPanel({
                     }
                   />
                 </div>
-                <label className="check-field">
-                  <input
-                    type="checkbox"
-                    checked={autoDoor.autoClose}
-                    onChange={(event) =>
-                      patchNode(
-                        node.id,
-                        { autoDoor: { ...autoDoor, autoClose: event.target.checked } },
-                        { record: false },
-                      )
-                    }
-                  />
-                  <TruncatedText text={messages.editorAutoDoorAutoClose} />
-                </label>
+                <TriStateCheck
+                  label={messages.editorAutoDoorAutoClose}
+                  checked={autoDoor.autoClose}
+                  onChange={(next) =>
+                    patchNode(
+                      node.id,
+                      { autoDoor: { ...autoDoor, autoClose: next } },
+                      { record: false },
+                    )
+                  }
+                />
                 <small className="field-hint">{messages.editorAutoDoorHint}</small>
               </>
             )}
@@ -3963,14 +4005,11 @@ export function InspectorPanel({
                   </>
                 )}
 
-                <label className="check-field">
-                  <input
-                    type="checkbox"
-                    checked={motionPreview}
-                    onChange={(event) => setMotionPreview(event.target.checked)}
-                  />
-                  <TruncatedText text={messages.editorMotionPreview} />
-                </label>
+                <TriStateCheck
+                  label={messages.editorMotionPreview}
+                  checked={motionPreview}
+                  onChange={setMotionPreview}
+                />
                 <small className="field-hint">{messages.editorMotionHint}</small>
               </>
             )}
@@ -4350,24 +4389,16 @@ export function InspectorPanel({
                 </>
               )}
               <div className="inspector-row is-flags">
-                <label className="check-field">
-                  <input
-                    type="checkbox"
-                    checked={node.castShadow}
-                    onChange={(event) => patchNode(node.id, { castShadow: event.target.checked })}
-                  />
-                  <TruncatedText text={messages.editorCastShadow} />
-                </label>
-                <label className="check-field">
-                  <input
-                    type="checkbox"
-                    checked={node.receiveShadow}
-                    onChange={(event) =>
-                      patchNode(node.id, { receiveShadow: event.target.checked })
-                    }
-                  />
-                  <TruncatedText text={messages.editorReceiveShadow} />
-                </label>
+                <TriStateCheck
+                  label={messages.editorCastShadow}
+                  checked={node.castShadow}
+                  onChange={(next) => patchNode(node.id, { castShadow: next })}
+                />
+                <TriStateCheck
+                  label={messages.editorReceiveShadow}
+                  checked={node.receiveShadow}
+                  onChange={(next) => patchNode(node.id, { receiveShadow: next })}
+                />
                 {currentMaterial && (
                   <FlatShadingField
                     materials={[currentMaterial]}
@@ -4483,20 +4514,16 @@ export function InspectorPanel({
               </label>
             )}
             <VectorField
+              layout="rows"
               label={messages.editorLightTarget}
               value={node.light.target}
               onChange={(target) => setLight(node.id, { target }, { record: false })}
             />
-            <label className="check-field">
-              <input
-                type="checkbox"
-                checked={node.light.castShadow}
-                onChange={(event) =>
-                  setLight(node.id, { castShadow: event.target.checked }, { record: true })
-                }
-              />
-              <TruncatedText text={messages.editorCastShadow} />
-            </label>
+            <TriStateCheck
+              label={messages.editorCastShadow}
+              checked={node.light.castShadow}
+              onChange={(next) => setLight(node.id, { castShadow: next }, { record: true })}
+            />
           </div>
         )}
 
@@ -4558,6 +4585,7 @@ export function InspectorPanel({
               />
             </div>
             <VectorField
+              layout="rows"
               label={messages.editorCameraTarget}
               value={node.camera.target}
               onChange={(target) => setCamera(node.id, { target })}

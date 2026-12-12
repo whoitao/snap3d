@@ -391,6 +391,7 @@ const ruRU: WebMessages = {
   editorEnvironmentGradient: 'Градиент',
   editorEnvironmentGradientFrom: 'Начало градиента',
   editorEnvironmentGradientTo: 'Конец градиента',
+  editorEnvironmentGradientPreview: 'Предпросмотр',
   editorEnvironmentExposure: 'Экспозиция',
   editorEnvironmentToneMapping: 'Тональное отображение',
   editorApplyEnvironment: 'Применить окружение',

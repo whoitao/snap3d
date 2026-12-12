@@ -391,6 +391,7 @@ const arSA: WebMessages = {
   editorEnvironmentGradient: 'تدرج',
   editorEnvironmentGradientFrom: 'بداية التدرج',
   editorEnvironmentGradientTo: 'نهاية التدرج',
+  editorEnvironmentGradientPreview: 'معاينة',
   editorEnvironmentExposure: 'التعريض',
   editorEnvironmentToneMapping: 'تعيين النغمة',
   editorApplyEnvironment: 'تطبيق البيئة',

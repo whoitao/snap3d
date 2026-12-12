@@ -388,6 +388,7 @@ const viVN: WebMessages = {
   editorEnvironmentGradient: 'Chuyển sắc',
   editorEnvironmentGradientFrom: 'Điểm bắt đầu',
   editorEnvironmentGradientTo: 'Điểm kết thúc',
+  editorEnvironmentGradientPreview: 'Xem trước',
   editorEnvironmentExposure: 'Phơi sáng',
   editorEnvironmentToneMapping: 'Ánh xạ tông màu',
   editorApplyEnvironment: 'Áp dụng môi trường',

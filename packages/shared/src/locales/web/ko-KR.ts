@@ -386,6 +386,7 @@ const koKR: WebMessages = {
   editorEnvironmentGradient: '그라데이션',
   editorEnvironmentGradientFrom: '그라데이션 시작',
   editorEnvironmentGradientTo: '그라데이션 끝',
+  editorEnvironmentGradientPreview: '미리보기',
   editorEnvironmentExposure: '노출',
   editorEnvironmentToneMapping: '톤 매핑',
   editorApplyEnvironment: '환경 적용',

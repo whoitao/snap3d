@@ -392,6 +392,7 @@ const deDE: WebMessages = {
   editorEnvironmentGradient: 'Verlauf',
   editorEnvironmentGradientFrom: 'Verlaufsanfang',
   editorEnvironmentGradientTo: 'Verlaufsende',
+  editorEnvironmentGradientPreview: 'Vorschau',
   editorEnvironmentExposure: 'Belichtung',
   editorEnvironmentToneMapping: 'Tone Mapping',
   editorApplyEnvironment: 'Umgebung anwenden',

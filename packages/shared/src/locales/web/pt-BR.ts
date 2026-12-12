@@ -391,6 +391,7 @@ const ptBR: WebMessages = {
   editorEnvironmentGradient: 'Gradiente',
   editorEnvironmentGradientFrom: 'Início do gradiente',
   editorEnvironmentGradientTo: 'Fim do gradiente',
+  editorEnvironmentGradientPreview: 'Prévia',
   editorEnvironmentExposure: 'Exposição',
   editorEnvironmentToneMapping: 'Mapeamento de tons',
   editorApplyEnvironment: 'Aplicar ambiente',

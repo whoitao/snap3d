@@ -4842,9 +4842,10 @@ html[data-theme='dark'] .download-badge {
   line-height: 1.5;
 }
 
+/* 后处理效果逐个独占一行：标签 1/3、开关 2/3，参数在下方展开。 */
 .inspector-post-effects {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   align-items: start;
 }
@@ -4926,10 +4927,6 @@ html[data-theme='dark'] .download-badge {
   font-size: var(--s3d-font-sm);
 }
 
-.inspector-body .check-field {
-  font-size: var(--s3d-font-xs);
-}
-
 .inspector-body .field.inline > span {
   flex: none;
 }
@@ -4979,6 +4976,25 @@ html[data-theme='dark'] .download-badge {
 
 .environment-grid > * {
   min-width: 0;
+}
+
+/* 环境/渲染面板与属性面板一致：表单独占一行，标签 1/3、控件 2/3。 */
+.editor-inspector.is-environment .environment-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.editor-inspector.is-environment .field:not(.switch-field),
+.editor-inspector.is-environment .number-field:not(.has-slider) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 0;
+}
+
+/* 跟随环境按钮不是表单控件，保持自身宽度，不随单列网格拉伸。 */
+.editor-inspector.is-environment .environment-grid > .button {
+  justify-self: start;
 }
 
 /* 环境面板字段标签与「阴影」开关等小号标签保持同一套字号/字重/颜色。 */
@@ -5037,7 +5053,7 @@ html[data-theme='dark'] .download-badge {
 
 .environment-options {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -5058,31 +5074,20 @@ html[data-theme='dark'] .download-badge {
   color: var(--s3d-brand-strong);
 }
 
-/* 渐变预览作为网格第三列，与两个颜色控件底部对齐、等高。 */
+/* 渐变预览作为表单控件，与渐变起止色块同高。 */
 .environment-grid .environment-gradient-preview {
-  align-self: end;
+  align-self: center;
+  width: 100%;
   height: 26px;
   border: 1px solid var(--s3d-border);
   border-radius: var(--s3d-radius-control);
 }
 
+/* 布尔开关统一独占一行，与属性表单保持同一列宽。 */
 .inspector-row {
   display: flex;
-  gap: 12px;
-}
-
-/* 三个布尔开关并排时等宽分配；标签超长继续沿用省略号和 title。 */
-.inspector-row.is-flags > .check-field {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.inspector-row.is-flags > .check-field > input {
-  flex: none;
-}
-
-.inspector-row.is-flags > .check-field > span {
-  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .inspector-section {
@@ -5328,14 +5333,34 @@ html[data-theme='dark'] .download-badge {
   cursor: not-allowed;
 }
 
-/* 开关型字段：上方标签、下方开关，与输入框字段保持同一套标签样式。 */
-.param-grid > .switch-field,
+/* 开关型字段与输入框表单同一套布局：标签 1/3、开关 2/3。 */
 .inspector-body .switch-field {
-  gap: 2px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 0;
+}
+
+.switch-field > span {
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  font-weight: 400;
 }
 
 .switch-field .snap-switch {
-  align-self: flex-start;
+  justify-self: start;
+}
+
+/* 多选节点取值不一致：开关停在半程，表示混合值。 */
+.switch-field.is-mixed .snap-switch {
+  border-color: var(--s3d-brand);
+  background: var(--s3d-brand-soft);
+}
+
+.switch-field.is-mixed .snap-switch-knob {
+  inset-inline-start: calc(50% - 6px);
+  background: var(--s3d-brand);
 }
 
 /* 固定行高并居中内容，折叠/展开状态不产生垂直位移。 */
@@ -5408,6 +5433,25 @@ html[data-theme='dark'] .download-badge {
   gap: 3px;
 }
 
+/* 变换字段：标签占 1/3 宽，X/Y/Z 三行输入占右侧 2/3。 */
+.vector-field.is-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  column-gap: 8px;
+  row-gap: 0;
+  align-items: start;
+}
+
+.vector-field.is-rows .vector-label-row {
+  min-height: 22px;
+  align-items: center;
+}
+
+.vector-field.is-rows .vector-inputs {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+
 /* 点位名称行：名称在左，删除等操作图标紧随名称之后。 */
 .vector-label-row {
   display: flex;
@@ -5436,7 +5480,8 @@ html[data-theme='dark'] .download-badge {
   gap: 3px;
 }
 
-.number-field.is-axis > span {
+.number-field.is-axis > span:first-child {
+  order: 2;
   flex: none;
   font-weight: 700;
 }
@@ -5463,11 +5508,115 @@ html[data-theme='dark'] .download-badge {
   border-inline-start-color: var(--axis-color);
 }
 
+/* 所有数字输入改用左右减/增按钮，隐藏浏览器默认的上下微调箭头。 */
+.number-field input[type='number'] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.number-field input[type='number']::-webkit-outer-spin-button,
+.number-field input[type='number']::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+/* 加减号叠放在输入框内部，默认隐藏，悬停/聚焦时出现。 */
+.number-field .number-field-stepper {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.inspector-body .number-field .number-field-stepper {
+  overflow: visible;
+  white-space: normal;
+}
+
+.number-field.is-axis > .number-field-stepper {
+  order: 1;
+  flex: 1 1 auto;
+}
+
+.number-field .number-field-stepper input {
+  width: 100%;
+  min-width: 0;
+}
+
+.number-field .axis-step {
+  position: absolute;
+  z-index: 1;
+  inset-block: 1px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  padding: 0;
+  border: 0;
+  background: var(--s3d-elevated);
+  color: var(--s3d-text-muted);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.12s ease,
+    color 0.12s ease;
+}
+
+.number-field .axis-step.is-minus {
+  inset-inline-start: 2px;
+  border-inline-end: 1px solid var(--s3d-border);
+  border-start-start-radius: calc(var(--s3d-radius-control) - 2px);
+  border-end-start-radius: calc(var(--s3d-radius-control) - 2px);
+}
+
+.number-field .axis-step.is-plus {
+  inset-inline-end: 1px;
+  border-inline-start: 1px solid var(--s3d-border);
+  border-start-end-radius: calc(var(--s3d-radius-control) - 1px);
+  border-end-end-radius: calc(var(--s3d-radius-control) - 1px);
+}
+
+.number-field-stepper:hover .axis-step,
+.number-field-stepper:focus-within .axis-step {
+  opacity: 1;
+  visibility: visible;
+}
+
+.number-field .axis-step:hover {
+  color: var(--s3d-text);
+}
+
+.number-field .axis-step:active {
+  background: color-mix(in srgb, var(--s3d-brand) 12%, var(--s3d-elevated));
+}
+
 /* 提高优先级以覆盖全局 input 14px 字号。 */
 .editor-shell .editor-inspector .inspector-body .number-field input {
   min-height: 22px;
   padding: 1px 6px;
   font-size: var(--s3d-font-sm);
+}
+
+/* 数字默认居中；两侧预留加减号出现时的空间，避免数字被遮挡。 */
+.editor-shell .editor-inspector .inspector-body .number-field input[type='number'] {
+  padding-inline: 22px;
+  text-align: center;
+}
+
+/* 滑杆行里的数字列较窄：缩小加减按钮与留白，保证三位数完整显示。 */
+.number-field-controls .axis-step {
+  width: 18px;
+}
+
+.editor-shell
+  .editor-inspector
+  .inspector-body
+  .number-field-controls
+  .number-field-stepper
+  input[type='number'] {
+  padding-inline: 18px;
 }
 
 .number-field {
@@ -5497,6 +5646,17 @@ html[data-theme='dark'] .download-badge {
   min-width: 0;
 }
 
+/* 属性表单统一为标签 1/3、控件 2/3，并独占一行。 */
+.param-grid > .number-field:not(.has-slider),
+.param-grid > .field {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 0;
+}
+
 /* 程序化曲面分段：整行滑杆 + 数字输入，拖动期间由交互历史合并为一个 undo 步。 */
 .number-field.has-slider {
   grid-column: 1 / -1;
@@ -5508,7 +5668,7 @@ html[data-theme='dark'] .download-badge {
 
 .number-field-controls {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 62px;
+  grid-template-columns: minmax(0, 1fr) 72px;
   align-items: center;
   gap: 6px;
 }
@@ -5597,7 +5757,6 @@ html[data-theme='dark'] .download-badge {
 .inspector-body .field > span,
 .inspector-body .number-field > span,
 .inspector-body .vector-label,
-.inspector-body .check-field > span,
 .inspector-body .texture-slot > span {
   overflow: hidden;
   white-space: nowrap;
@@ -5948,14 +6107,6 @@ html[data-theme='dark'] .download-badge {
 
 .texture-transform .param-grid + .param-grid {
   margin-top: 6px;
-}
-
-.check-field {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: var(--s3d-font-sm);
-  color: var(--s3d-text-muted);
 }
 
 .field.inline {

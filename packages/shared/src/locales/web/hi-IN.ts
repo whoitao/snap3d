@@ -389,6 +389,7 @@ const hiIN: WebMessages = {
   editorEnvironmentGradient: 'ग्रेडिएंट',
   editorEnvironmentGradientFrom: 'ग्रेडिएंट प्रारंभ',
   editorEnvironmentGradientTo: 'ग्रेडिएंट अंत',
+  editorEnvironmentGradientPreview: 'पूर्वावलोकन',
   editorEnvironmentExposure: 'एक्सपोज़र',
   editorEnvironmentToneMapping: 'टोन मैपिंग',
   editorApplyEnvironment: 'वातावरण लागू करें',

@@ -377,6 +377,7 @@ const zhTW: WebMessages = {
   editorEnvironmentGradient: '漸變',
   editorEnvironmentGradientFrom: '漸變起點',
   editorEnvironmentGradientTo: '漸變終點',
+  editorEnvironmentGradientPreview: '預覽',
   editorEnvironmentExposure: '曝光',
   editorEnvironmentToneMapping: '色調對應',
   editorApplyEnvironment: '套用環境',

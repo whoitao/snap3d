@@ -390,6 +390,7 @@ const jaJP: WebMessages = {
   editorEnvironmentGradient: 'グラデーション',
   editorEnvironmentGradientFrom: 'グラデーション開始',
   editorEnvironmentGradientTo: 'グラデーション終了',
+  editorEnvironmentGradientPreview: 'プレビュー',
   editorEnvironmentExposure: '露出',
   editorEnvironmentToneMapping: 'トーンマッピング',
   editorApplyEnvironment: '環境を適用',

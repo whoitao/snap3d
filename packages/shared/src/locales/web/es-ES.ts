@@ -393,6 +393,7 @@ const esES: WebMessages = {
   editorEnvironmentGradient: 'Degradado',
   editorEnvironmentGradientFrom: 'Inicio del degradado',
   editorEnvironmentGradientTo: 'Fin del degradado',
+  editorEnvironmentGradientPreview: 'Vista previa',
   editorEnvironmentExposure: 'Exposición',
   editorEnvironmentToneMapping: 'Mapeo tonal',
   editorApplyEnvironment: 'Aplicar entorno',

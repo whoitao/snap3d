@@ -397,6 +397,7 @@ const frFR: WebMessages = {
   editorEnvironmentGradient: 'Dégradé',
   editorEnvironmentGradientFrom: 'Début du dégradé',
   editorEnvironmentGradientTo: 'Fin du dégradé',
+  editorEnvironmentGradientPreview: 'Aperçu',
   editorEnvironmentExposure: 'Exposition',
   editorEnvironmentToneMapping: 'Mappage tonal',
   editorApplyEnvironment: 'Appliquer l’environnement',
