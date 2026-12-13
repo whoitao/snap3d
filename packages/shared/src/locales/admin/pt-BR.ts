@@ -376,6 +376,9 @@ const ptBR: AdminMessages = {
   geometrySurfaceBearing: 'Rolamento',
   geometrySurfaceBearingDesc:
     'Rolamento de esferas de sulco profundo com anéis, esferas e vedações procedurais.',
+  geometrySurfaceWall: 'Parede',
+  geometrySurfaceWallDesc:
+    'Parede em uma única malha com várias janelas retangulares; editada no editor de cena.',
   geometryProfileVase: 'Vaso',
   geometryProfileLampshade: 'Cúpula',
   geometryProfileBowl: 'Tigela',

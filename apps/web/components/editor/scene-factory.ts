@@ -7,7 +7,7 @@ import {
   DEFAULT_REVOLUTION_PROFILE,
   createDefaultGeometryParams,
   createDefaultSweepGeometry,
-  scaleGeometryParams,
+  scaleEditableGeometry,
   type CompositeNodeMaterial,
   type EditableGeometry,
   type PrimitiveGeometry,
@@ -73,12 +73,8 @@ export function readDragPayload(event: DragPayloadSource): DragPayload | null {
 
 /** 后台素材以项目类型单位保存，入场景前统一换算为米。 */
 export function scaleGeometry(geometry: EditableGeometry, scale: number): EditableGeometry {
-  if (scale === 1 || geometry.kind === 'sweep') return geometry
-
-  return {
-    ...geometry,
-    params: scaleGeometryParams(geometry.shape, geometry.params as Record<string, number>, scale),
-  } as EditableGeometry
+  if (scale === 1) return geometry
+  return scaleEditableGeometry(geometry, scale)
 }
 
 export function createPrimitiveGeometry(shape: PrimitiveShape): PrimitiveGeometry {
@@ -121,6 +117,14 @@ export function createProceduralGeometry(shape: ProceduralShape): ProceduralGeom
       shape,
       series: '2020',
       params: { ...DEFAULT_PROCEDURAL_PARAMS.extrusionProfile },
+    }
+  }
+  if (shape === 'wall') {
+    return {
+      kind: 'procedural',
+      shape,
+      params: { ...DEFAULT_PROCEDURAL_PARAMS.wall },
+      openings: [],
     }
   }
   return {

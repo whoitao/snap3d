@@ -484,6 +484,30 @@ const deDE: WebMessages = {
   editorSurfaceBearing: 'Wälzlager',
   editorSurfaceBearingDesc:
     'Rillenkugellager mit prozedural erzeugten Ringen, Kugeln und Dichtungen.',
+  editorSurfaceWall: 'Wand',
+  editorSurfaceWallDesc:
+    'Eine Wand in einem Mesh mit mehreren rechteckigen oder bogenförmigen Tür- und Fensteröffnungen — keine Fugen mehr.',
+  editorWallOpenings: 'Öffnungen',
+  editorWallAddWindow: 'Fensteröffnung hinzufügen',
+  editorWallAddDoor: 'Türöffnung hinzufügen',
+  editorWallOpening: 'Öffnung',
+  editorWallDeleteOpening: 'Öffnung löschen',
+  editorWallKind: 'Typ',
+  editorWallKindWindow: 'Fenster',
+  editorWallKindDoor: 'Tür',
+  editorWallShape: 'Form',
+  editorWallShapeRect: 'Rechteck',
+  editorWallShapeArch: 'Bogen',
+  editorWallOffset: 'Von links',
+  editorWallSill: 'Unterkante',
+  editorWallEmpty:
+    'Noch keine Öffnungen. Türen oder Fenster halten die Wand als ein einziges Mesh ohne Fugen.',
+  editorWallInvalid:
+    'Ungültige Öffnung: Fenster mindestens 5 cm zum Rand; Türen bis zum Boden mit 10 cm Sturz; Bogenhöhe mindestens halbe Breite; 2 cm zwischen Öffnungen.',
+  editorWallLimit: 'Maximal 8 Öffnungen pro Wand.',
+  editorWallDoorHint: 'Türen reichen bis zum Boden und lassen oben mindestens 10 cm für den Sturz.',
+  editorWallArchHint:
+    'Der Bogen ist ein Halbkreis; die Höhe enthält den Bogen und beträgt mindestens die halbe Breite.',
   editorSurfaceProfileVase: 'Vase',
   editorSurfaceProfileLampshade: 'Lampenschirm',
   editorSurfaceProfileBowl: 'Schale',

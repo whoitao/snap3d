@@ -6,8 +6,10 @@ import {
   type FastenerHeadType,
   type FastenerPartType,
   type FastenerThreadGrade,
+  type EditableGeometry,
   type PrimitiveShape,
   type ProceduralShape,
+  type WallOpening,
 } from './content'
 import { fastenerPlanFromGeometry } from './fasteners'
 import {
@@ -78,6 +80,10 @@ export interface GeometryEnumFields {
   headType?: string
   threadGrade?: string
   series?: string
+  /** 墙体洞口数量；三角面估算需要，其它形状忽略。 */
+  openingCount?: number
+  /** 墙体拱形洞口数量；拱洞按段数增加三角面。 */
+  archOpeningCount?: number
 }
 
 interface GeometryDefinitionBase<S extends GeometryShape> {
@@ -757,6 +763,52 @@ export const PROCEDURAL_GEOMETRY_DEFS = {
     edgeHighlight: false,
     estimate: (params) => ({ triangles: bearingPlan(params).triangles, source: 'estimate' }),
   },
+  wall: {
+    kind: 'procedural',
+    shape: 'wall',
+    label: 'wall',
+    params: [
+      lengthParam('width', PROCEDURAL_DEFAULTS.wall.width, {
+        min: 0.1,
+        max: 100,
+        step: 0.01,
+      }),
+      lengthParam('height', PROCEDURAL_DEFAULTS.wall.height, {
+        min: 0.1,
+        max: 50,
+        step: 0.01,
+      }),
+      lengthParam('thickness', PROCEDURAL_DEFAULTS.wall.thickness, {
+        min: 0.02,
+        max: 2,
+        step: 0.01,
+      }),
+      {
+        key: 'archSegments',
+        label: 'archSegments',
+        valueType: 'count',
+        min: 4,
+        max: 64,
+        step: 1,
+        integer: true,
+        required: true,
+        default: PROCEDURAL_DEFAULTS.wall.archSegments,
+        hidden: true,
+      },
+    ],
+    defaults: PROCEDURAL_DEFAULTS.wall,
+    groundOffset: (params) => params.height / 2,
+    edgeHighlight: false,
+    // 墙 + n 个洞口：挤出后三角化随洞口排列略有浮动。
+    // 12 + 20n 覆盖矩形洞；每个拱洞再按 4 × archSegments 预留，
+    // 都是稳定上界，用于预算而不是精确网格计数。
+    estimate: (params, fields) => {
+      const openings = Math.min(8, Math.max(0, Math.floor(fields?.openingCount ?? 0)))
+      const arches = Math.min(openings, Math.max(0, Math.floor(fields?.archOpeningCount ?? 0)))
+      const segments = Math.min(64, Math.max(4, Math.floor(numberOr(params, 'archSegments', 16))))
+      return { triangles: 12 + 20 * openings + 4 * segments * arches, source: 'estimate' }
+    },
+  },
 } satisfies Record<ProceduralShape, ProceduralGeometryDefinition>
 
 /** 注册表顺序（与 PRIMITIVE_SHAPES 一致，测试保证）。 */
@@ -815,6 +867,35 @@ export function scaleGeometryParams(
     if (typeof scaled[param.key] === 'number') scaled[param.key] *= factor
   }
   return scaled
+}
+
+/**
+ * 实例化缩放：除了注册表里的 length 参数，还要缩放墙体顶层的洞口尺寸。
+ * 素材单位 → 场景米、以及反向换算都必须走这里，避免只缩墙不缩窗。
+ */
+export function scaleEditableGeometry<T extends EditableGeometry>(geometry: T, factor: number): T {
+  if (factor === 1 || geometry.kind === 'sweep') return geometry
+  if (geometry.kind === 'procedural' && geometry.shape === 'wall') {
+    return {
+      ...geometry,
+      params: scaleGeometryParams(
+        geometry.shape,
+        geometry.params as Record<string, number>,
+        factor,
+      ),
+      openings: geometry.openings.map((opening): WallOpening => ({
+        ...opening,
+        x: opening.x * factor,
+        y: opening.y * factor,
+        width: opening.width * factor,
+        height: opening.height * factor,
+      })),
+    } as T
+  }
+  return {
+    ...geometry,
+    params: scaleGeometryParams(geometry.shape, geometry.params as Record<string, number>, factor),
+  } as T
 }
 
 export interface GeometryParamIssue {
@@ -911,15 +992,21 @@ export function geometryEnumFields(geometry: unknown): GeometryEnumFields {
     headType?: unknown
     threadGrade?: unknown
     series?: unknown
+    openings?: unknown
   }
   const pick = (value: unknown): string | undefined =>
     typeof value === 'string' ? value : undefined
+  const openings = Array.isArray(source.openings)
+    ? (source.openings as Array<{ shape?: unknown }>)
+    : undefined
   return {
     profile: pick(source.profile),
     partType: pick(source.partType),
     headType: pick(source.headType),
     threadGrade: pick(source.threadGrade),
     series: pick(source.series),
+    openingCount: openings?.length,
+    archOpeningCount: openings?.filter((opening) => opening?.shape === 'arch').length,
   }
 }
 

@@ -374,6 +374,9 @@ const deDE: AdminMessages = {
   geometrySurfaceBearing: 'Wälzlager',
   geometrySurfaceBearingDesc:
     'Rillenkugellager mit prozedural erzeugten Ringen, Kugeln und Dichtungen.',
+  geometrySurfaceWall: 'Wand',
+  geometrySurfaceWallDesc:
+    'Wand aus einem Mesh mit mehreren rechteckigen Fenstern; bearbeitet im Szeneneditor.',
   geometryProfileVase: 'Vase',
   geometryProfileLampshade: 'Lampenschirm',
   geometryProfileBowl: 'Schale',

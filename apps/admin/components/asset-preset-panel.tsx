@@ -77,6 +77,9 @@ const AssetPreviewModal = dynamic(
   { ssr: false, loading: () => null },
 )
 
+/** 墙体依赖场景级 openings，素材台账只存几何参数，2A 不开放为素材。 */
+const ASSET_PROCEDURAL_SHAPES = PROCEDURAL_SHAPES.filter((shape) => shape !== 'wall')
+
 const PARAM_LABEL_KEYS: Record<string, AdminMessageKey> = {
   width: 'paramWidth',
   height: 'paramHeight',
@@ -1267,7 +1270,7 @@ export function AssetPresetPanel({ registerTabAction }: AssetPresetPanelProps) {
                                   value,
                                   label: t[SHAPE_LABEL_KEYS[value]],
                                 }))
-                              : PROCEDURAL_SHAPES.map((value) => ({
+                              : ASSET_PROCEDURAL_SHAPES.map((value) => ({
                                   value,
                                   label: getGeometryDefinition(value)?.label ?? value,
                                 }))

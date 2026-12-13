@@ -1,3 +1,4 @@
+import { fitWallOpenings, isWallGeometry, type WallOpening } from '@snap3d/shared'
 import {
   composeSceneV3,
   normalizeSceneForRuntime,
@@ -26,6 +27,36 @@ function hasV3Geometry(value: unknown): boolean {
 }
 
 /**
+ * 草稿里的墙体洞口可能是旧尺寸下保存的（墙体被缩小、旧版 UI 允许贴边等）。
+ * 载入时把洞口收进墙体，避免一个洞口让整份草稿合成失败、场景回退到默认值。
+ */
+function repairDraftWalls(value: Scene): {
+  scene: Scene
+  repairedWalls: number
+  droppedOpenings: number
+} | null {
+  let repairedWalls = 0
+  let droppedOpenings = 0
+  const nodes = value.nodes.map((node) => {
+    if (node.type !== 'mesh' || !isWallGeometry(node.geometry)) return node
+    const current: WallOpening[] = node.geometry.openings
+    const next = fitWallOpenings(node.geometry.params.width, node.geometry.params.height, current)
+    if (JSON.stringify(current) === JSON.stringify(next)) return node
+    repairedWalls += 1
+    droppedOpenings += current.length - next.length
+    return { ...node, geometry: { ...node.geometry, openings: next } }
+  })
+  if (repairedWalls === 0) return null
+  return { scene: { ...value, nodes }, repairedWalls, droppedOpenings }
+}
+
+function formatSceneIssues(issues: readonly { path: PropertyKey[]; message: string }[]): string[] {
+  return issues
+    .slice(0, 5)
+    .map((issue) => `${issue.path.map(String).join('.') || '(root)'}: ${issue.message}`)
+}
+
+/**
  * 本地草稿按 v2 底稿存储；含 v3 增量几何时先合成 v3，
  * 否则 normalizeScene 会按 v2 内置几何校验失败并整体回落到默认场景。
  */
@@ -37,6 +68,20 @@ export function normalizeDraftForRuntime(
   if (hasV3Geometry(value)) {
     const composed = composeSceneV3(value, presentation)
     if (composed.success) return normalizeSceneForRuntime(composed.data, fallback)
+
+    const repaired = repairDraftWalls(value)
+    if (repaired) {
+      const retry = composeSceneV3(repaired.scene, presentation)
+      if (retry.success) {
+        console.warn('[snap3d-web] local draft wall openings repaired', {
+          walls: repaired.repairedWalls,
+          droppedOpenings: repaired.droppedOpenings,
+        })
+        return normalizeSceneForRuntime(retry.data, fallback)
+      }
+    }
+
+    console.warn('[snap3d-web] local draft compose failed', formatSceneIssues(composed.issues))
   }
   return normalizeSceneForRuntime(value, fallback)
 }

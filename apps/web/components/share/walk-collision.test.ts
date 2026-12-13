@@ -1,3 +1,4 @@
+import type { WallGeometry } from '@snap3d/shared'
 import {
   createDefaultScene,
   createIdentityTransform,
@@ -16,6 +17,7 @@ import {
   walkGroundAt,
   walkInitialFeet,
   walkSpawn,
+  wallCollisionLocalBoxes,
   type WalkBox,
 } from './walk-collision'
 
@@ -63,6 +65,39 @@ function meshNode(
 function sceneWith(nodes: SceneNode[]): Scene {
   const base = createDefaultScene({ projectType: 'interior' })
   return { ...base, nodes }
+}
+
+function wallNode(
+  id: string,
+  position: [number, number, number],
+  openings: Array<{
+    id: string
+    kind: 'window' | 'door'
+    shape: 'rect' | 'arch'
+    x: number
+    y: number
+    width: number
+    height: number
+  }>,
+): Extract<SceneNode, { type: 'mesh' }> {
+  return {
+    id,
+    type: 'mesh',
+    name: id,
+    parentId: null,
+    transform: createIdentityTransform(position),
+    geometry: {
+      kind: 'procedural',
+      shape: 'wall',
+      params: { width: 4, height: 3, thickness: 0.2, archSegments: 16 },
+      openings,
+    },
+    materialId: null,
+    castShadow: false,
+    receiveShadow: false,
+    visible: true,
+    locked: false,
+  }
 }
 
 const box = (min: [number, number, number], max: [number, number, number]): WalkBox => ({
@@ -150,6 +185,66 @@ describe('buildWalkWorld', () => {
     ])
     const world = buildWalkWorld(scene, undefined, new Set(['n_spin']))
     expect(world.boxes.map((entry) => entry.nodeId)).toEqual(['n_wall'])
+  })
+})
+
+describe('墙体门洞碰撞', () => {
+  const door = {
+    id: 'd1',
+    kind: 'door' as const,
+    shape: 'rect' as const,
+    x: 2,
+    y: 0,
+    width: 1,
+    height: 2.1,
+  }
+
+  it('落地门洞切成左右墙垛与门上方过梁', () => {
+    const node = wallNode('n_wall', [0, 1.5, 0], [door])
+    const boxes = wallCollisionLocalBoxes(node.geometry as WallGeometry)
+    expect(boxes).toHaveLength(3)
+    const [left, lintel, right] = boxes
+    expect(left.min.x).toBeCloseTo(-2)
+    expect(left.max.x).toBeCloseTo(-0.5)
+    expect(lintel.min.y).toBeCloseTo(0.6)
+    expect(lintel.max.y).toBeCloseTo(1.5)
+    expect(right.min.x).toBeCloseTo(0.5)
+    expect(right.max.x).toBeCloseTo(2)
+  })
+
+  it('漫游能从门洞穿过，墙垛与窗洞仍然阻挡', () => {
+    const scene = sceneWith([wallNode('n_wall', [0, 1.5, 0], [door])])
+    const world = buildWalkWorld(scene)
+    const nodeId = world.boxes[0]?.nodeId
+    expect(nodeId).toBe('n_wall')
+
+    // 门洞中心：身体带 0.3–1.7 m，过梁从 2.1 m 起，不挡。
+    expect(walkBlockedAt(world.boxes, 0, 0, 0)).toBe(false)
+    // 左右墙垛仍然阻挡。
+    expect(walkBlockedAt(world.boxes, 1.5, 0, 0)).toBe(true)
+    expect(walkBlockedAt(world.boxes, -1.5, 0, 0)).toBe(true)
+
+    const windowScene = sceneWith([
+      wallNode(
+        'n_wall',
+        [0, 1.5, 0],
+        [{ id: 'w1', kind: 'window', shape: 'rect', x: 2, y: 0.9, width: 1.2, height: 1.2 }],
+      ),
+    ])
+    const windowWorld = buildWalkWorld(windowScene)
+    expect(windowWorld.boxes).toHaveLength(1)
+    expect(walkBlockedAt(windowWorld.boxes, 0, 0, 0)).toBe(true)
+  })
+
+  it('非法门洞（不落地/通高）按整面墙阻挡', () => {
+    const floating = wallCollisionLocalBoxes(
+      wallNode('n_wall', [0, 0, 0], [{ ...door, y: 0.1 }]).geometry as WallGeometry,
+    )
+    expect(floating).toHaveLength(1)
+    const fullHeight = wallCollisionLocalBoxes(
+      wallNode('n_wall', [0, 0, 0], [{ ...door, height: 2.95 }]).geometry as WallGeometry,
+    )
+    expect(fullHeight).toHaveLength(1)
   })
 })
 

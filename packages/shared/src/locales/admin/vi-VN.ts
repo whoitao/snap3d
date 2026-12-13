@@ -370,6 +370,9 @@ const viVN: AdminMessages = {
   geometrySurfaceExtrusionProfileDesc: 'Profil T 2020/3030/4040, nắp đầu tùy chọn.',
   geometrySurfaceBearing: 'Vòng bi',
   geometrySurfaceBearingDesc: 'Ổ bi rãnh sâu với vòng, bi và phớt sinh tự động.',
+  geometrySurfaceWall: 'Tường',
+  geometrySurfaceWallDesc:
+    'Tường một mesh với nhiều cửa sổ chữ nhật; chỉnh sửa trong trình biên tập cảnh.',
   geometryProfileVase: 'Bình hoa',
   geometryProfileLampshade: 'Chao đèn',
   geometryProfileBowl: 'Bát',

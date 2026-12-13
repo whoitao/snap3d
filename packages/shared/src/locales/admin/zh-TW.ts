@@ -354,6 +354,8 @@ const zhTW: AdminMessages = {
   geometrySurfaceExtrusionProfileDesc: '2020/3030/4040 T 槽型材，端蓋可開關。',
   geometrySurfaceBearing: '軸承',
   geometrySurfaceBearingDesc: '深溝球軸承，內外圈、滾珠與密封圈程序化生成。',
+  geometrySurfaceWall: '牆體',
+  geometrySurfaceWallDesc: '整面牆一次生成，可開多個矩形窗洞，參數在場景編輯器中調整。',
   geometryProfileVase: '花瓶',
   geometryProfileLampshade: '燈罩',
   geometryProfileBowl: '碗',

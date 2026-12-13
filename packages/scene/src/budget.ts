@@ -2,6 +2,7 @@ import {
   getGeometryDefinition,
   estimateSweepTriangles,
   estimateTriangles,
+  geometryEnumFields,
   type SceneBudgetAdvice,
   type SceneBudgetFailureDetail,
   type SceneBudgetLimits,
@@ -259,13 +260,7 @@ export function computeSceneBudget(
         ? (geometry.params as Record<string, unknown>)
         : {}
 
-    const enumFields = geometry
-      ? {
-          partType: (geometry as { partType?: string }).partType,
-          headType: (geometry as { headType?: string }).headType,
-          threadGrade: (geometry as { threadGrade?: string }).threadGrade,
-        }
-      : {}
+    const enumFields = geometry ? geometryEnumFields(geometry) : {}
     const estimate = estimateTriangles(shape, params, enumFields)
     triangles += estimate.triangles
 

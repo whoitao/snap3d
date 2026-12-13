@@ -366,6 +366,8 @@ const jaJP: AdminMessages = {
   geometrySurfaceExtrusionProfileDesc: '2020/3030/4040 T スロット。端キャップ切替可。',
   geometrySurfaceBearing: 'ベアリング',
   geometrySurfaceBearingDesc: '内外輪・玉・シールをプログラム生成する深溝玉軸受。',
+  geometrySurfaceWall: '壁',
+  geometrySurfaceWallDesc: '複数の矩形窓を持つ1つのメッシュの壁。シーンエディターで編集します。',
   geometryProfileVase: '花瓶',
   geometryProfileLampshade: 'ランプシェード',
   geometryProfileBowl: '器',

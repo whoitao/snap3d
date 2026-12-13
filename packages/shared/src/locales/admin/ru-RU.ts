@@ -376,6 +376,9 @@ const ruRU: AdminMessages = {
   geometrySurfaceExtrusionProfileDesc: 'T-профиль 2020/3030/4040, торцевые крышки отключаемы.',
   geometrySurfaceBearing: 'Подшипник',
   geometrySurfaceBearingDesc: 'Шарикоподшипник с процедурными кольцами, шариками и уплотнениями.',
+  geometrySurfaceWall: 'Стена',
+  geometrySurfaceWallDesc:
+    'Стена одним мешем с несколькими прямоугольными окнами; настраивается в редакторе сцены.',
   geometryProfileVase: 'Ваза',
   geometryProfileLampshade: 'Абажур',
   geometryProfileBowl: 'Чаша',

@@ -373,6 +373,9 @@ const idID: AdminMessages = {
   geometrySurfaceExtrusionProfileDesc: 'Profil T 2020/3030/4040 dengan tutup ujung opsional.',
   geometrySurfaceBearing: 'Bantalan',
   geometrySurfaceBearingDesc: 'Bantalan bola alur dalam dengan cincin, bola, dan segel prosedural.',
+  geometrySurfaceWall: 'Dinding',
+  geometrySurfaceWallDesc:
+    'Dinding satu mesh dengan beberapa jendela persegi panjang; diedit di editor scene.',
   geometryProfileVase: 'Vas',
   geometryProfileLampshade: 'Kap lampu',
   geometryProfileBowl: 'Mangkuk',

@@ -63,6 +63,7 @@ const PROCEDURAL_NAME_KEYS: Record<ProceduralShape, AdminMessageKey> = {
   shaft: 'geometrySurfaceShaft',
   extrusionProfile: 'geometrySurfaceExtrusionProfile',
   bearing: 'geometrySurfaceBearing',
+  wall: 'geometrySurfaceWall',
 }
 
 const PROCEDURAL_DESCRIPTION_KEYS: Record<ProceduralShape, AdminMessageKey> = {
@@ -78,6 +79,7 @@ const PROCEDURAL_DESCRIPTION_KEYS: Record<ProceduralShape, AdminMessageKey> = {
   shaft: 'geometrySurfaceShaftDesc',
   extrusionProfile: 'geometrySurfaceExtrusionProfileDesc',
   bearing: 'geometrySurfaceBearingDesc',
+  wall: 'geometrySurfaceWallDesc',
 }
 
 const PROFILE_KEYS: Record<RevolutionProfile, AdminMessageKey> = {

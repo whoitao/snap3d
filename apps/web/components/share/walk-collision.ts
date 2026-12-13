@@ -1,3 +1,4 @@
+import { WALL_DOOR_LINTEL, isWallGeometry, type WallGeometry } from '@snap3d/shared'
 import {
   acquireCachedGeometry,
   geometryCacheKey,
@@ -78,6 +79,63 @@ export function meshLocalBox(
 }
 
 /**
+ * 墙体的本地碰撞盒：落地门洞要切成左右墙垛 + 门上方过梁，
+ * 门洞区域才可穿行；窗洞仍按整面墙阻挡。
+ * 返回的是墙几何局部坐标（中心在几何中心）。
+ */
+export function wallCollisionLocalBoxes(geometry: WallGeometry): THREE.Box3[] {
+  const width = geometry.params.width
+  const height = geometry.params.height
+  const thickness = geometry.params.thickness
+  if (!(width > 0) || !(height > 0) || !(thickness > 0)) return []
+
+  const halfWidth = width / 2
+  const halfHeight = height / 2
+  const halfThickness = thickness / 2
+  const epsilon = 1e-4
+
+  const doors = geometry.openings
+    .filter((opening) => {
+      if (opening.kind !== 'door' || Math.abs(opening.y) > epsilon) return false
+      if (!(opening.width > 0) || !(opening.height > 0)) return false
+      if (opening.y + opening.height > height - WALL_DOOR_LINTEL + epsilon) return false
+      const left = opening.x - opening.width / 2
+      const right = opening.x + opening.width / 2
+      return left > epsilon && right < width - epsilon
+    })
+    .map((opening) => ({
+      left: opening.x - opening.width / 2 - halfWidth,
+      right: opening.x + opening.width / 2 - halfWidth,
+      top: opening.y + opening.height - halfHeight,
+    }))
+    .sort((a, b) => a.left - b.left)
+
+  const solid = (minX: number, maxX: number, minY: number, maxY: number): THREE.Box3 =>
+    new THREE.Box3(
+      new THREE.Vector3(minX, minY, -halfThickness),
+      new THREE.Vector3(maxX, maxY, halfThickness),
+    )
+
+  const boxes: THREE.Box3[] = []
+  let cursor = -halfWidth
+  for (const door of doors) {
+    if (door.left <= cursor + epsilon) continue
+    if (door.right >= halfWidth - epsilon) break
+    if (door.left > cursor + epsilon) {
+      boxes.push(solid(cursor, door.left, -halfHeight, halfHeight))
+    }
+    if (door.top < halfHeight - epsilon) {
+      boxes.push(solid(door.left, door.right, door.top, halfHeight))
+    }
+    cursor = door.right
+  }
+  if (cursor < halfWidth - epsilon) {
+    boxes.push(solid(cursor, halfWidth, -halfHeight, halfHeight))
+  }
+  return boxes
+}
+
+/**
  * 把场景树展开成世界包围盒。
  * - 组/网格层级在这里烘焙，隐藏节点（含父级隐藏）整体跳过；
  * - primitive/procedural 走几何缓存取包围盒，GLB 模型由调用方提供 mesh 包围盒；
@@ -119,14 +177,26 @@ export function buildWalkWorld(
     const visible = parentVisible && node.visible
 
     if (node.type === 'mesh' && visible && !excludeNodeIds?.has(node.id)) {
-      const local = localBoxOf(node)
-      if (local) {
-        const box = local.applyMatrix4(world)
-        boxes.push({
-          min: [box.min.x, box.min.y, box.min.z],
-          max: [box.max.x, box.max.y, box.max.z],
-          nodeId: node.id,
-        })
+      if (isWallGeometry(node.geometry)) {
+        // 整面墙一个 AABB 会把门洞也堵死；按门洞切成墙垛/过梁。
+        for (const local of wallCollisionLocalBoxes(node.geometry)) {
+          const box = local.applyMatrix4(world)
+          boxes.push({
+            min: [box.min.x, box.min.y, box.min.z],
+            max: [box.max.x, box.max.y, box.max.z],
+            nodeId: node.id,
+          })
+        }
+      } else {
+        const local = localBoxOf(node)
+        if (local) {
+          const box = local.applyMatrix4(world)
+          boxes.push({
+            min: [box.min.x, box.min.y, box.min.z],
+            max: [box.max.x, box.max.y, box.max.z],
+            nodeId: node.id,
+          })
+        }
       }
     }
 

@@ -37,6 +37,8 @@ export interface LibraryPanelProps {
   onAddPrimitive: (shape: PrimitiveShape) => void
   onAddProcedural: (shape: ProceduralShape) => void
   onAddSweep: () => void
+  /** 2A：墙体只在室内项目开放（外墙/建筑场景后续再放开）。 */
+  projectTypeCode: string
   onAddAsset: (asset: PublicAssetPreset) => void
   onApplyMaterial: (material: PublicMaterial) => void
   onApplyEnvironment: (environment: PublicEnvironment) => void
@@ -122,6 +124,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
     shaft: messages.editorSurfaceShaft,
     extrusionProfile: messages.editorSurfaceExtrusionProfile,
     bearing: messages.editorSurfaceBearing,
+    wall: messages.editorSurfaceWall,
   }
 
   const proceduralDescriptions: Record<ProceduralShape, string> = {
@@ -137,6 +140,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
     shaft: messages.editorSurfaceShaftDesc,
     extrusionProfile: messages.editorSurfaceExtrusionProfileDesc,
     bearing: messages.editorSurfaceBearingDesc,
+    wall: messages.editorSurfaceWallDesc,
   }
 
   const keyword = normalizeSearch(query)
@@ -192,10 +196,11 @@ export function LibraryPanel(props: LibraryPanelProps) {
 
   const filteredProcedural = PROCEDURAL_SHAPES.filter(
     (shape) =>
-      !keyword ||
-      matchesSearch(shape, keyword) ||
-      matchesSearch(proceduralLabels[shape], keyword) ||
-      matchesSearch(proceduralDescriptions[shape], keyword),
+      (shape !== 'wall' || props.projectTypeCode === 'interior') &&
+      (!keyword ||
+        matchesSearch(shape, keyword) ||
+        matchesSearch(proceduralLabels[shape], keyword) ||
+        matchesSearch(proceduralDescriptions[shape], keyword)),
   )
 
   const sweepMatches =

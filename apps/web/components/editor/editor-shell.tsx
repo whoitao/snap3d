@@ -960,6 +960,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         shaft: messages.editorSurfaceShaft,
         extrusionProfile: messages.editorSurfaceExtrusionProfile,
         bearing: messages.editorSurfaceBearing,
+        wall: messages.editorSurfaceWall,
       }
 
       const node = createProceduralNode({
@@ -1769,6 +1770,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           onAddPrimitive={(shape) => addPrimitive(shape, [0, 0, 0])}
           onAddProcedural={(shape) => addProcedural(shape, [0, 0, 0])}
           onAddSweep={() => addSweep([0, 0, 0])}
+          projectTypeCode={projectType.code}
           onAddAsset={(asset) => addAsset(asset, [0, 0, 0])}
           onApplyMaterial={applyMaterial}
           onApplyEnvironment={applyEnvironment}

@@ -488,6 +488,30 @@ const frFR: WebMessages = {
   editorSurfaceBearing: 'Roulement',
   editorSurfaceBearingDesc:
     'Roulement à billes à gorge profonde avec bagues, billes et joints procéduraux.',
+  editorSurfaceWall: 'Mur',
+  editorSurfaceWallDesc:
+    'Un mur en un seul maillage avec plusieurs ouvertures de portes et fenêtres rectangulaires ou cintrées — plus de joints.',
+  editorWallOpenings: 'Ouvertures',
+  editorWallAddWindow: 'Ajouter une fenêtre',
+  editorWallAddDoor: 'Ajouter une porte',
+  editorWallOpening: 'Ouverture',
+  editorWallDeleteOpening: 'Supprimer l’ouverture',
+  editorWallKind: 'Type',
+  editorWallKindWindow: 'Fenêtre',
+  editorWallKindDoor: 'Porte',
+  editorWallShape: 'Forme',
+  editorWallShapeRect: 'Rectangle',
+  editorWallShapeArch: 'Arc',
+  editorWallOffset: 'Depuis la gauche',
+  editorWallSill: 'Hauteur basse',
+  editorWallEmpty:
+    'Aucune ouverture. Ajouter portes ou fenêtres garde le mur en un seul maillage, sans joint.',
+  editorWallInvalid:
+    'Ouverture non valide : fenêtres à 5 cm des bords ; portes jusqu’au sol avec 10 cm de linteau ; hauteur d’arc au moins la moitié de la largeur ; 2 cm entre ouvertures.',
+  editorWallLimit: 'Jusqu’à 8 ouvertures par mur.',
+  editorWallDoorHint: 'Les portes vont jusqu’au sol et laissent au moins 10 cm pour le linteau.',
+  editorWallArchHint:
+    'Le haut est un demi-cercle ; la hauteur inclut l’arc et vaut au moins la moitié de la largeur.',
   editorSurfaceProfileVase: 'Vase',
   editorSurfaceProfileLampshade: 'Abat-jour',
   editorSurfaceProfileBowl: 'Bol',

@@ -367,6 +367,9 @@ const koKR: AdminMessages = {
   geometrySurfaceExtrusionProfileDesc: '2020/3030/4040 T 슬롯. 끝 캡 켜기/끄기.',
   geometrySurfaceBearing: '베어링',
   geometrySurfaceBearingDesc: '내·외륜, 볼, 씰을 절차적으로 생성하는 깊은 홈 볼 베어링.',
+  geometrySurfaceWall: '벽',
+  geometrySurfaceWallDesc:
+    '여러 개의 직사각형 창을 가진 하나의 메시 벽이며, 장면 편집기에서 수정합니다.',
   geometryProfileVase: '화병',
   geometryProfileLampshade: '전등갓',
   geometryProfileBowl: '그릇',

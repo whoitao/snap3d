@@ -29,10 +29,11 @@ type SurfaceShape = Exclude<
   | 'shaft'
   | 'extrusionProfile'
   | 'bearing'
+  | 'wall'
 >
 
-/** 本文件只覆盖网格化曲面；B2 紧固件走独立测试（三角面/包围盒口径不同）。 */
-const MECHANICAL_SHAPES = [
+/** 本文件只覆盖网格化曲面；机械零件与墙体走独立测试（三角面/包围盒口径不同）。 */
+const NON_SURFACE_SHAPES = [
   'threadedFastener',
   'involuteGear',
   'rack',
@@ -40,10 +41,11 @@ const MECHANICAL_SHAPES = [
   'shaft',
   'extrusionProfile',
   'bearing',
+  'wall',
 ] as const
 
 const SURFACE_SHAPES = PROCEDURAL_SHAPES.filter(
-  (shape): shape is SurfaceShape => !MECHANICAL_SHAPES.includes(shape as never),
+  (shape): shape is SurfaceShape => !NON_SURFACE_SHAPES.includes(shape as never),
 )
 
 function asProcedural(

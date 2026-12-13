@@ -378,6 +378,8 @@ const hiIN: AdminMessages = {
   geometrySurfaceExtrusionProfileDesc: '2020/3030/4040 T-स्लॉट, वैकल्पिक एंड कैप।',
   geometrySurfaceBearing: 'बेयरिंग',
   geometrySurfaceBearingDesc: 'प्रक्रियात्मक रिंग, बॉल और सील वाला डीप ग्रूव बॉल बेयरिंग।',
+  geometrySurfaceWall: 'दीवार',
+  geometrySurfaceWallDesc: 'कई आयताकार खिड़कियों वाली एक ही मेश की दीवार; संपादन दृश्य संपादक में होता है।',
   geometryProfileVase: 'फूलदान',
   geometryProfileLampshade: 'लैंपशेड',
   geometryProfileBowl: 'कटोरा',

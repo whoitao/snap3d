@@ -207,6 +207,7 @@ export const PROCEDURAL_SHAPES = [
   'shaft',
   'extrusionProfile',
   'bearing',
+  'wall',
 ] as const
 
 export type ProceduralShape = (typeof PROCEDURAL_SHAPES)[number]
@@ -370,7 +371,207 @@ export const bearingParamsSchema = z.strictObject({
   ballDiameter: z.number().positive().max(60).default(3.5),
 })
 
-export const proceduralGeometrySchema = z.discriminatedUnion('shape', [
+/** 墙体：矩形/拱形门窗洞，一个墙体节点生成一个带洞的 mesh。 */
+export const WALL_OPENING_MAX = 8
+export const WALL_OPENING_MIN_SIZE = 0.1
+export const WALL_OPENING_MARGIN = 0.05
+export const WALL_OPENING_MIN_GAP = 0.02
+/** 门洞上方至少留 10 cm 过梁，避免把墙切成两片。 */
+export const WALL_DOOR_LINTEL = 0.1
+
+export const WALL_OPENING_KINDS = ['window', 'door'] as const
+export const WALL_OPENING_SHAPES = ['rect', 'arch'] as const
+export type WallOpeningKind = (typeof WALL_OPENING_KINDS)[number]
+export type WallOpeningShape = (typeof WALL_OPENING_SHAPES)[number]
+
+export const wallOpeningSchema = z.strictObject({
+  id: z.string().trim().min(1).max(40),
+  /** 窗是墙内洞口，门落地并切开墙底轮廓。 */
+  kind: z.enum(WALL_OPENING_KINDS).default('window'),
+  /** 拱形顶部为半圆，`height` 含拱高。 */
+  shape: z.enum(WALL_OPENING_SHAPES).default('rect'),
+  /** 洞口中心到墙左端的距离（米）。 */
+  x: z.number().finite(),
+  /** 洞口下沿到墙底的距离（米）；门必须为 0。 */
+  y: z.number().finite().min(0),
+  width: z.number().positive().min(WALL_OPENING_MIN_SIZE).max(1000),
+  height: z.number().positive().min(WALL_OPENING_MIN_SIZE).max(1000),
+})
+
+export const wallParamsSchema = z.strictObject({
+  width: positiveSize.min(0.1).max(100).default(4),
+  height: positiveSize.min(0.1).max(50).default(3),
+  thickness: positiveSize.min(0.02).max(2).default(0.2),
+  /** 拱形顶部采样段数；不参与缩放，编辑器默认隐藏。 */
+  archSegments: z.number().int().min(4).max(64).default(16),
+})
+
+export type WallOpening = z.infer<typeof wallOpeningSchema>
+export type WallParams = z.infer<typeof wallParamsSchema>
+
+export interface WallOpeningIssue {
+  code: 'out_of_bounds' | 'overlap' | 'too_many' | 'door_sill' | 'lintel' | 'arch_too_short'
+  openingIndex?: number
+  openingId?: string
+  message: string
+}
+
+/**
+ * 洞口相对墙体的约束。Zod 负责单字段范围，这里负责依赖墙尺寸的规则；
+ * 编辑器与场景 schema 共用，避免 UI 允许、保存时才报错。
+ */
+export function validateWallOpenings(
+  width: number,
+  height: number,
+  openings: readonly Pick<WallOpening, 'id' | 'kind' | 'shape' | 'x' | 'y' | 'width' | 'height'>[],
+): WallOpeningIssue[] {
+  const issues: WallOpeningIssue[] = []
+  if (openings.length > WALL_OPENING_MAX) {
+    issues.push({
+      code: 'too_many',
+      message: `每面墙最多 ${WALL_OPENING_MAX} 个洞口`,
+    })
+  }
+
+  const epsilon = 1e-6
+  openings.forEach((opening, index) => {
+    const left = opening.x - opening.width / 2
+    const right = opening.x + opening.width / 2
+    const bottom = opening.y
+    const top = opening.y + opening.height
+    const isDoor = opening.kind === 'door'
+    const horizontalOutside =
+      left < WALL_OPENING_MARGIN - epsilon || right > width - WALL_OPENING_MARGIN + epsilon
+    const verticalOutside = isDoor
+      ? bottom < -epsilon || top > height - WALL_DOOR_LINTEL + epsilon
+      : bottom < WALL_OPENING_MARGIN - epsilon || top > height - WALL_OPENING_MARGIN + epsilon
+    if (horizontalOutside || verticalOutside) {
+      issues.push({
+        code: 'out_of_bounds',
+        openingIndex: index,
+        openingId: opening.id,
+        message: isDoor
+          ? '门洞超出墙体：两侧至少留 5 cm，顶部至少留 10 cm 过梁'
+          : '洞口超出墙体，窗洞四周至少留 5 cm',
+      })
+    }
+    if (isDoor && Math.abs(opening.y) > epsilon) {
+      issues.push({
+        code: 'door_sill',
+        openingIndex: index,
+        openingId: opening.id,
+        message: '门洞必须落地，下沿距墙底为 0',
+      })
+    }
+    if (isDoor && top > height - WALL_DOOR_LINTEL + epsilon) {
+      issues.push({
+        code: 'lintel',
+        openingIndex: index,
+        openingId: opening.id,
+        message: '门洞顶部至少留 10 cm 过梁，不能做通高门洞',
+      })
+    }
+    if (opening.shape === 'arch' && opening.height + epsilon < opening.width / 2) {
+      issues.push({
+        code: 'arch_too_short',
+        openingIndex: index,
+        openingId: opening.id,
+        message: '拱形洞口高度不能小于洞口宽度的一半',
+      })
+    }
+  })
+
+  for (let i = 0; i < openings.length; i += 1) {
+    const a = openings[i]!
+    for (let j = i + 1; j < openings.length; j += 1) {
+      const b = openings[j]!
+      const separated =
+        a.x + a.width / 2 + WALL_OPENING_MIN_GAP <= b.x - b.width / 2 ||
+        b.x + b.width / 2 + WALL_OPENING_MIN_GAP <= a.x - a.width / 2 ||
+        a.y + a.height + WALL_OPENING_MIN_GAP <= b.y ||
+        b.y + b.height + WALL_OPENING_MIN_GAP <= a.y
+      if (!separated) {
+        issues.push({
+          code: 'overlap',
+          openingIndex: j,
+          openingId: b.id,
+          message: '洞口与其它洞口重叠，至少留 2 cm 墙垛',
+        })
+      }
+    }
+  }
+
+  return issues
+}
+
+const roundOpening = (value: number) => Number(value.toFixed(6))
+const clampOpening = (value: number, min: number, max: number) =>
+  Math.min(Math.max(value, min), max)
+
+/**
+ * 把洞口收进当前墙体：位置/尺寸越界会被夹紧，拱形按墙高收窄宽度，
+ * 仍然重叠或放不下的洞口直接丢弃。用于载入旧草稿、墙体尺寸缩小后的兜底，
+ * 避免单个非法洞口让整份场景校验失败、回退到空场景。
+ */
+export function fitWallOpenings(
+  width: number,
+  height: number,
+  openings: readonly WallOpening[],
+): WallOpening[] {
+  const maxOpeningWidth = width - WALL_OPENING_MARGIN * 2
+  if (maxOpeningWidth < WALL_OPENING_MIN_SIZE) return []
+
+  const fitted: WallOpening[] = []
+  for (const raw of openings.slice(0, WALL_OPENING_MAX)) {
+    const isDoor = raw.kind === 'door'
+    const maxOpeningHeight = isDoor
+      ? height - WALL_OPENING_MARGIN - WALL_DOOR_LINTEL
+      : height - WALL_OPENING_MARGIN * 2
+    if (maxOpeningHeight < WALL_OPENING_MIN_SIZE) continue
+
+    let openingWidth = roundOpening(clampOpening(raw.width, WALL_OPENING_MIN_SIZE, maxOpeningWidth))
+    const openingHeight = roundOpening(
+      clampOpening(raw.height, WALL_OPENING_MIN_SIZE, maxOpeningHeight),
+    )
+    if (raw.shape === 'arch' && openingWidth / 2 > openingHeight) {
+      openingWidth = roundOpening(Math.max(WALL_OPENING_MIN_SIZE, openingHeight * 2))
+    }
+
+    const y = isDoor
+      ? 0
+      : roundOpening(
+          clampOpening(
+            raw.y,
+            WALL_OPENING_MARGIN,
+            Math.max(WALL_OPENING_MARGIN, height - WALL_OPENING_MARGIN - openingHeight),
+          ),
+        )
+    const minX = WALL_OPENING_MARGIN + openingWidth / 2
+    const maxX = Math.max(minX, width - WALL_OPENING_MARGIN - openingWidth / 2)
+    const x = roundOpening(clampOpening(raw.x, minX, maxX))
+
+    const candidate: WallOpening = {
+      ...raw,
+      x,
+      y,
+      width: openingWidth,
+      height: openingHeight,
+    }
+    const overlaps = fitted.some((other) => {
+      const separated =
+        other.x + other.width / 2 + WALL_OPENING_MIN_GAP <= candidate.x - candidate.width / 2 ||
+        candidate.x + candidate.width / 2 + WALL_OPENING_MIN_GAP <= other.x - other.width / 2 ||
+        other.y + other.height + WALL_OPENING_MIN_GAP <= candidate.y ||
+        candidate.y + candidate.height + WALL_OPENING_MIN_GAP <= other.y
+      return !separated
+    })
+    if (!overlaps) fitted.push(candidate)
+  }
+
+  return fitted
+}
+
+const proceduralGeometryBaseSchema = z.discriminatedUnion('shape', [
   z.strictObject({
     kind: z.literal('procedural').default('procedural'),
     shape: z.literal('hyperbolicParaboloid'),
@@ -509,7 +710,50 @@ export const proceduralGeometrySchema = z.discriminatedUnion('shape', [
       ballDiameter: 3.5,
     }),
   }),
+  z.strictObject({
+    kind: z.literal('procedural').default('procedural'),
+    shape: z.literal('wall'),
+    params: wallParamsSchema.default({
+      width: 4,
+      height: 3,
+      thickness: 0.2,
+      archSegments: 16,
+    }),
+    openings: z.array(wallOpeningSchema).max(WALL_OPENING_MAX).default([]),
+  }),
 ])
+
+/**
+ * 墙体洞口依赖墙宽/墙高，放在 union 外层做 refine；
+ * `openings` 仍留在 geometry 顶层，避免把 params 改成混合类型。
+ */
+export const proceduralGeometrySchema = proceduralGeometryBaseSchema.superRefine(
+  (geometry, ctx) => {
+    if (geometry.shape !== 'wall') return
+    for (const issue of validateWallOpenings(
+      geometry.params.width,
+      geometry.params.height,
+      geometry.openings,
+    )) {
+      ctx.addIssue({
+        code: 'custom',
+        message: issue.message,
+        path:
+          issue.openingIndex === undefined ? ['openings'] : ['openings', issue.openingIndex, 'x'],
+      })
+    }
+  },
+)
+
+export type WallGeometry = Extract<ProceduralGeometry, { shape: 'wall' }>
+
+export function isWallGeometry(value: unknown): value is WallGeometry {
+  if (!value || typeof value !== 'object') return false
+  const geometry = value as { kind?: unknown; shape?: unknown; openings?: unknown }
+  return (
+    geometry.kind === 'procedural' && geometry.shape === 'wall' && Array.isArray(geometry.openings)
+  )
+}
 
 export type ProceduralGeometry = z.infer<typeof proceduralGeometrySchema>
 
@@ -569,6 +813,7 @@ export const DEFAULT_PROCEDURAL_PARAMS = {
     ballCount: 8,
     ballDiameter: 0.0035,
   },
+  wall: { width: 4, height: 3, thickness: 0.2, archSegments: 16 },
 } satisfies Record<ProceduralShape, Record<string, number>>
 
 export const DEFAULT_REVOLUTION_PROFILE: RevolutionProfile = 'vase'

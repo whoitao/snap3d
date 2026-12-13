@@ -8,9 +8,11 @@ import {
   createAssetPresetBodySchema,
   createProjectTypeBodySchema,
   environmentConfigSchema,
+  fitWallOpenings,
   materialParamsSchema,
   projectTypeConfigSchema,
   updateAssetPresetBodySchema,
+  type WallOpening,
 } from './content'
 
 describe('M4 内容配置契约', () => {
@@ -265,5 +267,53 @@ describe('素材分类筛选', () => {
     expect(parsed.data.category).toBe('appliance')
     expect(parsed.data.projectTypeId).toBe('5b0f8a52-3c1e-4f0e-9f9a-6f7a2b1c0d3e')
     expect(parsed.data.reviewStatus).toBe('pending')
+  })
+})
+
+describe('墙体洞口兜底', () => {
+  const windowAt = (x: number, y: number, width = 1, height = 1): WallOpening => ({
+    id: `w_${x}`,
+    kind: 'window',
+    shape: 'rect',
+    x,
+    y,
+    width,
+    height,
+  })
+
+  it('越界的洞口被收进墙体并保持合法', () => {
+    const [opening] = fitWallOpenings(4, 3, [windowAt(0.1, 2.8)])
+    expect(opening).toMatchObject({ x: 0.55, y: 1.95, width: 1, height: 1 })
+  })
+
+  it('门洞贴地，拱形按可用高度收窄宽度', () => {
+    const door: WallOpening = {
+      id: 'door',
+      kind: 'door',
+      shape: 'arch',
+      x: 2,
+      y: 0.5,
+      width: 2.4,
+      height: 1,
+    }
+    const [opening] = fitWallOpenings(4, 3, [door])
+    expect(opening).toMatchObject({ x: 2, y: 0, width: 2, height: 1 })
+  })
+
+  it('放不下的重叠洞口被丢弃，数量不超过上限', () => {
+    const openings = fitWallOpenings(4, 3, [windowAt(1, 1), windowAt(1, 1), windowAt(3, 1)])
+    expect(openings).toHaveLength(2)
+    expect(
+      fitWallOpenings(
+        4,
+        3,
+        Array.from({ length: 12 }, (_, i) => windowAt(0.6 + i * 0.01, 1)),
+      ).length,
+    ).toBeLessThanOrEqual(8)
+  })
+
+  it('墙体过小或放不下时返回空列表', () => {
+    expect(fitWallOpenings(0.3, 0.15, [windowAt(0.15, 0.05, 0.1, 0.1)])).toEqual([])
+    expect(fitWallOpenings(4, 0.19, [windowAt(2, 0.05, 1, 0.1)])).toEqual([])
   })
 })

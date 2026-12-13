@@ -380,6 +380,9 @@ const esES: AdminMessages = {
   geometrySurfaceBearing: 'Rodamiento',
   geometrySurfaceBearingDesc:
     'Rodamiento de bolas de ranura profunda con aros, bolas y sellos procedurales.',
+  geometrySurfaceWall: 'Muro',
+  geometrySurfaceWallDesc:
+    'Muro de una sola malla con varias ventanas rectangulares; se edita en el editor de escena.',
   geometryProfileVase: 'Jarrón',
   geometryProfileLampshade: 'Pantalla',
   geometryProfileBowl: 'Cuenco',

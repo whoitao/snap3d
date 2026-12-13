@@ -15,7 +15,7 @@ import {
   type SceneNode,
   type SceneTransform,
 } from '@snap3d/scene'
-import { getGeometryDefinition, type EditableGeometry } from '@snap3d/shared'
+import { getGeometryDefinition, isWallGeometry, type EditableGeometry } from '@snap3d/shared'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 
@@ -217,6 +217,7 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
         <GizmoController scene={scene} objectsVersion={objectsVersion} />
         <MultiGizmoController scene={scene} objectsVersion={objectsVersion} />
         <SweepPointHandles scene={scene} />
+        <WallOpeningHandles scene={scene} />
       </Canvas>
       <ViewportOverlay scene={scene} environments={environments} />
     </ObjectRegistryContext.Provider>
@@ -1280,6 +1281,189 @@ function SweepWorldPicker() {
   }, [controls, sweepDrawActive])
 
   return null
+}
+
+/**
+ * 墙体洞口手柄：选中一面墙后，在每个洞口中心显示一个可拖拽点，
+ * 在墙面内改洞口位置（门洞只能水平移动，始终保持落地）。
+ */
+function WallOpeningHandles({ scene }: { scene: Scene }) {
+  const registry = useObjectRegistry()
+  const selectedId = useEditorStore((state) => state.selectedId)
+  const node = selectedId ? getNode(scene, selectedId) : null
+  const object = selectedId ? registry.get(selectedId) : undefined
+
+  if (!node || node.type !== 'mesh' || !isWallGeometry(node.geometry) || !object) {
+    return null
+  }
+
+  return (
+    <>
+      {node.geometry.openings.map((opening) => (
+        <WallOpeningHandle
+          key={`${node.id}-${opening.id}`}
+          nodeId={node.id}
+          openingId={opening.id}
+          object={object}
+        />
+      ))}
+    </>
+  )
+}
+
+function WallOpeningHandle({
+  nodeId,
+  openingId,
+  object,
+}: {
+  nodeId: string
+  openingId: string
+  object: THREE.Object3D
+}) {
+  const camera = useThree((state) => state.camera)
+  const gl = useThree((state) => state.gl)
+  const controls = useThree((state) => state.controls) as { enabled: boolean } | null
+  const [hovered, setHovered] = useState(false)
+  const dragging = useRef(false)
+  const plane = useRef<THREE.Plane | null>(null)
+
+  const scene = useEditorStore((state) => state.scene)
+  const geometry = useMemo(() => {
+    const current = scene?.nodes.find((item) => item.id === nodeId)
+    return current?.type === 'mesh' && isWallGeometry(current.geometry) ? current.geometry : null
+  }, [nodeId, scene])
+
+  const target = geometry?.openings.find((item) => item.id === openingId)
+  const world = useMemo(() => {
+    if (!geometry || !target) return new THREE.Vector3()
+    const halfWidth = geometry.params.width / 2
+    const halfHeight = geometry.params.height / 2
+    const halfThickness = geometry.params.thickness / 2
+    return new THREE.Vector3(
+      target.x - halfWidth,
+      target.y + target.height / 2 - halfHeight,
+      halfThickness + 0.02,
+    ).applyMatrix4(object.matrixWorld)
+  }, [geometry, object, target])
+
+  const radius = useMemo(
+    () => Math.min(0.04, Math.max(0.006, camera.position.distanceTo(world) * 0.008)),
+    [camera, world],
+  )
+
+  const handleDown = (event: ThreeEvent<PointerEvent>) => {
+    event.stopPropagation()
+    dragging.current = true
+    const normal = new THREE.Vector3(0, 0, 1).transformDirection(object.matrixWorld).normalize()
+    plane.current = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, world)
+    if (controls) controls.enabled = false
+    gl.domElement.style.cursor = 'grabbing'
+    useEditorStore.getState().beginInteraction()
+  }
+
+  useEffect(() => {
+    const element = gl.domElement
+    const raycaster = new THREE.Raycaster()
+
+    const handleMove = (event: PointerEvent) => {
+      if (!dragging.current || !plane.current) return
+      const rect = element.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) return
+      const ndc = new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      )
+      raycaster.setFromCamera(ndc, camera)
+      const hit = new THREE.Vector3()
+      if (!raycaster.ray.intersectPlane(plane.current, hit)) return
+
+      const local = object.worldToLocal(hit.clone())
+      const state = useEditorStore.getState()
+      const scene = state.scene
+      if (!scene) return
+      const node = scene.nodes.find((item) => item.id === nodeId)
+      if (!node || node.type !== 'mesh' || !isWallGeometry(node.geometry)) return
+      const wall = node.geometry
+      const current = wall.openings.find((item) => item.id === openingId)
+      if (!current) return
+
+      const snap = scene.editor.snap.translate
+      const step = state.snapEnabled && snap > 0 ? snap : 0
+      const round = (value: number) =>
+        Number((step > 0 ? Math.round(value / step) * step : value).toFixed(6))
+      const clamp = (value: number, min: number, max: number) =>
+        Number(Math.min(max, Math.max(min, value)).toFixed(6))
+
+      const wallWidth = wall.params.width
+      const wallHeight = wall.params.height
+      const halfWidth = wallWidth / 2
+      const halfHeight = wallHeight / 2
+      const minX = 0.05 + current.width / 2
+      const maxX = Math.max(minX, wallWidth - 0.05 - current.width / 2)
+      const x = clamp(round(local.x + halfWidth), minX, maxX)
+      const rawBottom = local.y + halfHeight - current.height / 2
+      const minY = 0.05
+      const maxY = Math.max(minY, wallHeight - 0.05 - current.height)
+      // 先吸附再夹紧，避免 0.1 吸附把洞口推到边界外。
+      const y = current.kind === 'door' ? 0 : clamp(round(rawBottom), minY, maxY)
+
+      state.setGeometry(
+        nodeId,
+        {
+          ...wall,
+          openings: wall.openings.map((item) =>
+            item.id === openingId ? { ...item, x: round(x), y: round(y) } : item,
+          ),
+        },
+        { record: false },
+      )
+    }
+
+    const handleUp = () => {
+      if (!dragging.current) return
+      dragging.current = false
+      plane.current = null
+      if (controls) controls.enabled = true
+      gl.domElement.style.cursor = ''
+      useEditorStore.getState().endInteraction()
+    }
+
+    element.addEventListener('pointermove', handleMove)
+    element.addEventListener('pointerup', handleUp)
+    element.addEventListener('pointercancel', handleUp)
+    return () => {
+      element.removeEventListener('pointermove', handleMove)
+      element.removeEventListener('pointerup', handleUp)
+      element.removeEventListener('pointercancel', handleUp)
+      if (dragging.current) {
+        dragging.current = false
+        if (controls) controls.enabled = true
+        gl.domElement.style.cursor = ''
+      }
+    }
+  }, [camera, controls, gl, nodeId, object, openingId])
+
+  if (!geometry || !target) return null
+
+  return (
+    <mesh
+      position={world}
+      onPointerDown={handleDown}
+      onPointerOver={(event) => {
+        event.stopPropagation()
+        setHovered(true)
+      }}
+      onPointerOut={() => setHovered(false)}
+    >
+      <sphereGeometry args={[radius, 16, 12]} />
+      <meshBasicMaterial
+        color={hovered || dragging.current ? '#fbbf24' : '#f59e0b'}
+        depthTest={false}
+        transparent
+        opacity={0.92}
+      />
+    </mesh>
+  )
 }
 
 function SweepPointHandles({ scene }: { scene: Scene }) {

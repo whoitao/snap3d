@@ -16,12 +16,20 @@ import {
   SWEEP_RADIAL_SEGMENTS_MIN,
   SWEEP_TUBULAR_SEGMENTS_MAX,
   UNIT_TO_METERS,
+  WALL_DOOR_LINTEL,
+  WALL_OPENING_MARGIN,
+  WALL_OPENING_MAX,
+  WALL_OPENING_MIN_GAP,
+  WALL_OPENING_MIN_SIZE,
   resolveTextureTransform,
   formatWebMessage,
+  fitWallOpenings,
   visibleFastenerParamKeys,
+  validateWallOpenings,
   fastenerPlanFromGeometry,
   getGeometryDefinition,
   isSweepGeometry,
+  isWallGeometry,
   type AssetPresetView,
   type EditableGeometry,
   type FastenerHeadType,
@@ -37,6 +45,8 @@ import {
   type SweepGeometry,
   type TextureChannel,
   type TextureTransform,
+  type WallGeometry,
+  type WallOpening,
 } from '@snap3d/shared'
 import {
   canReparent,
@@ -58,9 +68,11 @@ import {
   type SceneNode,
 } from '@snap3d/scene'
 import {
+  AppWindow,
   Check,
   ChevronRight,
   ClipboardCopy,
+  DoorOpen,
   Copy,
   Eye,
   EyeOff,
@@ -1242,6 +1254,11 @@ function geometryDiffersFromDefaults(geometry: EditableGeometry | ModelGeometry)
   const keys = new Set([...Object.keys(currentParams), ...Object.keys(defaultParams)])
   if ([...keys].some((key) => currentParams[key] !== defaultParams[key])) return true
 
+  if (isWallGeometry(geometry)) {
+    const defaultOpenings = isWallGeometry(defaults) ? defaults.openings : []
+    if (JSON.stringify(geometry.openings) !== JSON.stringify(defaultOpenings)) return true
+  }
+
   return 'profile' in geometry && 'profile' in defaults
     ? geometry.profile !== defaults.profile
     : false
@@ -1249,6 +1266,311 @@ function geometryDiffersFromDefaults(geometry: EditableGeometry | ModelGeometry)
 
 function isGeometryResettable(geometry: EditableGeometry | ModelGeometry): boolean {
   return hasGeometryParams(geometry) && geometryDiffersFromDefaults(geometry)
+}
+
+function nextWallOpening(
+  geometry: WallGeometry,
+  kind: WallOpening['kind'] = 'window',
+): WallOpening | null {
+  const wallWidth = geometry.params.width
+  const wallHeight = geometry.params.height
+  const margin = WALL_OPENING_MARGIN
+  const maxWidth = wallWidth - margin * 2
+  const maxHeight =
+    kind === 'door' ? wallHeight - margin - WALL_DOOR_LINTEL : wallHeight - margin * 2
+  if (maxWidth < WALL_OPENING_MIN_SIZE || maxHeight < WALL_OPENING_MIN_SIZE) return null
+
+  const width = Math.min(1.2, maxWidth)
+  const height = Math.min(kind === 'door' ? 2.1 : 1.2, maxHeight)
+  const y = kind === 'door' ? 0 : Math.min(0.9, Math.max(margin, wallHeight - margin - height))
+  const minX = margin + width / 2
+  const maxX = Math.max(minX, wallWidth - margin - width / 2)
+  const step = width + WALL_OPENING_MIN_GAP
+
+  const make = (x: number): WallOpening => ({
+    id: `op_${Math.random().toString(36).slice(2, 10)}`,
+    kind,
+    shape: 'rect',
+    x: roundLength(x),
+    y: roundLength(y),
+    width: roundLength(width),
+    height: roundLength(height),
+  })
+
+  const fits = (x: number) =>
+    geometry.openings.every((opening) => {
+      return (
+        x + width / 2 + WALL_OPENING_MIN_GAP <= opening.x - opening.width / 2 ||
+        opening.x + opening.width / 2 + WALL_OPENING_MIN_GAP <= x - width / 2 ||
+        y + height + WALL_OPENING_MIN_GAP <= opening.y ||
+        opening.y + opening.height + WALL_OPENING_MIN_GAP <= y
+      )
+    })
+
+  for (let x = minX; x <= maxX + 1e-6; x += step) {
+    if (fits(x)) return make(x)
+  }
+  const fallbackX = Math.min(maxX, Math.max(minX, wallWidth / 2))
+  return fits(fallbackX) ? make(fallbackX) : null
+}
+
+/** 单面墙的门窗洞编辑；多选时由外层隐藏，避免批量写入不同墙体的洞。 */
+function WallOpeningsEditor({
+  geometry,
+  displayFactor,
+  onChange,
+}: {
+  geometry: WallGeometry
+  displayFactor: number
+  onChange: (next: WallGeometry, options?: { record?: boolean }) => void
+}) {
+  const { messages } = useWebPreferences()
+  const issues = validateWallOpenings(
+    geometry.params.width,
+    geometry.params.height,
+    geometry.openings,
+  )
+  const invalidIds = new Set(
+    issues.map((issue) => issue.openingId).filter((id): id is string => Boolean(id)),
+  )
+  const limitReached = geometry.openings.length >= WALL_OPENING_MAX
+  const canAddWindow = !limitReached && nextWallOpening(geometry, 'window') !== null
+  const canAddDoor = !limitReached && nextWallOpening(geometry, 'door') !== null
+
+  const updateOpening = (id: string, patch: Partial<WallOpening>) => {
+    onChange(
+      {
+        ...geometry,
+        openings: geometry.openings.map((opening) => {
+          if (opening.id !== id) return opening
+          const [fitted] = fitWallOpenings(geometry.params.width, geometry.params.height, [
+            { ...opening, ...patch },
+          ])
+          return fitted ?? opening
+        }),
+      },
+      { record: false },
+    )
+  }
+
+  return (
+    <div className="wall-openings">
+      <div className="wall-openings-head">
+        <strong>{messages.editorWallOpenings}</strong>
+        <span className="wall-openings-count">
+          {geometry.openings.length}/{WALL_OPENING_MAX}
+        </span>
+        <div className="wall-openings-actions">
+          <button
+            type="button"
+            className="icon-button tiny"
+            title={messages.editorWallAddWindow}
+            aria-label={messages.editorWallAddWindow}
+            disabled={!canAddWindow}
+            onClick={() => {
+              const opening = nextWallOpening(geometry, 'window')
+              if (!opening) return
+              onChange({ ...geometry, openings: [...geometry.openings, opening] })
+            }}
+          >
+            <AppWindow size={12} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="icon-button tiny"
+            title={messages.editorWallAddDoor}
+            aria-label={messages.editorWallAddDoor}
+            disabled={!canAddDoor}
+            onClick={() => {
+              const opening = nextWallOpening(geometry, 'door')
+              if (!opening) return
+              onChange({ ...geometry, openings: [...geometry.openings, opening] })
+            }}
+          >
+            <DoorOpen size={12} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      {geometry.openings.length === 0 ? (
+        <p className="field-hint">{messages.editorWallEmpty}</p>
+      ) : (
+        <div className="wall-opening-list">
+          {geometry.openings.map((opening, index) => {
+            const margin = WALL_OPENING_MARGIN
+            const isDoor = opening.kind === 'door'
+            const minX = margin + opening.width / 2
+            const maxX = Math.max(minX, geometry.params.width - margin - opening.width / 2)
+            const maxSill = Math.max(margin, geometry.params.height - margin - opening.height)
+            const maxOpeningHeight = isDoor
+              ? geometry.params.height - margin - WALL_DOOR_LINTEL
+              : geometry.params.height - margin * 2
+            const minOpeningHeight =
+              opening.shape === 'arch'
+                ? Math.max(WALL_OPENING_MIN_SIZE, opening.width / 2)
+                : WALL_OPENING_MIN_SIZE
+            const maxOpeningWidth = Math.max(
+              WALL_OPENING_MIN_SIZE,
+              Math.min(
+                geometry.params.width - margin * 2,
+                opening.shape === 'arch' ? opening.height * 2 : Number.POSITIVE_INFINITY,
+              ),
+            )
+            return (
+              <article
+                key={opening.id}
+                className={
+                  invalidIds.has(opening.id) ? 'wall-opening-card is-invalid' : 'wall-opening-card'
+                }
+              >
+                <header>
+                  <span className="wall-opening-title">
+                    <strong>
+                      {messages.editorWallOpening} {index + 1}
+                    </strong>
+                    <button
+                      type="button"
+                      className="icon-button tiny danger"
+                      title={messages.editorWallDeleteOpening}
+                      aria-label={messages.editorWallDeleteOpening}
+                      onClick={() =>
+                        onChange({
+                          ...geometry,
+                          openings: geometry.openings.filter((item) => item.id !== opening.id),
+                        })
+                      }
+                    >
+                      <Trash2 size={12} aria-hidden="true" />
+                    </button>
+                  </span>
+                  <SelectField
+                    value={opening.kind}
+                    ariaLabel={messages.editorWallKind}
+                    options={[
+                      { value: 'window', label: messages.editorWallKindWindow },
+                      { value: 'door', label: messages.editorWallKindDoor },
+                    ]}
+                    onChange={(value) => {
+                      if (value === 'door') {
+                        const maxDoorHeight = Math.max(
+                          WALL_OPENING_MIN_SIZE,
+                          geometry.params.height - WALL_OPENING_MARGIN - WALL_DOOR_LINTEL,
+                        )
+                        updateOpening(opening.id, {
+                          kind: 'door',
+                          y: 0,
+                          height: roundLength(Math.min(opening.height, maxDoorHeight)),
+                        })
+                      } else {
+                        const y =
+                          opening.y > WALL_OPENING_MARGIN
+                            ? opening.y
+                            : Math.min(
+                                0.9,
+                                Math.max(
+                                  WALL_OPENING_MARGIN,
+                                  geometry.params.height - WALL_OPENING_MARGIN - opening.height,
+                                ),
+                              )
+                        updateOpening(opening.id, { kind: 'window', y: roundLength(y) })
+                      }
+                    }}
+                  />
+                  <SelectField
+                    value={opening.shape}
+                    ariaLabel={messages.editorWallShape}
+                    options={[
+                      { value: 'rect', label: messages.editorWallShapeRect },
+                      { value: 'arch', label: messages.editorWallShapeArch },
+                    ]}
+                    onChange={(value) => {
+                      const shape = value === 'arch' ? 'arch' : 'rect'
+                      const maxHeight =
+                        geometry.params.height -
+                        WALL_OPENING_MARGIN -
+                        (opening.kind === 'door' ? WALL_DOOR_LINTEL : 0)
+                      const height =
+                        shape === 'arch'
+                          ? Math.min(Math.max(opening.height, opening.width / 2 + 0.02), maxHeight)
+                          : opening.height
+                      const width =
+                        shape === 'arch'
+                          ? Math.min(opening.width, Math.max(WALL_OPENING_MIN_SIZE, height * 2))
+                          : opening.width
+                      updateOpening(opening.id, {
+                        shape,
+                        height: roundLength(height),
+                        width: roundLength(width),
+                      })
+                    }}
+                  />
+                </header>
+                <div className="wall-opening-grid">
+                  <NumberField
+                    label={messages.editorWallOffset}
+                    value={roundLength(opening.x * displayFactor)}
+                    step={0.01 * displayFactor}
+                    min={roundLength(minX * displayFactor)}
+                    max={roundLength(maxX * displayFactor)}
+                    onChange={(next) =>
+                      updateOpening(opening.id, { x: roundLength(next / displayFactor) })
+                    }
+                  />
+                  {opening.kind === 'door' ? (
+                    <div className="number-field wall-opening-readonly">
+                      <TruncatedText text={messages.editorWallSill} />
+                      <input type="text" value="0" readOnly tabIndex={-1} />
+                    </div>
+                  ) : (
+                    <NumberField
+                      label={messages.editorWallSill}
+                      value={roundLength(opening.y * displayFactor)}
+                      step={0.01 * displayFactor}
+                      min={roundLength(margin * displayFactor)}
+                      max={roundLength(maxSill * displayFactor)}
+                      onChange={(next) =>
+                        updateOpening(opening.id, { y: roundLength(next / displayFactor) })
+                      }
+                    />
+                  )}
+                  <NumberField
+                    label={messages.editorParamWidth}
+                    value={roundLength(opening.width * displayFactor)}
+                    step={0.01 * displayFactor}
+                    min={WALL_OPENING_MIN_SIZE * displayFactor}
+                    max={roundLength(maxOpeningWidth * displayFactor)}
+                    onChange={(next) =>
+                      updateOpening(opening.id, { width: roundLength(next / displayFactor) })
+                    }
+                  />
+                  <NumberField
+                    label={messages.editorParamHeight}
+                    value={roundLength(opening.height * displayFactor)}
+                    step={0.01 * displayFactor}
+                    min={Math.min(minOpeningHeight, maxOpeningHeight) * displayFactor}
+                    max={roundLength(maxOpeningHeight * displayFactor)}
+                    onChange={(next) =>
+                      updateOpening(opening.id, { height: roundLength(next / displayFactor) })
+                    }
+                  />
+                </div>
+                {opening.kind === 'door' && (
+                  <small className="field-hint">{messages.editorWallDoorHint}</small>
+                )}
+                {opening.shape === 'arch' && (
+                  <small className="field-hint">{messages.editorWallArchHint}</small>
+                )}
+                {invalidIds.has(opening.id) && (
+                  <small className="field-error">{messages.editorWallInvalid}</small>
+                )}
+              </article>
+            )
+          })}
+        </div>
+      )}
+      {issues.length > 0 && <div className="alert alert-error">{messages.editorWallInvalid}</div>}
+      {limitReached && <small className="field-hint">{messages.editorWallLimit}</small>}
+    </div>
+  )
 }
 
 function ModelGeometryInfo({ geometry }: { geometry: ModelGeometry }) {
@@ -2662,11 +2984,31 @@ function MultiNodeInspector({
                             return null
                           }
                           const params = node.geometry.params as Record<string, number>
+                          const geometry = node.geometry as EditableGeometry
+                          const nextParams = { ...params, [field.key]: stored }
+                          if (
+                            (field.key === 'width' || field.key === 'height') &&
+                            isWallGeometry(geometry)
+                          ) {
+                            // 墙体缩小后把洞口收进新范围，避免留下无法保存的非法草稿。
+                            return {
+                              ...node,
+                              geometry: {
+                                ...geometry,
+                                params: nextParams as WallGeometry['params'],
+                                openings: fitWallOpenings(
+                                  nextParams.width,
+                                  nextParams.height,
+                                  geometry.openings,
+                                ),
+                              },
+                            }
+                          }
                           return {
                             ...node,
                             geometry: {
-                              ...(node.geometry as EditableGeometry),
-                              params: { ...params, [field.key]: stored },
+                              ...geometry,
+                              params: nextParams,
                             } as EditableGeometry,
                           }
                         },
@@ -2676,6 +3018,28 @@ function MultiNodeInspector({
                   />
                 )
               })}
+              {shape === 'wall' && meshNodes.length === 1 && isWallGeometry(firstMeshGeometry) && (
+                <WallOpeningsEditor
+                  geometry={firstMeshGeometry}
+                  displayFactor={displayFactor}
+                  onChange={(next, options) =>
+                    patchNodes(
+                      ids,
+                      (node) => {
+                        if (
+                          node.type !== 'mesh' ||
+                          isModelGeometry(node.geometry) ||
+                          !isWallGeometry(node.geometry)
+                        ) {
+                          return null
+                        }
+                        return { ...node, geometry: next }
+                      },
+                      options,
+                    )
+                  }
+                />
+              )}
               {shape === 'surfaceOfRevolution' && commonRevolutionProfile && (
                 <label className="field geometry-profile-field">
                   <TruncatedText text={messages.editorParamProfile} />
@@ -4067,230 +4431,197 @@ export function InspectorPanel({
               ) : isSweepGeometry(node.geometry) ? (
                 <SweepGeometryEditor node={node} displayFactor={displayFactor} />
               ) : (
-                <div className="param-grid">
-                  {(() => {
-                    const definition = getGeometryDefinition(node.geometry.shape)
-                    const params = node.geometry.params as Record<string, number>
-                    const fastenerKeys =
-                      node.geometry.kind === 'procedural' &&
-                      node.geometry.shape === 'threadedFastener'
-                        ? visibleFastenerParamKeys(node.geometry.partType, node.geometry.headType)
-                        : null
+                <>
+                  <div className="param-grid">
+                    {(() => {
+                      const definition = getGeometryDefinition(node.geometry.shape)
+                      const params = node.geometry.params as Record<string, number>
+                      const fastenerKeys =
+                        node.geometry.kind === 'procedural' &&
+                        node.geometry.shape === 'threadedFastener'
+                          ? visibleFastenerParamKeys(node.geometry.partType, node.geometry.headType)
+                          : null
 
-                    const fields = definition
-                      ? definition.params
-                          .filter(
-                            (param) =>
-                              !param.hidden && (!fastenerKeys || fastenerKeys.has(param.key)),
-                          )
-                          .map((param) => ({
-                            key: param.key,
-                            label: param.label,
-                            value:
-                              params[param.key] !== undefined
-                                ? params[param.key]!
-                                : fastenerParamFallback(node.geometry, param.key, param.default),
-                            step: param.step,
-                            min: param.min,
-                            max: param.max,
-                            integer: param.integer,
-                            slider: SLIDER_PARAM_KEYS.has(param.key),
-                          }))
-                      : Object.entries(params).map(([key, value]) => ({
-                          key,
-                          label: key,
-                          value,
-                          step: key.includes('Segments') ? 1 : 0.01,
-                          min: key.includes('Segments') ? 1 : 0.001,
-                          max: undefined,
-                          integer: key.includes('Segments'),
-                          slider: false,
-                        }))
-
-                    return fields.map((field) => {
-                      // 楔形纹理角度作为派生控件单独展示（与高度/顶点角联动）。
-                      if (field.key === 'uvRotation') return null
-                      const lengthField = DISPLAY_LENGTH_PARAM_KEYS.has(field.key)
-                      const factor = lengthField ? displayFactor : 1
-                      return (
-                        <NumberField
-                          key={field.key}
-                          label={messages[PARAM_LABEL_KEYS[field.label]] ?? field.label}
-                          value={roundLength(field.value * factor)}
-                          step={field.step * factor}
-                          min={field.min === undefined ? undefined : field.min * factor}
-                          max={field.max === undefined ? undefined : field.max * factor}
-                          integer={field.integer}
-                          slider={field.slider}
-                          onChange={(next) => {
-                            const stored = lengthField ? roundLength(next / factor) : next
-                            const nextParams = { ...params, [field.key]: stored }
-                            setGeometry(
-                              node.id,
-                              {
-                                ...(node.geometry as EditableGeometry),
-                                params: nextParams,
-                              } as EditableGeometry,
-                              { record: false },
+                      const fields = definition
+                        ? definition.params
+                            .filter(
+                              (param) =>
+                                !param.hidden && (!fastenerKeys || fastenerKeys.has(param.key)),
                             )
-                          }}
-                        />
-                      )
-                    })
-                  })()}
-                  {wedgeParams && (
-                    <NumberField
-                      label={messages.editorParamApexAngle}
-                      value={Number(
-                        (
-                          2 *
-                          Math.atan(wedgeParams.width / 2 / wedgeParams.height) *
-                          (180 / Math.PI)
-                        ).toFixed(1),
-                      )}
-                      step={1}
-                      min={5}
-                      max={175}
-                      onChange={(next) => {
-                        const height = wedgeParams.width / 2 / Math.tan((next * Math.PI) / 360)
-                        setGeometry(
-                          node.id,
-                          {
-                            ...(node.geometry as EditableGeometry),
-                            params: { ...wedgeParams, height },
-                          } as EditableGeometry,
-                          { record: false },
+                            .map((param) => ({
+                              key: param.key,
+                              label: param.label,
+                              value:
+                                params[param.key] !== undefined
+                                  ? params[param.key]!
+                                  : fastenerParamFallback(node.geometry, param.key, param.default),
+                              step: param.step,
+                              min: param.min,
+                              max: param.max,
+                              integer: param.integer,
+                              slider: SLIDER_PARAM_KEYS.has(param.key),
+                            }))
+                        : Object.entries(params).map(([key, value]) => ({
+                            key,
+                            label: key,
+                            value,
+                            step: key.includes('Segments') ? 1 : 0.01,
+                            min: key.includes('Segments') ? 1 : 0.001,
+                            max: undefined,
+                            integer: key.includes('Segments'),
+                            slider: false,
+                          }))
+
+                      return fields.map((field) => {
+                        // 楔形纹理角度作为派生控件单独展示（与高度/顶点角联动）。
+                        if (field.key === 'uvRotation') return null
+                        const lengthField = DISPLAY_LENGTH_PARAM_KEYS.has(field.key)
+                        const factor = lengthField ? displayFactor : 1
+                        return (
+                          <NumberField
+                            key={field.key}
+                            label={messages[PARAM_LABEL_KEYS[field.label]] ?? field.label}
+                            value={roundLength(field.value * factor)}
+                            step={field.step * factor}
+                            min={field.min === undefined ? undefined : field.min * factor}
+                            max={field.max === undefined ? undefined : field.max * factor}
+                            integer={field.integer}
+                            slider={field.slider}
+                            onChange={(next) => {
+                              const stored = lengthField ? roundLength(next / factor) : next
+                              const nextParams = { ...params, [field.key]: stored }
+                              setGeometry(
+                                node.id,
+                                {
+                                  ...(node.geometry as EditableGeometry),
+                                  params: nextParams,
+                                } as EditableGeometry,
+                                { record: false },
+                              )
+                            }}
+                          />
                         )
-                      }}
-                    />
-                  )}
-                  {wedgeParams && (
-                    <NumberField
-                      label={messages.editorParamTextureAngle}
-                      value={wedgeParams.uvRotation ?? 0}
-                      step={1}
-                      min={-180}
-                      max={180}
-                      onChange={(next) => {
-                        setGeometry(
-                          node.id,
-                          {
-                            ...(node.geometry as EditableGeometry),
-                            params: { ...wedgeParams, uvRotation: next },
-                          } as EditableGeometry,
-                          { record: false },
-                        )
-                      }}
-                    />
-                  )}
-                  {node.geometry.shape === 'surfaceOfRevolution' && (
-                    <label className="field geometry-profile-field">
-                      <TruncatedText text={messages.editorParamProfile} />
-                      <SelectField
-                        value={node.geometry.profile}
-                        ariaLabel={messages.editorParamProfile}
-                        options={REVOLUTION_PROFILES.map((profile) => ({
-                          value: profile,
-                          label:
-                            messages[PROFILE_LABEL_KEYS[profile]] ?? messages.editorParamProfile,
-                        }))}
-                        onChange={(value) => {
-                          if (
-                            isModelGeometry(node.geometry) ||
-                            node.geometry.shape !== 'surfaceOfRevolution'
-                          ) {
-                            return
-                          }
-                          setGeometry(node.id, {
-                            ...node.geometry,
-                            profile: value as RevolutionProfile,
-                          })
+                      })
+                    })()}
+                    {wedgeParams && (
+                      <NumberField
+                        label={messages.editorParamApexAngle}
+                        value={Number(
+                          (
+                            2 *
+                            Math.atan(wedgeParams.width / 2 / wedgeParams.height) *
+                            (180 / Math.PI)
+                          ).toFixed(1),
+                        )}
+                        step={1}
+                        min={5}
+                        max={175}
+                        onChange={(next) => {
+                          const height = wedgeParams.width / 2 / Math.tan((next * Math.PI) / 360)
+                          setGeometry(
+                            node.id,
+                            {
+                              ...(node.geometry as EditableGeometry),
+                              params: { ...wedgeParams, height },
+                            } as EditableGeometry,
+                            { record: false },
+                          )
                         }}
                       />
-                    </label>
-                  )}
-                  {node.geometry.shape === 'extrusionProfile' && (
-                    <label className="field geometry-profile-field">
-                      <TruncatedText text={messages.editorParamSeries} />
-                      <SelectField
-                        value={node.geometry.series}
-                        ariaLabel={messages.editorParamSeries}
-                        options={EXTRUSION_SERIES.map((series) => ({
-                          value: series,
-                          label: series,
-                        }))}
-                        onChange={(value) => {
-                          if (
-                            isModelGeometry(node.geometry) ||
-                            node.geometry.shape !== 'extrusionProfile'
-                          ) {
-                            return
-                          }
-                          setGeometry(node.id, {
-                            ...node.geometry,
-                            series: value as ExtrusionSeries,
-                            params: {
-                              ...node.geometry.params,
-                              size:
-                                EXTRUSION_SERIES_SPECS[value as ExtrusionSeries].size *
-                                UNIT_TO_METERS[projectType?.displayUnit ?? 'm'],
-                            },
-                          })
-                        }}
-                      />
-                    </label>
-                  )}
-                  {node.geometry.kind === 'procedural' &&
-                    node.geometry.shape === 'involuteGear' &&
-                    node.geometry.params.teeth < 17 && (
-                      <p className="muted small">{messages.editorGearUndercutHint}</p>
                     )}
-                  {node.geometry.shape === 'threadedFastener' && (
-                    <>
+                    {wedgeParams && (
+                      <NumberField
+                        label={messages.editorParamTextureAngle}
+                        value={wedgeParams.uvRotation ?? 0}
+                        step={1}
+                        min={-180}
+                        max={180}
+                        onChange={(next) => {
+                          setGeometry(
+                            node.id,
+                            {
+                              ...(node.geometry as EditableGeometry),
+                              params: { ...wedgeParams, uvRotation: next },
+                            } as EditableGeometry,
+                            { record: false },
+                          )
+                        }}
+                      />
+                    )}
+                    {node.geometry.shape === 'surfaceOfRevolution' && (
                       <label className="field geometry-profile-field">
-                        <TruncatedText text={messages.editorParamPartType} />
+                        <TruncatedText text={messages.editorParamProfile} />
                         <SelectField
-                          value={node.geometry.partType}
-                          ariaLabel={messages.editorParamPartType}
-                          options={FASTENER_PART_TYPES.map((partType) => ({
-                            value: partType,
+                          value={node.geometry.profile}
+                          ariaLabel={messages.editorParamProfile}
+                          options={REVOLUTION_PROFILES.map((profile) => ({
+                            value: profile,
                             label:
-                              messages[PART_TYPE_LABEL_KEYS[partType]] ??
-                              messages.editorParamPartType,
+                              messages[PROFILE_LABEL_KEYS[profile]] ?? messages.editorParamProfile,
                           }))}
                           onChange={(value) => {
                             if (
                               isModelGeometry(node.geometry) ||
-                              node.geometry.shape !== 'threadedFastener'
+                              node.geometry.shape !== 'surfaceOfRevolution'
                             ) {
                               return
                             }
                             setGeometry(node.id, {
                               ...node.geometry,
-                              partType: value as FastenerPartType,
-                              headType:
-                                value === 'setScrew'
-                                  ? 'set'
-                                  : node.geometry.partType === 'setScrew' &&
-                                      node.geometry.headType === 'set'
-                                    ? 'hex'
-                                    : node.geometry.headType,
+                              profile: value as RevolutionProfile,
                             })
                           }}
                         />
                       </label>
-                      {(node.geometry.partType === 'bolt' ||
-                        node.geometry.partType === 'screw') && (
+                    )}
+                    {node.geometry.shape === 'extrusionProfile' && (
+                      <label className="field geometry-profile-field">
+                        <TruncatedText text={messages.editorParamSeries} />
+                        <SelectField
+                          value={node.geometry.series}
+                          ariaLabel={messages.editorParamSeries}
+                          options={EXTRUSION_SERIES.map((series) => ({
+                            value: series,
+                            label: series,
+                          }))}
+                          onChange={(value) => {
+                            if (
+                              isModelGeometry(node.geometry) ||
+                              node.geometry.shape !== 'extrusionProfile'
+                            ) {
+                              return
+                            }
+                            setGeometry(node.id, {
+                              ...node.geometry,
+                              series: value as ExtrusionSeries,
+                              params: {
+                                ...node.geometry.params,
+                                size:
+                                  EXTRUSION_SERIES_SPECS[value as ExtrusionSeries].size *
+                                  UNIT_TO_METERS[projectType?.displayUnit ?? 'm'],
+                              },
+                            })
+                          }}
+                        />
+                      </label>
+                    )}
+                    {node.geometry.kind === 'procedural' &&
+                      node.geometry.shape === 'involuteGear' &&
+                      node.geometry.params.teeth < 17 && (
+                        <p className="muted small">{messages.editorGearUndercutHint}</p>
+                      )}
+                    {node.geometry.shape === 'threadedFastener' && (
+                      <>
                         <label className="field geometry-profile-field">
-                          <TruncatedText text={messages.editorParamHeadType} />
+                          <TruncatedText text={messages.editorParamPartType} />
                           <SelectField
-                            value={node.geometry.headType}
-                            ariaLabel={messages.editorParamHeadType}
-                            options={FASTENER_HEAD_TYPES.map((headType) => ({
-                              value: headType,
+                            value={node.geometry.partType}
+                            ariaLabel={messages.editorParamPartType}
+                            options={FASTENER_PART_TYPES.map((partType) => ({
+                              value: partType,
                               label:
-                                messages[HEAD_TYPE_LABEL_KEYS[headType]] ??
-                                messages.editorParamHeadType,
+                                messages[PART_TYPE_LABEL_KEYS[partType]] ??
+                                messages.editorParamPartType,
                             }))}
                             onChange={(value) => {
                               if (
@@ -4301,42 +4632,85 @@ export function InspectorPanel({
                               }
                               setGeometry(node.id, {
                                 ...node.geometry,
-                                headType: value as FastenerHeadType,
+                                partType: value as FastenerPartType,
+                                headType:
+                                  value === 'setScrew'
+                                    ? 'set'
+                                    : node.geometry.partType === 'setScrew' &&
+                                        node.geometry.headType === 'set'
+                                      ? 'hex'
+                                      : node.geometry.headType,
                               })
                             }}
                           />
                         </label>
-                      )}
-                      {node.geometry.partType !== 'nut' && node.geometry.partType !== 'washer' && (
-                        <label className="field geometry-profile-field">
-                          <TruncatedText text={messages.editorParamThreadGrade} />
-                          <SelectField
-                            value={node.geometry.threadGrade}
-                            ariaLabel={messages.editorParamThreadGrade}
-                            options={FASTENER_THREAD_GRADES.map((grade) => ({
-                              value: grade,
-                              label:
-                                messages[THREAD_GRADE_LABEL_KEYS[grade]] ??
-                                messages.editorParamThreadGrade,
-                            }))}
-                            onChange={(value) => {
-                              if (
-                                isModelGeometry(node.geometry) ||
-                                node.geometry.shape !== 'threadedFastener'
-                              ) {
-                                return
-                              }
-                              setGeometry(node.id, {
-                                ...node.geometry,
-                                threadGrade: value as FastenerThreadGrade,
-                              })
-                            }}
-                          />
-                        </label>
-                      )}
-                    </>
+                        {(node.geometry.partType === 'bolt' ||
+                          node.geometry.partType === 'screw') && (
+                          <label className="field geometry-profile-field">
+                            <TruncatedText text={messages.editorParamHeadType} />
+                            <SelectField
+                              value={node.geometry.headType}
+                              ariaLabel={messages.editorParamHeadType}
+                              options={FASTENER_HEAD_TYPES.map((headType) => ({
+                                value: headType,
+                                label:
+                                  messages[HEAD_TYPE_LABEL_KEYS[headType]] ??
+                                  messages.editorParamHeadType,
+                              }))}
+                              onChange={(value) => {
+                                if (
+                                  isModelGeometry(node.geometry) ||
+                                  node.geometry.shape !== 'threadedFastener'
+                                ) {
+                                  return
+                                }
+                                setGeometry(node.id, {
+                                  ...node.geometry,
+                                  headType: value as FastenerHeadType,
+                                })
+                              }}
+                            />
+                          </label>
+                        )}
+                        {node.geometry.partType !== 'nut' &&
+                          node.geometry.partType !== 'washer' && (
+                            <label className="field geometry-profile-field">
+                              <TruncatedText text={messages.editorParamThreadGrade} />
+                              <SelectField
+                                value={node.geometry.threadGrade}
+                                ariaLabel={messages.editorParamThreadGrade}
+                                options={FASTENER_THREAD_GRADES.map((grade) => ({
+                                  value: grade,
+                                  label:
+                                    messages[THREAD_GRADE_LABEL_KEYS[grade]] ??
+                                    messages.editorParamThreadGrade,
+                                }))}
+                                onChange={(value) => {
+                                  if (
+                                    isModelGeometry(node.geometry) ||
+                                    node.geometry.shape !== 'threadedFastener'
+                                  ) {
+                                    return
+                                  }
+                                  setGeometry(node.id, {
+                                    ...node.geometry,
+                                    threadGrade: value as FastenerThreadGrade,
+                                  })
+                                }}
+                              />
+                            </label>
+                          )}
+                      </>
+                    )}
+                  </div>
+                  {isWallGeometry(node.geometry) && (
+                    <WallOpeningsEditor
+                      geometry={node.geometry}
+                      displayFactor={displayFactor}
+                      onChange={(next, options) => setGeometry(node.id, next, options)}
+                    />
                   )}
-                </div>
+                </>
               )}
             </InspectorBlock>
 

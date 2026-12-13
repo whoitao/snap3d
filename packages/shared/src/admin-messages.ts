@@ -365,6 +365,8 @@ const zhCN = {
   geometrySurfaceExtrusionProfileDesc: '2020/3030/4040 T 槽型材，端盖可开关。',
   geometrySurfaceBearing: '轴承',
   geometrySurfaceBearingDesc: '深沟球轴承，内外圈、滚珠与密封圈程序化生成。',
+  geometrySurfaceWall: '墙体',
+  geometrySurfaceWallDesc: '整面墙一次生成，可开多个矩形或拱形门窗洞，参数在场景编辑器中调整。',
   geometryProfileVase: '花瓶',
   geometryProfileLampshade: '灯罩',
   geometryProfileBowl: '碗',
@@ -1020,6 +1022,9 @@ const enUS: AdminMessages = {
   geometrySurfaceExtrusionProfileDesc: '2020/3030/4040 T-slot profile with switchable end caps.',
   geometrySurfaceBearing: 'Bearing',
   geometrySurfaceBearingDesc: 'Deep-groove ball bearing with procedural rings, balls and seals.',
+  geometrySurfaceWall: 'Wall',
+  geometrySurfaceWallDesc:
+    'A single-mesh wall with rectangular or arched door and window openings; editing happens in the scene editor.',
   geometryProfileVase: 'Vase',
   geometryProfileLampshade: 'Lampshade',
   geometryProfileBowl: 'Bowl',

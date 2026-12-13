@@ -4054,6 +4054,27 @@ html[data-theme='dark'] .download-badge {
     linear-gradient(135deg, var(--s3d-brand-soft), transparent);
 }
 
+/* 墙体：砖缝底纹 + 两个窗洞。 */
+.surface-icon.surface-wall {
+  border-radius: 2px;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 0 22%,
+      var(--s3d-elevated) 22% 40%,
+      transparent 40% 60%,
+      var(--s3d-elevated) 60% 78%,
+      transparent 78%
+    ),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 5px,
+      color-mix(in srgb, var(--s3d-brand) 22%, transparent) 5px 6px
+    ),
+    linear-gradient(135deg, var(--s3d-brand-soft), transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--s3d-brand) 18%, transparent);
+}
+
 .asset-list {
   display: flex;
   flex-direction: column;
@@ -5677,6 +5698,124 @@ html[data-theme='dark'] .download-badge {
 
 .param-grid > .number-field {
   min-width: 0;
+}
+
+.wall-openings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--s3d-border);
+}
+
+.wall-openings-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+}
+
+.wall-openings-head strong {
+  font-size: var(--s3d-font-sm);
+  font-weight: 600;
+}
+
+.wall-openings-count {
+  margin-inline-end: auto;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.wall-openings-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wall-opening-readonly input {
+  color: var(--s3d-text-muted);
+  cursor: default;
+}
+
+.wall-opening-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wall-opening-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: var(--s3d-elevated);
+}
+
+.wall-opening-card.is-invalid {
+  border-color: color-mix(in srgb, var(--s3d-danger, #e5484d) 55%, var(--s3d-border));
+}
+
+.wall-opening-card header {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 6px;
+}
+
+.wall-opening-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wall-opening-title strong {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--s3d-font-xs);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wall-opening-title .icon-button {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.wall-opening-card header .select-field {
+  min-width: 0;
+}
+
+.wall-opening-card header .select-trigger {
+  width: 100%;
+}
+
+.wall-opening-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+/* 洞口后续属性与属性面板一致：标签 1/3、控件 2/3，每项独占一行。 */
+.wall-opening-grid > .number-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  column-gap: 8px;
+}
+
+.wall-opening-card .field-error {
+  margin: 0;
+  font-size: var(--s3d-font-xs);
+}
+
+.wall-openings > .alert {
+  margin: 0;
 }
 
 /* 属性表单统一为标签 1/3、控件 2/3，并独占一行。 */

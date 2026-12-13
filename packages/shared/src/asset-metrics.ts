@@ -246,6 +246,16 @@ function proceduralSupport(geometry: ProceduralGeometry, d: Vec3): number {
     const plan = bearingPlan(geometry.params)
     return plan.outerRadius * Math.hypot(d[0], d[2]) + (plan.width / 2) * Math.abs(d[1])
   }
+  if (geometry.shape === 'wall') {
+    const width = param(p, 'width', 4)
+    const height = param(p, 'height', 3)
+    const thickness = param(p, 'thickness', 0.2)
+    return (
+      (width / 2) * Math.abs(d[0]) +
+      (height / 2) * Math.abs(d[1]) +
+      (thickness / 2) * Math.abs(d[2])
+    )
+  }
   const height = param(p, 'height', 1)
   const radiusLike =
     geometry.shape === 'hyperbolicParaboloid'

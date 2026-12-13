@@ -383,6 +383,9 @@ const frFR: AdminMessages = {
   geometrySurfaceBearing: 'Roulement',
   geometrySurfaceBearingDesc:
     'Roulement à billes à gorge profonde avec bagues, billes et joints procéduraux.',
+  geometrySurfaceWall: 'Mur',
+  geometrySurfaceWallDesc:
+    'Mur en un seul maillage avec plusieurs fenêtres rectangulaires ; édition dans l’éditeur de scène.',
   geometryProfileVase: 'Vase',
   geometryProfileLampshade: 'Abat-jour',
   geometryProfileBowl: 'Bol',

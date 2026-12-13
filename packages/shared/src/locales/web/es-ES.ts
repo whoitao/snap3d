@@ -483,6 +483,30 @@ const esES: WebMessages = {
   editorSurfaceBearing: 'Rodamiento',
   editorSurfaceBearingDesc:
     'Rodamiento de bolas de ranura profunda con aros, bolas y sellos procedurales.',
+  editorSurfaceWall: 'Muro',
+  editorSurfaceWallDesc:
+    'Un muro en una sola malla con varias aberturas de puertas y ventanas rectangulares o en arco — sin juntas.',
+  editorWallOpenings: 'Aberturas',
+  editorWallAddWindow: 'Añadir ventana',
+  editorWallAddDoor: 'Añadir puerta',
+  editorWallOpening: 'Abertura',
+  editorWallDeleteOpening: 'Eliminar abertura',
+  editorWallKind: 'Tipo',
+  editorWallKindWindow: 'Ventana',
+  editorWallKindDoor: 'Puerta',
+  editorWallShape: 'Forma',
+  editorWallShapeRect: 'Rectangular',
+  editorWallShapeArch: 'Arco',
+  editorWallOffset: 'Desde la izquierda',
+  editorWallSill: 'Altura inferior',
+  editorWallEmpty:
+    'Aún no hay aberturas. Añadir puertas o ventanas mantiene el muro en una sola malla, sin juntas.',
+  editorWallInvalid:
+    'Abertura no válida: ventanas con 5 cm en los bordes; puertas hasta el suelo con 10 cm de dintel; altura del arco al menos la mitad del ancho; 2 cm entre aberturas.',
+  editorWallLimit: 'Hasta 8 aberturas por muro.',
+  editorWallDoorHint: 'Las puertas llegan al suelo y dejan al menos 10 cm para el dintel.',
+  editorWallArchHint:
+    'La parte superior es un semicírculo; la altura incluye el arco y es al menos la mitad del ancho.',
   editorSurfaceProfileVase: 'Jarrón',
   editorSurfaceProfileLampshade: 'Pantalla',
   editorSurfaceProfileBowl: 'Cuenco',

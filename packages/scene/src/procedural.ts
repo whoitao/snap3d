@@ -14,6 +14,7 @@ import {
   buildSprocketGeometry,
 } from './geometry/mechanical'
 import { buildThreadedFastenerGeometry } from './geometry/threaded-fastener'
+import { buildWallGeometry } from './geometry/wall'
 
 /**
  * D8.2 程序化曲面几何
@@ -285,6 +286,8 @@ export function createProceduralGeometryObject(
       return buildExtrusionProfileGeometry(geometry)
     case 'bearing':
       return buildBearingGeometry(geometry)
+    case 'wall':
+      return buildWallGeometry(geometry)
     default: {
       const shape = (geometry as { shape?: string }).shape
       throw new Error(`未注册的程序化曲面: ${shape ?? 'unknown'}`)

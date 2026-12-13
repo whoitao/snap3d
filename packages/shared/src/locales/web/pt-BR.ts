@@ -480,6 +480,30 @@ const ptBR: WebMessages = {
   editorSurfaceBearing: 'Rolamento',
   editorSurfaceBearingDesc:
     'Rolamento de esferas de sulco profundo com anéis, esferas e vedações procedurais.',
+  editorSurfaceWall: 'Parede',
+  editorSurfaceWallDesc:
+    'Uma parede em uma única malha com várias aberturas de portas e janelas retangulares ou em arco — sem emendas.',
+  editorWallOpenings: 'Aberturas',
+  editorWallAddWindow: 'Adicionar janela',
+  editorWallAddDoor: 'Adicionar porta',
+  editorWallOpening: 'Abertura',
+  editorWallDeleteOpening: 'Excluir abertura',
+  editorWallKind: 'Tipo',
+  editorWallKindWindow: 'Janela',
+  editorWallKindDoor: 'Porta',
+  editorWallShape: 'Forma',
+  editorWallShapeRect: 'Retangular',
+  editorWallShapeArch: 'Arco',
+  editorWallOffset: 'Da esquerda',
+  editorWallSill: 'Altura inferior',
+  editorWallEmpty:
+    'Ainda sem aberturas. Adicionar portas ou janelas mantém a parede em uma única malha, sem emendas.',
+  editorWallInvalid:
+    'Abertura inválida: janelas com 5 cm nas bordas; portas até o piso com 10 cm de verga; altura do arco pelo menos metade da largura; 2 cm entre aberturas.',
+  editorWallLimit: 'Até 8 aberturas por parede.',
+  editorWallDoorHint: 'As portas vão até o piso e deixam pelo menos 10 cm para a verga.',
+  editorWallArchHint:
+    'O topo é um semicírculo; a altura inclui o arco e é pelo menos metade da largura.',
   editorSurfaceProfileVase: 'Vaso',
   editorSurfaceProfileLampshade: 'Cúpula',
   editorSurfaceProfileBowl: 'Tigela',

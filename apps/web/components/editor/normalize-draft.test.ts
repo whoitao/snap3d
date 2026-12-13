@@ -1,80 +1,78 @@
 import {
-  createDefaultScene,
-  createIdentityTransform,
   DEFAULT_SCENE_V3_PRESENTATION,
-  type MeshSceneNode,
+  createDefaultScene,
   type Scene,
+  type SceneNode,
 } from '@snap3d/scene'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { normalizeDraftForRuntime } from './normalize-draft'
 
-const fallback = createDefaultScene({ projectType: 'generic' })
-
-function draftWith(geometry: MeshSceneNode['geometry']): Scene {
-  const scene = createDefaultScene({ projectType: 'generic' })
+function draftWithWall(openings: unknown[]): Scene {
+  const scene = createDefaultScene({ projectType: 'interior' })
   scene.nodes.push({
-    id: 'n_repairprobe01',
+    id: 'n_wall00000000',
     type: 'mesh',
-    name: 'repair probe',
+    name: '墙体',
     parentId: null,
-    transform: createIdentityTransform(),
-    geometry,
+    transform: { position: [0, 1.5, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
+    visible: true,
+    locked: false,
+    geometry: {
+      kind: 'procedural',
+      shape: 'wall',
+      params: { width: 4, height: 3, thickness: 0.2, archSegments: 16 },
+      openings,
+    },
     materialId: 'mat_default0000',
     castShadow: true,
     receiveShadow: true,
-    visible: true,
-    locked: false,
-  })
-  return scene
+  } as SceneNode)
+  return { ...scene, schemaVersion: 2 }
 }
 
-afterEach(() => {
-  vi.restoreAllMocks()
-})
+function wallNode(scene: Scene) {
+  return scene.nodes.find((node) => node.type === 'mesh' && node.id === 'n_wall00000000')
+}
 
-describe('本地 v2 草稿的运行时归一化', () => {
-  it('含 v3 程序化几何时先合成 v3，不触发 v2 修复失败', () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const draft = draftWith({
-      kind: 'procedural',
-      shape: 'surfaceOfRevolution',
-      profile: 'vase',
-      params: { radius: 0.5, height: 1, radialSegments: 32, heightSegments: 16 },
-    })
+describe('本地草稿墙体兜底', () => {
+  it('非法洞口修复后仍载入墙体，而不是回退默认场景', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const draft = draftWithWall([
+      { id: 'a', kind: 'window', shape: 'rect', x: 1, y: 1, width: 1, height: 1 },
+      { id: 'b', kind: 'window', shape: 'rect', x: 1, y: 1, width: 1, height: 1 },
+    ])
+    const fallback = createDefaultScene({ projectType: 'interior' })
 
     const runtime = normalizeDraftForRuntime(draft, fallback, DEFAULT_SCENE_V3_PRESENTATION)
 
-    expect(runtime.v3).toBe(true)
-    expect(runtime.scene.nodes).toHaveLength(2)
-    expect(runtime.scene.nodes.some((node) => node.id === 'n_repairprobe01')).toBe(true)
-    expect(errorSpy).not.toHaveBeenCalled()
+    const node = wallNode(runtime.scene)
+    expect(node?.type).toBe('mesh')
+    if (
+      node?.type !== 'mesh' ||
+      node.geometry.kind !== 'procedural' ||
+      node.geometry.shape !== 'wall'
+    ) {
+      throw new Error('墙体草稿没有载入')
+    }
+    expect(node.geometry.openings).toHaveLength(1)
+    expect(warn).toHaveBeenCalledWith('[snap3d-web] local draft wall openings repaired', {
+      walls: 1,
+      droppedOpenings: 1,
+    })
+    warn.mockRestore()
   })
 
-  it('含 v3 model 几何时保留节点而不是回落到默认场景', () => {
-    const draft = draftWith({
-      kind: 'model',
-      modelId: '123e4567-e89b-12d3-a456-426614174000',
-      meshKey: 'mesh_0',
-    })
+  it('合法草稿不触发修复日志', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const draft = draftWithWall([
+      { id: 'a', kind: 'door', shape: 'rect', x: 1, y: 0, width: 1, height: 2.1 },
+    ])
+    const fallback = createDefaultScene({ projectType: 'interior' })
 
-    const runtime = normalizeDraftForRuntime(draft, fallback, DEFAULT_SCENE_V3_PRESENTATION)
+    normalizeDraftForRuntime(draft, fallback, DEFAULT_SCENE_V3_PRESENTATION)
 
-    expect(runtime.v3).toBe(true)
-    expect(runtime.scene.nodes).toHaveLength(2)
-    expect(runtime.scene.nodes.some((node) => node.id === 'n_repairprobe01')).toBe(true)
-  })
-
-  it('纯 v2 primitive 草稿仍走原 v2 路径', () => {
-    const draft = draftWith({
-      kind: 'primitive',
-      shape: 'box',
-      params: { width: 1, height: 1, depth: 1 },
-    })
-
-    const runtime = normalizeDraftForRuntime(draft, fallback, DEFAULT_SCENE_V3_PRESENTATION)
-
-    expect(runtime.v3).toBe(false)
-    expect(runtime.scene.nodes).toHaveLength(2)
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
   })
 })

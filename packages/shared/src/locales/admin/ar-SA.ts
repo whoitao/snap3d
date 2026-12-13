@@ -382,6 +382,8 @@ const arSA: AdminMessages = {
   geometrySurfaceExtrusionProfileDesc: 'قطاع T 2020/3030/4040 بأغطية أطراف اختيارية.',
   geometrySurfaceBearing: 'محمل',
   geometrySurfaceBearingDesc: 'محمل كرات أخدودي عميق بحلقات وكرات وأختام إجرائية.',
+  geometrySurfaceWall: 'جدار',
+  geometrySurfaceWallDesc: 'جدار بشبكة واحدة مع عدة نوافذ مستطيلة؛ يُحرر في محرر المشهد.',
   geometryProfileVase: 'مزهرية',
   geometryProfileLampshade: 'غطاء مصباح',
   geometryProfileBowl: 'وعاء',
