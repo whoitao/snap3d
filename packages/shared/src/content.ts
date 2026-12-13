@@ -376,9 +376,6 @@ export const WALL_OPENING_MAX = 8
 export const WALL_OPENING_MIN_SIZE = 0.1
 export const WALL_OPENING_MARGIN = 0.05
 export const WALL_OPENING_MIN_GAP = 0.02
-/** 门洞上方至少留 10 cm 过梁，避免把墙切成两片。 */
-export const WALL_DOOR_LINTEL = 0.1
-
 export const WALL_OPENING_KINDS = ['window', 'door'] as const
 export const WALL_OPENING_SHAPES = ['rect', 'arch'] as const
 export type WallOpeningKind = (typeof WALL_OPENING_KINDS)[number]
@@ -410,7 +407,7 @@ export type WallOpening = z.infer<typeof wallOpeningSchema>
 export type WallParams = z.infer<typeof wallParamsSchema>
 
 export interface WallOpeningIssue {
-  code: 'out_of_bounds' | 'overlap' | 'too_many' | 'door_sill' | 'lintel' | 'arch_too_short'
+  code: 'out_of_bounds' | 'overlap' | 'too_many' | 'door_sill' | 'arch_too_short'
   openingIndex?: number
   openingId?: string
   message: string
@@ -443,7 +440,7 @@ export function validateWallOpenings(
     const horizontalOutside =
       left < WALL_OPENING_MARGIN - epsilon || right > width - WALL_OPENING_MARGIN + epsilon
     const verticalOutside = isDoor
-      ? bottom < -epsilon || top > height - WALL_DOOR_LINTEL + epsilon
+      ? bottom < -epsilon || top > height + epsilon
       : bottom < WALL_OPENING_MARGIN - epsilon || top > height - WALL_OPENING_MARGIN + epsilon
     if (horizontalOutside || verticalOutside) {
       issues.push({
@@ -451,7 +448,7 @@ export function validateWallOpenings(
         openingIndex: index,
         openingId: opening.id,
         message: isDoor
-          ? '门洞超出墙体：两侧至少留 5 cm，顶部至少留 10 cm 过梁'
+          ? '门洞超出墙体：两侧至少留 5 cm，高度不能超过墙高'
           : '洞口超出墙体，窗洞四周至少留 5 cm',
       })
     }
@@ -461,14 +458,6 @@ export function validateWallOpenings(
         openingIndex: index,
         openingId: opening.id,
         message: '门洞必须落地，下沿距墙底为 0',
-      })
-    }
-    if (isDoor && top > height - WALL_DOOR_LINTEL + epsilon) {
-      issues.push({
-        code: 'lintel',
-        openingIndex: index,
-        openingId: opening.id,
-        message: '门洞顶部至少留 10 cm 过梁，不能做通高门洞',
       })
     }
     if (opening.shape === 'arch' && opening.height + epsilon < opening.width / 2) {
@@ -524,9 +513,7 @@ export function fitWallOpenings(
   const fitted: WallOpening[] = []
   for (const raw of openings.slice(0, WALL_OPENING_MAX)) {
     const isDoor = raw.kind === 'door'
-    const maxOpeningHeight = isDoor
-      ? height - WALL_OPENING_MARGIN - WALL_DOOR_LINTEL
-      : height - WALL_OPENING_MARGIN * 2
+    const maxOpeningHeight = isDoor ? height : height - WALL_OPENING_MARGIN * 2
     if (maxOpeningHeight < WALL_OPENING_MIN_SIZE) continue
 
     let openingWidth = roundOpening(clampOpening(raw.width, WALL_OPENING_MIN_SIZE, maxOpeningWidth))

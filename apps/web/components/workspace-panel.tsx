@@ -467,15 +467,15 @@ export function WorkspacePanel() {
 
                   <div className="project-row-side">
                     <div className="project-row-status">
+                      <span className={`tag tag-${project.status}`}>
+                        {statusLabels[project.status]}
+                      </span>
                       <TruncatedText
                         className="project-meta"
                         text={formatDate(project.updatedAt)}
                       />
                     </div>
                     <div className="project-actions">
-                      <span className={`tag tag-${project.status}`}>
-                        {statusLabels[project.status]}
-                      </span>
                       {project.status === 'published' && project.shareUrl && (
                         <Link
                           className="link-button"

@@ -1,5 +1,6 @@
-import { WALL_DOOR_LINTEL, type WallGeometry, type WallOpening } from '@snap3d/shared'
+import { type WallGeometry, type WallOpening } from '@snap3d/shared'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 /**
  * 墙体几何：矩形外轮廓 + 若干矩形/拱形洞口，一次挤出成单个 mesh。
@@ -61,7 +62,7 @@ function openingLocal(
 
   if (left <= EPSILON || right >= wallWidth - EPSILON) return null
   if (isDoor) {
-    if (top > wallHeight - WALL_DOOR_LINTEL + EPSILON) return null
+    if (top > wallHeight + EPSILON) return null
   } else if (bottom <= EPSILON || top >= wallHeight - EPSILON) {
     return null
   }
@@ -140,6 +141,111 @@ function createUvGenerator(
   }
 }
 
+function shapeFromPoints(points: Point[]): THREE.Shape {
+  const shape = new THREE.Shape()
+  shape.moveTo(points[0]![0], points[0]![1])
+  for (let index = 1; index < points.length; index += 1) {
+    shape.lineTo(points[index]![0], points[index]![1])
+  }
+  shape.closePath()
+  return shape
+}
+
+/** 墙垛片段内的洞口：落地但不通高的门洞做成底边缺口。 */
+function addDoorNotch(
+  outline: Point[],
+  door: LocalOpening,
+  cursor: number,
+  halfWidth: number,
+  halfHeight: number,
+  segments: number,
+): number {
+  const left = door.left - halfWidth
+  const right = door.right - halfWidth
+  if (door.left <= cursor + EPSILON) return cursor
+
+  const top = door.top - halfHeight
+  appendPoint(outline, left, -halfHeight)
+  if (door.shape === 'arch') {
+    const spring = top - door.width / 2
+    appendPoint(outline, left, spring)
+    const arc = archSamples(left, right, spring, segments)
+    for (let index = 1; index < arc.length; index += 1) {
+      appendPoint(outline, arc[index]![0], arc[index]![1])
+    }
+  } else {
+    appendPoint(outline, left, top)
+    appendPoint(outline, right, top)
+  }
+  appendPoint(outline, right, -halfHeight)
+  return door.right
+}
+
+/** 一个墙垛片段：矩形外轮廓 + 片段内的门洞缺口与窗洞。 */
+function createBandShape(
+  left: number,
+  right: number,
+  doors: readonly LocalOpening[],
+  windows: readonly LocalOpening[],
+  halfWidth: number,
+  halfHeight: number,
+  segments: number,
+): THREE.Shape {
+  const outline: Point[] = []
+  appendPoint(outline, left - halfWidth, -halfHeight)
+  let cursor = left
+  for (const door of doors) {
+    cursor = addDoorNotch(outline, door, cursor, halfWidth, halfHeight, segments)
+  }
+  appendPoint(outline, right - halfWidth, -halfHeight)
+  appendPoint(outline, right - halfWidth, halfHeight)
+  appendPoint(outline, left - halfWidth, halfHeight)
+
+  const shape = shapeFromPoints(outline)
+  for (const opening of windows) {
+    const holeLeft = opening.left - halfWidth
+    const holeRight = opening.right - halfWidth
+    const holeBottom = opening.bottom - halfHeight
+    const holeTop = opening.top - halfHeight
+
+    const hole: Point[] = [[holeLeft, holeBottom]]
+    if (opening.shape === 'arch') {
+      const spring = holeTop - opening.width / 2
+      appendPoint(hole, holeLeft, spring)
+      const arc = archSamples(holeLeft, holeRight, spring, segments)
+      for (let index = 1; index < arc.length; index += 1) {
+        appendPoint(hole, arc[index]![0], arc[index]![1])
+      }
+    } else {
+      appendPoint(hole, holeLeft, holeTop)
+      appendPoint(hole, holeRight, holeTop)
+    }
+    appendPoint(hole, holeRight, holeBottom)
+    addHole(shape, hole)
+  }
+  return shape
+}
+
+/** 通高拱门上方保留的拱肩：半圆与墙顶之间的材料，补齐左右墙垛之间的顶带。 */
+function createArchSpandrelShape(
+  door: LocalOpening,
+  spring: number,
+  halfWidth: number,
+  halfHeight: number,
+  segments: number,
+): THREE.Shape {
+  const left = door.left - halfWidth
+  const right = door.right - halfWidth
+  const points: Point[] = [[left, spring - halfHeight]]
+  const arc = archSamples(door.left, door.right, spring, segments)
+  for (let index = 1; index < arc.length; index += 1) {
+    appendPoint(points, arc[index]![0] - halfWidth, arc[index]![1] - halfHeight)
+  }
+  appendPoint(points, right, door.top - halfHeight)
+  appendPoint(points, left, door.top - halfHeight)
+  return shapeFromPoints(points)
+}
+
 export function buildWallGeometry(geometry: WallGeometry): THREE.BufferGeometry {
   const width = safeSize(geometry.params.width, 4)
   const height = safeSize(geometry.params.height, 3)
@@ -156,78 +262,65 @@ export function buildWallGeometry(geometry: WallGeometry): THREE.BufferGeometry 
   const doors = openings
     .filter((opening) => opening.kind === 'door')
     .sort((a, b) => a.left - b.left)
+  const windows = openings.filter((opening) => opening.kind === 'window')
 
-  // 外轮廓：逆时针。底边从左到右，遇到门洞向上绕出门洞再回到墙底。
-  const outline: Point[] = []
-  appendPoint(outline, -halfWidth, -halfHeight)
-  let cursor = -halfWidth
-  for (const door of doors) {
-    const left = door.left - halfWidth
-    const right = door.right - halfWidth
-    if (left <= cursor + EPSILON) continue
-    if (right >= halfWidth - EPSILON) break
+  // 通高门洞会把墙切成互不相连的片段，必须分开挤出再合并；
+  // 未通高的门洞仍在片段底边做缺口。
+  const fullHeightDoors = doors.filter((door) => door.top >= height - EPSILON)
+  const partialDoors = doors.filter((door) => door.top < height - EPSILON)
 
-    const top = door.top - halfHeight
-    const spring = top - door.width / 2
-    appendPoint(outline, left, -halfHeight)
-    if (door.shape === 'arch') {
-      appendPoint(outline, left, spring)
-      const arc = archSamples(left, right, spring, segments)
-      for (let index = 1; index < arc.length; index += 1) {
-        appendPoint(outline, arc[index]![0], arc[index]![1])
-      }
-    } else {
-      appendPoint(outline, left, top)
-      appendPoint(outline, right, top)
-    }
-    appendPoint(outline, right, -halfHeight)
-    cursor = right
+  const bands: { left: number; right: number }[] = []
+  let bandStart = 0
+  for (const door of fullHeightDoors) {
+    if (door.left > bandStart + EPSILON) bands.push({ left: bandStart, right: door.left })
+    bandStart = Math.max(bandStart, door.right)
   }
-  appendPoint(outline, halfWidth, -halfHeight)
-  appendPoint(outline, halfWidth, halfHeight)
-  appendPoint(outline, -halfWidth, halfHeight)
+  if (bandStart < width - EPSILON) bands.push({ left: bandStart, right: width })
 
-  const shape = new THREE.Shape()
-  shape.moveTo(outline[0]![0], outline[0]![1])
-  for (let index = 1; index < outline.length; index += 1) {
-    shape.lineTo(outline[index]![0], outline[index]![1])
-  }
-  shape.closePath()
+  const uvGenerator = createUvGenerator(width, height, thickness)
+  const extrude = (shape: THREE.Shape): THREE.BufferGeometry =>
+    new THREE.ExtrudeGeometry(shape, {
+      depth: thickness,
+      steps: 1,
+      bevelEnabled: false,
+      curveSegments: 1,
+      UVGenerator: uvGenerator,
+    })
 
-  for (const opening of openings) {
-    if (opening.kind === 'door') continue
-
-    const left = opening.left - halfWidth
-    const right = opening.right - halfWidth
-    const bottom = opening.bottom - halfHeight
-    const top = opening.top - halfHeight
-
-    const hole: Point[] = [[left, bottom]]
-    if (opening.shape === 'arch') {
-      const spring = top - opening.width / 2
-      appendPoint(hole, left, spring)
-      const arc = archSamples(left, right, spring, segments)
-      for (let index = 1; index < arc.length; index += 1) {
-        appendPoint(hole, arc[index]![0], arc[index]![1])
-      }
-    } else {
-      appendPoint(hole, left, top)
-      appendPoint(hole, right, top)
-    }
-    appendPoint(hole, right, bottom)
-    addHole(shape, hole)
+  const pieces: THREE.BufferGeometry[] = []
+  for (const band of bands) {
+    if (band.right - band.left <= EPSILON) continue
+    const bandDoors = partialDoors.filter(
+      (door) => door.left >= band.left - EPSILON && door.right <= band.right + EPSILON,
+    )
+    const bandWindows = windows.filter(
+      (opening) => opening.left >= band.left - EPSILON && opening.right <= band.right + EPSILON,
+    )
+    pieces.push(
+      extrude(
+        createBandShape(
+          band.left,
+          band.right,
+          bandDoors,
+          bandWindows,
+          halfWidth,
+          halfHeight,
+          segments,
+        ),
+      ),
+    )
   }
 
-  const extruded = new THREE.ExtrudeGeometry(shape, {
-    depth: thickness,
-    steps: 1,
-    bevelEnabled: false,
-    curveSegments: 1,
-    UVGenerator: createUvGenerator(width, height, thickness),
-  })
-  extruded.translate(0, 0, -thickness / 2)
-  extruded.computeVertexNormals()
-  extruded.computeBoundingBox()
-  extruded.computeBoundingSphere()
-  return extruded
+  for (const door of fullHeightDoors) {
+    if (door.shape !== 'arch') continue
+    const spring = door.top - door.width / 2
+    pieces.push(extrude(createArchSpandrelShape(door, spring, halfWidth, halfHeight, segments)))
+  }
+
+  const merged = pieces.length === 1 ? pieces[0]! : (mergeGeometries(pieces, false) ?? pieces[0]!)
+  merged.translate(0, 0, -thickness / 2)
+  merged.computeVertexNormals()
+  merged.computeBoundingBox()
+  merged.computeBoundingSphere()
+  return merged
 }

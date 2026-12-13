@@ -499,9 +499,8 @@ const ptBR: WebMessages = {
   editorWallEmpty:
     'Ainda sem aberturas. Adicionar portas ou janelas mantém a parede em uma única malha, sem emendas.',
   editorWallInvalid:
-    'Abertura inválida: janelas com 5 cm nas bordas; portas até o piso com 10 cm de verga; altura do arco pelo menos metade da largura; 2 cm entre aberturas.',
+    'Abertura inválida: janelas com 5 cm nas bordas; portas até o piso e podem chegar ao topo; altura do arco pelo menos metade da largura; 2 cm entre aberturas.',
   editorWallLimit: 'Até 8 aberturas por parede.',
-  editorWallDoorHint: 'As portas vão até o piso e deixam pelo menos 10 cm para a verga.',
   editorWallArchHint:
     'O topo é um semicírculo; a altura inclui o arco e é pelo menos metade da largura.',
   editorSurfaceProfileVase: 'Vaso',

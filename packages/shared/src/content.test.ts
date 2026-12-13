@@ -300,6 +300,20 @@ describe('墙体洞口兜底', () => {
     expect(opening).toMatchObject({ x: 2, y: 0, width: 2, height: 1 })
   })
 
+  it('门洞可做到通高，不再强制留过梁', () => {
+    const door: WallOpening = {
+      id: 'door',
+      kind: 'door',
+      shape: 'rect',
+      x: 2,
+      y: 0,
+      width: 1,
+      height: 5,
+    }
+    const [opening] = fitWallOpenings(4, 3, [door])
+    expect(opening).toMatchObject({ x: 2, y: 0, width: 1, height: 3 })
+  })
+
   it('放不下的重叠洞口被丢弃，数量不超过上限', () => {
     const openings = fitWallOpenings(4, 3, [windowAt(1, 1), windowAt(1, 1), windowAt(3, 1)])
     expect(openings).toHaveLength(2)

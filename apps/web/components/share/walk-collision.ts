@@ -1,4 +1,4 @@
-import { WALL_DOOR_LINTEL, isWallGeometry, type WallGeometry } from '@snap3d/shared'
+import { isWallGeometry, type WallGeometry } from '@snap3d/shared'
 import {
   acquireCachedGeometry,
   geometryCacheKey,
@@ -98,7 +98,7 @@ export function wallCollisionLocalBoxes(geometry: WallGeometry): THREE.Box3[] {
     .filter((opening) => {
       if (opening.kind !== 'door' || Math.abs(opening.y) > epsilon) return false
       if (!(opening.width > 0) || !(opening.height > 0)) return false
-      if (opening.y + opening.height > height - WALL_DOOR_LINTEL + epsilon) return false
+      if (opening.y + opening.height > height + epsilon) return false
       const left = opening.x - opening.width / 2
       const right = opening.x + opening.width / 2
       return left > epsilon && right < width - epsilon

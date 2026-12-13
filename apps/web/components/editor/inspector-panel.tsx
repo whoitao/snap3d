@@ -16,7 +16,6 @@ import {
   SWEEP_RADIAL_SEGMENTS_MIN,
   SWEEP_TUBULAR_SEGMENTS_MAX,
   UNIT_TO_METERS,
-  WALL_DOOR_LINTEL,
   WALL_OPENING_MARGIN,
   WALL_OPENING_MAX,
   WALL_OPENING_MIN_GAP,
@@ -93,6 +92,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -247,6 +247,82 @@ function NumberField({
     onChange(next)
   }
 
+  // 长按加减号连续步进：按住约 420ms 后开始重复，并逐步加速；
+  // 整段长按合并成一次撤销记录。
+  const holdDelayRef = useRef<number | null>(null)
+  const repeatTimerRef = useRef<number | null>(null)
+  const repeatingRef = useRef(false)
+  const ownsInteractionRef = useRef(false)
+  const suppressClickRef = useRef(false)
+  const nudgeRef = useRef(nudge)
+  useEffect(() => {
+    nudgeRef.current = nudge
+  })
+
+  const stopHold = () => {
+    if (holdDelayRef.current !== null) {
+      window.clearTimeout(holdDelayRef.current)
+      holdDelayRef.current = null
+    }
+    if (repeatTimerRef.current !== null) {
+      window.clearTimeout(repeatTimerRef.current)
+      repeatTimerRef.current = null
+    }
+    if (repeatingRef.current) {
+      repeatingRef.current = false
+      if (ownsInteractionRef.current) {
+        ownsInteractionRef.current = false
+        endInteraction()
+      }
+    }
+  }
+
+  useEffect(
+    () => () => {
+      stopHold()
+    },
+    // stopHold 只操作 timer ref 与稳定的 store action。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+
+  const beginHold = (direction: 1 | -1) => {
+    suppressClickRef.current = false
+    stopHold()
+    holdDelayRef.current = window.setTimeout(() => {
+      holdDelayRef.current = null
+      repeatingRef.current = true
+      suppressClickRef.current = true
+      // 输入框已聚焦时撤销分组归输入框，长按不再重复开启/结束。
+      ownsInteractionRef.current = useEditorStore.getState().interactionStart === null
+      beginInteraction()
+      let interval = 100
+      let count = 0
+      const tick = () => {
+        nudgeRef.current(direction)
+        count += 1
+        if (count % 4 === 0) interval = Math.max(30, interval - 15)
+        repeatTimerRef.current = window.setTimeout(tick, interval)
+      }
+      tick()
+    }, 420)
+  }
+
+  const stepHandlers = (direction: 1 | -1) => ({
+    onPointerDown: () => beginHold(direction),
+    onPointerUp: stopHold,
+    onPointerLeave: stopHold,
+    onPointerCancel: stopHold,
+    onMouseDown: (event: ReactMouseEvent<HTMLButtonElement>) => event.preventDefault(),
+    onClick: () => {
+      if (suppressClickRef.current) {
+        suppressClickRef.current = false
+        return
+      }
+      nudge(direction)
+    },
+  })
+
   const stepperInput = (
     <span className="number-field-stepper">
       {numberInput}
@@ -254,8 +330,7 @@ function NumberField({
         type="button"
         className="axis-step is-minus"
         aria-label={`${label} −`}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => nudge(-1)}
+        {...stepHandlers(-1)}
       >
         −
       </button>
@@ -263,8 +338,7 @@ function NumberField({
         type="button"
         className="axis-step is-plus"
         aria-label={`${label} +`}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => nudge(1)}
+        {...stepHandlers(1)}
       >
         +
       </button>
@@ -1276,8 +1350,7 @@ function nextWallOpening(
   const wallHeight = geometry.params.height
   const margin = WALL_OPENING_MARGIN
   const maxWidth = wallWidth - margin * 2
-  const maxHeight =
-    kind === 'door' ? wallHeight - margin - WALL_DOOR_LINTEL : wallHeight - margin * 2
+  const maxHeight = kind === 'door' ? wallHeight : wallHeight - margin * 2
   if (maxWidth < WALL_OPENING_MIN_SIZE || maxHeight < WALL_OPENING_MIN_SIZE) return null
 
   const width = Math.min(1.2, maxWidth)
@@ -1402,7 +1475,7 @@ function WallOpeningsEditor({
             const maxX = Math.max(minX, geometry.params.width - margin - opening.width / 2)
             const maxSill = Math.max(margin, geometry.params.height - margin - opening.height)
             const maxOpeningHeight = isDoor
-              ? geometry.params.height - margin - WALL_DOOR_LINTEL
+              ? geometry.params.height
               : geometry.params.height - margin * 2
             const minOpeningHeight =
               opening.shape === 'arch'
@@ -1453,7 +1526,7 @@ function WallOpeningsEditor({
                       if (value === 'door') {
                         const maxDoorHeight = Math.max(
                           WALL_OPENING_MIN_SIZE,
-                          geometry.params.height - WALL_OPENING_MARGIN - WALL_DOOR_LINTEL,
+                          geometry.params.height,
                         )
                         updateOpening(opening.id, {
                           kind: 'door',
@@ -1485,9 +1558,7 @@ function WallOpeningsEditor({
                     onChange={(value) => {
                       const shape = value === 'arch' ? 'arch' : 'rect'
                       const maxHeight =
-                        geometry.params.height -
-                        WALL_OPENING_MARGIN -
-                        (opening.kind === 'door' ? WALL_DOOR_LINTEL : 0)
+                        geometry.params.height - (opening.kind === 'door' ? 0 : WALL_OPENING_MARGIN)
                       const height =
                         shape === 'arch'
                           ? Math.min(Math.max(opening.height, opening.width / 2 + 0.02), maxHeight)
@@ -1553,9 +1624,6 @@ function WallOpeningsEditor({
                     }
                   />
                 </div>
-                {opening.kind === 'door' && (
-                  <small className="field-hint">{messages.editorWallDoorHint}</small>
-                )}
                 {opening.shape === 'arch' && (
                   <small className="field-hint">{messages.editorWallArchHint}</small>
                 )}

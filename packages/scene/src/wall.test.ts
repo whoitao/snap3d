@@ -125,6 +125,8 @@ describe('2A 墙体几何', () => {
       { opening: windowAt(2, 0.9), x: 0, y: 0.9 + 0.5 - 1.5 },
       { opening: doorAt(2), x: 0, y: 2.1 / 2 - 1.5 },
       { opening: archWindowAt(2, 0.9, 1.2, 1.4), x: 0, y: 0.9 + 0.7 - 1.5 },
+      { opening: doorAt(2, 1, 3), x: 0, y: 0 },
+      { opening: doorAt(2, 1.2, 3, 'arch'), x: 0, y: 1.4 },
     ]
     for (const item of cases) {
       const geometry = buildWallGeometry(wall([item.opening]))
@@ -140,6 +142,32 @@ describe('2A 墙体几何', () => {
       expect(raycaster.intersectObject(mesh).length).toBeGreaterThan(0)
       geometry.dispose()
     }
+  })
+
+  it('通高门洞把墙拆成片段后仍是整墙包围盒，拱肩保留材料', () => {
+    const rect = buildWallGeometry(wall([doorAt(2, 1, 3)]))
+    expect(triangleCount(rect)).toBe(24)
+    expect(rect.boundingBox!.max.y - rect.boundingBox!.min.y).toBeCloseTo(3)
+    rect.dispose()
+
+    const arch = buildWallGeometry(wall([doorAt(2, 1.2, 3, 'arch')]))
+    expect(triangleCount(arch)).toBeLessThanOrEqual(
+      estimateTriangles(
+        'wall',
+        { width: 4, height: 3, thickness: 0.2, archSegments: 16 },
+        { openingCount: 1, archOpeningCount: 1 },
+      ).triangles,
+    )
+
+    // 拱肩（洞口上方两侧）仍有墙体：局部 x=0.5、y=1.4 处应命中。
+    const mesh = new THREE.Mesh(arch)
+    mesh.updateMatrixWorld()
+    const raycaster = new THREE.Raycaster(
+      new THREE.Vector3(0.5, 1.4, 2),
+      new THREE.Vector3(0, 0, -1),
+    )
+    expect(raycaster.intersectObject(mesh).length).toBeGreaterThan(0)
+    arch.dispose()
   })
 
   it('贴边/越界洞口被跳过，不会生成自交轮廓', () => {
@@ -176,23 +204,25 @@ describe('墙体洞口约束', () => {
     expect(validateWallOpenings(4, 3, [windowAt(2, 1)])).toEqual([])
   })
 
-  it('门洞必须落地且留过梁，拱洞高度够半圆', () => {
+  it('门洞必须落地，通高门洞合法，拱洞高度够半圆', () => {
     const issues = validateWallOpenings(4, 3, [
       { ...doorAt(1), y: 0.2, id: 'sill' },
-      { ...doorAt(2, 1, 2.95), id: 'lintel' },
+      { ...doorAt(2, 1, 3.2), id: 'too_tall' },
       { ...archWindowAt(3, 1), height: 0.4, id: 'arch' },
     ])
     expect(issues.some((issue) => issue.code === 'door_sill' && issue.openingId === 'sill')).toBe(
       true,
     )
-    expect(issues.some((issue) => issue.code === 'lintel' && issue.openingId === 'lintel')).toBe(
-      true,
-    )
+    expect(
+      issues.some((issue) => issue.code === 'out_of_bounds' && issue.openingId === 'too_tall'),
+    ).toBe(true)
     expect(
       issues.some((issue) => issue.code === 'arch_too_short' && issue.openingId === 'arch'),
     ).toBe(true)
 
-    expect(validateWallOpenings(4, 3, [doorAt(1), archWindowAt(3, 0.9, 1.2, 1.2)])).toEqual([])
+    expect(
+      validateWallOpenings(4, 3, [doorAt(1), doorAt(3, 1, 3), windowAt(2, 1, 0.8, 1)]),
+    ).toEqual([])
   })
 
   it('门洞与窗洞重叠同样报错', () => {

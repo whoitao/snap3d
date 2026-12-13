@@ -496,9 +496,8 @@ const zhCN = {
   editorWallSill: '下沿高',
   editorWallEmpty: '尚未开洞。添加门洞或窗洞后仍是单个网格，没有拼缝。',
   editorWallInvalid:
-    '洞口非法：窗洞四周至少留 5 cm；门洞需落地并留 10 cm 过梁；拱高不小于宽度的一半；洞口之间至少留 2 cm。',
+    '洞口非法：窗洞四周至少留 5 cm；门洞需落地，可做到通高；拱高不小于宽度的一半；洞口之间至少留 2 cm。',
   editorWallLimit: '每面墙最多 8 个洞口。',
-  editorWallDoorHint: '门洞落地，顶部至少留 10 cm 过梁。',
   editorWallArchHint: '拱顶为半圆，高度含拱高，至少为宽度的一半。',
   editorSurfaceProfileVase: '花瓶',
   editorSurfaceProfileLampshade: '灯罩',
@@ -1310,9 +1309,8 @@ const enUS: WebMessages = {
   editorWallEmpty:
     'No openings yet. Adding doors or windows keeps the wall a single mesh with no seams.',
   editorWallInvalid:
-    'Invalid opening: windows keep 5 cm at the edges; doors reach the floor with a 10 cm lintel; arch height is at least half the width; keep 2 cm between openings.',
+    'Invalid opening: windows keep 5 cm at the edges; doors reach the floor and may run to the top; arch height is at least half the width; keep 2 cm between openings.',
   editorWallLimit: 'Up to 8 openings per wall.',
-  editorWallDoorHint: 'Doors reach the floor and leave at least 10 cm for a lintel.',
   editorWallArchHint:
     'The arched top is a semicircle; height includes the arch and is at least half the width.',
   editorSurfaceProfileVase: 'Vase',

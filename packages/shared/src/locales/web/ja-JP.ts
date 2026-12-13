@@ -494,9 +494,8 @@ const jaJP: WebMessages = {
   editorWallEmpty:
     '開口部はまだありません。ドアや窓を追加しても単一メッシュのままで、継ぎ目はありません。',
   editorWallInvalid:
-    '開口部が無効です：窓は四周に 5 cm 以上、ドアは床まで開け上部に 10 cm のまぐさ、アーチ高さは幅の半分以上、開口部間は 2 cm 以上空けてください。',
+    '開口部が無効です：窓は四周に 5 cm 以上、ドアは床まで開け上部まで届いてもかまいません、アーチ高さは幅の半分以上、開口部間は 2 cm 以上空けてください。',
   editorWallLimit: '1 面の壁につき最大 8 開口部。',
-  editorWallDoorHint: 'ドアは床まで開き、上部に 10 cm 以上のまぐさを残します。',
   editorWallArchHint: 'アーチ上部は半円で、高さはアーチを含み幅の半分以上必要です。',
   editorSurfaceProfileVase: '花瓶',
   editorSurfaceProfileLampshade: 'ランプシェード',

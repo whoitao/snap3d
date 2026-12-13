@@ -493,9 +493,8 @@ const viVN: WebMessages = {
   editorWallEmpty:
     'Chưa có lỗ mở. Thêm cửa đi hoặc cửa sổ vẫn giữ tường là một mesh duy nhất, không có mối nối.',
   editorWallInvalid:
-    'Lỗ mở không hợp lệ: cửa sổ cách mép 5 cm; cửa đi sát sàn và chừa 10 cm lanh tô; chiều cao vòm ít nhất bằng nửa chiều rộng; cách nhau 2 cm.',
+    'Lỗ mở không hợp lệ: cửa sổ cách mép 5 cm; cửa đi sát sàn và có thể lên tới đỉnh; chiều cao vòm ít nhất bằng nửa chiều rộng; cách nhau 2 cm.',
   editorWallLimit: 'Tối đa 8 lỗ mở mỗi tường.',
-  editorWallDoorHint: 'Cửa đi sát sàn và chừa ít nhất 10 cm cho lanh tô.',
   editorWallArchHint:
     'Đỉnh vòm là nửa đường tròn; chiều cao bao gồm vòm và ít nhất bằng nửa chiều rộng.',
   editorSurfaceProfileVase: 'Bình hoa',

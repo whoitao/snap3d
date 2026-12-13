@@ -507,9 +507,8 @@ const frFR: WebMessages = {
   editorWallEmpty:
     'Aucune ouverture. Ajouter portes ou fenêtres garde le mur en un seul maillage, sans joint.',
   editorWallInvalid:
-    'Ouverture non valide : fenêtres à 5 cm des bords ; portes jusqu’au sol avec 10 cm de linteau ; hauteur d’arc au moins la moitié de la largeur ; 2 cm entre ouvertures.',
+    'Ouverture non valide : fenêtres à 5 cm des bords ; portes jusqu’au sol et peuvent aller jusqu’en haut ; hauteur d’arc au moins la moitié de la largeur ; 2 cm entre ouvertures.',
   editorWallLimit: 'Jusqu’à 8 ouvertures par mur.',
-  editorWallDoorHint: 'Les portes vont jusqu’au sol et laissent au moins 10 cm pour le linteau.',
   editorWallArchHint:
     'Le haut est un demi-cercle ; la hauteur inclut l’arc et vaut au moins la moitié de la largeur.',
   editorSurfaceProfileVase: 'Vase',

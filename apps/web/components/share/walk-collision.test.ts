@@ -236,15 +236,16 @@ describe('墙体门洞碰撞', () => {
     expect(walkBlockedAt(windowWorld.boxes, 0, 0, 0)).toBe(true)
   })
 
-  it('非法门洞（不落地/通高）按整面墙阻挡', () => {
+  it('不落地门洞按整面墙阻挡；通高门洞只留左右墙垛', () => {
     const floating = wallCollisionLocalBoxes(
       wallNode('n_wall', [0, 0, 0], [{ ...door, y: 0.1 }]).geometry as WallGeometry,
     )
     expect(floating).toHaveLength(1)
     const fullHeight = wallCollisionLocalBoxes(
-      wallNode('n_wall', [0, 0, 0], [{ ...door, height: 2.95 }]).geometry as WallGeometry,
+      wallNode('n_wall', [0, 0, 0], [{ ...door, height: 3 }]).geometry as WallGeometry,
     )
-    expect(fullHeight).toHaveLength(1)
+    expect(fullHeight).toHaveLength(2)
+    expect(fullHeight.every((box) => box.max.y - box.min.y === 3)).toBe(true)
   })
 })
 
