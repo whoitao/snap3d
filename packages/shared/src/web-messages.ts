@@ -1629,6 +1629,30 @@ const enUS: WebMessages = {
   unauthorizedDesc: 'Sign in to continue to this page.',
 }
 
+/** Web 端支持的语言与可索引 URL 前缀（默认语言不加前缀）。 */
+export const WEB_LOCALES = [
+  'en-US',
+  'zh-CN',
+  'zh-TW',
+  'ja-JP',
+  'ko-KR',
+  'fr-FR',
+  'de-DE',
+  'es-ES',
+  'pt-BR',
+  'ru-RU',
+  'ar-SA',
+  'hi-IN',
+  'id-ID',
+  'vi-VN',
+] as const
+
+export type WebLocale = (typeof WEB_LOCALES)[number]
+
+export function isWebLocale(value: string | null | undefined): value is WebLocale {
+  return !!value && (WEB_LOCALES as readonly string[]).includes(value)
+}
+
 const WEB_MESSAGES: Record<string, WebMessages> = {
   'zh-CN': zhCN,
   'zh-TW': zhTW,

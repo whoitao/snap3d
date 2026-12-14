@@ -1,6 +1,6 @@
 import '@snap3d/ui/tokens.css'
 
-import { isRtlLanguage, resolveWebLocale } from '@snap3d/shared'
+import { getWebMessages, isRtlLanguage, resolveWebLocale } from '@snap3d/shared'
 import { Analytics } from '@vercel/analytics/react'
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
@@ -8,21 +8,46 @@ import type { ReactNode } from 'react'
 import { DesktopOpenScene } from '@/components/desktop-open-scene'
 import { DesktopRuntime } from '@/components/desktop-runtime'
 import { DesktopSidebar } from '@/components/desktop-sidebar'
+import { JsonLd } from '@/components/json-ld'
 import { SiteHeader } from '@/components/site-header'
 import { WebPreferencesProvider } from '@/components/preferences-provider'
+import { toOgLocale } from '@/lib/locale-routing'
 import { getWebPreferences } from '@/lib/server-preferences'
 import { getWebSession } from '@/lib/session'
+import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site'
 
 import './globals.css'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Snap3D · 轻量级 3D 建模工具',
-  description: '拖拽基础素材、调整参数，在分钟级完成 3D 模型组合与场景布置。',
-  icons: {
-    icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
-  },
+export async function generateMetadata(): Promise<Metadata> {
+  const { locale } = await getWebPreferences()
+  const messages = getWebMessages(locale)
+  const title = `${messages.appName} · ${messages.homeEyebrow}`
+
+  return {
+    metadataBase: new URL(SITE_URL),
+    title,
+    description: messages.homeSubtitle,
+    applicationName: SITE_NAME,
+    icons: {
+      icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
+    },
+    openGraph: {
+      type: 'website',
+      siteName: SITE_NAME,
+      title,
+      description: messages.homeSubtitle,
+      locale: toOgLocale(locale),
+      images: [DEFAULT_OG_IMAGE],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description: messages.homeSubtitle,
+      images: [DEFAULT_OG_IMAGE.url],
+    },
+  }
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -30,6 +55,31 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     getWebPreferences(),
     getWebSession(),
   ])
+  const messages = getWebMessages(locale)
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: SITE_NAME,
+      url: SITE_URL,
+      logo: `${SITE_URL}/favicon.svg`,
+      sameAs: ['https://github.com/whoitao/snap3d'],
+      contactPoint: {
+        '@type': 'ContactPoint',
+        email: 'whoitao@163.com',
+        contactType: 'customer support',
+      },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: SITE_NAME,
+      url: SITE_URL,
+      description: messages.homeSubtitle,
+      inLanguage: locale,
+      publisher: { '@type': 'Organization', name: SITE_NAME, url: SITE_URL },
+    },
+  ]
 
   return (
     <html
@@ -39,6 +89,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       style={{ colorScheme: resolvedTheme }}
     >
       <body>
+        <JsonLd data={jsonLd} />
         <WebPreferencesProvider
           initialLocale={locale}
           initialThemeMode={themeMode}

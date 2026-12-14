@@ -1,7 +1,7 @@
 'use client'
 
 import { getWebMessages, isRtlLanguage, type WebMessages } from '@snap3d/shared'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import {
   createContext,
   useCallback,
@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from 'react'
 
+import { isPublicLocalizedPath, localizedPath, stripLocalePrefix } from '@/lib/locale-routing'
 import {
   DEFAULT_WEB_LOCALE,
   LOCALE_COOKIE,
@@ -53,6 +54,7 @@ export function WebPreferencesProvider({
   children,
 }: WebPreferencesProviderProps) {
   const router = useRouter()
+  const pathname = usePathname()
   const [locale, setLocaleState] = useState(initialLocale)
   const [themeMode, setThemeModeState] = useState(initialThemeMode)
   const [systemDark, setSystemDark] = useState(initialResolvedTheme === 'dark')
@@ -85,9 +87,18 @@ export function WebPreferencesProvider({
       document.documentElement.lang = resolved
       document.documentElement.dir = isRtlLanguage(resolved) ? 'rtl' : 'ltr'
       setLocaleState(resolved)
+
+      // 公开页使用语言 URL，切换语言时同步地址栏，保证分享与索引指向正确版本。
+      if (isPublicLocalizedPath(pathname)) {
+        const target = localizedPath(resolved, stripLocalePrefix(pathname))
+        if (target !== pathname) {
+          router.push(target)
+          return
+        }
+      }
       router.refresh()
     },
-    [router],
+    [pathname, router],
   )
 
   const setThemeMode = useCallback((next: ThemeMode) => {

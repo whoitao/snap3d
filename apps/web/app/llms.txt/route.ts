@@ -37,6 +37,13 @@ Snap3D lets users assemble 3D models and scenes from primitives, procedural part
 - [Download desktop app](${SITE_URL}/download)
 - [Help and contact](${SITE_URL}/help)
 
+## Language URLs
+
+- English is the default and has no prefix.
+- Other languages use a locale prefix: ${SITE_URL}/zh-CN/docs, ${SITE_URL}/ja-JP/docs, and so on.
+- Supported locales: en-US, zh-CN, zh-TW, ja-JP, ko-KR, fr-FR, de-DE, es-ES, pt-BR, ru-RU, ar-SA, hi-IN, id-ID, vi-VN.
+- Each page declares hreflang alternates; the sitemap lists one URL per locale.
+
 ## Access
 
 - Free to try in the browser; no credit card is required.

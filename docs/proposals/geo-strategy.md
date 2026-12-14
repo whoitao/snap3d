@@ -1,6 +1,6 @@
 # Snap3D 生成式引擎优化（GEO）方案
 
-- 状态：方案稿，未实施
+- 状态：P0 已实施（2026-12-13），P1–P3 待推进
 - 日期：2026-12-13
 - 范围：snap3d.top 公开站点、公开分享页、文档/帮助内容、站外内容与品牌提及
 - 关联：`docs/manual.zh-CN.md`（14 语言手册）、`docs/proposals/editor-agent.md`

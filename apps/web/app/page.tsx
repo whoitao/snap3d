@@ -1,19 +1,61 @@
 import { getWebMessages } from '@snap3d/shared'
+import type { Metadata } from 'next'
 import Link from 'next/link'
 
+import { JsonLd } from '@/components/json-ld'
 import { SiteFooter } from '@/components/site-footer'
+import { buildPageAlternates } from '@/lib/locale-routing'
+import { buildPageMetadata } from '@/lib/page-metadata'
 import { getWebPreferences } from '@/lib/server-preferences'
 import { getWebSession } from '@/lib/session'
 
-export default async function HomePage() {
-  const [{ locale }, session] = await Promise.all([getWebPreferences(), getWebSession()])
+export async function generateMetadata(): Promise<Metadata> {
+  const { locale, localeExplicit } = await getWebPreferences()
   const messages = getWebMessages(locale)
+
+  return buildPageMetadata({
+    title: `${messages.appName} · ${messages.homeEyebrow}`,
+    description: messages.homeSubtitle,
+    locale,
+    localeExplicit,
+    path: '/',
+  })
+}
+
+export default async function HomePage() {
+  const [{ locale, localeExplicit }, session] = await Promise.all([
+    getWebPreferences(),
+    getWebSession(),
+  ])
+  const messages = getWebMessages(locale)
+  const canonical = buildPageAlternates(locale, localeExplicit, '/').canonical
+  const applicationJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: messages.appName,
+    url: canonical,
+    description: messages.homeSubtitle,
+    inLanguage: locale,
+    applicationCategory: 'DesignApplication',
+    operatingSystem: 'Web',
+    browserRequirements: 'Requires WebGL and a modern browser',
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    featureList: [
+      'Browser-based 3D scene editor',
+      'Parametric fasteners, gears, bearings, shafts, and walls with openings',
+      'PBR materials and texture upload',
+      'First-person walkthrough and share pages',
+      'GLB export',
+    ],
+  }
 
   const primaryHref = session ? '/workspace' : '/register'
   const primaryLabel = session ? messages.homeCtaWorkspace : messages.homeCtaSignIn
 
   return (
     <>
+      <JsonLd data={applicationJsonLd} />
       <main className="container main-content home-main">
         <section className="hero">
           <div className="hero-copy">

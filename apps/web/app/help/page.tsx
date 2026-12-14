@@ -1,8 +1,23 @@
 import { getWebMessages } from '@snap3d/shared'
 import { GitBranch, Mail, MessageCircle } from 'lucide-react'
+import type { Metadata } from 'next'
 
 import { SiteFooter } from '@/components/site-footer'
+import { buildPageMetadata } from '@/lib/page-metadata'
 import { getWebPreferences } from '@/lib/server-preferences'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { locale, localeExplicit } = await getWebPreferences()
+  const messages = getWebMessages(locale)
+
+  return buildPageMetadata({
+    title: `${messages.appName} · ${messages.helpTitle}`,
+    description: messages.helpIntro,
+    locale,
+    localeExplicit,
+    path: '/help',
+  })
+}
 
 export default async function HelpPage() {
   const { locale } = await getWebPreferences()

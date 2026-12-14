@@ -1,3 +1,4 @@
+import { isWebLocale } from '@snap3d/shared'
 import { cookies, headers } from 'next/headers'
 
 import {
@@ -12,6 +13,8 @@ import {
 
 export interface WebPreferences {
   locale: string
+  /** URL 显式携带语言前缀；仅此时 canonical/hreflang 指向该语言。 */
+  localeExplicit: boolean
   themeMode: ThemeMode
   resolvedTheme: ResolvedTheme
 }
@@ -23,9 +26,16 @@ export interface WebPreferences {
 export async function getWebPreferences(): Promise<WebPreferences> {
   const [cookieStore, headerStore] = await Promise.all([cookies(), headers()])
 
-  const locale = parseLocale(cookieStore.get(LOCALE_COOKIE)?.value)
+  const headerLocale = headerStore.get('x-s3d-locale')
+  const localeExplicit = isWebLocale(headerLocale)
+  const locale = localeExplicit ? headerLocale : parseLocale(cookieStore.get(LOCALE_COOKIE)?.value)
   const themeMode = parseThemeMode(cookieStore.get(THEME_COOKIE)?.value)
   const prefersDark = headerStore.get('sec-ch-prefers-color-scheme') === 'dark'
 
-  return { locale, themeMode, resolvedTheme: resolveTheme(themeMode, prefersDark) }
+  return {
+    locale,
+    localeExplicit,
+    themeMode,
+    resolvedTheme: resolveTheme(themeMode, prefersDark),
+  }
 }

@@ -4,10 +4,14 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import { DocsToc } from '@/components/docs-toc'
+import { JsonLd } from '@/components/json-ld'
 import { SiteFooter } from '@/components/site-footer'
 import { getDocsLocale, getDocsMessages, getDocsOutline } from '@/lib/docs'
 import { renderManualMarkdown } from '@/lib/docs-render'
+import { buildPageAlternates } from '@/lib/locale-routing'
+import { buildPageMetadata } from '@/lib/page-metadata'
 import { getWebPreferences } from '@/lib/server-preferences'
+import { SITE_NAME, SITE_URL } from '@/lib/site'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,19 +34,34 @@ const MANUAL_FILES = {
 } as const
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { locale } = await getWebPreferences()
+  const { locale, localeExplicit } = await getWebPreferences()
   const docs = getDocsMessages(locale)
 
-  return {
+  return buildPageMetadata({
     title: docs.metaTitle,
     description: docs.metaDescription,
-  }
+    locale,
+    localeExplicit,
+    path: '/docs',
+    type: 'article',
+  })
 }
 
 export default async function DocsPage() {
-  const { locale } = await getWebPreferences()
+  const { locale, localeExplicit } = await getWebPreferences()
   const messages = getWebMessages(locale)
   const docs = getDocsMessages(locale)
+  const canonical = buildPageAlternates(locale, localeExplicit, '/docs').canonical
+  const articleJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'TechArticle',
+    headline: docs.metaTitle,
+    description: docs.metaDescription,
+    url: canonical,
+    inLanguage: locale,
+    author: { '@type': 'Organization', name: SITE_NAME },
+    publisher: { '@type': 'Organization', name: SITE_NAME, url: SITE_URL },
+  }
   const docsLocale = getDocsLocale(locale)
   const markdown = await readFile(
     path.join(MANUAL_DIR, MANUAL_FILES[docsLocale]),
@@ -52,6 +71,7 @@ export default async function DocsPage() {
 
   return (
     <>
+      <JsonLd data={articleJsonLd} />
       <main
         className="container main-content docs-page"
         dir={docsLocale === 'ar-SA' ? 'rtl' : undefined}
