@@ -147,6 +147,22 @@ export function createPublicRouter(options: PublicRouteOptions): Hono<AppEnv> {
     return c.json(successResponse({ items }))
   })
 
+  // 供页面代理在渲染前判断真实 HTTP 状态；不读取场景、不写浏览审计。
+  router.get('/showcase/share/:token/status', async (c: AppContext) => {
+    const token = c.req.param('token') ?? ''
+    if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) {
+      return fail(c, ERROR_CODES.NOT_FOUND, 404)
+    }
+
+    const status = await store.getPublicShareStatus(token)
+    if (status === 'revoked') {
+      return fail(c, ERROR_CODES.SHARE_REVOKED, 410, '分享链接已撤销或过期')
+    }
+    if (status === 'missing') return fail(c, ERROR_CODES.NOT_FOUND, 404)
+
+    return c.json(successResponse({ status }))
+  })
+
   // 分享链接读取发布快照；撤销或过期返回 410，缺失或下架返回 404。
   router.get('/showcase/share/:token', async (c: AppContext) => {
     const token = c.req.param('token') ?? ''

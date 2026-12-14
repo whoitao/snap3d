@@ -115,6 +115,8 @@ function assetTagsLike(pattern: string): SQL {
   )`
 }
 
+export type PublicShareStatus = 'ok' | 'revoked' | 'missing'
+
 export type PublicShareLookup =
   { status: 'ok'; showcase: PublicSharedShowcase } | { status: 'revoked' } | { status: 'missing' }
 
@@ -259,6 +261,8 @@ export interface ContentStore {
   ): Promise<PublicLight[]>
   findPublicProjectBySlug(slug: string, locale: string): Promise<PublicShowcase | null>
   findPublicProjectByShareToken(token: string, locale: string): Promise<PublicShareLookup>
+  /** 轻量分享状态查询，供代理在渲染前判断 404/410，不记录浏览审计。 */
+  getPublicShareStatus(token: string): Promise<PublicShareStatus>
 
   listLanguages(): Promise<LanguageView[]>
   createLanguage(input: CreateLanguageBody): Promise<LanguageView>
@@ -2509,6 +2513,27 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         publishedAt: iso(row.publishedAt),
         updatedAt: row.updatedAt.toISOString(),
       }
+    },
+
+    async getPublicShareStatus(token) {
+      const [row] = await getDb()
+        .select({
+          shareExpiresAt: projectShares.expiresAt,
+          shareRevokedAt: projectShares.revokedAt,
+          status: projects.status,
+          publishedVersionId: projectVersions.id,
+        })
+        .from(projectShares)
+        .innerJoin(projects, eq(projectShares.projectId, projects.id))
+        .leftJoin(projectVersions, eq(projects.publishedVersionId, projectVersions.id))
+        .where(and(eq(projectShares.token, token), isNull(projects.deletedAt)))
+        .limit(1)
+
+      if (!row) return 'missing'
+      if (row.shareRevokedAt) return 'revoked'
+      if (row.shareExpiresAt && row.shareExpiresAt.getTime() <= Date.now()) return 'revoked'
+      if (row.status !== 'published' || !row.publishedVersionId) return 'missing'
+      return 'ok'
     },
 
     async findPublicProjectByShareToken(token, locale) {
