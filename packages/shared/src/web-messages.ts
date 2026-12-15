@@ -777,6 +777,9 @@ const zhCN = {
   sceneVersionGateDesc:
     '该场景由更新版本的 Snap3D 保存（v{current}），当前页面最高支持 v{supported}。请刷新页面获取新版本。',
   sceneVersionGateReload: '刷新页面',
+  sceneCapabilityGateTitle: '客户端能力不足',
+  sceneCapabilityGateDesc:
+    '该场景使用了当前页面不支持的新能力（{capabilities}）。请刷新或升级后查看。',
 
   navDownload: '下载',
 
@@ -1600,6 +1603,9 @@ const enUS: WebMessages = {
   sceneVersionGateDesc:
     'This scene was saved by a newer Snap3D client (v{current}). This page supports up to v{supported}. Refresh to load the latest version.',
   sceneVersionGateReload: 'Refresh page',
+  sceneCapabilityGateTitle: 'Client capability missing',
+  sceneCapabilityGateDesc:
+    'This scene uses capabilities that this page does not support ({capabilities}). Refresh or upgrade to view it.',
 
   navDownload: 'Download',
 

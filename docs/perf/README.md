@@ -122,6 +122,14 @@ ANGLE Metal Renderer（硬件 GPU，非 SwiftShader）。仓库 `efb6b69`（工�
 对比同规模 `aggregate` 的 `fpsP1Low`、`frameTimeP99Ms`、`glbMs`、`pngMs`；
 超过 10% 的退化先排查是否为机器负载/散热差异，再看代码。
 
+## M0-7 基线（2026-12-15）
+
+- 文件：`m0-baseline-2026-12-15.json` / `m0-baseline-2026-12-15.md`
+- 环境：Linux 容器 + Chrome 157 `headless=new` + **SwiftShader 软件渲染**，不是硬件 GPU 基线。
+- 用途：M1～M5 的同机回归阈值（draw calls/三角面必须相等；P50 +15%、P99 +20%、首帧 +20%、GLB +30%、PNG +20%、JS 堆 +15%）。
+- 硬件 GPU 的 60 fps 绝对目标需另采基线，不能直接用本文件判断。
+
+
 ## V2.1.4 性能对比与回归阈值（D13.8）
 
 ```bash

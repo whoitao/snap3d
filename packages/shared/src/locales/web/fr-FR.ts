@@ -800,6 +800,9 @@ const frFR: WebMessages = {
   sceneVersionGateDesc:
     'Cette scène a été enregistrée par une version plus récente de Snap3D (v{current}). Cette page prend en charge jusqu’à v{supported}. Actualisez la page pour charger la dernière version.',
   sceneVersionGateReload: 'Actualiser la page',
+  sceneCapabilityGateTitle: 'Capacités du client insuffisantes',
+  sceneCapabilityGateDesc:
+    'Cette scène utilise des fonctionnalités non prises en charge par cette page ({capabilities}). Actualisez ou mettez à niveau pour la voir.',
   navDownload: 'Télécharger',
 
   downloadDetected: 'Affichage prioritaire des installeurs pour {platform}',

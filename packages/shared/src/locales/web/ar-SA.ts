@@ -779,6 +779,9 @@ const arSA: WebMessages = {
   sceneVersionGateDesc:
     'تم حفظ هذا المشهد بواسطة إصدار أحدث من Snap3D (v{current})، وهذه الصفحة تدعم حتى v{supported}. حدّث الصفحة للحصول على أحدث إصدار.',
   sceneVersionGateReload: 'تحديث الصفحة',
+  sceneCapabilityGateTitle: 'قدرات العميل غير كافية',
+  sceneCapabilityGateDesc:
+    'يستخدم هذا المشهد قدرات لا تدعمها هذه الصفحة ({capabilities}). حدّث الصفحة أو العميل للمتابعة.',
 
   navDownload: 'تنزيل',
 

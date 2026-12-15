@@ -788,6 +788,9 @@ const ptBR: WebMessages = {
   sceneVersionGateDesc:
     'Esta cena foi salva por uma versão mais recente do Snap3D (v{current}). Esta página suporta até v{supported}. Recarregue a página para obter a versão mais recente.',
   sceneVersionGateReload: 'Recarregar página',
+  sceneCapabilityGateTitle: 'Recursos do cliente insuficientes',
+  sceneCapabilityGateDesc:
+    'Esta cena usa recursos que esta página não suporta ({capabilities}). Atualize ou recarregue para visualizar.',
   navDownload: 'Baixar',
 
   downloadDetected: 'Mostrando primeiro os instaladores para {platform}',

@@ -782,6 +782,9 @@ const jaJP: WebMessages = {
   sceneVersionGateDesc:
     'このシーンは新しいバージョンの Snap3D（v{current}）で保存されました。このページは v{supported} まで対応しています。ページを再読み込みしてください。',
   sceneVersionGateReload: 'ページを再読み込み',
+  sceneCapabilityGateTitle: 'クライアント機能が不足しています',
+  sceneCapabilityGateDesc:
+    'このシーンは現在のページが対応していない機能（{capabilities}）を使用しています。再読み込みまたはアップグレードしてください。',
   navDownload: 'ダウンロード',
 
   downloadDetected: '{platform} 向けのインストーラーを優先表示しています',

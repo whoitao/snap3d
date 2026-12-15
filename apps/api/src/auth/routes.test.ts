@@ -1400,6 +1400,45 @@ describe('A5 发布前场景预算体检', () => {
     return (body.data as { id: string }).id
   }
 
+  it('未声明能力时拒绝保存含新字段的场景（409 UPGRADE_REQUIRED）', async () => {
+    const { app } = buildBudgetApp(PROJECT_TYPE)
+    const auth = await registerUser(app, 'capability-gate@snap3d.local')
+    const scene = sceneWithSpheres(1) as unknown as {
+      nodes: Array<Record<string, unknown>>
+    }
+    scene.nodes[1] = {
+      ...scene.nodes[1],
+      modifiers: [{ id: 'mod_1', type: 'bevel', enabled: true }],
+    }
+
+    const response = await app.request('/v1/projects', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrf,
+        'accept-language': 'zh-CN',
+      },
+      body: JSON.stringify({
+        name: '能力门槛项目',
+        projectTypeId: PROJECT_TYPE_ID,
+        scene,
+      }),
+    })
+    const body = await readBody(response)
+
+    expect(response.status).toBe(409)
+    expect(body.code).toBe(40906)
+    expect(body.message).toContain('场景能力')
+  })
+
+  it('普通场景不因缺少能力声明而被拒绝', async () => {
+    const { app } = buildBudgetApp(PROJECT_TYPE)
+    const auth = await registerUser(app, 'capability-baseline@snap3d.local')
+    const projectId = await createProject(app, auth, sceneWithSpheres(1))
+    expect(projectId).toBeTruthy()
+  })
+
   const publish = (app: TestApp, auth: { cookie: string; csrf: string }, projectId: string) =>
     app.request(`/v1/projects/${projectId}/publish`, {
       method: 'POST',

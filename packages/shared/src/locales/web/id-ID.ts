@@ -787,6 +787,9 @@ const idID: WebMessages = {
   sceneVersionGateDesc:
     'Adegan ini disimpan oleh klien Snap3D yang lebih baru (v{current}). Halaman ini mendukung hingga v{supported}. Muat ulang halaman untuk mendapatkan versi terbaru.',
   sceneVersionGateReload: 'Muat ulang halaman',
+  sceneCapabilityGateTitle: 'Kemampuan klien tidak memadai',
+  sceneCapabilityGateDesc:
+    'Adegan ini menggunakan kemampuan yang tidak didukung halaman ini ({capabilities}). Muat ulang atau tingkatkan untuk melihatnya.',
   navDownload: 'Unduh',
 
   downloadDetected: 'Menampilkan penginstal untuk {platform} lebih dulu',

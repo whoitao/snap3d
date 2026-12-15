@@ -1,4 +1,6 @@
 export * from './budget'
+export * from './capabilities'
+export * from './editable-mesh'
 export * from './defaults'
 export * from './geometry'
 export * from './geometry-cache'

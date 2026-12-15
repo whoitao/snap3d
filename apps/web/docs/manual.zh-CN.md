@@ -14,7 +14,7 @@
 
 <ul class="area-legend"><li><span class="area-no">1</span><span><strong>顶栏</strong>：项目名与返回在左，保存状态居中，版本历史、保存、导出和账户在右。</span></li><li><span class="area-no">2</span><span><strong>素材库</strong>：页面左侧单栏，四个页签（几何 / 素材 / 材质 / 场景）、统一搜索框和列表。</span></li><li><span class="area-no">3</span><span><strong>画布</strong>：中间主区域；顶部浮着视图工具栏，右侧有收起停靠区的按钮。</span></li><li><span class="area-no">4</span><span><strong>右侧停靠区</strong>：左列层级、右列属性，中间有可拖动分隔条；两栏可分别收起。</span></li><li><span class="area-no">5</span><span><strong>底栏</strong>：左侧当前用户，中间版权，右侧对象数 / 三角面数、rev 和快捷键帮助。</span></li></ul>
 
-<div class="table-wrap"><table class="area-table"><thead><tr><th>区域</th><th>位置</th><th>主要内容</th></tr></thead><tbody><tr><td><strong>顶栏</strong></td><td>页面顶部</td><td>项目名输入框与返回链接在左；保存状态<strong>居中</strong>；右侧依次是撤销/重做、版本历史、保存、导出菜单和账户头像。</td></tr><tr><td><strong>素材库</strong></td><td>左侧</td><td>单栏面板，默认停在<strong>材质</strong>页签；四个页签为<strong>几何</strong>、<strong>素材</strong>、<strong>材质</strong>、<strong>场景</strong>（环境 + 灯光）。四个页签共用同一个搜索框；支持点击或拖拽添加。</td></tr><tr><td><strong>3D 画布</strong></td><td>中央</td><td>视图导航、点选、拖放落点、单选/多选变换手柄；可见画布右上、紧邻右侧停靠区的位置有收起按钮。</td></tr><tr><td><strong>视图工具栏</strong></td><td>画布顶部</td><td>移动/旋转/缩放、世界/局部坐标、聚焦所选，以及对齐、分布按钮。</td></tr><tr><td><strong>右侧停靠区</strong></td><td>右侧</td><td>「层级」在左、「属性」在右，中间可拖拽分隔条；两栏都能单独收起。</td></tr><tr><td><strong>底栏</strong></td><td>页面底部</td><td>左侧当前用户，中间版权 © 2026-现在 @ whoitao，右侧对象数 / 三角面数、项目 rev 和 <strong>?</strong> 快捷键提示。</td></tr></tbody></table></div>
+<div class="table-wrap"><table class="area-table"><thead><tr><th>区域</th><th>位置</th><th>主要内容</th></tr></thead><tbody><tr><td><strong>顶栏</strong></td><td>页面顶部</td><td>项目名输入框与返回链接在左；保存状态<strong>居中</strong>；右侧依次是撤销/重做、版本历史、保存、导出菜单和账户头像。</td></tr><tr><td><strong>素材库</strong></td><td>左侧</td><td>单栏面板，默认停在<strong>材质</strong>页签；四个页签为<strong>几何</strong>、<strong>素材</strong>、<strong>材质</strong>、<strong>场景</strong>（环境 + 灯光）。四个页签共用同一个搜索框；支持点击或拖拽添加。</td></tr><tr><td><strong>3D 画布</strong></td><td>中央</td><td>视图导航、点选、拖放落点、单选/多选变换手柄；可见画布右上、紧邻右侧停靠区的位置有收起按钮。</td></tr><tr><td><strong>视图工具栏</strong></td><td>画布顶部</td><td>移动/旋转/缩放、世界/局部坐标、聚焦所选、曲线管工具、相机菜单，以及 Top/Front/Right/Iso 视图、Fit All/Fit Selection、画中画、视角书签和对齐、分布按钮。</td></tr><tr><td><strong>右侧停靠区</strong></td><td>右侧</td><td>「层级」在左、「属性」在右，中间可拖拽分隔条；两栏都能单独收起。</td></tr><tr><td><strong>底栏</strong></td><td>页面底部</td><td>左侧当前用户，中间版权 © 2026-现在 @ whoitao，右侧对象数 / 三角面数、项目 rev 和 <strong>?</strong> 快捷键提示。</td></tr></tbody></table></div>
 
 <div class="callout warn"><p><strong>访客模式</strong>：顶栏显示「访客模式 · 本地保存」；主操作只剩「登录并保存」和「导出」，没有版本历史、贴图上传与「存为素材」。作品先保存在当前浏览器。</p></div>
 
@@ -123,11 +123,11 @@
 
 #### 4.2.1 灯光
 
-<div class="table-wrap"><table class="op-col-table"><thead><tr><th>操作</th><th>方式</th><th>说明</th></tr></thead><tbody><tr><td><strong>添加灯光</strong></td><td>「场景」页签 →「灯光」小节，单击或拖拽</td><td>默认落点 <code>[0, 2, 0]</code>；支持环境光、半球光、平行光、点光、聚光。</td></tr><tr><td><strong>编辑灯光</strong></td><td>选中灯光节点 → 属性面板「灯光」</td><td>可改颜色、强度（0–50）、目标点、是否投射阴影；类型创建后只显示、不可切换。</td></tr><tr><td><strong>选中提示</strong></td><td>画布中选中的灯光</td><td>显示一个黄色线框球标示位置。</td></tr><tr><td><strong>距离 / 角度 / 半影</strong></td><td>—</td><td>目录预设可能带这些值，但属性面板<strong>没有</strong>对应编辑控件；只有点光/聚光在数据层支持。</td></tr></tbody></table></div>
+<div class="table-wrap"><table class="op-col-table"><thead><tr><th>操作</th><th>方式</th><th>说明</th></tr></thead><tbody><tr><td><strong>添加灯光</strong></td><td>「场景」页签 →「灯光」小节，单击或拖拽</td><td>默认落点 <code>[0, 2, 0]</code>；支持环境光、半球光、平行光、点光、聚光。</td></tr><tr><td><strong>编辑灯光</strong></td><td>选中灯光节点 → 属性面板「灯光」</td><td>可改颜色、强度（0–50）、目标点、是否投射阴影；类型创建后只显示、不可切换。</td></tr><tr><td><strong>选中提示</strong></td><td>画布中选中的灯光</td><td>显示一个黄色线框球标示位置。</td></tr><tr><td><strong>距离 / 角度 / 半影</strong></td><td>选中灯光 → 属性面板「灯光」</td><td>点光/聚光提供距离，聚光额外提供角度与半影；平行光/环境光没有这些字段。数据层始终保留这些值。</td></tr></tbody></table></div>
 
 #### 4.2.2 相机
 
-<div class="table-wrap"><table class="op-col-table"><thead><tr><th>操作</th><th>方式</th><th>说明</th></tr></thead><tbody><tr><td><strong>编辑相机</strong></td><td>选中相机节点 → 属性面板「相机」</td><td>可改视野 FOV（10–120）、近裁剪面、远裁剪面、观察目标；通用变换块和画布手柄也可改相机位置。</td></tr><tr><td><strong>设为活动相机</strong></td><td>相机块底部的「相机」按钮</td><td>设为场景当前活动相机，视角按该相机参数切换；层级行显示「相机」徽标。</td></tr><tr><td><strong>新增相机</strong></td><td>—</td><td>素材库没有相机页签，界面没有新增相机入口；只能编辑场景自带/已有的相机节点。</td></tr><tr><td><strong>视角与相机同步</strong></td><td>环绕/平移/缩放结束</td><td>自动把视角写回活动相机；此操作不进入撤销历史，但会标记项目为未保存。</td></tr></tbody></table></div>
+<div class="table-wrap"><table class="op-col-table"><thead><tr><th>操作</th><th>方式</th><th>说明</th></tr></thead><tbody><tr><td><strong>编辑相机</strong></td><td>选中相机节点 → 属性面板「相机」</td><td>可改视野 FOV（10–120）、近裁剪面、远裁剪面、观察目标；通用变换块和画布手柄也可改相机位置。</td></tr><tr><td><strong>设为活动相机</strong></td><td>相机块底部的「相机」按钮</td><td>设为场景当前活动相机，视角按该相机参数切换；层级行显示「相机」徽标。</td></tr><tr><td><strong>新增相机</strong></td><td>视图工具栏相机菜单；或层级头部的新建相机按钮</td><td>可新建、复制、删除相机；素材库仍没有相机页签，相机从画布/层级进入。</td></tr><tr><td><strong>视角与相机同步</strong></td><td>环绕/平移/缩放结束</td><td>自动把视角写回活动相机；此操作不进入撤销历史，但会标记项目为未保存。</td></tr></tbody></table></div>
 
 ### 4.3 环境与背景
 
@@ -156,7 +156,7 @@
 
 #### 5.1.4 导出
 
-<div class="table-wrap"><table><thead><tr><th>菜单项</th><th>输出</th><th>说明</th></tr></thead><tbody><tr><td><strong>导出 GLB</strong></td><td><code>.glb</code></td><td>按当前渲染配置导出场景与贴图；导出期间菜单项显示「正在导出…」并禁用。</td></tr><tr><td><strong>导出 PNG</strong></td><td><code>.png</code></td><td>截取当前画布并裁成 16:9 封面，输出 1920 × 1080。</td></tr><tr><td><strong>导出场景 JSON</strong></td><td><code>.snap3d.json</code></td><td>下载完整场景 JSON，用于备份/排查；编辑器没有导入 JSON 的入口。</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>菜单项</th><th>输出</th><th>说明</th></tr></thead><tbody><tr><td><strong>导出 GLB</strong></td><td><code>.glb</code></td><td>按当前渲染配置导出场景与贴图；导出期间菜单项显示「正在导出…」并禁用。</td></tr><tr><td><strong>导出 glTF</strong></td><td><code>.gltf</code></td><td>文本 glTF，便于检查材质/节点结构；贴图内嵌。</td></tr><tr><td><strong>导出 OBJ</strong></td><td><code>.zip</code>（OBJ + MTL）</td><td>通用交换格式；会丢失层级、灯光、相机等信息。</td></tr><tr><td><strong>导出 STL</strong></td><td><code>.stl</code></td><td>只保留三角面，适合 3D 打印/快速交换；材质与层级丢失。</td></tr><tr><td><strong>导出 PNG</strong></td><td><code>.png</code></td><td>截取当前画布并裁成 16:9 封面，输出 1920 × 1080。</td></tr><tr><td><strong>导出场景 JSON</strong></td><td><code>.snap3d.json</code></td><td>下载完整场景 JSON，用于备份/排查；Web 编辑器没有导入入口，桌面端可通过 <code>.snap3d</code> 文件打开。</td></tr></tbody></table></div>
 
 <div class="callout"><p>导出菜单点外部或按 <kbd>Esc</kbd> 收起；由于 <kbd>Esc</kbd> 同时是「清空选择」，收起菜单时会一并取消当前选择。</p></div>
 
@@ -166,7 +166,7 @@
 
 ### 5.2 发布与分享
 
-编辑器顶栏已不再提供「发布 / 分享」入口。发布会生成**不可变快照**；之后继续编辑草稿不会改变已发布内容，直到再次发布。
+编辑器顶栏提供「发布」按钮（登录用户可见）。发布会生成**不可变快照**；之后继续编辑草稿不会改变已发布内容，直到再次发布。
 
 <div class="table-wrap"><table class="op-col-table"><thead><tr><th>操作</th><th>触发方式</th><th>说明</th></tr></thead><tbody><tr><td><strong>发布前体检</strong></td><td>打开弹窗时自动计算</td><td>按节点、三角面、阴影灯、场景体积、未知几何等指标检查；超限时列出数值与相关节点，可点节点名定位并聚焦。超限会禁用发布。</td></tr><tr><td><strong>选择可见性</strong></td><td>「可见性」下拉</td><td>未列出（持链接可看）/ 公开（可被发现）。</td></tr><tr><td><strong>发布</strong></td><td>「发布当前版本」</td><td>先尝试离屏渲染并上传封面；封面失败只提示「已跳过」，不阻塞发布。成功后显示分享地址与「打开展示页」。</td></tr><tr><td><strong>下架</strong></td><td>已发布时出现的「下架」</td><td>把项目从发布状态下线。</td></tr><tr><td><strong>新建分享链接</strong></td><td>「新建分享链接」</td><td>创建一个长期有效的链接并尝试复制到系统剪贴板；每个项目最多 5 个有效分享链接。</td></tr><tr><td><strong>复制链接</strong></td><td>每条链接旁的「复制链接」</td><td>复制完整 URL；失败时会显示 URL 文本。</td></tr><tr><td><strong>撤销分享链接</strong></td><td>「撤销」</td><td>删除该分享链接；已打开的页面是否立即失效取决于展示端，界面不做额外提示。</td></tr></tbody></table></div>
 
@@ -202,4 +202,4 @@
 
 ### 6.4 没有快捷键的操作
 
-<div class="grid-2"><div class="card"><h4>只能点按钮 / 菜单</h4><ul><li>对齐（左/右/底/顶/后/前）与水平/垂直等距</li><li>世界/局部坐标按钮</li><li>新建组、层级上移/下移、折叠/展开组</li><li>版本历史、存为素材</li><li>导出 GLB / PNG / JSON</li><li>应用环境预设、设为活动相机</li><li>面板收起/展开、分隔条调整</li><li>素材库搜索、页签切换</li></ul></div><div class="card"><h4>鼠标专属 / 未实现</h4><ul><li>层级 <kbd>Shift</kbd> 区间选择（画布无区间或框选）</li><li>拖拽改父级、拖拽添加素材</li><li>右键菜单（完全未实现）</li><li>导入模型 / 导入场景 JSON（未实现）</li><li>常规「另存为」（仅冲突时可另存副本）</li><li>新增相机（无入口）</li><li>灯光距离/角度/半影编辑（无控件）</li><li>顶点/边/面级建模、UV 编辑器</li></ul></div></div>
+<div class="grid-2"><div class="card"><h4>只能点按钮 / 菜单</h4><ul><li>对齐（左/右/底/顶/后/前）与水平/垂直等距</li><li>世界/局部坐标按钮</li><li>新建组、层级上移/下移、折叠/展开组</li><li>版本历史、存为素材</li><li>导出 GLB / glTF / OBJ / STL / PNG / JSON</li><li>应用环境预设、设为活动相机</li><li>面板收起/展开、分隔条调整</li><li>素材库搜索、页签切换</li></ul></div><div class="card"><h4>鼠标专属 / 快捷键未覆盖</h4><ul><li>层级 <kbd>Shift</kbd> 区间选择（画布无区间或框选）</li><li>拖拽改父级、拖拽添加素材</li><li>右键菜单（完全未实现）</li><li>导入模型（支持 GLB/glTF/OBJ/STL）；导入场景 JSON（Web 端无入口，桌面端可打开 .snap3d）</li><li>常规「另存为」（仅冲突时可另存副本）</li><li>相机新建/复制/删除（在视图工具栏相机菜单或层级头部）</li><li>灯光距离/角度/半影编辑（属性面板已提供）</li><li>顶点/边/面级建模、UV 编辑器</li></ul></div></div>

@@ -793,6 +793,9 @@ const esES: WebMessages = {
   sceneVersionGateDesc:
     'Esta escena se guardó con una versión más reciente de Snap3D (v{current}). Esta página admite hasta v{supported}. Recarga la página para obtener la última versión.',
   sceneVersionGateReload: 'Recargar página',
+  sceneCapabilityGateTitle: 'Faltan capacidades del cliente',
+  sceneCapabilityGateDesc:
+    'Esta escena usa capacidades que esta página no admite ({capabilities}). Actualiza o recarga para verla.',
   navDownload: 'Descargar',
 
   downloadDetected: 'Mostrando primero los instaladores para {platform}',

@@ -785,6 +785,9 @@ const ruRU: WebMessages = {
   sceneVersionGateDesc:
     'Сцена сохранена более новой версией Snap3D (v{current}). Эта страница поддерживает версии до v{supported}. Обновите страницу, чтобы загрузить последнюю версию.',
   sceneVersionGateReload: 'Обновить страницу',
+  sceneCapabilityGateTitle: 'Недостаточно возможностей клиента',
+  sceneCapabilityGateDesc:
+    'Эта сцена использует возможности, не поддерживаемые страницей ({capabilities}). Обновите страницу или клиент.',
   navDownload: 'Скачать',
 
   downloadDetected: 'Сначала показаны установщики для {platform}',

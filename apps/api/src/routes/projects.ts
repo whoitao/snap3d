@@ -26,6 +26,7 @@ import type { ContentStore } from '../content/store'
 import { recordAudit } from '../audit'
 import type { AuthStore } from '../auth/store'
 import { fail, readJson, type AppContext } from '../http'
+import { readRawScene, rejectMissingSceneCapabilities } from '../projects/capabilities'
 import type { ModelStore } from '../models/store'
 import { guardSceneForProjectType, validateSceneForType } from '../projects/scene-guard'
 import { sceneNodeCount, type ProjectStore } from '../projects/store'
@@ -143,6 +144,9 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
     if (body.ok === false)
       return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
+    const capabilityError = rejectMissingSceneCapabilities(c, readRawScene(body.raw))
+    if (capabilityError) return capabilityError
+
     const ownerId = c.get('user').id
     const used = await store.countProjects(ownerId)
     if (used >= resolveQuota(c)) {
@@ -214,6 +218,9 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
     const body = await readJson(c, updateProjectBodySchema)
     if (body.ok === false)
       return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+
+    const capabilityError = rejectMissingSceneCapabilities(c, readRawScene(body.raw))
+    if (capabilityError) return capabilityError
 
     let payload = body.data
     if (body.data.scene) {
@@ -385,6 +392,9 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
     const body = await readJson(c, publishProjectBodySchema)
     if (body.ok === false)
       return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+
+    const capabilityError = rejectMissingSceneCapabilities(c, project.scene)
+    if (capabilityError) return capabilityError
 
     let thumbnailUrl = body.data.thumbnailUrl
     if (typeof thumbnailUrl === 'string') {

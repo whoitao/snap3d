@@ -27,7 +27,8 @@ export function fail(
 }
 
 export type ParsedBody<T> =
-  { ok: true; data: T } | { ok: false; message: string; fields?: Record<string, string> }
+  | { ok: true; data: T; raw: unknown }
+  | { ok: false; message: string; fields?: Record<string, string> }
 
 /** 统一解析 JSON 并做 Zod 校验；失败返回首个错误摘要与全部字段级错误。 */
 export async function readJson<T>(c: AppContext, schema: ZodType<T>): Promise<ParsedBody<T>> {
@@ -58,7 +59,7 @@ export async function readJson<T>(c: AppContext, schema: ZodType<T>): Promise<Pa
     }
   }
 
-  return { ok: true, data: parsed.data }
+  return { ok: true, data: parsed.data, raw }
 }
 
 export function readClientIp(c: AppContext): string {

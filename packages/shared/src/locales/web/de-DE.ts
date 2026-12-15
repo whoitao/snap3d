@@ -796,6 +796,9 @@ const deDE: WebMessages = {
   sceneVersionGateDesc:
     'Diese Szene wurde mit einer neueren Snap3D-Version gespeichert (v{current}). Diese Seite unterstützt bis v{supported}. Bitte die Seite neu laden.',
   sceneVersionGateReload: 'Seite neu laden',
+  sceneCapabilityGateTitle: 'Client-Funktionen fehlen',
+  sceneCapabilityGateDesc:
+    'Diese Szene nutzt Funktionen, die diese Seite nicht unterstützt ({capabilities}). Bitte aktualisieren oder neu laden.',
   navDownload: 'Herunterladen',
 
   downloadDetected: 'Installer für {platform} werden zuerst angezeigt',

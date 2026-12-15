@@ -775,6 +775,9 @@ const koKR: WebMessages = {
   sceneVersionGateDesc:
     '이 장면은 더 새로운 Snap3D 클라이언트(v{current})에서 저장되었습니다. 이 페이지는 v{supported}까지만 지원합니다. 페이지를 새로고침하세요.',
   sceneVersionGateReload: '페이지 새로고침',
+  sceneCapabilityGateTitle: '클라이언트 기능 부족',
+  sceneCapabilityGateDesc:
+    '이 장면은 현재 페이지에서 지원하지 않는 기능({capabilities})을 사용합니다. 새로 고치거나 업그레이드한 후 확인하세요.',
   navDownload: '다운로드',
 
   downloadDetected: '{platform}용 설치 파일을 먼저 표시합니다',

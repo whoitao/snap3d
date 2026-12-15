@@ -754,6 +754,9 @@ const zhTW: WebMessages = {
   sceneVersionGateDesc:
     '此場景由較新版本的 Snap3D 儲存（v{current}），目前頁面最高支援 v{supported}。請重新整理頁面取得最新版本。',
   sceneVersionGateReload: '重新整理頁面',
+  sceneCapabilityGateTitle: '用戶端能力不足',
+  sceneCapabilityGateDesc:
+    '此場景使用了目前頁面不支援的新功能（{capabilities}）。請重新整理或升級後查看。',
   navDownload: '下載',
 
   downloadDetected: '已為 {platform} 優先顯示安裝包',

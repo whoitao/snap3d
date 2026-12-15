@@ -3,12 +3,14 @@
 import {
   composeSceneV3,
   computeSceneBudget,
+  detectSceneCapabilityGate,
   detectSceneVersionGate,
   createDefaultScene,
   getNode,
   normalizeSceneForRuntime,
   SCENE_V3_SCHEMA_VERSION,
   type Scene,
+  type SceneCapability,
   type SceneMaterial,
   type SceneValidationLimits,
   type SceneVersionGate as SceneVersionGateInfo,
@@ -67,6 +69,7 @@ import {
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { useSceneModelCatalog } from '@/components/scene/use-scene-model-catalog'
+import { SceneCapabilityGate } from '@/components/scene-capability-gate'
 import { SceneVersionGate } from '@/components/scene-version-gate'
 import { Toast } from '@/components/toast'
 import { TruncatedText } from '@/components/truncated-text'
@@ -192,6 +195,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [loadError, setLoadError] = useState('')
   /** Q1 硬门槛：服务端/本地草稿版本高于当前客户端时阻断编辑器。 */
   const [versionGate, setVersionGate] = useState<SceneVersionGateInfo | null>(null)
+  const [capabilityGate, setCapabilityGate] = useState<readonly SceneCapability[] | null>(null)
   const [projectName, setProjectName] = useState(project.name)
   const [revision, setRevision] = useState(project.revision)
   const [notice, setNotice] = useState('')
@@ -301,6 +305,15 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     }
     setVersionGate(null)
 
+    const serverCapabilityGate = detectSceneCapabilityGate(project.scene)
+    if (serverCapabilityGate.length > 0) {
+      setCapabilityGate(serverCapabilityGate)
+      return () => {
+        cancelled = true
+      }
+    }
+    setCapabilityGate(null)
+
     void (async () => {
       try {
         const query = `projectTypeId=${encodeURIComponent(project.projectTypeId)}`
@@ -358,6 +371,12 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           : null
         if (localGate) {
           setVersionGate(localGate)
+          return
+        }
+
+        const localCapabilityGate = local ? detectSceneCapabilityGate(local.scene) : []
+        if (localCapabilityGate.length > 0) {
+          setCapabilityGate(localCapabilityGate)
           return
         }
 
@@ -635,6 +654,12 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         return
       }
 
+      const latestCapabilityGate = detectSceneCapabilityGate(latest.scene)
+      if (latestCapabilityGate.length > 0) {
+        setCapabilityGate(latestCapabilityGate)
+        return
+      }
+
       const restored = normalizeSceneForRuntime(latest.scene, fallbackRef.current)
       revisionRef.current = latest.revision
       setRevision(latest.revision)
@@ -658,6 +683,13 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       const gate = detectSceneVersionGate(result.project.scene, SCENE_V3_SCHEMA_VERSION)
       if (gate) {
         setVersionGate(gate)
+        setVersionsOpen(false)
+        return
+      }
+
+      const restoredCapabilityGate = detectSceneCapabilityGate(result.project.scene)
+      if (restoredCapabilityGate.length > 0) {
+        setCapabilityGate(restoredCapabilityGate)
         setVersionsOpen(false)
         return
       }
@@ -1296,6 +1328,12 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
   if (versionGate) {
     return <SceneVersionGate gate={versionGate} backTo={isGuest ? 'home' : 'workspace'} />
+  }
+
+  if (capabilityGate) {
+    return (
+      <SceneCapabilityGate capabilities={capabilityGate} backTo={isGuest ? 'home' : 'workspace'} />
+    )
   }
 
   if (loadError) {

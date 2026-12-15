@@ -781,6 +781,9 @@ const viVN: WebMessages = {
   sceneVersionGateDesc:
     'Cảnh này được lưu bởi phiên bản Snap3D mới hơn (v{current}). Trang này chỉ hỗ trợ đến v{supported}. Hãy tải lại trang để nhận phiên bản mới nhất.',
   sceneVersionGateReload: 'Tải lại trang',
+  sceneCapabilityGateTitle: 'Thiếu khả năng của ứng dụng',
+  sceneCapabilityGateDesc:
+    'Cảnh này sử dụng các khả năng mà trang này không hỗ trợ ({capabilities}). Hãy làm mới hoặc nâng cấp để xem.',
   navDownload: 'Tải xuống',
 
   downloadDetected: 'Đang ưu tiên hiển thị bộ cài cho {platform}',

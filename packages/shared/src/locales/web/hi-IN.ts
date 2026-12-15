@@ -777,6 +777,9 @@ const hiIN: WebMessages = {
   sceneVersionGateDesc:
     'यह दृश्य Snap3D के नए संस्करण (v{current}) से सहेजा गया है। यह पृष्ठ केवल v{supported} तक समर्थन करता है। नवीनतम संस्करण पाने के लिए पृष्ठ रीफ़्रेश करें।',
   sceneVersionGateReload: 'पृष्ठ रीफ़्रेश करें',
+  sceneCapabilityGateTitle: 'क्लाइंट क्षमता अपर्याप्त',
+  sceneCapabilityGateDesc:
+    'यह दृश्य ऐसी क्षमताओं का उपयोग करता है जो यह पृष्ठ समर्थित नहीं करता ({capabilities}). देखने के लिए रीफ़्रेश या अपग्रेड करें।',
 
   navDownload: 'डाउनलोड',
 

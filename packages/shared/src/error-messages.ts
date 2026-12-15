@@ -31,6 +31,11 @@ const ERROR_MESSAGES: Record<ErrorCode, Record<Locale, string>> = {
     'en-US':
       'This save would drastically shrink the scene and was blocked. Confirm the deletion and retry with explicit permission.',
   },
+  [ERROR_CODES.UPGRADE_REQUIRED]: {
+    'zh-CN': '当前客户端不支持该场景的新能力，请刷新或升级后重试',
+    'en-US':
+      'This client does not support the scene capabilities. Refresh or upgrade the client and try again.',
+  },
   [ERROR_CODES.SHARE_REVOKED]: {
     'zh-CN': '分享链接已失效',
     'en-US': 'This share link is no longer available',
