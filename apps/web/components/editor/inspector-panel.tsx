@@ -92,7 +92,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -109,6 +108,7 @@ import { TextureUploadValidationError, uploadEditorTexture } from '@/lib/texture
 
 import { buildCompositeAsset, copyToClipboard } from './composite-export'
 import { getSelectedNodes, useEditorStore } from './editor-store'
+import { NumberField } from './number-field'
 import { fitPathPoints } from './motion-path-tools'
 import { useEditorPreviewStore } from './preview-settings'
 import {
@@ -121,12 +121,6 @@ import { resetGeometryToDefaults } from './scene-factory'
 import { SaveAsAssetButton } from './save-as-asset'
 import { useModelManifest } from '@/components/scene/use-model-mesh'
 import { resolveModelScope } from '@/lib/model-loader'
-
-function formatNumber(value: number): string {
-  return Number.isInteger(value)
-    ? String(value)
-    : value.toFixed(3).replace(/0+$/, '').replace(/\.$/, '')
-}
 
 const DEFAULT_AUTO_DOOR: AutoDoorConfig = {
   hinge: 'min',
@@ -169,220 +163,6 @@ function displayUnitOf(projectType?: PublicProjectType | null): string {
 /** 内部米制 → 显示单位的倍数（m = 1、cm = 100、mm = 1000）。 */
 function displayFactorOf(projectType?: PublicProjectType | null): number {
   return 1 / UNIT_TO_METERS[projectType?.displayUnit ?? 'm']
-}
-
-type Axis = 'x' | 'y' | 'z'
-
-interface NumberFieldProps {
-  label: string
-  value: number
-  onChange: (value: number) => void
-  step?: number
-  min?: number
-  max?: number
-  integer?: boolean
-  axis?: Axis
-  mixed?: boolean
-  slider?: boolean
-}
-
-function NumberField({
-  label,
-  value,
-  onChange,
-  step = 0.01,
-  min,
-  max,
-  integer,
-  axis,
-  mixed = false,
-  slider = false,
-}: NumberFieldProps) {
-  const { messages } = useWebPreferences()
-  const beginInteraction = useEditorStore((state) => state.beginInteraction)
-  const endInteraction = useEditorStore((state) => state.endInteraction)
-  const [text, setText] = useState(() => (mixed ? '' : formatNumber(value)))
-  const focused = useRef(false)
-
-  useEffect(() => {
-    if (!focused.current) setText(mixed ? '' : formatNumber(value))
-  }, [value, mixed])
-
-  const clamp = (next: number) => {
-    let result = integer ? Math.round(next) : next
-    if (min !== undefined) result = Math.max(min, result)
-    if (max !== undefined) result = Math.min(max, result)
-    return result
-  }
-
-  const sliderEnabled = slider && min !== undefined && max !== undefined
-  const numberInput = (
-    <input
-      type="number"
-      value={text}
-      step={step}
-      min={min}
-      max={max}
-      placeholder={mixed ? messages.editorMixedValue : undefined}
-      onFocus={() => {
-        focused.current = true
-        beginInteraction()
-      }}
-      onChange={(event) => {
-        setText(event.target.value)
-        const parsed = Number(event.target.value)
-        if (event.target.value !== '' && Number.isFinite(parsed)) onChange(clamp(parsed))
-      }}
-      onBlur={() => {
-        focused.current = false
-        endInteraction()
-        setText(mixed ? '' : formatNumber(value))
-      }}
-    />
-  )
-
-  const nudge = (direction: 1 | -1) => {
-    const next = clamp(Number((value + direction * step).toFixed(6)))
-    setText(formatNumber(next))
-    onChange(next)
-  }
-
-  // 长按加减号连续步进：按住约 420ms 后开始重复，并逐步加速；
-  // 整段长按合并成一次撤销记录。
-  const holdDelayRef = useRef<number | null>(null)
-  const repeatTimerRef = useRef<number | null>(null)
-  const repeatingRef = useRef(false)
-  const ownsInteractionRef = useRef(false)
-  const suppressClickRef = useRef(false)
-  const nudgeRef = useRef(nudge)
-  useEffect(() => {
-    nudgeRef.current = nudge
-  })
-
-  const stopHold = () => {
-    if (holdDelayRef.current !== null) {
-      window.clearTimeout(holdDelayRef.current)
-      holdDelayRef.current = null
-    }
-    if (repeatTimerRef.current !== null) {
-      window.clearTimeout(repeatTimerRef.current)
-      repeatTimerRef.current = null
-    }
-    if (repeatingRef.current) {
-      repeatingRef.current = false
-      if (ownsInteractionRef.current) {
-        ownsInteractionRef.current = false
-        endInteraction()
-      }
-    }
-  }
-
-  useEffect(
-    () => () => {
-      stopHold()
-    },
-    // stopHold 只操作 timer ref 与稳定的 store action。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  )
-
-  const beginHold = (direction: 1 | -1) => {
-    suppressClickRef.current = false
-    stopHold()
-    holdDelayRef.current = window.setTimeout(() => {
-      holdDelayRef.current = null
-      repeatingRef.current = true
-      suppressClickRef.current = true
-      // 输入框已聚焦时撤销分组归输入框，长按不再重复开启/结束。
-      ownsInteractionRef.current = useEditorStore.getState().interactionStart === null
-      beginInteraction()
-      let interval = 100
-      let count = 0
-      const tick = () => {
-        nudgeRef.current(direction)
-        count += 1
-        if (count % 4 === 0) interval = Math.max(30, interval - 15)
-        repeatTimerRef.current = window.setTimeout(tick, interval)
-      }
-      tick()
-    }, 420)
-  }
-
-  const stepHandlers = (direction: 1 | -1) => ({
-    onPointerDown: () => beginHold(direction),
-    onPointerUp: stopHold,
-    onPointerLeave: stopHold,
-    onPointerCancel: stopHold,
-    onMouseDown: (event: ReactMouseEvent<HTMLButtonElement>) => event.preventDefault(),
-    onClick: () => {
-      if (suppressClickRef.current) {
-        suppressClickRef.current = false
-        return
-      }
-      nudge(direction)
-    },
-  })
-
-  const stepperInput = (
-    <span className="number-field-stepper">
-      {numberInput}
-      <button
-        type="button"
-        className="axis-step is-minus"
-        aria-label={`${label} −`}
-        {...stepHandlers(-1)}
-      >
-        −
-      </button>
-      <button
-        type="button"
-        className="axis-step is-plus"
-        aria-label={`${label} +`}
-        {...stepHandlers(1)}
-      >
-        +
-      </button>
-    </span>
-  )
-
-  return (
-    <label
-      className={
-        axis
-          ? `number-field is-axis is-${axis}${mixed ? ' is-mixed' : ''}`
-          : `number-field${mixed ? ' is-mixed' : ''}${sliderEnabled ? ' has-slider' : ''}`
-      }
-    >
-      <TruncatedText text={label} />
-      {sliderEnabled ? (
-        <span className="number-field-controls">
-          <input
-            type="range"
-            value={mixed ? min : clamp(value)}
-            step={integer ? 1 : step}
-            min={min}
-            max={max}
-            aria-label={label}
-            onFocus={beginInteraction}
-            onPointerDown={beginInteraction}
-            onPointerUp={endInteraction}
-            onPointerCancel={endInteraction}
-            onKeyDown={beginInteraction}
-            onKeyUp={endInteraction}
-            onBlur={endInteraction}
-            onChange={(event) => {
-              const next = clamp(Number(event.target.value))
-              setText(formatNumber(next))
-              onChange(next)
-            }}
-          />
-          {stepperInput}
-        </span>
-      ) : (
-        stepperInput
-      )}
-    </label>
-  )
 }
 
 function VectorField({

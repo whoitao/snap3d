@@ -37,6 +37,7 @@ import {
 } from '@snap3d/shared'
 import {
   ArrowLeft,
+  BoxSelect,
   Camera,
   ChevronDown,
   ChevronLeft,
@@ -46,11 +47,15 @@ import {
   Globe,
   Grid3x3,
   History,
+  Lasso,
+  ListOrdered,
   Magnet,
   Move,
   Redo2,
   RotateCw,
+  Ruler,
   Scaling,
+  ScanEye,
   Spline,
   Undo2,
 } from 'lucide-react'
@@ -86,13 +91,22 @@ import {
 import { captureEditorCanvas, EditorCanvas, renderEditorFrame } from './editor-canvas'
 import { createCameraFromCurrentView } from './camera-actions'
 import { EditorLoadingLogo } from './editor-loading-logo'
-import { copySelectionToClipboard, readClipboardPaste } from './clipboard'
 import { useEditorStore } from './editor-store'
 import { HierarchyPanel } from './hierarchy-panel'
 import { InspectorPanel } from './inspector-panel'
 import { LibraryPanel, type LibraryTab } from './library-panel'
 import { normalizeDraftForRuntime } from './normalize-draft'
+import { NumberFieldUnitProvider } from './number-field'
 import { PublishDialog } from './publish-dialog'
+import { AdjustLastDialog } from './adjust-last-dialog'
+import { CommandPalette, ShortcutHelp } from './commands/command-palette'
+import { createEditorCommands } from './commands/registry'
+import { executeCommand, useCommandKeyboard } from './commands/use-command-keyboard'
+import { HistoryPanel } from './history-panel'
+import { MarqueeOverlay } from './marquee-overlay'
+import { SelectionFilterMenu } from './selection-filter-menu'
+import { TransformHud } from './transform-hud'
+import { useTransformSession } from './transform-session'
 import {
   editorRenderSettingsFromPresentation,
   presentationFromEditorRenderSettings,
@@ -185,6 +199,8 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const space = useEditorStore((state) => state.space)
   const snapEnabled = useEditorStore((state) => state.snapEnabled)
   const gridVisible = useEditorStore((state) => state.gridVisible)
+  const marqueeMode = useEditorStore((state) => state.marqueeMode)
+  const measureMode = useEditorStore((state) => state.measureMode)
   const sweepDrawActive = useEditorStore((state) => state.sweepDrawActive)
   const saveStatus = useEditorStore((state) => state.saveStatus)
   const dirty = useEditorStore((state) => state.dirty)
@@ -226,6 +242,10 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [hierarchyOpen, setHierarchyOpen] = useState(true)
   const [inspectorOpen, setInspectorOpen] = useState(true)
   const [hierarchyWidth, setHierarchyWidth] = useState(HIERARCHY_DEFAULT_WIDTH)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [adjustOpen, setAdjustOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
 
   const exportMenuRef = useRef<HTMLDetailsElement>(null)
   const cameraMenuRef = useRef<HTMLDetailsElement>(null)
@@ -275,6 +295,48 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
   const setSaveStatus = useEditorStore((state) => state.setSaveStatus)
   const selectNode = useEditorStore((state) => state.select)
+  const xray = useEditorStore((state) => state.xray)
+
+  // M1-8：面板宽度与编辑器偏好存 localStorage；场景级状态写回 scene.editor。
+  useEffect(() => {
+    const raw = window.localStorage.getItem('s3d.editor.ui')
+    if (!raw) return
+    try {
+      const stored = JSON.parse(raw) as Record<string, unknown>
+      if (typeof stored.hierarchyWidth === 'number') {
+        setHierarchyWidth(
+          Math.min(HIERARCHY_MAX_WIDTH, Math.max(HIERARCHY_MIN_WIDTH, stored.hierarchyWidth)),
+        )
+      }
+      if (typeof stored.dockOpen === 'boolean') setDockOpen(stored.dockOpen)
+      if (typeof stored.libraryOpen === 'boolean') setLibraryOpen(stored.libraryOpen)
+      if (typeof stored.hierarchyOpen === 'boolean') setHierarchyOpen(stored.hierarchyOpen)
+      if (typeof stored.inspectorOpen === 'boolean') setInspectorOpen(stored.inspectorOpen)
+      const state = useEditorStore.getState()
+      if (stored.xray === true) state.toggleXray()
+      if (stored.snapEnabled === false) state.toggleSnap()
+    } catch {
+      // 损坏的本地偏好直接忽略。
+    }
+    // 仅在挂载时读取一次。
+  }, [])
+
+  useEffect(() => {
+    const payload = {
+      hierarchyWidth,
+      dockOpen,
+      libraryOpen,
+      hierarchyOpen,
+      inspectorOpen,
+      xray,
+      snapEnabled,
+    }
+    try {
+      window.localStorage.setItem('s3d.editor.ui', JSON.stringify(payload))
+    } catch {
+      // 隐私模式写入失败不影响编辑。
+    }
+  }, [hierarchyWidth, dockOpen, libraryOpen, hierarchyOpen, inspectorOpen, xray, snapEnabled])
 
   useEffect(() => {
     let cancelled = false
@@ -1252,79 +1314,63 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     }
   }, [])
 
-  useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null
-      const editing = target?.closest('input, textarea, select, [contenteditable="true"]') !== null
-      const mod = event.metaKey || event.ctrlKey
-      const state = useEditorStore.getState()
+  const toggleMarquee = useCallback((mode: 'box' | 'lasso') => {
+    const state = useEditorStore.getState()
+    state.setMeasureMode(false)
+    state.setMarqueeMode(state.marqueeMode === mode ? null : mode)
+  }, [])
 
-      // 绘制曲线管时由覆盖层独占 Enter/Esc/Backspace，禁止这里删节点或清选中。
-      if (state.sweepDrawActive) return
+  const toggleMeasure = useCallback(() => {
+    const state = useEditorStore.getState()
+    const next = !state.measureMode
+    state.setMarqueeMode(null)
+    state.setMeasureMode(next)
+    if (!next) state.clearMeasurements()
+  }, [])
 
-      if (mod && event.key.toLowerCase() === 's') {
-        event.preventDefault()
-        void saveCloud(conflict)
-        return
-      }
+  const commands = useMemo(
+    () =>
+      createEditorCommands({
+        messages,
+        save: () => void saveCloud(conflict),
+        focusSelected,
+        openPalette: () => setPaletteOpen(true),
+        openHelp: () => setHelpOpen(true),
+        openHistory: () => setHistoryOpen(true),
+        openAdjustLast: () => setAdjustOpen(true),
+        startTransform: (mode) => useTransformSession.getState().requestTransform(mode),
+        toggleMeasure,
+        toggleBoxSelect: () => toggleMarquee('box'),
+        toggleLassoSelect: () => toggleMarquee('lasso'),
+      }),
+    [conflict, focusSelected, messages, saveCloud, toggleMarquee, toggleMeasure],
+  )
 
-      if (mod && event.key.toLowerCase() === 'z') {
-        event.preventDefault()
-        if (event.shiftKey) state.redo()
-        else state.undo()
-        return
-      }
+  const isDialogOpen = useCallback(
+    () =>
+      paletteOpen ||
+      adjustOpen ||
+      helpOpen ||
+      publishOpen ||
+      versionsOpen ||
+      importOpen ||
+      exportOpen ||
+      saveDialogOpen ||
+      shrinkConfirm !== null,
+    [
+      adjustOpen,
+      exportOpen,
+      helpOpen,
+      importOpen,
+      paletteOpen,
+      publishOpen,
+      saveDialogOpen,
+      shrinkConfirm,
+      versionsOpen,
+    ],
+  )
 
-      if (mod && event.key.toLowerCase() === 'd') {
-        event.preventDefault()
-        if (state.selectedId) state.duplicateNode(state.selectedId)
-        return
-      }
-
-      if (mod && event.key.toLowerCase() === 'g') {
-        if (editing) return
-        event.preventDefault()
-        if (event.shiftKey) {
-          if (state.selectedId) state.ungroupNode(state.selectedId)
-        } else {
-          state.groupNodes([...state.selectedIds], messages.editorNewGroup)
-        }
-        return
-      }
-
-      if (mod && event.key.toLowerCase() === 'c') {
-        if (editing || state.selectedIds.size === 0 || !state.scene) return
-        event.preventDefault()
-        copySelectionToClipboard(state.scene, state.selectedIds)
-        return
-      }
-
-      if (mod && event.key.toLowerCase() === 'v') {
-        if (editing) return
-        const paste = readClipboardPaste()
-        if (!paste) return
-        event.preventDefault()
-        state.insertNodes(paste.nodes, paste.materials, paste.rootIds)
-        return
-      }
-
-      if (editing) return
-
-      if (event.key === 'w') state.setTool('translate')
-      if (event.key === 'e') state.setTool('rotate')
-      if (event.key === 'r') state.setTool('scale')
-      if (event.key === 'q') state.setSpace(state.space === 'world' ? 'local' : 'world')
-      if (event.key === 'f') focusSelected()
-      if (event.key === 'Escape') state.clearSelection()
-      if ((event.key === 'Delete' || event.key === 'Backspace') && state.selectedIds.size > 0) {
-        event.preventDefault()
-        state.removeNodes([...state.selectedIds])
-      }
-    }
-
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  }, [conflict, focusSelected, saveCloud, messages.editorNewGroup])
+  useCommandKeyboard(commands, isDialogOpen)
 
   if (versionGate) {
     return <SceneVersionGate gate={versionGate} backTo={isGuest ? 'home' : 'workspace'} />
@@ -1517,6 +1563,51 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
             </button>
             <button
               type="button"
+              className={
+                marqueeMode === 'box' ? 'tool-button is-icon is-active' : 'tool-button is-icon'
+              }
+              onClick={() => toggleMarquee('box')}
+              title={messages.editorBoxSelect}
+              aria-label={messages.editorBoxSelect}
+              aria-pressed={marqueeMode === 'box'}
+            >
+              <BoxSelect size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={
+                marqueeMode === 'lasso' ? 'tool-button is-icon is-active' : 'tool-button is-icon'
+              }
+              onClick={() => toggleMarquee('lasso')}
+              title={messages.editorLassoSelect}
+              aria-label={messages.editorLassoSelect}
+              aria-pressed={marqueeMode === 'lasso'}
+            >
+              <Lasso size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={xray ? 'tool-button is-icon is-active' : 'tool-button is-icon'}
+              onClick={() => useEditorStore.getState().toggleXray()}
+              title={messages.editorXray}
+              aria-label={messages.editorXray}
+              aria-pressed={xray}
+            >
+              <ScanEye size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={measureMode ? 'tool-button is-icon is-active' : 'tool-button is-icon'}
+              onClick={toggleMeasure}
+              title={measureMode ? messages.editorMeasureExit : messages.editorMeasure}
+              aria-label={measureMode ? messages.editorMeasureExit : messages.editorMeasure}
+              aria-pressed={measureMode}
+            >
+              <Ruler size={15} aria-hidden="true" />
+            </button>
+            <SelectionFilterMenu />
+            <button
+              type="button"
               className={sweepDrawActive ? 'tool-button is-icon is-active' : 'tool-button is-icon'}
               onClick={() => useEditorStore.getState().setSweepDrawActive(!sweepDrawActive)}
               title={messages.editorToolSweep}
@@ -1633,6 +1724,16 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
               <Redo2 size={15} aria-hidden="true" />
             </button>
           </div>
+
+          <button
+            type="button"
+            className="button button-ghost button-sm button--icon"
+            title={messages.editorHistoryPanel}
+            aria-label={messages.editorHistoryPanel}
+            onClick={() => setHistoryOpen(true)}
+          >
+            <ListOrdered size={14} aria-hidden="true" />
+          </button>
 
           {isGuest ? (
             <button
@@ -1838,6 +1939,9 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
             gridStep={gridStep}
             onDrop={handleDrop}
           />
+          <MarqueeOverlay />
+          <TransformHud />
+          {measureMode && <div className="measure-hint">{messages.editorMeasureHint}</div>}
 
           {sweepDrawActive && (
             <SweepDrawOverlay
@@ -1907,22 +2011,24 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
               {inspectorOpen ? (
                 <div className="editor-dock-col is-inspector">
-                  <InspectorPanel
-                    scene={scene}
-                    node={selectedNode}
-                    materials={library.materials}
-                    environmentPresetName={
-                      library.environments.find(
-                        (item) => item.key === scene.environment.environmentId,
-                      )?.name ?? null
-                    }
-                    projectId={project.id}
-                    projectType={projectType}
-                    environments={library.environments}
-                    isGuest={isGuest}
-                    onAssetCreated={handleAssetCreated}
-                    onCollapse={() => setInspectorOpen(false)}
-                  />
+                  <NumberFieldUnitProvider metersPerUnit={UNIT_TO_METERS[projectType.displayUnit]}>
+                    <InspectorPanel
+                      scene={scene}
+                      node={selectedNode}
+                      materials={library.materials}
+                      environmentPresetName={
+                        library.environments.find(
+                          (item) => item.key === scene.environment.environmentId,
+                        )?.name ?? null
+                      }
+                      projectId={project.id}
+                      projectType={projectType}
+                      environments={library.environments}
+                      isGuest={isGuest}
+                      onAssetCreated={handleAssetCreated}
+                      onCollapse={() => setInspectorOpen(false)}
+                    />
+                  </NumberFieldUnitProvider>
                 </div>
               ) : (
                 <div className="editor-dock-strip is-end">
@@ -1977,6 +2083,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
             </summary>
             <div className="editor-help-panel">
               <p>{messages.editorShortcuts}</p>
+              <ShortcutHelp commands={commands} />
             </div>
           </details>
         </div>
@@ -2069,6 +2176,48 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         onConfirm={() => setSaveDialogOpen(false)}
         onClose={() => setSaveDialogOpen(false)}
       />
+
+      <CommandPalette
+        open={paletteOpen}
+        commands={commands}
+        onRun={executeCommand}
+        onClose={() => setPaletteOpen(false)}
+      />
+
+      <AdjustLastDialog open={adjustOpen} onClose={() => setAdjustOpen(false)} />
+
+      {historyOpen && <HistoryPanel onClose={() => setHistoryOpen(false)} />}
+
+      {helpOpen && (
+        <div
+          className="command-palette-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setHelpOpen(false)
+          }}
+        >
+          <div
+            className="shortcut-help-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={messages.editorShortcutsTitle}
+          >
+            <header className="shortcut-help-head">
+              <h2>{messages.editorShortcutsTitle}</h2>
+              <button
+                type="button"
+                className="icon-button tiny"
+                aria-label={messages.cancel}
+                title={messages.cancel}
+                onClick={() => setHelpOpen(false)}
+              >
+                ×
+              </button>
+            </header>
+            <ShortcutHelp commands={commands} />
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -30,11 +30,19 @@ import { usePageVisible, usePrefersReducedMotion } from '../use-motion-preferenc
 import { topLevelSelectionIds } from './align-distribute'
 import { writeEditorView } from './editor-view'
 import { getSelectedNodes, useEditorStore } from './editor-store'
+import { MarqueeSelectController } from './marquee-select-controller'
+import { MeasureController } from './measure-controller'
 import { useEditorPreviewStore } from './preview-settings'
+import { isolationVisibleIds } from './selection-service'
 import { useModelMesh } from '../scene/use-model-mesh'
 import { useEditorRenderSettings } from './render-settings'
 import { readDragPayload, type DragPayload } from './scene-factory'
+import { TransformSessionController } from './transform-session-controller'
+import { useTransformSession } from './transform-session'
 import { ViewportOverlay } from './viewport-overlay'
+
+/** 孤立模式下可见节点集合：在画布层算一次，避免每个节点重复遍历场景。 */
+const IsolationVisibilityContext = createContext<Set<string> | null>(null)
 
 interface ObjectRegistry {
   get: (id: string) => THREE.Object3D | undefined
@@ -95,6 +103,11 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
   const objectsRef = useRef(new Map<string, THREE.Object3D>())
   const [objectsVersion, setObjectsVersion] = useState(0)
   const gridVisible = useEditorStore((state) => state.gridVisible)
+  const isolatedIds = useEditorStore((state) => state.isolatedIds)
+  const isolationVisible = useMemo(
+    () => isolationVisibleIds(scene, isolatedIds),
+    [isolatedIds, scene],
+  )
   const motionPreview = useEditorPreviewStore((state) => state.motionPreview)
   const pageVisible = usePageVisible()
   const prefersReducedMotion = usePrefersReducedMotion()
@@ -171,6 +184,9 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
       >
         <SnapshotBridge />
         <DemandInvalidator />
+        <TransformSessionController />
+        <MarqueeSelectController />
+        <MeasureController />
         <FrameRateProbe />
         <ProjectionSync scene={scene} />
         <RenderProfileStage
@@ -183,19 +199,21 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
           }}
         />
 
-        <group>
-          {scene.nodes
-            .filter((node) => node.parentId === null)
-            .map((node) => (
-              <SceneNodeView
-                key={node.id}
-                node={node}
-                scene={scene}
-                shadows={profile.shadows}
-                motionPlaying={motionActive}
-              />
-            ))}
-        </group>
+        <IsolationVisibilityContext.Provider value={isolationVisible}>
+          <group>
+            {scene.nodes
+              .filter((node) => node.parentId === null)
+              .map((node) => (
+                <SceneNodeView
+                  key={node.id}
+                  node={node}
+                  scene={scene}
+                  shadows={profile.shadows}
+                  motionPlaying={motionActive}
+                />
+              ))}
+          </group>
+        </IsolationVisibilityContext.Provider>
 
         {gridVisible && (
           <gridHelper
@@ -355,6 +373,7 @@ function SceneNodeView({
 }) {
   const registry = useObjectRegistry()
   const selected = useEditorStore((state) => state.selectedIds.has(node.id))
+  const isolationVisible = useContext(IsolationVisibilityContext)
   const ref = useRef<THREE.Group>(null)
   const motion = useMemo(() => readMotionConfig(node), [node])
 
@@ -385,10 +404,11 @@ function SceneNodeView({
     <group
       ref={ref}
       name={node.name}
+      userData={{ nodeId: node.id }}
       position={node.transform.position}
       quaternion={node.transform.rotation}
       scale={node.transform.scale}
-      visible={node.visible}
+      visible={node.visible && (isolationVisible === null || isolationVisible.has(node.id))}
     >
       {motion ? (
         motion.type === 'path' ? (
@@ -956,6 +976,9 @@ function CameraRig({ scene }: { scene: Scene }) {
   const node = sourceNode?.type === 'camera' ? sourceNode : null
   const kind = node?.camera.kind ?? 'perspective'
   const isLookThrough = Boolean(lookThroughId)
+  const transformActive = useTransformSession((state) => state.active)
+  const marqueeMode = useEditorStore((state) => state.marqueeMode)
+  const measureMode = useEditorStore((state) => state.measureMode)
   // 仅在相机参数真正变化时同步视角，避免编辑其它节点时相机被重置。
   const cameraSignature = node
     ? [
@@ -1171,7 +1194,7 @@ function CameraRig({ scene }: { scene: Scene }) {
       <OrbitControls
         key={`${sourceId ?? 'none'}:${kind}`}
         makeDefault
-        enabled={!isLookThrough}
+        enabled={!isLookThrough && !transformActive && marqueeMode === null && !measureMode}
         enableDamping
         dampingFactor={0.08}
         maxPolarAngle={Math.PI / 2 + 0.01}
