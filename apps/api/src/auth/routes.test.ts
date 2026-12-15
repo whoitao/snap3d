@@ -1482,6 +1482,46 @@ describe('A5 发布前场景预算体检', () => {
     expect((body.data as { id?: string }).id).toBeTruthy()
   })
 
+  it('自定义几何需要 meshEdit 能力，声明后可保存', async () => {
+    const { app } = buildBudgetApp(PROJECT_TYPE)
+    const auth = await registerUser(app, 'capability-m3@snap3d.local')
+    const scene = sceneWithSpheres(1) as unknown as {
+      nodes: Array<Record<string, unknown>>
+    }
+    scene.nodes[1] = {
+      ...scene.nodes[1],
+      geometry: {
+        kind: 'custom',
+        positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+        indices: [0, 1, 2],
+        uvs: [0, 0, 1, 0, 0, 1],
+      },
+    }
+    const body = JSON.stringify({
+      name: 'M3 自定义几何项目',
+      projectTypeId: PROJECT_TYPE_ID,
+      scene,
+    })
+    const request = (capabilities?: string) =>
+      app.request('/v1/projects', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          cookie: auth.cookie,
+          'x-csrf-token': auth.csrf,
+          'accept-language': 'zh-CN',
+          ...(capabilities ? { 'x-snap3d-capabilities': capabilities } : {}),
+        },
+        body,
+      })
+
+    const blocked = await request('modifiers,uvProjection,materialSlots')
+    expect(blocked.status).toBe(409)
+
+    const accepted = await request('modifiers,uvProjection,materialSlots,meshEdit')
+    expect(accepted.status).toBe(201)
+  })
+
   it('普通场景不因缺少能力声明而被拒绝', async () => {
     const { app } = buildBudgetApp(PROJECT_TYPE)
     const auth = await registerUser(app, 'capability-baseline@snap3d.local')

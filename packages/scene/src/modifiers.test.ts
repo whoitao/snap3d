@@ -322,7 +322,7 @@ describe('M2-7 · 导出与预算', () => {
     const stats = await evaluateSceneTriangleStats(booleanScene())
     expect(stats.hiddenNodeIds).toContain('n_boolean_operand')
     expect(stats.triangles.n_boolean_target ?? 0).toBeGreaterThan(12)
-    const budget = computeSceneBudget(booleanScene(), {
+    const budget = computeSceneBudget(booleanScene() as never, {
       measureBytes: false,
       collectBreakdown: false,
       evaluation: stats,
@@ -332,13 +332,13 @@ describe('M2-7 · 导出与预算', () => {
 
   it('预算排除布尔操作数，并可使用求值后三角面', () => {
     const scene = booleanScene()
-    const estimated = computeSceneBudget(scene, {
+    const estimated = computeSceneBudget(scene as never, {
       measureBytes: false,
       evaluation: { hiddenNodeIds: ['n_boolean_operand'] },
     })
     expect(estimated.breakdown.some((node) => node.id === 'n_boolean_operand')).toBe(false)
 
-    const exact = computeSceneBudget(scene, {
+    const exact = computeSceneBudget(scene as never, {
       measureBytes: false,
       collectBreakdown: false,
       evaluation: { triangles: { n_boolean_target: 1234 }, hiddenNodeIds: ['n_boolean_operand'] },

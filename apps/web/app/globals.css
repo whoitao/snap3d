@@ -8470,6 +8470,16 @@ html[data-theme='dark'] .download-badge {
   font-size: var(--s3d-font-xs);
 }
 
+.history-memory {
+  padding: 0 12px 6px;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+}
+
+.history-memory + .history-memory {
+  padding-bottom: 14px;
+}
+
 /* 模态变换 HUD */
 .transform-hud {
   position: absolute;
@@ -8615,4 +8625,49 @@ html[data-theme='dark'] .download-badge {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* M3-7：枢轴/坐标系/比例编辑浮层 */
+.pivot-controls {
+  position: absolute;
+  left: calc(var(--library-width, 200px) + 12px);
+  top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  backdrop-filter: blur(8px);
+  font-size: 11px;
+  z-index: 8;
+}
+
+.pivot-control {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.pivot-control select {
+  max-width: 96px;
+}
+
+.pivot-radius {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.pivot-radius input[type='range'] {
+  width: 72px;
+}
+
+.pivot-radius output {
+  min-width: 28px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }

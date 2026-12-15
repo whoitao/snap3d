@@ -98,6 +98,12 @@ Nur Mesh-Objekte zeigen den Block „Geometrieparameter“; Gruppen, Lichter und
 
 <div class="callout warn"><p><strong>M2-Umfang:</strong> Boolesche Operationen und Fasen werden im Hauptthread ausgewertet. Fasen sind auf kontrollierte konvexe Kanten von Boxen begrenzt; Fasen an booleschen Lochkanten und Worker-Auswertung sind noch nicht umgesetzt.</p></div>
 
+### 3.7 Netzreparatur: Editiermodus, Modifikatoren und Pivots
+
+<ol class="steps"><li>Wähle ein <strong>einzelnes</strong> Mesh und klicke im Inspector auf „In editierbares Mesh umwandeln“ (parametrische Objekte verlieren ihre Quellparameter, einmal rückgängig machbar). Importierte Modelle können direkt in den Editiermodus wechseln.</li><li>Mit <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> zwischen Vertices, Kanten und Flächen wechseln; Elemente anklicken oder per Rahmen auswählen und dann verschieben, drehen oder skalieren. <kbd>Esc</kbd> beendet den Editiermodus.</li><li>Unter „Mesh bearbeiten“ extrudieren (Standard 0,2 m), einfügen (0,05 m), Kanten facen (2 mm), nach Abstand zusammenführen, ausgewählte Flächen trennen und unterteilen. Jeder Schritt ist ein Undo.</li><li>Flächenmaterialien: Flächen auswählen und einen Material-Slot zuweisen; Objektmodus und GLB-Export behalten mehrere Materialien.</li><li>Modifikatoren: Mirror, Array, Solidify und Subdivision nutzen dieselbe Auswertung wie M2; sortierbar, einzeln schaltbar und beim Export gebacken.</li><li>Pivots: Median, einzeln, 3D-Cursor oder aktives Objekt sowie world/local/normal/view in der Werkzeugleiste. Der 3D-Cursor ist zurücksetzbar; proportionales Editieren fällt innerhalb eines Kugelradius weich ab.</li></ol>
+
+<div class="callout warn"><p><strong>M3-Umfang:</strong> nur ein Objekt und ≤20.000 Dreiecke; bei genau 20k werden flächenvergrößernde Operationen abgelehnt. Kein UV-Sewing, Retopologie, Vertexgruppen oder Shape Keys; neue Flächen nutzen Planar-/Box-UV, Normalen werden nach jeder Bearbeitung neu berechnet. Subdivision ist einfache Unterteilung plus Laplace-Glättung (kein Catmull-Clark); Edge Loops/Rings sind Näherungen. Ein Kanten-Biseau bei 19k dauert etwa 2,5–3 Frames, andere Bearbeitungen bleiben unter 2 Frames. Noch kein Worker. Die 12 nicht-chinesischen/englischen UI-Sprachen fallen vorerst auf Englisch zurück.</p></div>
+
 ## 4 Erscheinungsbild
 
 ### 4.1 Materialien und Texturen

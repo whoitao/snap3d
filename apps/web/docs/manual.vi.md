@@ -98,6 +98,12 @@ Chỉ đối tượng lưới (mesh) mới hiển thị khối “Tham số hìn
 
 <div class="callout warn"><p><strong>Phạm vi M2:</strong> boolean và vát được đánh giá trên luồng chính. Vát chỉ giới hạn ở cạnh lồi có kiểm soát trên hộp; vát mép lỗ boolean và đánh giá trong Worker chưa được triển khai.</p></div>
 
+### 3.7 Sửa lưới: chế độ chỉnh sửa, bộ điều chỉnh và điểm xoay
+
+<ol class="steps"><li>Chọn <strong>một</strong> lưới và bấm «Convert to editable mesh» trong Inspector (đối tượng tham số sẽ mất tham số gốc, có thể hoàn tác một lần). Mô hình nhập có thể vào thẳng chế độ chỉnh sửa.</li><li>Nhấn <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> để chuyển đỉnh/cạnh/mặt; chọn bằng nhấp hoặc khung, rồi di chuyển, xoay hoặc thu phóng. <kbd>Esc</kbd> thoát chế độ chỉnh sửa.</li><li>Trong «Mesh edit»: đùn (mặc định 0,2 m), chèn (0,05 m), vát cạnh (2 mm), gộp theo khoảng cách, tách mặt đã chọn và chia nhỏ. Mỗi bước là một lần hoàn tác.</li><li>Vật liệu theo mặt: chọn mặt và gán slot vật liệu; chế độ đối tượng và xuất GLB đều giữ nhiều vật liệu.</li><li>Bộ điều chỉnh: Mirror, Array, Solidify và Subdivision dùng cùng pipeline đánh giá như M2; có thể sắp xếp, bật riêng và nướng khi xuất.</li><li>Điểm xoay: trung vị, riêng lẻ, con trỏ 3D hoặc đối tượng chủ động, cùng world/local/normal/view trên thanh công cụ. Con trỏ 3D có thể đặt lại; chỉnh sửa tỉ lệ giảm mượt trong bán kính hình cầu.</li></ol>
+
+<div class="callout warn"><p><strong>Phạm vi M3:</strong> chỉ một đối tượng và ≤20.000 tam giác; đúng 20k thì thao tác thêm mặt bị từ chối. Không khâu UV, không retopology, vertex group hay shape key; mặt mới dùng UV phẳng/hộp và pháp tuyến được tính lại sau mỗi lần sửa. Subdivision là chia nhỏ đơn giản + làm mượt Laplacian (không phải Catmull-Clark); vòng cạnh là gần đúng. Vát một cạnh trên 19k mất khoảng 2,5–3 khung hình, các thao tác khác trong 2 khung hình. Chưa có Worker. 12 ngôn ngữ giao diện ngoài Trung/Anh tạm dùng tiếng Anh.</p></div>
+
 ## 4 Ngoại hình
 
 ### 4.1 Vật liệu và họa tiết

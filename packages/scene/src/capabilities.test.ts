@@ -78,28 +78,32 @@ describe('M0-3 · 场景能力协商', () => {
     expect(detectSceneCapabilityGate(scene, ['materialSlots'])).toEqual([])
   })
 
-  it('M2 客户端声明已实现能力，未实现能力仍被拦截', () => {
+  it('M3 客户端声明已实现能力，未实现能力仍被拦截', () => {
     expect(CURRENT_CLIENT_SCENE_CAPABILITIES).toEqual([
       'modifiers',
       'uvProjection',
       'materialSlots',
+      'meshEdit',
     ])
     expect(SCENE_CAPABILITIES).toContain('modifiers')
 
-    // 旧客户端只声明 M0 能力时，M2 字段仍应要求升级。
+    // 旧客户端只声明 M0 能力时，M2/M3 字段仍应要求升级。
     expect(
       missingCapabilities(
         requiredCapabilities({
-          nodes: [{ type: 'mesh', modifiers: [{ type: 'bevel' }] }],
+          nodes: [
+            { type: 'mesh', modifiers: [{ type: 'bevel' }] },
+            { type: 'mesh', geometry: { kind: 'custom' } },
+          ],
           materials: { mat_a: { projection: 'box' } },
         }),
         [],
       ),
-    ).toEqual(['modifiers', 'uvProjection'])
+    ).toEqual(['modifiers', 'uvProjection', 'meshEdit'])
 
-    // 未实现的 M3/M5 能力不在客户端声明里。
-    expect(CURRENT_CLIENT_SCENE_CAPABILITIES).not.toContain('meshEdit')
+    // 未实现的 M5 能力不在客户端声明里。
     expect(CURRENT_CLIENT_SCENE_CAPABILITIES).not.toContain('animation')
+    expect(CURRENT_CLIENT_SCENE_CAPABILITIES).not.toContain('collections')
     expect(CLIENT_CAPABILITIES_HEADER).toBe('x-snap3d-capabilities')
   })
 })

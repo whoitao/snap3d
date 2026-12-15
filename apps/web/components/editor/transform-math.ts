@@ -23,6 +23,20 @@ export interface TransformBasis {
   items: TransformBasisItem[]
   pivot: THREE.Vector3
   box: THREE.Box3
+  /** M3-7：individual 模式每个对象使用自己的包围盒中心。 */
+  pivotMode: 'median' | 'individual' | 'cursor' | 'active'
+  pivotById: Map<string, THREE.Vector3>
+  /** local/normal 模式下，世界轴需要乘上该朝向。 */
+  orientation: THREE.Quaternion
+}
+
+export interface TransformBasisOptions {
+  pivotMode?: TransformBasis['pivotMode']
+  cursor?: readonly [number, number, number]
+  orientation?: 'world' | 'local' | 'normal' | 'view'
+  /** view 坐标系：相机世界朝向，由画布控制器传入。 */
+  viewQuaternion?: THREE.Quaternion
+  activeId?: string | null
 }
 
 const AXIS_VECTORS: Record<TransformAxis, THREE.Vector3> = {
@@ -75,10 +89,15 @@ function toTransform(matrix: THREE.Matrix4): SceneTransform {
 }
 
 /** 记录选中根节点（自动去掉被选中祖先覆盖的子节点）的起始世界矩阵与枢轴。 */
-export function captureTransformBasis(scene: Scene, ids: Iterable<string>): TransformBasis {
+export function captureTransformBasis(
+  scene: Scene,
+  ids: Iterable<string>,
+  options: TransformBasisOptions = {},
+): TransformBasis {
   const worldMatrices = buildWorldMatrices(scene)
   const items: TransformBasisItem[] = []
   const box = new THREE.Box3()
+  const pivotById = new Map<string, THREE.Vector3>()
   let hasBox = false
 
   for (const id of topLevelSelectionIds(scene, ids)) {
@@ -96,16 +115,62 @@ export function captureTransformBasis(scene: Scene, ids: Iterable<string>): Tran
     if (!nodeBox.isEmpty()) {
       box.union(nodeBox)
       hasBox = true
+      pivotById.set(id, nodeBox.getCenter(new THREE.Vector3()))
+    } else {
+      pivotById.set(id, new THREE.Vector3().setFromMatrixPosition(world))
     }
   }
 
-  const pivot = hasBox
-    ? box.getCenter(new THREE.Vector3())
-    : items.length > 0
-      ? new THREE.Vector3().setFromMatrixPosition(items[0].world)
+  const pivotMode = options.pivotMode ?? 'median'
+  let pivot: THREE.Vector3
+  if (pivotMode === 'cursor') {
+    pivot = new THREE.Vector3(...(options.cursor ?? [0, 0, 0]))
+  } else if (pivotMode === 'active') {
+    const active =
+      (options.activeId ? items.find((item) => item.id === options.activeId) : null) ?? items[0]
+    pivot = active
+      ? (pivotById.get(active.id)?.clone() ?? new THREE.Vector3())
       : new THREE.Vector3()
+  } else {
+    pivot = hasBox
+      ? box.getCenter(new THREE.Vector3())
+      : items.length > 0
+        ? new THREE.Vector3().setFromMatrixPosition(items[0].world)
+        : new THREE.Vector3()
+  }
 
-  return { items, pivot, box }
+  const activeItem =
+    (options.activeId ? items.find((item) => item.id === options.activeId) : null) ?? items[0]
+  const orientation =
+    options.orientation === 'view'
+      ? (options.viewQuaternion?.clone() ?? new THREE.Quaternion())
+      : options.orientation === 'local' || options.orientation === 'normal'
+        ? new THREE.Quaternion().setFromRotationMatrix(activeItem?.world ?? new THREE.Matrix4())
+        : new THREE.Quaternion()
+
+  return { items, pivot, box, pivotMode, pivotById, orientation }
+}
+
+function orientedAxis(basis: TransformBasis, axis: TransformAxis): THREE.Vector3 {
+  return axisVector(axis).applyQuaternion(basis.orientation).normalize()
+}
+
+function perItemPivot(basis: TransformBasis, item: TransformBasisItem): THREE.Vector3 {
+  return basis.pivotMode === 'individual'
+    ? (basis.pivotById.get(item.id)?.clone() ?? basis.pivot.clone())
+    : basis.pivot
+}
+
+function worldPivotMatrix(
+  basis: TransformBasis,
+  item: TransformBasisItem,
+  operation: THREE.Matrix4,
+): THREE.Matrix4 {
+  const pivot = perItemPivot(basis, item)
+  return new THREE.Matrix4()
+    .makeTranslation(pivot.x, pivot.y, pivot.z)
+    .multiply(operation)
+    .multiply(new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z))
 }
 
 function worldDeltaMatrix(transform: THREE.Matrix4, basis: TransformBasis) {
@@ -124,9 +189,9 @@ export function translateTransforms(
   freeDelta?: readonly [number, number, number],
 ): Array<{ id: string; transform: SceneTransform }> {
   const delta = freeDelta
-    ? new THREE.Vector3(...freeDelta)
+    ? new THREE.Vector3(...freeDelta).applyQuaternion(basis.orientation)
     : axis
-      ? axisVector(axis).multiplyScalar(value)
+      ? orientedAxis(basis, axis).multiplyScalar(value)
       : new THREE.Vector3()
   return worldDeltaMatrix(new THREE.Matrix4().makeTranslation(delta.x, delta.y, delta.z), basis)
 }
@@ -137,12 +202,19 @@ export function rotateTransforms(
   axisVec: THREE.Vector3,
   radians: number,
 ): Array<{ id: string; transform: SceneTransform }> {
-  const quaternion = new THREE.Quaternion().setFromAxisAngle(axisVec.clone().normalize(), radians)
-  const transform = new THREE.Matrix4()
-    .makeTranslation(basis.pivot.x, basis.pivot.y, basis.pivot.z)
-    .multiply(new THREE.Matrix4().makeRotationFromQuaternion(quaternion))
-    .multiply(new THREE.Matrix4().makeTranslation(-basis.pivot.x, -basis.pivot.y, -basis.pivot.z))
-  return worldDeltaMatrix(transform, basis)
+  const quaternion = new THREE.Quaternion().setFromAxisAngle(
+    axisVec.clone().applyQuaternion(basis.orientation).normalize(),
+    radians,
+  )
+  const operation = new THREE.Matrix4().makeRotationFromQuaternion(quaternion)
+  return basis.items.map((item) => {
+    const world = new THREE.Matrix4().multiplyMatrices(
+      worldPivotMatrix(basis, item, operation),
+      item.world,
+    )
+    const local = new THREE.Matrix4().multiplyMatrices(item.parentInverse, world)
+    return { id: item.id, transform: toTransform(local) }
+  })
 }
 
 /** 以枢轴为中心缩放；axis=null 为整体缩放，exclude=true 时排除该轴。 */
@@ -154,11 +226,15 @@ export function scaleTransforms(
 ): Array<{ id: string; transform: SceneTransform }> {
   if (!Number.isFinite(factor) || factor <= 0.0001) return []
   const scale = mapScale(new THREE.Vector3(1, 1, 1), axis, factor, exclude)
-  const transform = new THREE.Matrix4()
-    .makeTranslation(basis.pivot.x, basis.pivot.y, basis.pivot.z)
-    .multiply(new THREE.Matrix4().makeScale(scale.x, scale.y, scale.z))
-    .multiply(new THREE.Matrix4().makeTranslation(-basis.pivot.x, -basis.pivot.y, -basis.pivot.z))
-  return worldDeltaMatrix(transform, basis)
+  const operation = new THREE.Matrix4().makeScale(scale.x, scale.y, scale.z)
+  return basis.items.map((item) => {
+    const world = new THREE.Matrix4().multiplyMatrices(
+      worldPivotMatrix(basis, item, operation),
+      item.world,
+    )
+    const local = new THREE.Matrix4().multiplyMatrices(item.parentInverse, world)
+    return { id: item.id, transform: toTransform(local) }
+  })
 }
 
 /** 把当前场景中指定节点的世界矩阵复制为独立变换（吸附辅助）。 */

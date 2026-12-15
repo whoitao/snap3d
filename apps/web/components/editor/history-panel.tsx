@@ -1,15 +1,21 @@
 'use client'
 
 import type { WebMessages } from '@snap3d/shared'
+import { formatWebMessage } from '@snap3d/shared'
 import { X } from 'lucide-react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
 
-import { useEditorStore } from './editor-store'
+import { HISTORY_MEMORY_LIMIT, useEditorStore } from './editor-store'
 
 function labelText(messages: WebMessages, key: string): string {
   const text = (messages as Record<string, string>)[key]
   return text ?? key
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 function timeText(at: number): string {
@@ -71,6 +77,13 @@ export function HistoryPanel({ onClose }: { onClose: () => void }) {
       </ol>
 
       {past.length === 0 && <p className="history-empty">{messages.editorHistoryEmpty}</p>}
+      <p className="history-memory">
+        {formatWebMessage(messages.editorHistoryMemory, {
+          used: formatBytes(past.reduce((sum, entry) => sum + entry.bytes, 0)),
+          limit: formatBytes(HISTORY_MEMORY_LIMIT),
+        })}
+      </p>
+      <p className="history-memory">{messages.editorHistoryTrimHint}</p>
     </aside>
   )
 }

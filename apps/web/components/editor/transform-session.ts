@@ -43,7 +43,11 @@ interface TransformSessionState {
   status: string
 
   requestTransform: (mode: TransformMode) => void
-  begin: (mode: TransformMode, viewAxis: [number, number, number]) => boolean
+  begin: (
+    mode: TransformMode,
+    viewAxis: [number, number, number],
+    viewQuaternion?: [number, number, number, number],
+  ) => boolean
   setAxis: (axis: TransformAxis | null, exclude?: boolean) => void
   appendNumeric: (char: string) => void
   backspaceNumeric: () => void
@@ -153,11 +157,17 @@ export const useTransformSession = create<TransformSessionState>((set, get) => {
     requestTransform: (mode) =>
       set((state) => ({ request: { mode, nonce: (state.request?.nonce ?? 0) + 1 } })),
 
-    begin: (mode, viewAxis) => {
+    begin: (mode, viewAxis, viewQuaternion) => {
       const editor = useEditorStore.getState()
       const scene = editor.scene
       if (!scene || editor.selectedIds.size === 0) return false
-      const nextBasis = captureTransformBasis(scene, editor.selectedIds)
+      const nextBasis = captureTransformBasis(scene, editor.selectedIds, {
+        pivotMode: editor.pivotMode,
+        cursor: editor.cursor,
+        orientation: editor.orientation,
+        viewQuaternion: viewQuaternion ? new THREE.Quaternion(...viewQuaternion) : undefined,
+        activeId: editor.selectedId,
+      })
       if (nextBasis.items.length === 0) return false
       basis = nextBasis
       editor.beginInteraction(modeLabel(mode))

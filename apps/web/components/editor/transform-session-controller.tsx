@@ -73,9 +73,14 @@ export function TransformSessionController() {
   useEffect(() => {
     if (!request || useTransformSession.getState().active) return
     const direction = camera.getWorldDirection(new THREE.Vector3())
+    const orientation = camera.quaternion
     const started = useTransformSession
       .getState()
-      .begin(request.mode, [direction.x, direction.y, direction.z])
+      .begin(
+        request.mode,
+        [direction.x, direction.y, direction.z],
+        [orientation.x, orientation.y, orientation.z, orientation.w],
+      )
     if (started) invalidate()
     else useTransformSession.getState().reset()
     // request.nonce 变化即触发一次。

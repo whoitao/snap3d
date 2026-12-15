@@ -11,6 +11,7 @@ import {
 } from '../schema-v3'
 import { createGeometryObject } from '../geometry'
 import type { ProceduralGeometryOptions } from '../procedural'
+import { arrayGeometry, mirrorGeometry, solidifyGeometry, subdivideGeometry } from './geometry-ops'
 
 /**
  * M2：UV 投影。
@@ -99,6 +100,54 @@ export function applyGroupSlots(
 }
 
 /**
+ * 面级材质：faceSlots 按三角面索引给出槽位，构建时合并为连续 group。
+ * 面数不匹配（修改器改变拓扑）时返回 false，调用方回退到 groupSlots。
+ */
+export function applyFaceSlots(
+  geometry: THREE.BufferGeometry,
+  faceSlots: readonly number[] | undefined,
+  slotCount: number | undefined,
+): boolean {
+  if (!faceSlots || faceSlots.length === 0 || !slotCount || slotCount <= 0) return false
+  const indexCount = geometry.index?.count ?? geometry.getAttribute('position')?.count ?? 0
+  if (indexCount !== faceSlots.length * 3) return false
+
+  // 按槽重排三角面，使每个材质只产生一个连续 group；
+  // 否则交错的面会让 GLTFExporter 生成大量同材质 primitive。
+  const buckets = new Map<number, number[]>()
+  for (let face = 0; face < faceSlots.length; face += 1) {
+    const slot = faceSlots[face]!
+    const safe = slot >= 0 && slot < slotCount ? slot : 0
+    const bucket = buckets.get(safe) ?? []
+    bucket.push(face)
+    buckets.set(safe, bucket)
+  }
+  const orderedSlots = [...buckets.keys()].sort((a, b) => a - b)
+  const index = geometry.index
+  if (!index) return false
+  const source = index.array
+  const target = source.slice()
+  let offset = 0
+  const groups: Array<{ start: number; count: number; slot: number }> = []
+  for (const slot of orderedSlots) {
+    const faces = buckets.get(slot)!
+    const start = offset
+    for (const face of faces) {
+      target[offset] = source[face * 3]!
+      target[offset + 1] = source[face * 3 + 1]!
+      target[offset + 2] = source[face * 3 + 2]!
+      offset += 3
+    }
+    groups.push({ start, count: offset - start, slot })
+  }
+  index.array.set(target)
+  index.needsUpdate = true
+  geometry.clearGroups()
+  for (const group of groups) geometry.addGroup(group.start, group.count, group.slot)
+  return true
+}
+
+/**
  * 修改器求值结果。
  * `geometry` 由求值器持有，调用方必须在结束后 dispose；`issues` 用于 UI 徽标与导出预检。
  */
@@ -119,6 +168,10 @@ export type ModifierIssueCode =
   | 'boolean_failed'
   | 'bevel_unsupported'
   | 'bevel_failed'
+  | 'mirror_failed'
+  | 'array_failed'
+  | 'solidify_failed'
+  | 'subdivision_too_large'
   | 'model_missing'
   | 'invalid_geometry'
 
@@ -317,7 +370,7 @@ export async function evaluateSceneMeshes(
   for (const node of scene.nodes) {
     if (node.type === 'mesh') meshes.set(node.id, node)
   }
-  const worldMatrices = buildWorldMatrices(scene.nodes)
+  const worldMatrices = buildWorldMatrices(scene.nodes as unknown as SceneNode[])
   const results = new Map<string, EvaluatedMesh>()
   const pending = new Map<string, Promise<EvaluatedMesh>>()
   const stack = new Set<string>()
@@ -362,6 +415,7 @@ export async function evaluateSceneMeshes(
       const base = await createBaseGeometry(node, options)
       let geometry = base.geometry
       let hasBoolean = false
+      let topologyChanged = false
       const issues: ModifierIssue[] = base.issue ? [base.issue] : []
       const operandIds: string[] = []
       const operandKeys: string[] = []
@@ -404,27 +458,111 @@ export async function evaluateSceneMeshes(
           continue
         }
 
-        if (hasBoolean || !boxSize(node)) {
-          issues.push({
-            code: 'bevel_unsupported',
-            nodeId,
-            modifierId: modifier.id,
-            message: '倒角目前只支持盒子/凸多面体的受控凸边',
-          })
+        if (modifier.type === 'bevel') {
+          if (hasBoolean || topologyChanged || !boxSize(node)) {
+            issues.push({
+              code: 'bevel_unsupported',
+              nodeId,
+              modifierId: modifier.id,
+              message: '倒角目前只支持盒子/凸多面体的受控凸边',
+            })
+            continue
+          }
+          const beveled = createBeveledBox(node, modifier.amount, modifier.segments)
+          if (!beveled) {
+            issues.push({
+              code: 'bevel_failed',
+              nodeId,
+              modifierId: modifier.id,
+              message: '倒角参数超出几何尺寸，已保留原几何',
+            })
+            continue
+          }
+          geometry.dispose()
+          geometry = beveled
           continue
         }
-        const beveled = createBeveledBox(node, modifier.amount, modifier.segments)
-        if (!beveled) {
-          issues.push({
-            code: 'bevel_failed',
-            nodeId,
-            modifierId: modifier.id,
-            message: '倒角参数超出几何尺寸，已保留原几何',
-          })
+
+        if (modifier.type === 'mirror') {
+          const mirrored = mirrorGeometry(
+            geometry,
+            modifier.axis,
+            modifier.merge,
+            modifier.mergeThreshold,
+          )
+          if (!mirrored) {
+            issues.push({
+              code: 'mirror_failed',
+              nodeId,
+              modifierId: modifier.id,
+              message: '镜像失败，已保留上一层几何',
+            })
+            continue
+          }
+          geometry.dispose()
+          geometry = mirrored
+          topologyChanged = true
           continue
         }
-        geometry.dispose()
-        geometry = beveled
+
+        if (modifier.type === 'array') {
+          const arrayed = arrayGeometry(
+            geometry,
+            modifier.count,
+            modifier.offset as [number, number, number],
+            modifier.relative,
+          )
+          if (!arrayed) {
+            issues.push({
+              code: 'array_failed',
+              nodeId,
+              modifierId: modifier.id,
+              message: '阵列失败，已保留上一层几何',
+            })
+            continue
+          }
+          geometry.dispose()
+          geometry = arrayed
+          topologyChanged = true
+          continue
+        }
+
+        if (modifier.type === 'solidify') {
+          const solidified = solidifyGeometry(geometry, modifier.thickness, modifier.offset)
+          if (!solidified) {
+            issues.push({
+              code: 'solidify_failed',
+              nodeId,
+              modifierId: modifier.id,
+              message: '加厚失败；请确认几何为闭合或可索引网格',
+            })
+            continue
+          }
+          geometry.dispose()
+          geometry = solidified
+          topologyChanged = true
+          continue
+        }
+
+        if (modifier.type === 'subdivision') {
+          const subdivided = subdivideGeometry(
+            geometry,
+            modifier.levels,
+            modifier.mode === 'smooth',
+          )
+          if (!subdivided) {
+            issues.push({
+              code: 'subdivision_too_large',
+              nodeId,
+              modifierId: modifier.id,
+              message: '细分后面数超过 300k，已保留上一层几何；请降低层级',
+            })
+            continue
+          }
+          geometry.dispose()
+          geometry = subdivided
+          topologyChanged = true
+        }
       }
 
       const projection = readProjection(node, scene.materials)
@@ -433,7 +571,8 @@ export async function evaluateSceneMeshes(
       if (!geometry.getAttribute('uv') || projection.projection !== 'uv') {
         projectBoxUvs(geometry, projection.scale)
       }
-      applyGroupSlots(geometry, node.groupSlots, node.materialSlots?.length)
+      const faceApplied = applyFaceSlots(geometry, node.faceSlots, node.materialSlots?.length)
+      if (!faceApplied) applyGroupSlots(geometry, node.groupSlots, node.materialSlots?.length)
 
       const evaluated: EvaluatedMesh = {
         nodeId,

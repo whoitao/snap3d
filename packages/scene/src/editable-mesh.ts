@@ -222,3 +222,136 @@ export function weldEditableMesh(mesh: EditableMesh, tolerance = 1e-5): Editable
 export function editableMeshTriangleCount(mesh: Pick<EditableMesh, 'indices'>): number {
   return mesh.indices.length / 3
 }
+
+/** 无向边：a/b 始终升序，key 可用于选择集合。 */
+export interface EditableEdge {
+  a: number
+  b: number
+  /** 共享该边的三角面索引；三角网格通常 1–2 个。 */
+  faces: number[]
+}
+
+export interface EditableTopology {
+  edges: EditableEdge[]
+  /** 数值边 key（见 `editableEdgeIndexKey`）→ edges 下标。 */
+  edgeIndex: Map<number, number>
+  /** 每个顶点相邻的顶点集合。 */
+  vertexNeighbors: Map<number, Set<number>>
+}
+
+export function editableEdgeKey(a: number, b: number): string {
+  return a < b ? `${a}:${b}` : `${b}:${a}`
+}
+
+/**
+ * 数值版无向边 key（M3 性能）：20k 面网格建邻接时字符串 key 占主要耗时，
+ * 用 a*2^20+b 把两次 Map 查询压成一次数值哈希。顶点数上限 2^20。
+ */
+const EDGE_KEY_STRIDE = 0x100000
+
+export function editableEdgeIndexKey(a: number, b: number): number {
+  return a < b ? a * EDGE_KEY_STRIDE + b : b * EDGE_KEY_STRIDE + a
+}
+
+/**
+ * 构建边邻接。三角网格的每条边按无向边聚合，同时缓存顶点邻接，
+ * 供边选择、比例编辑与邻接遍历使用。
+ */
+export function buildEditableTopology(mesh: Pick<EditableMesh, 'indices'>): EditableTopology {
+  const edges: EditableEdge[] = []
+  const edgeIndex = new Map<number, number>()
+  const vertexNeighbors = new Map<number, Set<number>>()
+
+  const faceCount = Math.floor(mesh.indices.length / 3)
+  const addEdge = (from: number, to: number, face: number) => {
+    if (from === to) return
+    const key = editableEdgeIndexKey(from, to)
+    let index = edgeIndex.get(key)
+    if (index === undefined) {
+      index = edges.length
+      edgeIndex.set(key, index)
+      edges.push({ a: from < to ? from : to, b: from < to ? to : from, faces: [] })
+    }
+    edges[index]!.faces.push(face)
+
+    const fromSet = vertexNeighbors.get(from) ?? new Set<number>()
+    fromSet.add(to)
+    vertexNeighbors.set(from, fromSet)
+    const toSet = vertexNeighbors.get(to) ?? new Set<number>()
+    toSet.add(from)
+    vertexNeighbors.set(to, toSet)
+  }
+  for (let face = 0; face < faceCount; face += 1) {
+    const a = mesh.indices[face * 3]!
+    const b = mesh.indices[face * 3 + 1]!
+    const c = mesh.indices[face * 3 + 2]!
+    addEdge(a, b, face)
+    addEdge(b, c, face)
+    addEdge(c, a, face)
+  }
+
+  return { edges, edgeIndex, vertexNeighbors }
+}
+
+export interface EditableMeshBounds {
+  min: [number, number, number]
+  max: [number, number, number]
+  center: [number, number, number]
+  size: [number, number, number]
+}
+
+export function editableMeshBounds(mesh: Pick<EditableMesh, 'positions'>): EditableMeshBounds {
+  const min: [number, number, number] = [Infinity, Infinity, Infinity]
+  const max: [number, number, number] = [-Infinity, -Infinity, -Infinity]
+  for (let vertex = 0; vertex < mesh.positions.length / 3; vertex += 1) {
+    for (let axis = 0; axis < 3; axis += 1) {
+      const value = mesh.positions[vertex * 3 + axis]!
+      if (value < min[axis]!) min[axis] = value
+      if (value > max[axis]!) max[axis] = value
+    }
+  }
+  if (!Number.isFinite(min[0])) {
+    return { min: [0, 0, 0], max: [0, 0, 0], center: [0, 0, 0], size: [0, 0, 0] }
+  }
+  return {
+    min,
+    max,
+    center: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2],
+    size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]],
+  }
+}
+
+/** 三角面重心（局部坐标）；拓扑操作与拾取共用。 */
+export function editableFaceCenter(
+  mesh: Pick<EditableMesh, 'positions' | 'indices'>,
+  face: number,
+): [number, number, number] {
+  const a = mesh.indices[face * 3]!
+  const b = mesh.indices[face * 3 + 1]!
+  const c = mesh.indices[face * 3 + 2]!
+  return [0, 1, 2].map((axis) => {
+    return (
+      (mesh.positions[a * 3 + axis]! +
+        mesh.positions[b * 3 + axis]! +
+        mesh.positions[c * 3 + axis]!) /
+      3
+    )
+  }) as [number, number, number]
+}
+
+/** 三角面单位法线；退化面返回 [0,1,0]。 */
+export function editableFaceNormal(
+  mesh: Pick<EditableMesh, 'positions' | 'indices'>,
+  face: number,
+): [number, number, number] {
+  const a = mesh.indices[face * 3]!
+  const b = mesh.indices[face * 3 + 1]!
+  const c = mesh.indices[face * 3 + 2]!
+  const ab = [0, 1, 2].map((axis) => mesh.positions[b * 3 + axis]! - mesh.positions[a * 3 + axis]!)
+  const ac = [0, 1, 2].map((axis) => mesh.positions[c * 3 + axis]! - mesh.positions[a * 3 + axis]!)
+  const nx = ab[1]! * ac[2]! - ab[2]! * ac[1]!
+  const ny = ab[2]! * ac[0]! - ab[0]! * ac[2]!
+  const nz = ab[0]! * ac[1]! - ab[1]! * ac[0]!
+  const length = Math.hypot(nx, ny, nz)
+  return length > 1e-12 ? [nx / length, ny / length, nz / length] : [0, 1, 0]
+}

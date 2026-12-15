@@ -3,7 +3,8 @@
  *
  * 产物：
  * - src/__fixtures__/no-uv.glb：单个无法线/UV 的盒子；
- * - src/__fixtures__/imported-mesh.glb：两个 mesh（无 UV/法线）的组装件。
+ * - src/__fixtures__/imported-mesh.glb：两个 mesh（无 UV/法线）的组装件；
+ * - src/__fixtures__/edit-mesh-5k.glb：5000 三角面球体（带 UV/法线），M3 网格修补夹具。
  *
  * 运行：node packages/scene/scripts/generate-fixtures.mjs
  * 该脚本只用于生成夹具，不参与运行时；执行后提交 .glb 二进制即可。
@@ -12,7 +13,15 @@ import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Scene } from 'three'
+import {
+  BoxGeometry,
+  CylinderGeometry,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  Scene,
+  SphereGeometry,
+} from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 
 // Node 没有 FileReader；GLTFExporter 的二进制分支会用到。
@@ -85,5 +94,12 @@ assembly.add(box, cylinder)
 const multi = new Scene()
 multi.add(assembly)
 
+// M3-8：50×50 经纬球 = 5000 三角面，保留 UV 与法线，用于导入 → 修补 → 导出链路。
+const editMesh = new Scene()
+const sphere = new Mesh(new SphereGeometry(0.5, 50, 51), material)
+sphere.name = 'EditSphere'
+editMesh.add(sphere)
+
 await exportGlb(single, 'no-uv.glb')
 await exportGlb(multi, 'imported-mesh.glb')
+await exportGlb(editMesh, 'edit-mesh-5k.glb')

@@ -48,9 +48,11 @@ export function useEvaluatedMeshGeometry(
 ) {
   const projection = projectionFor(node, scene)
   const needsEvaluation =
+    node.geometry.kind === 'custom' ||
     (node.modifiers?.length ?? 0) > 0 ||
     (node.materialSlots?.length ?? 0) > 0 ||
     (node.groupSlots?.length ?? 0) > 0 ||
+    (node.faceSlots?.length ?? 0) > 0 ||
     projection.projection !== 'uv'
 
   const signature = useMemo(() => {
@@ -72,6 +74,7 @@ export function useEvaluatedMeshGeometry(
       modifiers: node.modifiers ?? [],
       materialSlots: node.materialSlots ?? [],
       groupSlots: node.groupSlots ?? [],
+      faceSlots: node.faceSlots ?? [],
       projection,
       operandGeometry,
     })

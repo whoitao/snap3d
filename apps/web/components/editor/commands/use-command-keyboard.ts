@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 
 import { useEditorStore } from '../editor-store'
+import { useMeshEditStore } from '../mesh-edit-store'
 import { handleTransformSessionKey } from '../transform-session'
 import { commandContextFromStore } from './registry'
 import { recordRecentCommand, rememberCommandRun, repeatLastCommandRun } from './runtime'
@@ -34,6 +35,22 @@ export function useCommandKeyboard(
       const state = useEditorStore.getState()
       const editing = isEditableTarget(event.target)
       const dialogOpen = isDialogOpen()
+      const meshEdit = useMeshEditStore.getState()
+
+      if (meshEdit.nodeId && !editing && !dialogOpen) {
+        if (event.key === '1' || event.key === '2' || event.key === '3') {
+          event.preventDefault()
+          event.stopPropagation()
+          meshEdit.setMode(event.key === '1' ? 'vertex' : event.key === '2' ? 'edge' : 'face')
+          return
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          meshEdit.exit()
+          return
+        }
+      }
 
       if (state.sweepDrawActive) {
         const save = commands.find((command) => command.id === 'edit.save')
@@ -52,6 +69,12 @@ export function useCommandKeyboard(
 
       for (const command of commands) {
         if (!command.shortcuts.some((shortcut) => matchShortcut(event, shortcut))) continue
+        if (
+          meshEdit.nodeId &&
+          (command.id.startsWith('transform.') || command.id.startsWith('tool.'))
+        ) {
+          continue
+        }
         if (editing && !GLOBAL_IN_EDITABLE.has(command.id)) continue
         if (dialogOpen && !GLOBAL_IN_DIALOG.has(command.id)) continue
         if (command.when && !command.when(context)) continue

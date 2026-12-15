@@ -29,6 +29,8 @@ import type { EditorViewSnapshot } from './editor-view'
 
 export type EditorTool = 'translate' | 'rotate' | 'scale'
 export type EditorSpace = 'world' | 'local'
+export type PivotMode = 'median' | 'individual' | 'cursor' | 'active'
+export type TransformOrientation = 'world' | 'local' | 'normal' | 'view'
 export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'error' | 'conflict' | 'local'
 export type EditorViewCommand = 'top' | 'front' | 'right' | 'iso' | 'fit-all' | 'fit-selection'
 export type SelectionFilterType = 'mesh' | 'group' | 'light' | 'camera'
@@ -59,6 +61,10 @@ export const DEFAULT_SELECTION_FILTER: SelectionFilter = {
 }
 
 const HISTORY_LIMIT = 100
+/** M3：自定义网格让单条快照可能达到数百 KB，按估算内存再收紧一层。 */
+const HISTORY_BYTES_LIMIT = 64 * 1024 * 1024
+export const HISTORY_MEMORY_LIMIT = HISTORY_BYTES_LIMIT
+const HISTORY_MIN_ENTRIES = 8
 
 interface PatchOptions {
   record?: boolean
@@ -74,6 +80,43 @@ interface HistorySnapshot {
   selectedIds: string[]
   selectedId: string | null
   environmentSelected: boolean
+  /** 估算内存占用（字节），用于历史内存上限。 */
+  bytes: number
+}
+
+/** 估算快照内存：自定义几何按数组字节数计，其余按节点数近似。 */
+export function estimateSceneBytes(scene: Scene): number {
+  let bytes = 2048 + scene.nodes.length * 512
+  for (const node of scene.nodes) {
+    if (node.type !== 'mesh') continue
+    const geometry = node.geometry as unknown as {
+      kind?: string
+      positions?: number[]
+      indices?: number[]
+      uvs?: number[]
+      normals?: number[]
+    }
+    if (geometry?.kind !== 'custom') continue
+    bytes +=
+      ((geometry.positions?.length ?? 0) +
+        (geometry.indices?.length ?? 0) +
+        (geometry.uvs?.length ?? 0) +
+        (geometry.normals?.length ?? 0)) *
+      8
+  }
+  return bytes
+}
+
+/** 先按步数截断，再按估算内存丢弃最旧步骤（至少保留若干步以便撤销）。 */
+export function capHistory(entries: HistorySnapshot[]): HistorySnapshot[] {
+  const kept = entries.slice(-HISTORY_LIMIT)
+  let total = kept.reduce((sum, entry) => sum + entry.bytes, 0)
+  let start = 0
+  while (total > HISTORY_BYTES_LIMIT && kept.length - start > HISTORY_MIN_ENTRIES) {
+    total -= kept[start]!.bytes
+    start += 1
+  }
+  return start === 0 ? kept : kept.slice(start)
 }
 
 let historyCounter = 0
@@ -93,6 +136,14 @@ export interface EditorState {
   environmentSelected: boolean
   tool: EditorTool
   space: EditorSpace
+  /** M3-7：对象模式枢轴策略；不写入场景。 */
+  pivotMode: PivotMode
+  /** M3-7：世界/局部/法线/视图坐标系。 */
+  orientation: TransformOrientation
+  /** M3-7：3D 光标（世界坐标），仅编辑器瞬态。 */
+  cursor: [number, number, number]
+  proportional: boolean
+  proportionalRadius: number
   snapEnabled: boolean
   gridVisible: boolean
   dirty: boolean
@@ -144,6 +195,11 @@ export interface EditorState {
   selectEnvironment: () => void
   setTool: (tool: EditorTool) => void
   setSpace: (space: EditorSpace) => void
+  setPivotMode: (mode: PivotMode) => void
+  setOrientation: (orientation: TransformOrientation) => void
+  setCursor: (cursor: [number, number, number]) => void
+  resetCursor: () => void
+  setProportional: (enabled: boolean, radius?: number) => void
   toggleSnap: () => void
   toggleGrid: () => void
   toggleXray: () => void
@@ -279,6 +335,7 @@ function snapshot(state: EditorState, scene: Scene, label: string): HistorySnaps
     selectedIds: [...state.selectedIds],
     selectedId: state.selectedId,
     environmentSelected: state.environmentSelected,
+    bytes: estimateSceneBytes(scene),
   }
 }
 
@@ -288,7 +345,7 @@ function pushHistory(
   label: string,
 ): Pick<EditorState, 'past' | 'future'> {
   return {
-    past: [...state.past, snapshot(state, scene, label)].slice(-HISTORY_LIMIT),
+    past: capHistory([...state.past, snapshot(state, scene, label)]),
     future: [],
   }
 }
@@ -356,6 +413,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
     environmentSelected: false,
     tool: 'translate',
     space: 'world',
+    pivotMode: 'median',
+    orientation: 'world',
+    cursor: [0, 0, 0],
+    proportional: false,
+    proportionalRadius: 0.25,
     snapEnabled: true,
     gridVisible: true,
     dirty: false,
@@ -482,6 +544,16 @@ export const useEditorStore = create<EditorState>((set, get) => {
       if (state.scene)
         commit({ ...state.scene, editor: { ...state.scene.editor, space } }, { record: false })
     },
+    setPivotMode: (pivotMode) => set({ pivotMode }),
+    setOrientation: (orientation) => set({ orientation }),
+    setCursor: (cursor) => set({ cursor: [...cursor] as [number, number, number] }),
+    resetCursor: () => set({ cursor: [0, 0, 0] }),
+    setProportional: (proportional, radius) =>
+      set((state) => ({
+        proportional,
+        proportionalRadius:
+          radius === undefined ? state.proportionalRadius : Math.max(0.001, radius),
+      })),
     toggleSnap: () => set((state) => ({ snapEnabled: !state.snapEnabled })),
     toggleGrid: () => {
       const state = get()
@@ -1095,10 +1167,10 @@ export const useEditorStore = create<EditorState>((set, get) => {
         interactionStart: null,
         ...(changed
           ? {
-              past: [
+              past: capHistory([
                 ...state.past,
                 snapshot(state, state.interactionStart, state.interactionLabel),
-              ].slice(-HISTORY_LIMIT),
+              ]),
               future: [],
               dirty: true,
               saveStatus: 'dirty',
@@ -1152,7 +1224,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         selectedId: next.selectedId,
         selectionAnchorId: next.selectedId,
         environmentSelected: next.environmentSelected,
-        past: [...state.past, snapshot(state, state.scene, next.label)].slice(-HISTORY_LIMIT),
+        past: capHistory([...state.past, snapshot(state, state.scene, next.label)]),
         future: state.future.slice(1),
         dirty: true,
         saveStatus: 'dirty',

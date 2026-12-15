@@ -1,0 +1,74 @@
+{
+  "schema": "snap3d.perf-m3",
+  "version": 1,
+  "label": "M3 editable mesh / topology operations",
+  "generatedAt": "2026-12-15T14:00:00.000Z",
+  "baselineCommit": "7021cf0",
+  "dirty": true,
+  "environment": {
+    "os": "linux 6.18.5 x64",
+    "cpu": "AMD EPYC 9Y24 96-Core Processor (container limit 5 cores)",
+    "node": "v22.23.4",
+    "runtime": "tsx 4.23.15（Node，无浏览器/GPU）",
+    "note": "容器内 CPU 抢占明显，单次运行偏差可达 ±30%；表中为 5 次预热后取中位数。"
+  },
+  "fixtures": {
+    "triangles20k": 20000,
+    "triangles19k": 19000,
+    "source20k": "THREE.SphereGeometry(0.5, 100, 101)，带 UV/法线",
+    "source19k": "THREE.SphereGeometry(0.5, 95, 101)，给拓扑操作预留 1k 面余量",
+    "customJsonBytes": 1906618,
+    "note": "硬上限 20000 三角面；在恰好 20000 面的网格上执行增面操作会被明确拒绝（20006 > 20000），因此增面操作在 19000 面夹具上测量。"
+  },
+  "budget": {
+    "twoFramesMs": 33.3,
+    "frameRate": 60
+  },
+  "resultsMs": {
+    "convert20k": 0.44,
+    "topology20k": 22.02,
+    "transformVertices20k": 2.92,
+    "bake20k": 1.1,
+    "stringify20k": 9.16,
+    "parse20k": 7.17,
+    "estimateSceneBytes20k": 0,
+    "extrude19k": 7.44,
+    "inset19k": 6.12,
+    "bevel19k": 50.18,
+    "merge19k": 5.44,
+    "separate19k": 4.48,
+    "subdivide19k": 29.19
+  },
+  "withinTwoFrames": {
+    "convert20k": true,
+    "topology20k": true,
+    "transformVertices20k": true,
+    "bake20k": true,
+    "stringify20k": true,
+    "parse20k": true,
+    "extrude19k": true,
+    "inset19k": true,
+    "merge19k": true,
+    "separate19k": true,
+    "subdivide19k": true,
+    "bevel19k": false
+  },
+  "history": {
+    "bytesLimit": 67108864,
+    "bytesLimitLabel": "64 MB",
+    "minEntries": 8,
+    "estimatedBytesPer20kSnapshot": 1560000,
+    "estimatedSnapshotsBeforeTrim": 42,
+    "note": "估算按 positions/indices/uv/normals 各 8 字节；1.9 MB JSON 的二十万面级快照约 1.56 MB。"
+  },
+  "optimizations": [
+    "边邻接 key 由字符串改为 a*2^20+b 数值 key，20k 面建拓扑 24.9 ms → 18.5～22.0 ms",
+    "顶点法线累加去掉逐面数组分配",
+    "拓扑操作的 WorkingMesh 不再复制/维护 normals（finalize 统一重算）"
+  ],
+  "knownGaps": [
+    "19k 面单边倒角仍为 41～50 ms（约 2.5～3 帧），超过 2 帧预算；未引入 Worker。",
+    "20k 面网格无法再执行增面操作（会超过硬上限并明确拒绝）。",
+    "1.9 MB 自定义几何 JSON 的序列化/解析合计约 16 ms，保存/刷新时仍有单帧级成本。"
+  ]
+}

@@ -98,6 +98,12 @@ Solo los objetos de malla (mesh) muestran el bloque «Parámetros de geometría�
 
 <div class="callout warn"><p><strong>Alcance de M2:</strong> los booleanos y biseles se evalúan en el hilo principal. El bisel se limita a aristas convexas controladas de cajas; el bisel de bordes de agujeros booleanos y la evaluación en Worker aún no están implementados.</p></div>
 
+### 3.7 Reparación de malla: modo edición, modificadores y pivotes
+
+<ol class="steps"><li>Selecciona un <strong>único</strong> mesh y elige «Convertir en malla editable» en el Inspector (un objeto paramétrico pierde sus parámetros de origen, se puede deshacer una vez). Los modelos importados pueden entrar directamente en modo edición.</li><li>Pulsa <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> para cambiar entre vértices, aristas y caras; selecciona con clic o caja y luego mueve, rota o escala. <kbd>Esc</kbd> sale del modo edición.</li><li>En «Edición de malla»: extruir (0,2 m por defecto), insertar (0,05 m), biselar aristas (2 mm), fusionar por distancia, separar caras y subdividir. Cada paso es un deshacer.</li><li>Materiales por cara: selecciona caras y asigna una ranura; el modo objeto y la exportación GLB conservan varios materiales.</li><li>Modificadores: Mirror, Array, Solidify y Subdivision usan el mismo pipeline que M2; se reordenan, activan por separado y se hornean al exportar.</li><li>Pivotes: mediana, individual, cursor 3D u objeto activo, y world/local/normal/view en la barra. El cursor 3D se puede restablecer; la edición proporcional decae suavemente en un radio esférico.</li></ol>
+
+<div class="callout warn"><p><strong>Alcance M3:</strong> un solo objeto y ≤20.000 triángulos; con exactamente 20k se rechazan las operaciones que añaden caras. Sin costura UV, retopología, grupos de vértices ni shape keys; las caras nuevas usan UV planar/caja y las normales se recalculan tras cada edición. Subdivision es subdivisión simple + suavizado laplaciano (no Catmull-Clark); los bucles/anillos de aristas son aproximados. Un bisel de arista en 19k tarda unas 2,5–3 frames; el resto cabe en 2 frames. Aún no hay Worker. Los 12 idiomas de interfaz distintos de chino/inglés usan inglés como respaldo.</p></div>
+
 ## 4 Apariencia
 
 ### 4.1 Materiales y texturas

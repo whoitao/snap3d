@@ -98,6 +98,12 @@ Apenas objetos de malha (mesh) exibem o bloco “Parâmetros de geometria”; gr
 
 <div class="callout warn"><p><strong>Escopo do M2:</strong> booleanos e chanfros são avaliados na thread principal. O chanfro se limita a arestas convexas controladas de caixas; o chanfro de bordas de furos booleanos e a avaliação em Worker ainda não estão implementados.</p></div>
 
+### 3.7 Reparo de malha: modo de edição, modificadores e pivôs
+
+<ol class="steps"><li>Selecione uma <strong>única</strong> malha e escolha «Converter em malha editável» no Inspector (um objeto paramétrico perde os parâmetros de origem, desfazível uma vez). Modelos importados podem entrar direto no modo de edição.</li><li>Pressione <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> para alternar entre vértices, arestas e faces; selecione com clique ou caixa e mova, rotacione ou escale. <kbd>Esc</kbd> sai do modo de edição.</li><li>Em «Edição de malha»: extrudar (0,2 m padrão), inserir (0,05 m), chanfrar arestas (2 mm), mesclar por distância, separar faces e subdividir. Cada passo é um desfazer.</li><li>Materiais por face: selecione faces e atribua um slot; o modo objeto e a exportação GLB mantêm vários materiais.</li><li>Modificadores: Mirror, Array, Solidify e Subdivision usam o mesmo pipeline do M2; reordene, ative individualmente e asse ao exportar.</li><li>Pivôs: mediana, individual, cursor 3D ou objeto ativo, e world/local/normal/view na barra. O cursor 3D pode ser redefinido; a edição proporcional decai suavemente num raio esférico.</li></ol>
+
+<div class="callout warn"><p><strong>Escopo M3:</strong> um objeto e ≤20.000 triângulos; com exatamente 20k, operações que adicionam faces são recusadas. Sem costura UV, retopologia, grupos de vértices ou shape keys; faces novas usam UV planar/caixa e as normais são recalculadas após cada edição. Subdivision é subdivisão simples + suavização laplaciana (não Catmull-Clark); loops/anéis de arestas são aproximados. Um chanfro de aresta em 19k leva cerca de 2,5–3 frames; as demais edições ficam em 2 frames. Ainda sem Worker. Os 12 idiomas de interface além de chinês/inglês usam inglês como fallback.</p></div>
+
 ## 4 Aparência
 
 ### 4.1 Materiais e texturas

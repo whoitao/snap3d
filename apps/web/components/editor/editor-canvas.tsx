@@ -35,6 +35,8 @@ import { writeEditorView } from './editor-view'
 import { getSelectedNodes, useEditorStore } from './editor-store'
 import { MarqueeSelectController } from './marquee-select-controller'
 import { MeasureController } from './measure-controller'
+import { MeshEditOverlay, meshEditPickEdge, meshEditPickVertex } from './mesh-edit-overlay'
+import { useMeshEditStore } from './mesh-edit-store'
 import { useEditorPreviewStore } from './preview-settings'
 import { isolationVisibleIds } from './selection-service'
 import { useModelMesh } from '../scene/use-model-mesh'
@@ -183,9 +185,14 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
             : {}),
         }}
         gl={{ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }}
-        onPointerMissed={() => useEditorStore.getState().select(null)}
+        onPointerMissed={() => {
+          // 网格编辑模式下点击空白只应清除元素选择，不影响对象选择。
+          if (useMeshEditStore.getState().nodeId) return
+          useEditorStore.getState().select(null)
+        }}
       >
         <SnapshotBridge />
+        <CursorHelper />
         <DemandInvalidator />
         <TransformSessionController />
         <MarqueeSelectController />
@@ -198,6 +205,7 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
           interactiveGround
           onGroundPointerDown={(event) => {
             event.stopPropagation()
+            if (useMeshEditStore.getState().nodeId) return
             useEditorStore.getState().select(null)
           }}
         />
@@ -439,6 +447,22 @@ function usesEdgeHighlight(geometry: EditableGeometry): boolean {
   return getGeometryDefinition(geometry.shape)?.edgeHighlight ?? false
 }
 
+/** M3-7：3D 光标，仅编辑器可见。 */
+function CursorHelper() {
+  const cursor = useEditorStore((state) => state.cursor)
+  const pivotMode = useEditorStore((state) => state.pivotMode)
+  if (pivotMode !== 'cursor') return null
+  return (
+    <group position={cursor}>
+      <axesHelper args={[0.2]} />
+      <mesh>
+        <sphereGeometry args={[0.012, 8, 8]} />
+        <meshBasicMaterial color="#f472b6" depthTest={false} />
+      </mesh>
+    </group>
+  )
+}
+
 /** D9.5：仅选中的相机显示视锥/正交框；只存在于编辑器，不参与 GLB/缩略图。 */
 function CameraHelpers({ scene }: { scene: Scene }) {
   const selectedIds = useEditorStore((state) => state.selectedIds)
@@ -498,6 +522,9 @@ function MeshNode({
   const modelGeometry = isModelGeometry(node.geometry) ? node.geometry : null
   const modelMesh = useModelMesh(modelGeometry?.modelId ?? '', modelGeometry?.meshKey ?? '')
   const meshRef = useRef<THREE.Mesh>(null)
+  const editNodeId = useMeshEditStore((state) => state.nodeId)
+  const editMesh = useMeshEditStore((state) => state.mesh)
+  const editingThis = editNodeId === node.id
   const lodEligible = !modelGeometry && isLodEligible(node.geometry)
   const lodTier = useDistanceLod(meshRef, lodEnabled && lodEligible, 'preview')
   const preview = !fullPrecision && (!lodEnabled || !lodEligible || lodTier === 'preview')
@@ -558,65 +585,100 @@ function MeshNode({
   const envMapIntensity = node.materialId ? (envMapIntensityByMaterial[node.materialId] ?? 1) : 1
 
   return (
-    <mesh
-      ref={meshRef}
-      castShadow={node.castShadow}
-      receiveShadow={node.receiveShadow}
-      userData={{ snapSurface: true, nodeId: node.id }}
-      onPointerDown={(event) => {
-        event.stopPropagation()
-        const state = useEditorStore.getState()
-        if (event.nativeEvent.metaKey || event.nativeEvent.ctrlKey) {
-          state.toggleSelected(node.id)
-        } else {
-          state.select(node.id)
-        }
-      }}
-    >
-      <primitive object={geometry} attach="geometry" />
-      {slotMaterials ? (
-        slotMaterials.map((slotMaterial, index) => (
-          <MeshMaterialView
-            key={`${node.id}:${index}`}
-            material={slotMaterial}
-            envMapIntensity={
-              slotIds?.[index] ? (envMapIntensityByMaterial[slotIds[index]] ?? 1) : 1
+    <>
+      {editingThis && editMesh && <MeshEditOverlay mesh={editMesh} />}
+      <mesh
+        ref={meshRef}
+        castShadow={node.castShadow}
+        receiveShadow={node.receiveShadow}
+        userData={{ snapSurface: true, nodeId: node.id }}
+        onPointerDown={(event) => {
+          event.stopPropagation()
+          const edit = useMeshEditStore.getState()
+          if (editingThis && edit.mesh && edit.topology && meshRef.current) {
+            const additive =
+              event.nativeEvent.shiftKey || event.nativeEvent.metaKey || event.nativeEvent.ctrlKey
+            const target = meshRef.current.worldToLocal(event.point.clone())
+            const threshold =
+              Math.max(
+                ...Array.from({ length: 3 }, (_, axis) => {
+                  let min = Infinity
+                  let max = -Infinity
+                  for (let v = 0; v < edit.mesh!.positions.length / 3; v += 1) {
+                    const value = edit.mesh!.positions[v * 3 + axis]!
+                    min = Math.min(min, value)
+                    max = Math.max(max, value)
+                  }
+                  return max - min
+                }),
+              ) * 0.06
+            let index: number | null = null
+            if (edit.mode === 'face') {
+              index = event.faceIndex ?? null
+            } else if (edit.mode === 'vertex') {
+              index = meshEditPickVertex(edit.mesh, target, threshold)
+            } else {
+              index = meshEditPickEdge(edit.mesh, edit.topology, target, threshold)
             }
-            attach={`material-${index}`}
-          />
-        ))
-      ) : (
-        <MeshMaterialView material={material} envMapIntensity={envMapIntensity} />
-      )}
-      {selected &&
-        (edgeHighlight ? (
-          <Edges color="#38bdf8" threshold={15} />
+            if (index !== null) {
+              const mode = additive ? (edit.selected.has(index) ? 'subtract' : 'add') : 'replace'
+              edit.select(index, mode)
+            }
+            return
+          }
+          const state = useEditorStore.getState()
+          if (event.nativeEvent.metaKey || event.nativeEvent.ctrlKey) {
+            state.toggleSelected(node.id)
+          } else {
+            state.select(node.id)
+          }
+        }}
+      >
+        <primitive object={geometry} attach="geometry" />
+        {slotMaterials ? (
+          slotMaterials.map((slotMaterial, index) => (
+            <MeshMaterialView
+              key={`${node.id}:${index}`}
+              material={slotMaterial}
+              envMapIntensity={
+                slotIds?.[index] ? (envMapIntensityByMaterial[slotIds[index]] ?? 1) : 1
+              }
+              attach={`material-${index}`}
+            />
+          ))
         ) : (
-          <Outlines thickness={1} color="#38bdf8" />
-        ))}
-      {evaluated.issues.length > 0 && (
-        <Html position={[0, 0.5, 0]} center zIndexRange={[20, 0]}>
-          <div
-            title={evaluated.issues.map((issue) => issue.message).join('\n')}
-            style={{
-              width: 18,
-              height: 18,
-              borderRadius: 999,
-              background: '#dc2626',
-              color: '#fff',
-              fontSize: 12,
-              fontWeight: 700,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'help',
-            }}
-          >
-            !
-          </div>
-        </Html>
-      )}
-    </mesh>
+          <MeshMaterialView material={material} envMapIntensity={envMapIntensity} />
+        )}
+        {selected &&
+          (edgeHighlight ? (
+            <Edges color="#38bdf8" threshold={15} />
+          ) : (
+            <Outlines thickness={1} color="#38bdf8" />
+          ))}
+        {evaluated.issues.length > 0 && (
+          <Html position={[0, 0.5, 0]} center zIndexRange={[20, 0]}>
+            <div
+              title={evaluated.issues.map((issue) => issue.message).join('\n')}
+              style={{
+                width: 18,
+                height: 18,
+                borderRadius: 999,
+                background: '#dc2626',
+                color: '#fff',
+                fontSize: 12,
+                fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'help',
+              }}
+            >
+              !
+            </div>
+          </Html>
+        )}
+      </mesh>
+    </>
   )
 }
 
@@ -1002,6 +1064,7 @@ function CameraRig({ scene }: { scene: Scene }) {
   const transformActive = useTransformSession((state) => state.active)
   const marqueeMode = useEditorStore((state) => state.marqueeMode)
   const measureMode = useEditorStore((state) => state.measureMode)
+  const meshBoxSelect = useMeshEditStore((state) => state.boxSelect && state.nodeId !== null)
   // 仅在相机参数真正变化时同步视角，避免编辑其它节点时相机被重置。
   const cameraSignature = node
     ? [
@@ -1217,7 +1280,13 @@ function CameraRig({ scene }: { scene: Scene }) {
       <OrbitControls
         key={`${sourceId ?? 'none'}:${kind}`}
         makeDefault
-        enabled={!isLookThrough && !transformActive && marqueeMode === null && !measureMode}
+        enabled={
+          !isLookThrough &&
+          !transformActive &&
+          marqueeMode === null &&
+          !measureMode &&
+          !meshBoxSelect
+        }
         enableDamping
         dampingFactor={0.08}
         maxPolarAngle={Math.PI / 2 + 0.01}

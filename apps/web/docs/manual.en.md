@@ -98,6 +98,12 @@ Only mesh objects show the “Geometry” block; groups, lights, and cameras hav
 
 <div class="callout warn"><p><strong>M2 scope:</strong> booleans and bevels are evaluated on the main thread. Bevels are limited to controlled convex edges on boxes; beveling boolean hole edges and Worker evaluation are not implemented yet.</p></div>
 
+### 3.7 Mesh repair: edit mode, modifiers, and pivots
+
+<ol class="steps"><li>Select a <strong>single</strong> mesh and choose Convert to editable mesh in the Inspector (a parametric object loses its source parameters, undoable once). Imported models can enter edit mode directly.</li><li>Press <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> to switch vertices, edges, and faces; pick or box-select elements, then move, rotate, or scale them. Press <kbd>Esc</kbd> to leave edit mode.</li><li>Use Mesh edit to extrude (0.2 m default), inset (0.05 m), bevel edges (2 mm), merge by distance, separate selected faces, and subdivide. Each action is one undo step.</li><li>Face materials: select faces and assign a material slot; both object mode and GLB export keep the multiple materials.</li><li>Modifiers: Mirror, Array, Solidify, and Subdivision use the same evaluation pipeline as M2; reorder, toggle, and bake on export.</li><li>Pivots: switch median, individual, 3D cursor, or active object, and world/local/normal/view in the toolbar. The 3D cursor can be reset; proportional editing falls off smoothly within a sphere radius.</li></ol>
+
+<div class="callout warn"><p><strong>M3 scope:</strong> one object and ≤20,000 triangles only; growing operations are rejected at exactly 20k. No UV sewing, retopology, vertex groups, or shape keys; new faces fall back to planar/box UV and normals are recomputed after each edit. Subdivision is simple subdivision plus Laplacian smoothing (not Catmull-Clark); edge loops/rings are approximations. A single-edge bevel on a 19k mesh takes about 2.5–3 frames; other edits stay within 2 frames. No Worker yet. The 12 non-Chinese/English UI locales currently fall back to English strings.</p></div>
+
 ## 4 Appearance
 
 ### 4.1 Materials and textures

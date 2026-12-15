@@ -98,6 +98,12 @@ Hanya objek mesh yang menampilkan blok “Parameter geometri”; grup, cahaya, d
 
 <div class="callout warn"><p><strong>Cakupan M2:</strong> boolean dan bevel dievaluasi di thread utama. Bevel terbatas pada tepi cembung terkontrol pada kotak; bevel tepi lubang boolean dan evaluasi Worker belum diterapkan.</p></div>
 
+### 3.7 Perbaikan mesh: mode edit, modifier, dan pivot
+
+<ol class="steps"><li>Pilih <strong>satu</strong> mesh dan klik «Convert to editable mesh» di Inspector (objek parametrik kehilangan parameter sumbernya, dapat di-undo sekali). Model impor bisa langsung masuk mode edit.</li><li>Tekan <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> untuk beralih vertex/edge/face; pilih dengan klik atau kotak, lalu pindahkan, putar, atau skala. <kbd>Esc</kbd> keluar dari mode edit.</li><li>Di «Mesh edit»: extrude (default 0,2 m), inset (0,05 m), bevel edge (2 mm), gabung berdasarkan jarak, pisahkan face terpilih, dan subdivide. Setiap langkah satu undo.</li><li>Material per face: pilih face lalu tetapkan slot material; mode objek dan ekspor GLB mempertahankan banyak material.</li><li>Modifier: Mirror, Array, Solidify, dan Subdivision memakai pipeline evaluasi yang sama dengan M2; bisa diurutkan, dinyalakan terpisah, dan di-bake saat ekspor.</li><li>Pivot: median, individual, kursor 3D, atau objek aktif, serta world/local/normal/view di toolbar. Kursor 3D bisa direset; edit proporsional meredup halus dalam radius bola.</li></ol>
+
+<div class="callout warn"><p><strong>Cakupan M3:</strong> hanya satu objek dan ≤20.000 segitiga; pada tepat 20k, operasi yang menambah face ditolak. Tanpa jahitan UV, retopologi, vertex group, atau shape key; face baru memakai UV planar/box dan normal dihitung ulang setelah setiap edit. Subdivision adalah subdivisi sederhana + penghalusan Laplacian (bukan Catmull-Clark); edge loop/ring bersifat perkiraan. Bevel satu edge pada 19k memakan sekitar 2,5–3 frame, edit lain dalam 2 frame. Belum ada Worker. 12 locale UI selain Mandarin/Inggris masih memakai string Inggris.</p></div>
+
 ## 4 Tampilan
 
 ### 4.1 Material dan Tekstur

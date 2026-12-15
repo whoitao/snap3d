@@ -98,7 +98,14 @@ export function collectModifierOperandIds(
 function estimateWithModifiers(
   baseTriangles: number,
   geometry: { kind?: unknown; shape?: unknown },
-  modifiers: readonly { type?: string; enabled?: boolean; operation?: string; segments?: number }[],
+  modifiers: readonly {
+    type?: string
+    enabled?: boolean
+    operation?: string
+    segments?: number
+    count?: number
+    levels?: number
+  }[],
 ): { triangles: number; modified: boolean } {
   let triangles = baseTriangles
   let hasBoolean = false
@@ -106,6 +113,28 @@ function estimateWithModifiers(
 
   for (const modifier of modifiers) {
     if (modifier.enabled === false) continue
+    if (modifier.type === 'mirror') {
+      triangles *= 2
+      modified = true
+      continue
+    }
+    if (modifier.type === 'array') {
+      triangles *= Math.max(1, Math.min(50, Math.round(modifier.count ?? 2)))
+      modified = true
+      continue
+    }
+    if (modifier.type === 'solidify') {
+      // 前后两面 + 边界侧壁；侧壁按开放边估算，上限约 base/2。
+      triangles = triangles * 2 + Math.ceil(baseTriangles / 2)
+      modified = true
+      continue
+    }
+    if (modifier.type === 'subdivision') {
+      const levels = Math.max(1, Math.min(3, Math.round(modifier.levels ?? 1)))
+      triangles *= 4 ** levels
+      modified = true
+      continue
+    }
     if (modifier.type === 'boolean') {
       hasBoolean = true
       modified = true
@@ -200,7 +229,7 @@ export function findUnknownGeometryNodes(scene: unknown): Array<{
       geometry?: { kind?: unknown; shape?: unknown }
     }
     if (node.type !== 'mesh') continue
-    if (node.geometry?.kind === 'sweep') continue
+    if (node.geometry?.kind === 'sweep' || node.geometry?.kind === 'custom') continue
     const shape = node.geometry?.shape
     if (typeof shape !== 'string') continue
     if (getGeometryDefinition(shape)) continue
@@ -310,6 +339,19 @@ export function computeSceneBudget(
         shape: 'model',
         triangles: nodeTriangles,
         source: info ? 'exact' : 'unknown',
+        modified: false,
+      })
+      continue
+    }
+
+    // M3：custom 几何直接按索引数统计，不再走形状注册表。
+    if (geometry?.kind === 'custom') {
+      const custom = geometry as { indices?: unknown }
+      const indices = Array.isArray(custom.indices) ? custom.indices.length : 0
+      baseStats.set(node.id, {
+        shape: 'custom',
+        triangles: Math.max(0, Math.floor(indices / 3)),
+        source: 'exact',
         modified: false,
       })
       continue

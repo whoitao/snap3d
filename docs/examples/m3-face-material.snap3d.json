@@ -1,0 +1,289 @@
+{
+  "meta": {
+    "appVersion": "0.1.0-m3",
+    "createdAt": "2026-12-15T00:00:00.000Z",
+    "updatedAt": "2026-12-15T00:00:00.000Z"
+  },
+  "projectType": "generic",
+  "units": "m",
+  "environment": {
+    "environmentId": "studio.soft",
+    "background": {
+      "type": "color",
+      "color": "#0d1420",
+      "from": "#0d1420",
+      "to": "#1c2a3a"
+    },
+    "exposure": 1,
+    "toneMapping": "ACESFilmic",
+    "environmentIntensity": 1
+  },
+  "materials": {
+    "mat_m3demo00001": {
+      "name": "默认灰",
+      "sourceMaterialId": null,
+      "baseColor": "#c9ced6",
+      "metalness": 0.1,
+      "roughness": 0.6,
+      "opacity": 1,
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "map": null,
+      "normalMap": null,
+      "roughnessMap": null,
+      "aoMap": null,
+      "metalnessMap": null,
+      "emissiveMap": null,
+      "alphaMap": null,
+      "mapRepeat": [
+        1,
+        1
+      ],
+      "normalScale": [
+        1,
+        1
+      ],
+      "flatShading": false,
+      "side": "double",
+      "alphaTest": 0,
+      "envMapIntensity": 1
+    },
+    "mat_m3demo00002": {
+      "name": "胡桃木",
+      "sourceMaterialId": null,
+      "baseColor": "#8a5a33",
+      "metalness": 0,
+      "roughness": 0.65,
+      "opacity": 1,
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "map": null,
+      "normalMap": null,
+      "roughnessMap": null,
+      "aoMap": null,
+      "metalnessMap": null,
+      "emissiveMap": null,
+      "alphaMap": null,
+      "mapRepeat": [
+        1,
+        1
+      ],
+      "normalScale": [
+        1,
+        1
+      ],
+      "flatShading": false,
+      "side": "double",
+      "alphaTest": 0,
+      "envMapIntensity": 1
+    }
+  },
+  "nodes": [
+    {
+      "id": "cam_m3demo00001",
+      "type": "camera",
+      "name": "主相机",
+      "parentId": null,
+      "transform": {
+        "position": [
+          2.4,
+          1.6,
+          3.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "visible": true,
+      "locked": false,
+      "camera": {
+        "kind": "perspective",
+        "fov": 35,
+        "near": 0.1,
+        "far": 200,
+        "target": [
+          0,
+          0.9,
+          0
+        ]
+      }
+    },
+    {
+      "id": "n_m3faces000001",
+      "type": "mesh",
+      "name": "顶面木纹 / 侧面金属",
+      "parentId": null,
+      "transform": {
+        "position": [
+          0,
+          0.5,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "visible": true,
+      "locked": false,
+      "geometry": {
+        "kind": "custom",
+        "positions": [
+          -0.4,
+          0,
+          -0.4,
+          0.4,
+          0,
+          -0.4,
+          0.4,
+          0.8,
+          -0.4,
+          -0.4,
+          0.8,
+          -0.4,
+          -0.4,
+          0,
+          0.4,
+          0.4,
+          0,
+          0.4,
+          0.4,
+          0.8,
+          0.4,
+          -0.4,
+          0.8,
+          0.4
+        ],
+        "indices": [
+          0,
+          1,
+          2,
+          0,
+          2,
+          3,
+          1,
+          5,
+          6,
+          1,
+          6,
+          2,
+          5,
+          4,
+          7,
+          5,
+          7,
+          6,
+          4,
+          0,
+          3,
+          4,
+          3,
+          7,
+          3,
+          2,
+          6,
+          3,
+          6,
+          7,
+          4,
+          5,
+          1,
+          4,
+          1,
+          0
+        ],
+        "uvs": [
+          0,
+          0.5,
+          0,
+          0.5,
+          0,
+          0.5,
+          0,
+          0.5,
+          0,
+          0.5,
+          0,
+          0.5,
+          0,
+          0.5,
+          0,
+          0.5
+        ],
+        "source": {
+          "kind": "primitive",
+          "label": "box"
+        }
+      },
+      "materialId": "mat_m3demo00001",
+      "materialSlots": [
+        "mat_m3demo00002",
+        "mat_m3demo00001"
+      ],
+      "faceSlots": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1
+      ],
+      "castShadow": true,
+      "receiveShadow": true
+    }
+  ],
+  "editor": {
+    "activeCameraId": "cam_m3demo00001",
+    "activeTool": "translate",
+    "space": "world",
+    "grid": true,
+    "snap": {
+      "translate": 0.01,
+      "rotate": 15,
+      "scale": 0.1
+    },
+    "bookmarks": []
+  },
+  "schemaVersion": 3,
+  "rendering": {
+    "version": 1,
+    "shadows": {
+      "enabled": true,
+      "mapSize": 1024,
+      "type": "pcfsoft",
+      "radius": 1
+    },
+    "ground": {
+      "enabled": true,
+      "color": "#111a23",
+      "size": 200
+    },
+    "postProcessing": {
+      "version": 1,
+      "enabled": false,
+      "quality": "medium",
+      "effects": []
+    }
+  }
+}

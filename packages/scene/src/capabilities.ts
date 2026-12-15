@@ -41,6 +41,7 @@ export const CURRENT_CLIENT_SCENE_CAPABILITIES: readonly SceneCapability[] = [
   'modifiers',
   'uvProjection',
   'materialSlots',
+  'meshEdit',
 ]
 
 const CAPABILITY_SET = new Set<string>(SCENE_CAPABILITIES)

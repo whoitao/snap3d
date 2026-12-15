@@ -129,6 +129,62 @@ describe('M1 模态变换事务', () => {
   })
 })
 
+describe('M3-7 枢轴/坐标系/比例编辑', () => {
+  it('individual 模式多选各自中心缩放', () => {
+    const { scene, a, b } = makeScene()
+    const basis = captureTransformBasis(scene, [a, b], { pivotMode: 'individual' })
+    const scaled = new Map(scaleTransforms(basis, 'x', 2).map((item) => [item.id, item.transform]))
+    expect(scaled.get(a)?.position[0]).toBeCloseTo(0)
+    expect(scaled.get(b)?.position[0]).toBeCloseTo(2)
+    expect(scaled.get(a)?.scale[0]).toBeCloseTo(2)
+    expect(scaled.get(b)?.scale[0]).toBeCloseTo(2)
+  })
+
+  it('cursor/active 模式使用 3D 光标或活动对象中心', () => {
+    const { scene, a, b } = makeScene()
+    const cursor = captureTransformBasis(scene, [a, b], {
+      pivotMode: 'cursor',
+      cursor: [1, 0, 0],
+    })
+    const rotated = new Map(
+      rotateTransforms(cursor, new THREE.Vector3(0, 1, 0), Math.PI / 2).map((item) => [
+        item.id,
+        item.transform,
+      ]),
+    )
+    expect(rotated.get(a)?.position[0]).toBeCloseTo(1)
+    expect(rotated.get(a)?.position[2]).toBeCloseTo(1)
+
+    const active = captureTransformBasis(scene, [a, b], {
+      pivotMode: 'active',
+      activeId: b,
+    })
+    expect(active.pivot.x).toBeCloseTo(2)
+  })
+
+  it('local 坐标系让轴随对象旋转', () => {
+    const { scene, a } = makeScene()
+    const rotatedScene = {
+      ...scene,
+      nodes: scene.nodes.map((node) =>
+        node.id === a
+          ? {
+              ...node,
+              transform: {
+                ...node.transform,
+                rotation: [0, Math.SQRT1_2, 0, Math.SQRT1_2] as [number, number, number, number],
+              },
+            }
+          : node,
+      ),
+    }
+    const basis = captureTransformBasis(rotatedScene, [a], { orientation: 'local' })
+    const moved = translateTransforms(basis, 'x', 1)[0]!.transform
+    expect(moved.position[0]).toBeCloseTo(0)
+    expect(moved.position[2]).toBeCloseTo(-1)
+  })
+})
+
 describe('M1 历史跳转', () => {
   it('jumpToHistory 恢复目标步骤并保留重做快照', () => {
     const { scene, a } = makeScene()

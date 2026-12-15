@@ -1,4 +1,5 @@
 import {
+  customGeometrySchema,
   hexColorSchema,
   modelGeometrySchema,
   primitiveGeometrySchema,
@@ -217,6 +218,14 @@ export {
 /** C1.2：model geometry 已下沉到 shared；这里保留同名导出作为兼容别名。 */
 export { isModelGeometry, modelGeometrySchema, type ModelGeometry } from '@snap3d/shared'
 
+/** M3：编辑后的自定义几何；与 shared 共用同一份校验与上限。 */
+export {
+  CUSTOM_GEOMETRY_MAX_TRIANGLES,
+  customGeometrySchema,
+  isCustomGeometry,
+  type CustomGeometry,
+} from '@snap3d/shared'
+
 export {
   isSweepGeometry,
   sweepGeometrySchema,
@@ -229,6 +238,7 @@ export const geometryV3Schema = z.union([
   proceduralGeometrySchema,
   sweepGeometrySchema,
   modelGeometrySchema,
+  customGeometrySchema,
 ])
 
 export type GeometryV3 = z.infer<typeof geometryV3Schema>
@@ -378,6 +388,8 @@ export const MODIFIER_LIMITS = Object.freeze({
   booleanPerMesh: 4,
   materialSlots: 8,
   geometryGroups: 64,
+  /** M3：面级材质索引与 EditableMesh 的三角面上限一致。 */
+  editTriangles: 20_000,
 })
 
 export const modifierIdSchema = z
@@ -407,13 +419,59 @@ export const bevelModifierSchema = z.strictObject({
   clampOverlap: z.boolean().default(true),
 })
 
+export const mirrorModifierSchema = z.strictObject({
+  id: modifierIdSchema,
+  type: z.literal('mirror'),
+  enabled: z.boolean().default(true),
+  axis: z.enum(['x', 'y', 'z']).default('x'),
+  /** 自身镜像：保留原几何并追加镜像副本。 */
+  merge: z.boolean().default(true),
+  mergeThreshold: z.number().finite().min(0).max(0.1).default(0.001),
+})
+
+export const arrayModifierSchema = z.strictObject({
+  id: modifierIdSchema,
+  type: z.literal('array'),
+  enabled: z.boolean().default(true),
+  count: z.number().int().min(2).max(50).default(2),
+  /** 固定偏移（米）或相对包围盒尺寸的倍数。 */
+  offset: vec3Schema.default(() => [0, 0, 0] as [number, number, number]),
+  relative: z.boolean().default(false),
+})
+
+export const solidifyModifierSchema = z.strictObject({
+  id: modifierIdSchema,
+  type: z.literal('solidify'),
+  enabled: z.boolean().default(true),
+  thickness: z.number().finite().positive().max(1).default(0.02),
+  /** -1 向内、0 居中、1 向外。 */
+  offset: z.number().finite().min(-1).max(1).default(0),
+})
+
+export const subdivisionModifierSchema = z.strictObject({
+  id: modifierIdSchema,
+  type: z.literal('subdivision'),
+  enabled: z.boolean().default(true),
+  levels: z.number().int().min(1).max(3).default(1),
+  /** simple 仅细分；smooth 追加拉普拉斯平滑。 */
+  mode: z.enum(['simple', 'smooth']).default('smooth'),
+})
+
 export const modifierSchema = z.discriminatedUnion('type', [
   booleanModifierSchema,
   bevelModifierSchema,
+  mirrorModifierSchema,
+  arrayModifierSchema,
+  solidifyModifierSchema,
+  subdivisionModifierSchema,
 ])
 
 export type BooleanModifier = z.infer<typeof booleanModifierSchema>
 export type BevelModifier = z.infer<typeof bevelModifierSchema>
+export type MirrorModifier = z.infer<typeof mirrorModifierSchema>
+export type ArrayModifier = z.infer<typeof arrayModifierSchema>
+export type SolidifyModifier = z.infer<typeof solidifyModifierSchema>
+export type SubdivisionModifier = z.infer<typeof subdivisionModifierSchema>
 export type Modifier = z.infer<typeof modifierSchema>
 
 export const meshNodeV3Schema = z.strictObject({
@@ -445,6 +503,7 @@ export const meshNodeV3Schema = z.strictObject({
         .min(0)
         .max(MODIFIER_LIMITS.materialSlots - 1),
     )
+    .max(MODIFIER_LIMITS.editTriangles)
     .optional(),
   castShadow: z.boolean(),
   receiveShadow: z.boolean(),
@@ -586,6 +645,34 @@ function refineModifierGraph(
           })
         }
       })
+    }
+    if (node.faceSlots && !node.materialSlots) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['nodes', nodeIndex, 'faceSlots'],
+        message: 'faceSlots 需要同时提供 materialSlots',
+      })
+    }
+    if (node.faceSlots && node.materialSlots) {
+      node.faceSlots.forEach((slot, faceIndex) => {
+        if (slot >= node.materialSlots!.length) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['nodes', nodeIndex, 'faceSlots', faceIndex],
+            message: `槽索引 ${slot} 超出材质槽数量 ${node.materialSlots!.length}`,
+          })
+        }
+      })
+      if (node.geometry.kind === 'custom') {
+        const faceCount = node.geometry.indices.length / 3
+        if (node.faceSlots.length !== faceCount) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['nodes', nodeIndex, 'faceSlots'],
+            message: `faceSlots 长度必须等于自定义几何三角面数 ${faceCount}`,
+          })
+        }
+      }
     }
   })
 

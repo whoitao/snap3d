@@ -48,18 +48,28 @@ import {
   type WallOpening,
 } from '@snap3d/shared'
 import {
+  bevelEditableEdges,
   canReparent,
   changeMotionType,
   createDefaultMotion,
   createSceneId,
   createThreeGeometry,
+  editableMeshTriangleCount,
+  extrudeEditableFaces,
+  insetEditableFaces,
+  isCustomGeometry,
   isModelGeometry,
+  mergeEditableVertices,
+  separateEditableFaces,
+  subdivideEditableFaces,
+  transformEditableVertices,
   MODIFIER_LIMITS,
   readAutoDoorConfig,
   readMotionConfig,
   RENDER_POST_EFFECT_ORDER,
   type AutoDoorConfig,
   type BooleanModifier,
+  type CustomGeometry,
   type MeshSceneNodeV3,
   type ModelGeometry,
   type Modifier,
@@ -115,6 +125,17 @@ import { TextureUploadValidationError, uploadEditorTexture } from '@/lib/texture
 
 import { buildCompositeAsset, copyToClipboard } from './composite-export'
 import { getSelectedNodes, useEditorStore } from './editor-store'
+import {
+  convertNodeToEditable,
+  customGeometryFromEditableMesh,
+  editableMeshFromNode,
+  rotationMatrix,
+  scalingMatrix,
+  selectionVertices,
+  translationMatrix,
+  writeEditableMeshToNode,
+} from './mesh-edit-actions'
+import { meshElementCount, useMeshEditStore } from './mesh-edit-store'
 import { NumberField } from './number-field'
 import { fitPathPoints } from './motion-path-tools'
 import { useEditorPreviewStore } from './preview-settings'
@@ -1074,6 +1095,26 @@ function ModifierPanel({
       },
     ])
   }
+  const addSimpleModifier = (
+    modifier:
+      | {
+          type: 'mirror'
+          axis: 'x'
+          merge: true
+          mergeThreshold: 0.001
+        }
+      | {
+          type: 'array'
+          count: 2
+          offset: [number, number, number]
+          relative: false
+        }
+      | { type: 'solidify'; thickness: number; offset: number }
+      | { type: 'subdivision'; levels: 1; mode: 'smooth' },
+  ) => {
+    if (modifiers.length >= MODIFIER_LIMITS.perMesh) return
+    update([...modifiers, { id: createModifierId(), enabled: true, ...modifier } as Modifier])
+  }
 
   const booleanCount = modifiers.filter((modifier) => modifier.type === 'boolean').length
 
@@ -1104,6 +1145,46 @@ function ModifierPanel({
         >
           <Plus size={12} aria-hidden="true" />
           {messages.editorModifierAddBevel}
+        </button>
+        <button
+          type="button"
+          className="button button-ghost button-sm"
+          disabled={modifiers.length >= MODIFIER_LIMITS.perMesh}
+          onClick={() =>
+            addSimpleModifier({ type: 'mirror', axis: 'x', merge: true, mergeThreshold: 0.001 })
+          }
+        >
+          <Plus size={12} aria-hidden="true" />
+          {messages.editorModifierAddMirror}
+        </button>
+        <button
+          type="button"
+          className="button button-ghost button-sm"
+          disabled={modifiers.length >= MODIFIER_LIMITS.perMesh}
+          onClick={() =>
+            addSimpleModifier({ type: 'array', count: 2, offset: [0, 0, 0.5], relative: false })
+          }
+        >
+          <Plus size={12} aria-hidden="true" />
+          {messages.editorModifierAddArray}
+        </button>
+        <button
+          type="button"
+          className="button button-ghost button-sm"
+          disabled={modifiers.length >= MODIFIER_LIMITS.perMesh}
+          onClick={() => addSimpleModifier({ type: 'solidify', thickness: 0.02, offset: 0 })}
+        >
+          <Plus size={12} aria-hidden="true" />
+          {messages.editorModifierAddSolidify}
+        </button>
+        <button
+          type="button"
+          className="button button-ghost button-sm"
+          disabled={modifiers.length >= MODIFIER_LIMITS.perMesh}
+          onClick={() => addSimpleModifier({ type: 'subdivision', levels: 1, mode: 'smooth' })}
+        >
+          <Plus size={12} aria-hidden="true" />
+          {messages.editorModifierAddSubdivision}
         </button>
       </div>
 
@@ -1140,7 +1221,15 @@ function ModifierPanel({
               <strong>
                 {modifier.type === 'boolean'
                   ? messages.editorModifierBoolean
-                  : messages.editorModifierBevel}
+                  : modifier.type === 'bevel'
+                    ? messages.editorModifierBevel
+                    : modifier.type === 'mirror'
+                      ? messages.editorModifierMirror
+                      : modifier.type === 'array'
+                        ? messages.editorModifierArray
+                        : modifier.type === 'solidify'
+                          ? messages.editorModifierSolidify
+                          : messages.editorModifierSubdivision}
               </strong>
               <div className="inspector-actions">
                 <button
@@ -1213,7 +1302,7 @@ function ModifierPanel({
                   <p className="alert alert-error">{messages.editorModifierOperandMissing}</p>
                 )}
               </>
-            ) : (
+            ) : modifier.type === 'bevel' ? (
               <>
                 <div className="param-grid equal-3">
                   <NumberField
@@ -1257,6 +1346,122 @@ function ModifierPanel({
                   <small className="field-hint">{messages.editorModifierUnsupported}</small>
                 )}
               </>
+            ) : modifier.type === 'mirror' ? (
+              <>
+                <label className="field inline">
+                  <TruncatedText text={messages.editorModifierAxis} />
+                  <SelectField
+                    ariaLabel={messages.editorModifierAxis}
+                    value={modifier.axis}
+                    options={[
+                      { value: 'x', label: 'X' },
+                      { value: 'y', label: 'Y' },
+                      { value: 'z', label: 'Z' },
+                    ]}
+                    onChange={(value) =>
+                      updateModifier(modifier.id, { axis: value as 'x' | 'y' | 'z' })
+                    }
+                  />
+                </label>
+                <TriStateCheck
+                  label={messages.editorModifierMerge}
+                  checked={modifier.merge}
+                  onChange={(value) => updateModifier(modifier.id, { merge: value })}
+                />
+                <NumberField
+                  label={`${messages.editorModifierMergeThreshold} (${displayUnit})`}
+                  value={roundLength(modifier.mergeThreshold * displayFactor)}
+                  step={0.0005 * displayFactor}
+                  min={0}
+                  max={0.1 * displayFactor}
+                  onChange={(value) =>
+                    updateModifier(modifier.id, {
+                      mergeThreshold: Math.max(0, roundLength(value / displayFactor)),
+                    })
+                  }
+                />
+              </>
+            ) : modifier.type === 'array' ? (
+              <>
+                <div className="param-grid equal-3">
+                  <NumberField
+                    label={messages.editorModifierCount}
+                    value={modifier.count}
+                    integer
+                    step={1}
+                    min={2}
+                    max={50}
+                    onChange={(value) => updateModifier(modifier.id, { count: Math.round(value) })}
+                  />
+                  {(['x', 'y', 'z'] as const).map((axis, axisIndex) => (
+                    <NumberField
+                      key={axis}
+                      label={`${messages.editorModifierOffset} ${axis.toUpperCase()}`}
+                      value={roundLength(modifier.offset[axisIndex]! * displayFactor)}
+                      step={0.01 * displayFactor}
+                      onChange={(value) => {
+                        const offset = [...modifier.offset] as [number, number, number]
+                        offset[axisIndex] = roundLength(value / displayFactor)
+                        updateModifier(modifier.id, { offset })
+                      }}
+                    />
+                  ))}
+                </div>
+                <TriStateCheck
+                  label={messages.editorModifierRelative}
+                  checked={modifier.relative}
+                  onChange={(value) => updateModifier(modifier.id, { relative: value })}
+                />
+              </>
+            ) : modifier.type === 'solidify' ? (
+              <div className="param-grid equal-2">
+                <NumberField
+                  label={`${messages.editorModifierThickness} (${displayUnit})`}
+                  value={roundLength(modifier.thickness * displayFactor)}
+                  step={0.001 * displayFactor}
+                  min={0.0001 * displayFactor}
+                  max={1 * displayFactor}
+                  onChange={(value) =>
+                    updateModifier(modifier.id, {
+                      thickness: Math.max(0.0001, roundLength(value / displayFactor)),
+                    })
+                  }
+                />
+                <NumberField
+                  label={messages.editorModifierOffsetDirection}
+                  value={modifier.offset}
+                  step={0.1}
+                  min={-1}
+                  max={1}
+                  onChange={(value) => updateModifier(modifier.id, { offset: value })}
+                />
+              </div>
+            ) : (
+              <div className="param-grid equal-2">
+                <NumberField
+                  label={messages.editorModifierLevels}
+                  value={modifier.levels}
+                  integer
+                  step={1}
+                  min={1}
+                  max={3}
+                  onChange={(value) => updateModifier(modifier.id, { levels: Math.round(value) })}
+                />
+                <label className="field inline">
+                  <TruncatedText text={messages.editorModifierMode} />
+                  <SelectField
+                    ariaLabel={messages.editorModifierMode}
+                    value={modifier.mode}
+                    options={[
+                      { value: 'simple', label: messages.editorModifierModeSimple },
+                      { value: 'smooth', label: messages.editorModifierModeSmooth },
+                    ]}
+                    onChange={(value) =>
+                      updateModifier(modifier.id, { mode: value as 'simple' | 'smooth' })
+                    }
+                  />
+                </label>
+              </div>
             )}
           </div>
         )
@@ -1267,6 +1472,611 @@ function ModifierPanel({
             limit: MODIFIER_LIMITS.perMesh,
           })}
         </small>
+      )}
+    </InspectorBlock>
+  )
+}
+
+function MeshEditPanel({
+  node,
+  scene,
+  displayFactor,
+  materialOptions,
+}: {
+  node: MeshSceneNodeV3
+  scene: Scene
+  displayFactor: number
+  materialOptions: SelectOption[]
+}) {
+  const { messages } = useWebPreferences()
+  const nodeId = useMeshEditStore((state) => state.nodeId)
+  const mode = useMeshEditStore((state) => state.mode)
+  const selected = useMeshEditStore((state) => state.selected)
+  const mesh = useMeshEditStore((state) => state.mesh)
+  const topology = useMeshEditStore((state) => state.topology)
+  const status = useMeshEditStore((state) => state.status)
+  const boxSelect = useMeshEditStore((state) => state.boxSelect)
+  const enter = useMeshEditStore((state) => state.enter)
+  const exit = useMeshEditStore((state) => state.exit)
+  const setMesh = useMeshEditStore((state) => state.setMesh)
+  const setMode = useMeshEditStore((state) => state.setMode)
+  const selectMany = useMeshEditStore((state) => state.selectMany)
+  const clear = useMeshEditStore((state) => state.clear)
+  const setStatus = useMeshEditStore((state) => state.setStatus)
+  const setBoxSelect = useMeshEditStore((state) => state.setBoxSelect)
+  const selectLoop = useMeshEditStore((state) => state.selectLoop)
+  const addNodes = useEditorStore((state) => state.addNodes)
+  const proportional = useEditorStore((state) => state.proportional)
+  const proportionalRadius = useEditorStore((state) => state.proportionalRadius)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [move, setMove] = useState<[number, number, number]>([0, 0, 0])
+  const [rotate, setRotate] = useState<[number, number, number]>([0, 0, 0])
+  const [scale, setScale] = useState(1)
+  const [rotateAxis, setRotateAxis] = useState<'x' | 'y' | 'z'>('y')
+  const [extrude, setExtrude] = useState(0.1)
+  const [inset, setInset] = useState(0.02)
+  const [bevel, setBevel] = useState(0.002)
+  const [bevelSegments, setBevelSegments] = useState(1)
+  const [mergeTolerance, setMergeTolerance] = useState(0.0001)
+  const [mergeAcrossUv, setMergeAcrossUv] = useState(false)
+  const [subdivideLevels, setSubdivideLevels] = useState(1)
+  const [subdivideSmooth, setSubdivideSmooth] = useState(true)
+  const [faceMaterial, setFaceMaterial] = useState('')
+
+  const editing = nodeId === node.id
+  const customGeometry = node.geometry as unknown as {
+    kind?: string
+    indices?: number[]
+  }
+  const isCustom = isCustomGeometry(customGeometry)
+  const triangleCount = isCustom ? (customGeometry.indices?.length ?? 0) / 3 : 0
+
+  useEffect(() => {
+    if (!editing) return
+    if (!isCustom) {
+      exit()
+      return
+    }
+    setMesh(editableMeshFromNode(node))
+  }, [editing, exit, isCustom, node, setMesh])
+
+  const faceCount = mesh ? editableMeshTriangleCount(mesh) : 0
+  const elementCount = mesh && topology ? meshElementCount(mesh, topology, mode) : 0
+  const selectedFaces = useMemo(() => {
+    if (!mesh || mode !== 'face') return []
+    return [...selected].filter((face) => face >= 0 && face < faceCount)
+  }, [mesh, mode, selected, faceCount])
+
+  const beginEdit = () => {
+    setError('')
+    try {
+      const next = editableMeshFromNode(node)
+      if (editableMeshTriangleCount(next) > 20000) {
+        setError(messages.editorMeshEditOverLimit)
+        return
+      }
+      enter(node.id, next)
+    } catch {
+      setError(messages.editorMeshEditOverLimit)
+    }
+  }
+
+  const convert = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      const next = await convertNodeToEditable(node, scene)
+      enter(node.id, next)
+    } catch {
+      setError(messages.editorMeshEditOverLimit)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const commit = (
+    next: NonNullable<typeof mesh>,
+    label: string,
+    options: { materialSlots?: string[] } = {},
+  ) => {
+    writeEditableMeshToNode(node, next, { ...options, label })
+    setMesh(next)
+  }
+
+  const selection = () => {
+    if (!mesh || !topology || selected.size === 0) return null
+    return selectionVertices(mesh, mode, selected, (edgeIndex) => {
+      const edge = topology.edges[edgeIndex]
+      return edge ? ([edge.a, edge.b] as const) : null
+    })
+  }
+
+  const applyMatrix = (matrix: THREE.Matrix4, label: string) => {
+    if (!mesh) return
+    const target = selection()
+    if (!target) {
+      setStatus(messages.editorMeshEditNoSelection)
+      return
+    }
+    const next = transformEditableVertices(
+      mesh,
+      target.vertices,
+      {
+        apply: (position: [number, number, number]) =>
+          new THREE.Vector3(position[0], position[1], position[2])
+            .applyMatrix4(matrix)
+            .toArray() as [number, number, number],
+      },
+      proportional ? { radius: proportionalRadius } : undefined,
+    )
+    commit(next, label)
+  }
+
+  const runExtrude = () => {
+    if (!mesh) return
+    if (selectedFaces.length === 0) {
+      setStatus(messages.editorMeshEditNoSelection)
+      return
+    }
+    commit(extrudeEditableFaces(mesh, selectedFaces, extrude), 'editorMeshEditExtrude')
+  }
+  const runInset = () => {
+    if (!mesh) return
+    if (selectedFaces.length === 0) {
+      setStatus(messages.editorMeshEditNoSelection)
+      return
+    }
+    commit(insetEditableFaces(mesh, selectedFaces, inset), 'editorMeshEditInset')
+  }
+  const runBevel = () => {
+    if (!mesh || mode !== 'edge' || selected.size === 0) {
+      setStatus(messages.editorMeshEditNoSelection)
+      return
+    }
+    const result = bevelEditableEdges(mesh, selected, bevel, bevelSegments)
+    commit(result.mesh, 'editorMeshEditBevel')
+    if (result.skippedEdges.length > 0) {
+      setStatus(
+        formatWebMessage(messages.editorMeshEditEdgeSkipped, {
+          count: result.skippedEdges.length,
+        }),
+      )
+    }
+  }
+  const runMerge = () => {
+    if (!mesh) return
+    commit(mergeEditableVertices(mesh, mergeTolerance, mergeAcrossUv), 'editorMeshEditMerge')
+    setStatus(messages.editorMeshEditMerge)
+  }
+  const runSubdivide = () => {
+    if (!mesh) return
+    if (selectedFaces.length === 0) {
+      setStatus(messages.editorMeshEditNoSelection)
+      return
+    }
+    commit(
+      subdivideEditableFaces(mesh, selectedFaces, subdivideLevels, subdivideSmooth),
+      'editorMeshEditSubdivide',
+    )
+  }
+  const runSeparate = () => {
+    if (!mesh) return
+    if (selectedFaces.length === 0) {
+      setStatus(messages.editorMeshEditNoSelection)
+      return
+    }
+    const { kept, separated } = separateEditableFaces(mesh, selectedFaces)
+    commit(kept, 'editorMeshEditSeparate', {
+      materialSlots: node.materialSlots ? [...node.materialSlots] : undefined,
+    })
+    const id = createSceneId('n')
+    const separatedNode = {
+      ...node,
+      id,
+      name: `${node.name} · ${messages.editorMeshEditSeparate}`,
+      geometry: customGeometryFromEditableMesh(separated, { kind: 'primitive', label: 'edited' }),
+      faceSlots:
+        node.materialSlots && separated.faceSlots ? Array.from(separated.faceSlots) : undefined,
+    } as unknown as SceneNode
+    addNodes([separatedNode], { select: id })
+    exit()
+  }
+
+  const assignFaceMaterial = () => {
+    if (!mesh || mode !== 'face' || selectedFaces.length === 0) {
+      setStatus(messages.editorMeshEditNoSelection)
+      return
+    }
+    const targetMaterial = faceMaterial || materialOptions[0]?.value
+    if (!targetMaterial) return
+    const slots = [...(node.materialSlots ?? [])]
+    let slot = slots.indexOf(targetMaterial)
+    if (slot < 0) {
+      if (slots.length >= MODIFIER_LIMITS.materialSlots) return
+      slots.push(targetMaterial)
+      slot = slots.length - 1
+    }
+    const faceSlots = mesh.faceSlots ? Uint16Array.from(mesh.faceSlots) : new Uint16Array(faceCount)
+    for (const face of selectedFaces) faceSlots[face] = slot
+    const next = { ...mesh, faceSlots }
+    commit(next, 'editorMeshEditFaceMaterial', { materialSlots: slots })
+  }
+
+  const counts = useMemo(() => {
+    const result = new Map<number, number>()
+    if (!mesh?.faceSlots) return result
+    for (const slot of mesh.faceSlots) result.set(slot, (result.get(slot) ?? 0) + 1)
+    return result
+  }, [mesh])
+
+  return (
+    <InspectorBlock
+      title={messages.editorMeshEdit}
+      action={<FieldHelp text={messages.editorMeshEditSelectHint} />}
+    >
+      {!isCustom ? (
+        <>
+          <p className="field-hint">{messages.editorMeshEditCustomOnly}</p>
+          <button
+            type="button"
+            className="button button-ghost button-sm"
+            disabled={busy}
+            onClick={() => void convert()}
+          >
+            {messages.editorMeshEditConvert}
+          </button>
+          <small className="field-hint">{messages.editorMeshEditConvertHint}</small>
+        </>
+      ) : !editing ? (
+        <>
+          <p className="field-hint">
+            {messages.editorMeshEditTriangles}: {Math.round(triangleCount)}
+          </p>
+          <button type="button" className="button button-ghost button-sm" onClick={beginEdit}>
+            {messages.editorMeshEditEnter}
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="inspector-row">
+            {(['vertex', 'edge', 'face'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                className={`button button-ghost button-sm${mode === value ? ' is-active' : ''}`}
+                onClick={() => setMode(value)}
+              >
+                {value === 'vertex'
+                  ? messages.editorMeshEditVertex
+                  : value === 'edge'
+                    ? messages.editorMeshEditEdge
+                    : messages.editorMeshEditFace}
+              </button>
+            ))}
+            <button type="button" className="button button-ghost button-sm" onClick={exit}>
+              {messages.editorMeshEditExit}
+            </button>
+          </div>
+
+          <div className="inspector-row">
+            <button
+              type="button"
+              className="button button-ghost button-sm"
+              onClick={() =>
+                selectMany(
+                  Array.from({ length: elementCount }, (_, i) => i),
+                  'replace',
+                )
+              }
+            >
+              {messages.editorMeshEditSelectAll}
+            </button>
+            <button
+              type="button"
+              className="button button-ghost button-sm"
+              onClick={() =>
+                selectMany(
+                  Array.from({ length: elementCount }, (_, i) => i).filter((i) => !selected.has(i)),
+                  'replace',
+                )
+              }
+            >
+              {messages.editorMeshEditInvert}
+            </button>
+            <button type="button" className="button button-ghost button-sm" onClick={clear}>
+              {messages.editorMeshEditClear}
+            </button>
+            {mode === 'edge' && (
+              <button
+                type="button"
+                className="button button-ghost button-sm"
+                disabled={selected.size === 0}
+                onClick={() => selectLoop()}
+              >
+                {messages.editorMeshEditLoop}
+              </button>
+            )}
+            <button
+              type="button"
+              className={`button button-ghost button-sm${boxSelect ? ' is-active' : ''}`}
+              onClick={() => setBoxSelect(!boxSelect)}
+            >
+              {messages.editorMeshEditBoxSelect}
+            </button>
+          </div>
+
+          <small className="field-hint">
+            {formatWebMessage(messages.editorMeshEditSelected, {
+              count: selected.size,
+              kind:
+                mode === 'vertex'
+                  ? messages.editorMeshEditVertex
+                  : mode === 'edge'
+                    ? messages.editorMeshEditEdge
+                    : messages.editorMeshEditFace,
+            })}
+            {' · '}
+            {messages.editorMeshEditTriangles}: {faceCount}
+          </small>
+          {boxSelect && <small className="field-hint">{messages.editorMeshEditBoxHint}</small>}
+          {status && <p className="field-hint">{status}</p>}
+
+          <div className="param-grid equal-3">
+            {(['x', 'y', 'z'] as const).map((axis, index) => (
+              <NumberField
+                key={`move-${axis}`}
+                label={`${messages.editorMeshEditMove} ${axis.toUpperCase()} (${displayFactor === 1 ? 'm' : 'mm'})`}
+                value={roundLength(move[index]! * displayFactor)}
+                step={0.01 * displayFactor}
+                onChange={(value) => {
+                  const next = [...move] as [number, number, number]
+                  next[index] = roundLength(value / displayFactor)
+                  setMove(next)
+                }}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            className="button button-ghost button-sm"
+            onClick={() => {
+              applyMatrix(translationMatrix(move), 'editorMeshEditMove')
+              setMove([0, 0, 0])
+            }}
+          >
+            {messages.editorMeshEditApply} {messages.editorMeshEditMove}
+          </button>
+          <button
+            type="button"
+            className="button button-ghost button-sm"
+            disabled={mode !== 'face' || selectedFaces.length === 0}
+            onClick={() => {
+              if (!mesh) return
+              const normal: [number, number, number] = [0, 0, 0]
+              for (const face of selectedFaces) {
+                const a = mesh.indices[face * 3]!
+                const b = mesh.indices[face * 3 + 1]!
+                const c = mesh.indices[face * 3 + 2]!
+                const ab = [0, 1, 2].map(
+                  (axis) => mesh.positions[b * 3 + axis]! - mesh.positions[a * 3 + axis]!,
+                )
+                const ac = [0, 1, 2].map(
+                  (axis) => mesh.positions[c * 3 + axis]! - mesh.positions[a * 3 + axis]!,
+                )
+                normal[0] += ab[1]! * ac[2]! - ab[2]! * ac[1]!
+                normal[1] += ab[2]! * ac[0]! - ab[0]! * ac[2]!
+                normal[2] += ab[0]! * ac[1]! - ab[1]! * ac[0]!
+              }
+              const length = Math.hypot(normal[0], normal[1], normal[2]) || 1
+              const distance = extrude
+              applyMatrix(
+                translationMatrix([
+                  (normal[0] / length) * distance,
+                  (normal[1] / length) * distance,
+                  (normal[2] / length) * distance,
+                ]),
+                'editorMeshEditMove',
+              )
+            }}
+          >
+            {messages.editorMeshEditMove} {messages.editorMeshEditNormal}
+          </button>
+
+          <div className="param-grid equal-2">
+            <label className="field inline">
+              <TruncatedText text={messages.editorModifierAxis} />
+              <SelectField
+                ariaLabel={messages.editorModifierAxis}
+                value={rotateAxis}
+                options={[
+                  { value: 'x', label: 'X' },
+                  { value: 'y', label: 'Y' },
+                  { value: 'z', label: 'Z' },
+                ]}
+                onChange={(value) => setRotateAxis(value as 'x' | 'y' | 'z')}
+              />
+            </label>
+            <NumberField
+              label={`${messages.editorMeshEditRotate}°`}
+              value={rotate[rotateAxis === 'x' ? 0 : rotateAxis === 'y' ? 1 : 2]!}
+              step={1}
+              onChange={(value) => {
+                const next = [...rotate] as [number, number, number]
+                next[rotateAxis === 'x' ? 0 : rotateAxis === 'y' ? 1 : 2] = value
+                setRotate(next)
+              }}
+            />
+          </div>
+          <button
+            type="button"
+            className="button button-ghost button-sm"
+            onClick={() => {
+              const target = selection()
+              if (!target || !mesh) return
+              const axis: [number, number, number] =
+                rotateAxis === 'x' ? [1, 0, 0] : rotateAxis === 'y' ? [0, 1, 0] : [0, 0, 1]
+              const degrees = rotate[rotateAxis === 'x' ? 0 : rotateAxis === 'y' ? 1 : 2]!
+              applyMatrix(
+                rotationMatrix(target.pivot, axis, (degrees * Math.PI) / 180),
+                'editorMeshEditRotate',
+              )
+              setRotate([0, 0, 0])
+              void mesh
+            }}
+          >
+            {messages.editorMeshEditApply} {messages.editorMeshEditRotate}
+          </button>
+
+          <div className="param-grid equal-2">
+            <NumberField
+              label={messages.editorMeshEditScale}
+              value={scale}
+              step={0.01}
+              min={0.01}
+              onChange={setScale}
+            />
+          </div>
+          <button
+            type="button"
+            className="button button-ghost button-sm"
+            onClick={() => {
+              const target = selection()
+              if (!target) return
+              applyMatrix(scalingMatrix(target.pivot, scale), 'editorMeshEditScale')
+              setScale(1)
+            }}
+          >
+            {messages.editorMeshEditApply} {messages.editorMeshEditScale}
+          </button>
+
+          <div className="param-grid equal-2">
+            <NumberField
+              label={`${messages.editorMeshEditExtrude} (${displayFactor === 1 ? 'm' : 'mm'})`}
+              value={roundLength(extrude * displayFactor)}
+              step={0.01 * displayFactor}
+              onChange={(value) => setExtrude(roundLength(value / displayFactor))}
+            />
+            <button type="button" className="button button-ghost button-sm" onClick={runExtrude}>
+              {messages.editorMeshEditExtrude}
+            </button>
+            <NumberField
+              label={`${messages.editorMeshEditInset} (${displayFactor === 1 ? 'm' : 'mm'})`}
+              value={roundLength(inset * displayFactor)}
+              step={0.005 * displayFactor}
+              min={0.0001 * displayFactor}
+              onChange={(value) => setInset(Math.max(0.0001, roundLength(value / displayFactor)))}
+            />
+            <button type="button" className="button button-ghost button-sm" onClick={runInset}>
+              {messages.editorMeshEditInset}
+            </button>
+          </div>
+
+          <div className="param-grid equal-3">
+            <NumberField
+              label={`${messages.editorMeshEditBevel} (${displayFactor === 1 ? 'm' : 'mm'})`}
+              value={roundLength(bevel * displayFactor)}
+              step={0.001 * displayFactor}
+              min={0.0001 * displayFactor}
+              onChange={(value) => setBevel(Math.max(0.0001, roundLength(value / displayFactor)))}
+            />
+            <NumberField
+              label={messages.editorMeshEditSegments}
+              value={bevelSegments}
+              integer
+              min={1}
+              max={8}
+              onChange={(value) => setBevelSegments(Math.round(value))}
+            />
+            <button
+              type="button"
+              className="button button-ghost button-sm"
+              disabled={mode !== 'edge'}
+              onClick={runBevel}
+            >
+              {messages.editorMeshEditBevel}
+            </button>
+          </div>
+
+          <div className="param-grid equal-3">
+            <NumberField
+              label={messages.editorMeshEditTolerance}
+              value={mergeTolerance}
+              step={0.0001}
+              min={0}
+              max={0.1}
+              onChange={setMergeTolerance}
+            />
+            <TriStateCheck
+              label={messages.editorMeshEditMergeAcrossUv}
+              checked={mergeAcrossUv}
+              onChange={setMergeAcrossUv}
+            />
+            <button type="button" className="button button-ghost button-sm" onClick={runMerge}>
+              {messages.editorMeshEditMerge}
+            </button>
+          </div>
+          {mergeAcrossUv && (
+            <small className="field-hint">{messages.editorMeshEditMergeAcrossUvHint}</small>
+          )}
+
+          <div className="param-grid equal-3">
+            <NumberField
+              label={messages.editorMeshEditLevels}
+              value={subdivideLevels}
+              integer
+              min={1}
+              max={3}
+              onChange={(value) => setSubdivideLevels(Math.round(value))}
+            />
+            <TriStateCheck
+              label={messages.editorMeshEditSmooth}
+              checked={subdivideSmooth}
+              onChange={setSubdivideSmooth}
+            />
+            <button type="button" className="button button-ghost button-sm" onClick={runSubdivide}>
+              {messages.editorMeshEditSubdivide}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="button button-ghost button-sm"
+            disabled={mode !== 'face' || selectedFaces.length === 0}
+            onClick={runSeparate}
+          >
+            {messages.editorMeshEditSeparate}
+          </button>
+
+          <div className="param-grid equal-2">
+            <label className="field inline">
+              <TruncatedText text={messages.editorMeshEditFaceMaterial} />
+              <SelectField
+                ariaLabel={messages.editorMeshEditFaceMaterial}
+                value={faceMaterial || materialOptions[0]?.value || ''}
+                options={materialOptions}
+                onChange={setFaceMaterial}
+              />
+            </label>
+            <button
+              type="button"
+              className="button button-ghost button-sm"
+              disabled={mode !== 'face' || selectedFaces.length === 0}
+              onClick={assignFaceMaterial}
+            >
+              {messages.editorMeshEditApply}
+            </button>
+          </div>
+          <small className="field-hint">{messages.editorMeshEditFaceMaterialHint}</small>
+          <div className="field-hint">
+            {[...counts.entries()].map(([slot, count]) => (
+              <span key={slot} style={{ marginRight: 8 }}>
+                {slot + 1}: {formatWebMessage(messages.editorMeshEditFaceCount, { count })}
+              </span>
+            ))}
+          </div>
+          {error && <p className="alert alert-error">{error}</p>}
+        </>
       )}
     </InspectorBlock>
   )
@@ -1629,6 +2439,7 @@ function rotationDegrees(rotation: [number, number, number, number]): [number, n
 }
 
 function hasGeometryParams(geometry: EditableGeometry | ModelGeometry): boolean {
+  if (isCustomGeometry(geometry as unknown)) return false
   if (isModelGeometry(geometry) || isSweepGeometry(geometry)) return false
   return (
     (getGeometryDefinition(geometry.shape)?.params.length ?? 0) > 0 ||
@@ -1637,6 +2448,7 @@ function hasGeometryParams(geometry: EditableGeometry | ModelGeometry): boolean 
 }
 
 function geometryDiffersFromDefaults(geometry: EditableGeometry | ModelGeometry): boolean {
+  if (isCustomGeometry(geometry as unknown)) return false
   if (isModelGeometry(geometry) || isSweepGeometry(geometry)) return false
   const defaults = resetGeometryToDefaults(geometry)
   const currentParams = geometry.params as Record<string, number>
@@ -1987,6 +2799,33 @@ function ModelGeometryInfo({ geometry }: { geometry: ModelGeometry }) {
       </dl>
       {status === 'loading' && <p className="muted small">{messages.editorModelLoading}</p>}
       {status === 'missing' && <p className="alert alert-error">{messages.editorModelMissing}</p>}
+    </div>
+  )
+}
+
+/** 自定义网格信息：显示顶点/三角面与来源，参数区不适用于 custom 几何。 */
+function CustomGeometryInfo({ geometry }: { geometry: CustomGeometry }) {
+  const { messages } = useWebPreferences()
+  const vertexCount = geometry.positions.length / 3
+  const triangleCount = geometry.indices.length / 3
+  const format = new Intl.NumberFormat()
+
+  return (
+    <div className="model-geometry-info">
+      <dl className="model-meta">
+        <div>
+          <dt>{messages.editorMeshEditVertex}</dt>
+          <dd>{format.format(vertexCount)}</dd>
+        </div>
+        <div>
+          <dt>{messages.editorMeshEditTriangles}</dt>
+          <dd>{format.format(triangleCount)}</dd>
+        </div>
+        <div>
+          <dt>UV</dt>
+          <dd>{geometry.uvs ? '✓' : '—'}</dd>
+        </div>
+      </dl>
     </div>
   )
 }
@@ -4784,6 +5623,11 @@ export function InspectorPanel({
                   <>
                     {messages.editorSweep} (<span className="block-title-code">sweep</span>)
                   </>
+                ) : isCustomGeometry(node.geometry as unknown) ? (
+                  <>
+                    {messages.editorCustomGeometry} (
+                    <span className="block-title-code">custom</span>)
+                  </>
                 ) : (
                   <>
                     {messages.editorGeometry} (
@@ -4792,7 +5636,9 @@ export function InspectorPanel({
                 )
               }
               action={
-                isModelGeometry(node.geometry) || isSweepGeometry(node.geometry) ? undefined : (
+                isModelGeometry(node.geometry) ||
+                isSweepGeometry(node.geometry) ||
+                isCustomGeometry(node.geometry as unknown) ? undefined : (
                   <button
                     type="button"
                     className="icon-button tiny"
@@ -4810,7 +5656,9 @@ export function InspectorPanel({
                 )
               }
             >
-              {isModelGeometry(node.geometry) ? (
+              {isCustomGeometry(node.geometry as unknown) ? (
+                <CustomGeometryInfo geometry={node.geometry as unknown as CustomGeometry} />
+              ) : isModelGeometry(node.geometry) ? (
                 <ModelGeometryInfo geometry={node.geometry} />
               ) : isSweepGeometry(node.geometry) ? (
                 <SweepGeometryEditor node={node} displayFactor={displayFactor} />
@@ -5099,6 +5947,13 @@ export function InspectorPanel({
             </InspectorBlock>
 
             <RadialArrayForm node={node} />
+
+            <MeshEditPanel
+              node={node as unknown as MeshSceneNodeV3}
+              scene={scene}
+              displayFactor={displayFactor}
+              materialOptions={singleMaterialOptions}
+            />
 
             <ModifierPanel
               node={node as unknown as MeshSceneNodeV3}

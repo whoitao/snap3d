@@ -98,6 +98,12 @@ Seuls les objets de type maillage (mesh) affichent le bloc « Paramètres de gé
 
 <div class="callout warn"><p><strong>Portée M2 :</strong> les booléens et chanfreins sont évalués sur le thread principal. Le chanfrein se limite aux arêtes convexes contrôlées des boîtes ; le chanfrein des bords de trous booléens et l’évaluation dans un Worker ne sont pas encore implémentés.</p></div>
 
+### 3.7 Réparation de maillage : mode édition, modificateurs et pivots
+
+<ol class="steps"><li>Sélectionnez un <strong>seul</strong> maillage et choisissez « Convertir en maillage éditable » dans l'Inspector (un objet paramétrique perd ses paramètres source, annulable une fois). Un modèle importé peut passer directement en mode édition.</li><li>Appuyez sur <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> pour passer entre sommets, arêtes et faces ; cliquez ou sélectionnez par cadre, puis déplacez, tournez ou mettez à l'échelle. <kbd>Esc</kbd> quitte le mode édition.</li><li>Dans « Édition de maillage », extrusion (0,2 m par défaut), insertion (0,05 m), biseau d'arêtes (2 mm), fusion par distance, séparation des faces et subdivision. Chaque action est une annulation.</li><li>Matériaux par face : sélectionnez des faces et affectez un slot ; le mode objet et l'export GLB conservent les matériaux multiples.</li><li>Modificateurs : Mirror, Array, Solidify et Subdivision utilisent le même pipeline que M2 ; réordonnables, activables séparément et cuits à l'export.</li><li>Pivots : médiane, individuel, curseur 3D ou objet actif, et world/local/normal/view dans la barre d'outils. Le curseur 3D est réinitialisable ; l'édition proportionnelle décroît dans un rayon sphérique.</li></ol>
+
+<div class="callout warn"><p><strong>Portée M3 :</strong> un seul objet et ≤20 000 triangles ; à exactement 20k, les opérations qui ajoutent des faces sont refusées. Pas de couture UV, retopologie, groupes de sommets ni shape keys ; les nouvelles faces utilisent un UV planaire/boîte et les normales sont recalculées. Subdivision est une subdivision simple + lissage laplacien (pas Catmull-Clark) ; les boucles/anneaux d'arêtes sont approchés. Un biseau d'arête sur 19k prend environ 2,5–3 frames, les autres éditions restent sous 2 frames. Pas encore de Worker. Les 12 langues d'interface hors chinois/anglais retombent sur l'anglais.</p></div>
+
 ## 4 Apparence
 
 ### 4.1 Matériaux et textures
