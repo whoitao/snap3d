@@ -11,9 +11,9 @@
  * - 客户端侧：保存/发布时声明自己理解哪些能力；
  * - 服务端：required - declared 非空时返回 409 UPGRADE_REQUIRED，不写库。
  *
- * 注意：当前 M0 客户端还没有实现任何新能力，所以
- * `CURRENT_CLIENT_SCENE_CAPABILITIES` 为空。M2/M3/M5 每落地一项能力，
- * 必须同步把能力名加入该常量，否则新场景无法被保存/发布。
+ * 注意：每落地一项能力（M2 的 modifiers / uvProjection / materialSlots，
+ * 后续 M3/M5 的 meshEdit / animation / collections），必须同步把能力名加入
+ * `CURRENT_CLIENT_SCENE_CAPABILITIES`，否则新场景无法被保存/发布。
  */
 
 export const SCENE_CAPABILITIES = [
@@ -32,9 +32,16 @@ export const CLIENT_CAPABILITIES_HEADER = 'x-snap3d-capabilities'
 
 /**
  * 当前 Web/桌面客户端真正能读写的场景能力。
- * M0 只建立机制，不声明任何新能力，避免“声明了但渲染不出来”。
+ *
+ * M2 落地修改器、UV 投影与材质槽后，客户端可以渲染并重新保存这些字段；
+ * 未实现的能力（meshEdit / animation / collections）仍不声明，旧客户端
+ * 保存含这些字段的场景时服务端继续返回 409。
  */
-export const CURRENT_CLIENT_SCENE_CAPABILITIES: readonly SceneCapability[] = []
+export const CURRENT_CLIENT_SCENE_CAPABILITIES: readonly SceneCapability[] = [
+  'modifiers',
+  'uvProjection',
+  'materialSlots',
+]
 
 const CAPABILITY_SET = new Set<string>(SCENE_CAPABILITIES)
 

@@ -92,6 +92,12 @@ Apenas objetos de malha (mesh) exibem o bloco “Parâmetros de geometria”; gr
 
 <div class="callout"><p>O editor <strong>não possui</strong> edição de vértices/arestas/faces, operações booleanas, escultura, importação de modelos nem editor de UV independente; o mosaico, o deslocamento e a rotação das texturas são feitos no nível do canal de material.</p></div>
 
+### 3.6 Superfícies rígidas: booleanos, chanfros, UV e slots de material
+
+<ol class="steps"><li>Selecione uma malha de destino e, com <kbd>Ctrl</kbd> / <kbd>⌘</kbd>, outra malha como operando.</li><li>No inspetor, abra «Modificadores» e escolha «Adicionar booleano»: diferença, união ou interseção. O operando é ocultado automaticamente.</li><li>Escolha «Adicionar chanfro» para ajustar tamanho, segmentos e limite de ângulo. O chanfro só se aplica a caixas; resultados booleanos e malhas livres mantêm as arestas e mostram um aviso.</li><li>Em «Material», escolha projeção de caixa ou triplanar e ajuste o mosaico. Use «Slots de material» para atribuir materiais por grupo de geometria. O GLB gera várias primitivas; triplanar é exportado como UV de caixa.</li></ol>
+
+<div class="callout warn"><p><strong>Escopo do M2:</strong> booleanos e chanfros são avaliados na thread principal. O chanfro se limita a arestas convexas controladas de caixas; o chanfro de bordas de furos booleanos e a avaliação em Worker ainda não estão implementados.</p></div>
+
 ## 4 Aparência
 
 ### 4.1 Materiais e texturas

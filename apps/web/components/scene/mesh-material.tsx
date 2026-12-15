@@ -1,6 +1,7 @@
 'use client'
 
 import type { SceneMaterial } from '@snap3d/scene'
+import { applyMaterialProjection } from '@snap3d/scene'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 
@@ -12,25 +13,37 @@ import { materialSide, materialTransparent } from './material-appearance'
  * 分享页/只读场景共用的 PBR 材质；实例化与合批也复用它。
  * transparentOverride 用于批处理规划已经判定为不透明的分支，避免贴图异步加载后
  * 材质从批处理队列跳到透明队列。
+ *
+ * attach 供多材质槽使用（material-0/material-1…）；单材质传 material。
  */
 export function MeshMaterialView({
   material,
   envMapIntensity,
   transparentOverride,
+  attach = 'material',
 }: {
   material: SceneMaterial | undefined
   envMapIntensity?: number
   transparentOverride?: boolean
+  attach?: string
 }) {
   const textures = useMaterialTextures(material)
   const transparent = transparentOverride ?? materialTransparent(material, textures)
   const materialRef = useRef<THREE.MeshStandardMaterial>(null)
   const flatShading = material?.flatShading ?? false
   const previousFlatShading = useRef(flatShading)
+  const projection = material?.projection ?? 'uv'
+  const projectionScale = material?.projectionScale ?? 1
 
   useEffect(() => {
     if (materialRef.current) materialRef.current.needsUpdate = true
   }, [textures])
+
+  useEffect(() => {
+    if (materialRef.current) {
+      applyMaterialProjection(materialRef.current, projection, projectionScale)
+    }
+  }, [projection, projectionScale, textures])
 
   useEffect(() => {
     if (previousFlatShading.current === flatShading) return
@@ -41,6 +54,7 @@ export function MeshMaterialView({
   return (
     <meshStandardMaterial
       ref={materialRef}
+      attach={attach}
       color={material?.baseColor ?? '#c9ced6'}
       map={textures.map ?? null}
       normalMap={textures.normalMap ?? null}

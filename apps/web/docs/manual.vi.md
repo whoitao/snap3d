@@ -92,6 +92,12 @@ Chỉ đối tượng lưới (mesh) mới hiển thị khối “Tham số hìn
 
 <div class="callout"><p>Trình chỉnh sửa <strong>không có</strong> chỉnh sửa đỉnh/cạnh/mặt, phép toán boolean, điêu khắc, nhập mô hình hoặc trình chỉnh sửa UV độc lập; việc lát, dịch chuyển, xoay họa tiết được thực hiện ở cấp kênh vật liệu.</p></div>
 
+### 3.6 Bề mặt cứng: boolean, vát, UV và khe vật liệu
+
+<ol class="steps"><li>Chọn lưới đích, rồi <kbd>Ctrl</kbd> / <kbd>⌘</kbd>-nhấp một lưới khác làm toán hạng.</li><li>Trong bảng thuộc tính, mở «Bộ điều chỉnh» và chọn «Thêm boolean»: hiệu, hợp hoặc giao. Toán hạng tự động bị ẩn.</li><li>Chọn «Thêm vát» để đặt kích thước, phân đoạn và giới hạn góc. Vát chỉ áp dụng cho hộp; kết quả boolean và lưới tự do giữ nguyên cạnh và hiển thị cảnh báo.</li><li>Trong «Vật liệu», chọn chiếu hộp hoặc ba mặt phẳng và chỉnh lặp. Dùng «Khe vật liệu» để gán vật liệu theo nhóm hình học. GLB tạo nhiều primitive; ba mặt phẳng được xuất thành UV hộp.</li></ol>
+
+<div class="callout warn"><p><strong>Phạm vi M2:</strong> boolean và vát được đánh giá trên luồng chính. Vát chỉ giới hạn ở cạnh lồi có kiểm soát trên hộp; vát mép lỗ boolean và đánh giá trong Worker chưa được triển khai.</p></div>
+
 ## 4 Ngoại hình
 
 ### 4.1 Vật liệu và họa tiết

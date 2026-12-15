@@ -857,6 +857,47 @@ const arSA: WebMessages = {
 
   editorFilterMesh: 'شبكة',
   editorFilterGroup: 'مجموعة',
+
+  editorModifiers: 'المعدلات',
+  editorModifierAddBoolean: 'إضافة عملية منطقية',
+  editorModifierAddBevel: 'إضافة شطب',
+  editorModifierEmpty: 'لا توجد معدلات بعد. أضف فتحة منطقية أو شطبًا.',
+  editorModifierBoolean: 'منطقي',
+  editorModifierBevel: 'شطب',
+  editorModifierEnabled: 'ممكّن',
+  editorModifierOperation: 'العملية',
+  editorModifierDifference: 'فرق',
+  editorModifierUnion: 'اتحاد',
+  editorModifierIntersect: 'تقاطع',
+  editorModifierOperand: 'المعامل',
+  editorModifierOperandMissing: 'المعامل غير موجود. اختر شبكة أخرى.',
+  editorModifierAmount: 'حجم الشطب',
+  editorModifierSegments: 'المقاطع',
+  editorModifierAngleLimit: 'حد الزاوية',
+  editorModifierClamp: 'تقييد التداخل',
+  editorModifierUnsupported:
+    'تُدعم فقط حواف الشطب المحدبة المتحكم بها على الصناديق؛ نتائج العمليات المنطقية والشبكات الحرة غير مدعومة.',
+  editorModifierLimit: 'بحد أقصى {limit} معدلات لكل شبكة',
+  editorModifierBakedHint: 'تُخبز المعدلات في هندسة ثابتة عند العرض والتصدير.',
+  editorMaterialSlots: 'خانات المواد',
+  editorMaterialSlotAdd: 'إضافة خانة مادة',
+  editorMaterialSlotEmpty: 'لا توجد خانات مواد؛ تُستخدم المادة المفردة.',
+  editorMaterialSlotGroups: 'مجموعات الهندسة ← الخانات',
+  editorMaterialSlotGroup: 'المجموعة {index}',
+  editorMaterialSlotGroupHint: 'تستخدم المجموعات غير المعينة الخانة الأولى.',
+  editorMaterialSlotFallbackHint: 'تعود الخانات المحذوفة إلى الخانة الأولى.',
+  editorMaterialSlotLimit: 'بحد أقصى {limit} خانات مواد لكل شبكة',
+  editorMaterialProjection: 'إسقاط UV',
+  editorMaterialProjectionUv: 'UV الأصلي',
+  editorMaterialProjectionBox: 'إسقاط صندوقي',
+  editorMaterialProjectionTriplanar: 'ثلاثي المستويات',
+  editorMaterialProjectionScale: 'تكرار الإسقاط',
+  editorMaterialProjectionHint:
+    'يولّد الصندوقي/ثلاثي المستويات UV من الإحداثيات المحلية؛ يُصدّر ثلاثي المستويات كـ UV صندوقي في GLB.',
+  editorExportLossModifierBake: 'تُخبز المعدلات؛ لا يمكن تعديل المعاملات بعد التصدير',
+  editorExportLossTriplanar: 'تُصدّر مواد ثلاثي المستويات كـ UV صندوقي',
+  editorExportModifierError:
+    'فشل تقييم المعدلات؛ تم منع التصدير. تحقق من معاملات العمليات المنطقية أو إعدادات الشطب.',
 }
 
 export default arSA

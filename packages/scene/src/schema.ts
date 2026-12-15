@@ -63,6 +63,9 @@ export const sceneMaterialSchema = z.strictObject({
   name: z.string().trim().min(1, '材质名称不能为空').max(80),
   sourceMaterialId: z.string().uuid().nullable().default(null),
   ...materialParamsSchema.shape,
+  /** M2：UV 投影；缺省保持原始 UV，旧场景不写默认值。 */
+  projection: z.enum(['uv', 'box', 'triplanar']).optional(),
+  projectionScale: z.number().finite().positive().max(100).optional(),
 })
 
 export type SceneMaterial = z.infer<typeof sceneMaterialSchema>

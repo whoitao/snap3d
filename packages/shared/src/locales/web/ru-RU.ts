@@ -862,6 +862,49 @@ const ruRU: WebMessages = {
 
   editorFilterMesh: 'Сетка',
   editorFilterGroup: 'Группа',
+
+  editorModifiers: 'Модификаторы',
+  editorModifierAddBoolean: 'Добавить булеву операцию',
+  editorModifierAddBevel: 'Добавить фаску',
+  editorModifierEmpty: 'Модификаторов нет. Добавьте булево отверстие или фаску.',
+  editorModifierBoolean: 'Булева операция',
+  editorModifierBevel: 'Фаска',
+  editorModifierEnabled: 'Включено',
+  editorModifierOperation: 'Операция',
+  editorModifierDifference: 'Разность',
+  editorModifierUnion: 'Объединение',
+  editorModifierIntersect: 'Пересечение',
+  editorModifierOperand: 'Операнд',
+  editorModifierOperandMissing: 'Операнд отсутствует. Выберите другой меш.',
+  editorModifierAmount: 'Размер фаски',
+  editorModifierSegments: 'Сегменты',
+  editorModifierAngleLimit: 'Ограничение угла',
+  editorModifierClamp: 'Ограничить перекрытие',
+  editorModifierUnsupported:
+    'Поддерживаются только управляемые выпуклые фаски на коробках; результаты булевых операций и свободные меши — нет.',
+  editorModifierLimit: 'Не более {limit} модификаторов на меш',
+  editorModifierBakedHint:
+    'Модификаторы запекаются в статическую геометрию при рендере и экспорте.',
+  editorMaterialSlots: 'Слоты материалов',
+  editorMaterialSlotAdd: 'Добавить слот материала',
+  editorMaterialSlotEmpty: 'Слотов нет; используется единый материал.',
+  editorMaterialSlotGroups: 'Группы геометрии → слоты',
+  editorMaterialSlotGroup: 'Группа {index}',
+  editorMaterialSlotGroupHint: 'Группы без назначения используют первый слот.',
+  editorMaterialSlotFallbackHint: 'Удалённые слоты возвращаются к первому.',
+  editorMaterialSlotLimit: 'Не более {limit} слотов материала на меш',
+  editorMaterialProjection: 'UV-проекция',
+  editorMaterialProjectionUv: 'Исходные UV',
+  editorMaterialProjectionBox: 'Коробочная проекция',
+  editorMaterialProjectionTriplanar: 'Трипланарная',
+  editorMaterialProjectionScale: 'Масштаб проекции',
+  editorMaterialProjectionHint:
+    'Коробочная/трипланарная проекция создаёт UV из локальных координат; трипланарная экспортируется в GLB как коробочная UV.',
+  editorExportLossModifierBake:
+    'Модификаторы запекаются; параметры нельзя редактировать после экспорта',
+  editorExportLossTriplanar: 'Трипланарные материалы экспортируются как коробочная UV',
+  editorExportModifierError:
+    'Ошибка вычисления модификаторов; экспорт заблокирован. Проверьте булевы операнды или параметры фаски.',
 }
 
 export default ruRU

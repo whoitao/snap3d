@@ -92,6 +92,12 @@ Seuls les objets de type maillage (mesh) affichent le bloc « Paramètres de gé
 
 <div class="callout"><p>L'éditeur <strong>ne dispose pas</strong> d'édition de sommets / d'arêtes / de faces, d'opérations booléennes, de sculpture, d'importation de modèles ni d'éditeur UV autonome ; la répétition, le décalage et la rotation des textures s'effectuent au niveau du canal de matériau.</p></div>
 
+### 3.6 Surfaces dures : booléens, chanfreins, UV et emplacements de matériau
+
+<ol class="steps"><li>Sélectionnez un maillage cible, puis <kbd>Ctrl</kbd> / <kbd>⌘</kbd>-cliquez un autre maillage comme opérande.</li><li>Dans l’inspecteur, ouvrez « Modificateurs » et choisissez « Ajouter un booléen » : différence, union ou intersection. L’opérande est masqué automatiquement.</li><li>Choisissez « Ajouter un chanfrein » pour régler la taille, les segments et la limite d’angle. Le chanfrein ne s’applique qu’aux boîtes ; les résultats booléens et les maillages libres conservent leurs arêtes avec un avertissement.</li><li>Dans « Matériau », choisissez la projection boîte ou triplanaire et réglez la mosaïque. Utilisez « Emplacements de matériau » pour assigner un matériau par groupe de géométrie. Le GLB produit plusieurs primitives ; le triplanaire est exporté en UV boîte.</li></ol>
+
+<div class="callout warn"><p><strong>Portée M2 :</strong> les booléens et chanfreins sont évalués sur le thread principal. Le chanfrein se limite aux arêtes convexes contrôlées des boîtes ; le chanfrein des bords de trous booléens et l’évaluation dans un Worker ne sont pas encore implémentés.</p></div>
+
 ## 4 Apparence
 
 ### 4.1 Matériaux et textures

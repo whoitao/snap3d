@@ -3,7 +3,9 @@
 import type { ProjectTypeConfig, PublicEnvironment } from '@snap3d/shared'
 import {
   exportSceneFile,
+  ModifierEvaluationError,
   resolveRenderProfile,
+  sceneExportWarnings,
   sceneV3RenderOverrides,
   type Scene,
   type SceneExportFormat,
@@ -69,27 +71,54 @@ export function ExportDialog({
     [],
   )
 
+  const modifierBake = useMemo(
+    () =>
+      scene.nodes.some(
+        (node) =>
+          node.type === 'mesh' && ((node as { modifiers?: unknown[] }).modifiers?.length ?? 0) > 0,
+      ),
+    [scene.nodes],
+  )
+  const triplanarDowngraded = useMemo(
+    () => sceneExportWarnings(scene).includes('triplanar_downgraded_to_box'),
+    [scene],
+  )
+
   const lossItems = useMemo(() => {
     const common = [messages.editorExportLossEnvironment, messages.editorExportLossPost]
+    const m2 = [
+      ...(modifierBake ? [messages.editorExportLossModifierBake] : []),
+      ...(triplanarDowngraded ? [messages.editorExportLossTriplanar] : []),
+    ]
     if (format === 'obj') {
-      return [...common, messages.editorExportLossObjPbr, messages.editorExportLossLightsCameras]
+      return [
+        ...common,
+        ...m2,
+        messages.editorExportLossObjPbr,
+        messages.editorExportLossLightsCameras,
+      ]
     }
     if (format === 'stl') {
       return [
+        ...m2,
         messages.editorExportLossStlMaterial,
         messages.editorExportLossStlHierarchy,
         messages.editorExportLossLightsCameras,
       ]
     }
-    return common
+    return [...common, ...m2]
   }, [
     format,
+    modifierBake,
+    triplanarDowngraded,
     messages.editorExportLossEnvironment,
     messages.editorExportLossLightsCameras,
+    messages.editorExportLossModifierBake,
     messages.editorExportLossObjPbr,
     messages.editorExportLossPost,
     messages.editorExportLossStlHierarchy,
     messages.editorExportLossStlMaterial,
+    messages.editorExportLossTriplanar,
   ])
 
   const handleExport = async () => {
@@ -114,6 +143,8 @@ export function ExportDialog({
         selectedIds: selectedOnly ? selectedIds : undefined,
         resolveModel: resolveModelGeometry,
         stlBinary: true,
+        // M2：带错误修改器时禁止静默导出回退几何。
+        failOnModifierIssue: true,
       })
 
       const blob = new Blob([result.data as BlobPart], { type: result.mimeType })
@@ -126,7 +157,11 @@ export function ExportDialog({
       onClose()
     } catch (caught) {
       setError(
-        caught instanceof Error && caught.message ? caught.message : messages.editorExportFailed,
+        caught instanceof ModifierEvaluationError
+          ? messages.editorExportModifierError
+          : caught instanceof Error && caught.message
+            ? caught.message
+            : messages.editorExportFailed,
       )
       onError(messages.editorExportFailed)
     } finally {

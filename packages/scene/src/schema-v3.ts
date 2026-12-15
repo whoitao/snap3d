@@ -372,12 +372,80 @@ export const groupNodeV3Schema = z.strictObject({
   motion: motionSchema.optional(),
 })
 
+/** M2 修改器/材质槽上限；Schema 与 UI 共用，避免两处写死不同数字。 */
+export const MODIFIER_LIMITS = Object.freeze({
+  perMesh: 8,
+  booleanPerMesh: 4,
+  materialSlots: 8,
+  geometryGroups: 64,
+})
+
+export const modifierIdSchema = z
+  .string()
+  .trim()
+  .min(1, '修改器 ID 不能为空')
+  .max(40)
+  .regex(/^[A-Za-z0-9_-]+$/, '修改器 ID 只能包含字母、数字、下划线与连字符')
+
+export const booleanModifierSchema = z.strictObject({
+  id: modifierIdSchema,
+  type: z.literal('boolean'),
+  enabled: z.boolean().default(true),
+  operation: z.enum(['difference', 'union', 'intersect']).default('difference'),
+  /** 操作数必须是同场景 mesh；渲染时隐藏，但仍保留在层级中。 */
+  operandNodeId: nodeIdSchema,
+})
+
+export const bevelModifierSchema = z.strictObject({
+  id: modifierIdSchema,
+  type: z.literal('bevel'),
+  enabled: z.boolean().default(true),
+  /** 米；M2 只支持盒子/凸多面体的受控凸边倒角。 */
+  amount: z.number().finite().positive().max(1).default(0.002),
+  segments: z.number().int().min(1).max(16).default(2),
+  angleLimit: z.number().finite().min(0).max(180).default(30),
+  clampOverlap: z.boolean().default(true),
+})
+
+export const modifierSchema = z.discriminatedUnion('type', [
+  booleanModifierSchema,
+  bevelModifierSchema,
+])
+
+export type BooleanModifier = z.infer<typeof booleanModifierSchema>
+export type BevelModifier = z.infer<typeof bevelModifierSchema>
+export type Modifier = z.infer<typeof modifierSchema>
+
 export const meshNodeV3Schema = z.strictObject({
   id: nodeIdSchema,
   type: z.literal('mesh'),
   ...nodeBaseShape,
   geometry: geometryV3Schema,
   materialId: materialIdSchema.nullable(),
+  /** 可选增量字段：旧场景不写、不补默认值，保证逐字节稳定。 */
+  modifiers: z.array(modifierSchema).max(MODIFIER_LIMITS.perMesh).optional(),
+  materialSlots: z.array(materialIdSchema).max(MODIFIER_LIMITS.materialSlots).optional(),
+  /** 每个 geometry group 使用的槽索引；不存 start/count，几何变化后仍有效。 */
+  groupSlots: z
+    .array(
+      z
+        .number()
+        .int()
+        .min(0)
+        .max(MODIFIER_LIMITS.materialSlots - 1),
+    )
+    .max(MODIFIER_LIMITS.geometryGroups)
+    .optional(),
+  /** M3 面级材质预留；M2 只写入实际使用的 mesh。 */
+  faceSlots: z
+    .array(
+      z
+        .number()
+        .int()
+        .min(0)
+        .max(MODIFIER_LIMITS.materialSlots - 1),
+    )
+    .optional(),
   castShadow: z.boolean(),
   receiveShadow: z.boolean(),
   autoDoor: autoDoorSchema.optional(),
@@ -427,7 +495,119 @@ export function createSceneV3Schema(limits: SceneValidationLimits = {}) {
       schemaVersion: z.literal(SCENE_V3_SCHEMA_VERSION),
       rendering: sceneRenderingV3Schema.default(() => createDefaultSceneRenderingV3()),
     })
-    .superRefine(refineSceneStructure(resolved))
+    .superRefine((scene, ctx) => {
+      refineSceneStructure(resolved)(scene, ctx)
+      refineModifierGraph(scene, ctx)
+    })
+}
+
+/**
+ * M2：修改器图与材质槽校验。
+ *
+ * 布尔是“节点引用”而不是内联几何，因此必须在 Schema 层拒绝自引用与循环，
+ * 否则求值阶段会无限递归；操作数必须是 mesh，groupSlots 必须落在槽范围内。
+ */
+function refineModifierGraph(
+  scene: {
+    nodes: readonly SceneNodeV3[]
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const meshes = new Map<string, MeshSceneNodeV3>()
+  for (const node of scene.nodes) {
+    if (node.type === 'mesh') meshes.set(node.id, node)
+  }
+
+  const edges = new Map<string, string[]>()
+  const visitState = new Map<string, 'visiting' | 'done'>()
+
+  scene.nodes.forEach((node, nodeIndex) => {
+    if (node.type !== 'mesh') return
+
+    if (node.modifiers) {
+      const ids = new Set<string>()
+      let booleanCount = 0
+      node.modifiers.forEach((modifier, modifierIndex) => {
+        if (ids.has(modifier.id)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['nodes', nodeIndex, 'modifiers', modifierIndex, 'id'],
+            message: `修改器 ID 重复：${modifier.id}`,
+          })
+        }
+        ids.add(modifier.id)
+
+        if (modifier.type !== 'boolean') return
+        booleanCount += 1
+        if (booleanCount > MODIFIER_LIMITS.booleanPerMesh) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['nodes', nodeIndex, 'modifiers', modifierIndex],
+            message: `每个网格最多 ${MODIFIER_LIMITS.booleanPerMesh} 个布尔修改器`,
+          })
+        }
+        if (modifier.operandNodeId === node.id) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['nodes', nodeIndex, 'modifiers', modifierIndex, 'operandNodeId'],
+            message: '布尔操作数不能是自身',
+          })
+          return
+        }
+        const operand = meshes.get(modifier.operandNodeId)
+        if (!operand) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['nodes', nodeIndex, 'modifiers', modifierIndex, 'operandNodeId'],
+            message: `布尔操作数不存在或不是网格：${modifier.operandNodeId}`,
+          })
+          return
+        }
+        const list = edges.get(node.id) ?? []
+        list.push(operand.id)
+        edges.set(node.id, list)
+      })
+    }
+
+    if (node.groupSlots && !node.materialSlots) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['nodes', nodeIndex, 'groupSlots'],
+        message: 'groupSlots 需要同时提供 materialSlots',
+      })
+    }
+    if (node.groupSlots && node.materialSlots) {
+      node.groupSlots.forEach((slot, groupIndex) => {
+        if (slot >= node.materialSlots!.length) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['nodes', nodeIndex, 'groupSlots', groupIndex],
+            message: `槽索引 ${slot} 超出材质槽数量 ${node.materialSlots!.length}`,
+          })
+        }
+      })
+    }
+  })
+
+  const visit = (id: string, path: number[]): void => {
+    const state = visitState.get(id)
+    if (state === 'done') return
+    if (state === 'visiting') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['nodes', path[0] ?? 0, 'modifiers'],
+        message: `布尔修改器存在循环引用：${id}`,
+      })
+      return
+    }
+    visitState.set(id, 'visiting')
+    for (const next of edges.get(id) ?? []) visit(next, path)
+    visitState.set(id, 'done')
+  }
+
+  scene.nodes.forEach((node, nodeIndex) => {
+    if (node.type === 'mesh' && edges.has(node.id)) visit(node.id, [nodeIndex])
+  })
 }
 
 export const sceneV3Schema = createSceneV3Schema()

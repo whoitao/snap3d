@@ -92,6 +92,12 @@ Only mesh objects show the “Geometry” block; groups, lights, and cameras hav
 
 <div class="callout"><p>The editor has <strong>no</strong> vertex/edge/face editing, boolean operations, sculpting, model import, or standalone UV editor; texture tiling, offset, and rotation are done at the material-channel level.</p></div>
 
+### 3.6 Hard surface: booleans, bevels, UV, and material slots
+
+<ol class="steps"><li>Select a target mesh, then <kbd>Ctrl</kbd> / <kbd>⌘</kbd>-click another mesh as the operand.</li><li>In the Inspector, open Modifiers and choose Add boolean; pick difference, union, or intersect. The operand is hidden automatically.</li><li>Choose Add bevel to set size, segments, and angle limit. Bevels only apply to boxes; boolean results and free meshes keep their edges and show a warning.</li><li>Under Material, choose box or triplanar projection and adjust tiling. Use Material slots to assign materials per geometry group. GLB export creates multiple primitives; triplanar is downgraded to box UV.</li></ol>
+
+<div class="callout warn"><p><strong>M2 scope:</strong> booleans and bevels are evaluated on the main thread. Bevels are limited to controlled convex edges on boxes; beveling boolean hole edges and Worker evaluation are not implemented yet.</p></div>
+
 ## 4 Appearance
 
 ### 4.1 Materials and textures

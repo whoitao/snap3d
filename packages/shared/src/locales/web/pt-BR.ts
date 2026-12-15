@@ -866,6 +866,49 @@ const ptBR: WebMessages = {
 
   editorFilterMesh: 'Malha',
   editorFilterGroup: 'Grupo',
+
+  editorModifiers: 'Modificadores',
+  editorModifierAddBoolean: 'Adicionar booleano',
+  editorModifierAddBevel: 'Adicionar chanfro',
+  editorModifierEmpty: 'Nenhum modificador. Adicione um corte booleano ou chanfro.',
+  editorModifierBoolean: 'Booleano',
+  editorModifierBevel: 'Chanfro',
+  editorModifierEnabled: 'Ativado',
+  editorModifierOperation: 'Operação',
+  editorModifierDifference: 'Diferença',
+  editorModifierUnion: 'União',
+  editorModifierIntersect: 'Interseção',
+  editorModifierOperand: 'Operando',
+  editorModifierOperandMissing: 'Operando ausente. Escolha outra malha.',
+  editorModifierAmount: 'Tamanho do chanfro',
+  editorModifierSegments: 'Segmentos',
+  editorModifierAngleLimit: 'Limite de ângulo',
+  editorModifierClamp: 'Limitar sobreposição',
+  editorModifierUnsupported:
+    'Apenas chanfros convexos controlados em caixas são suportados; resultados booleanos e malhas livres não.',
+  editorModifierLimit: 'Máximo de {limit} modificadores por malha',
+  editorModifierBakedHint:
+    'Os modificadores são assados em geometria estática para renderização e exportação.',
+  editorMaterialSlots: 'Slots de material',
+  editorMaterialSlotAdd: 'Adicionar slot de material',
+  editorMaterialSlotEmpty: 'Sem slots de material; o material único é usado.',
+  editorMaterialSlotGroups: 'Grupos de geometria → slots',
+  editorMaterialSlotGroup: 'Grupo {index}',
+  editorMaterialSlotGroupHint: 'Grupos não atribuídos usam o primeiro slot.',
+  editorMaterialSlotFallbackHint: 'Slots removidos voltam ao primeiro.',
+  editorMaterialSlotLimit: 'Máximo de {limit} slots de material por malha',
+  editorMaterialProjection: 'Projeção UV',
+  editorMaterialProjectionUv: 'UV original',
+  editorMaterialProjectionBox: 'Projeção de caixa',
+  editorMaterialProjectionTriplanar: 'Triplanar',
+  editorMaterialProjectionScale: 'Mosaico de projeção',
+  editorMaterialProjectionHint:
+    'Caixa/triplanar geram UV a partir de coordenadas locais; triplanar é exportado como UV de caixa no GLB.',
+  editorExportLossModifierBake:
+    'Os modificadores são assados; os parâmetros não podem ser editados após exportar',
+  editorExportLossTriplanar: 'Materiais triplanar são exportados como UV de caixa',
+  editorExportModifierError:
+    'Falha ao avaliar modificadores; exportação bloqueada. Verifique os operandos booleanos ou o chanfro.',
 }
 
 export default ptBR

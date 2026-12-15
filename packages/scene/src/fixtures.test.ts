@@ -7,7 +7,9 @@ import { parseModelFile } from './importers'
 import { sceneSchema, sceneLegacySchema } from './schema'
 import { sceneV3Schema } from './schema-v3'
 import {
+  createBooleanSceneFixture,
   createLargeSceneFixture,
+  createMaterialSlotsSceneFixture,
   createSceneV1Fixture,
   createSceneV2Fixture,
   createSceneV3Fixture,
@@ -31,6 +33,15 @@ describe('M0-6 · 场景与模型夹具', () => {
     expect(parsed.nodes).toHaveLength(500)
     expect(parsed.nodes.filter((node) => node.type === 'mesh')).toHaveLength(499)
     expect(requiredCapabilities(scene)).toEqual([])
+  })
+
+  it('M2 布尔/材质槽夹具合法，并声明对应能力', () => {
+    const booleanScene = createBooleanSceneFixture()
+    const slotsScene = createMaterialSlotsSceneFixture()
+    expect(sceneV3Schema.parse(booleanScene).schemaVersion).toBe(3)
+    expect(sceneV3Schema.parse(slotsScene).schemaVersion).toBe(3)
+    expect(requiredCapabilities(booleanScene)).toEqual(['modifiers'])
+    expect(requiredCapabilities(slotsScene)).toEqual(['uvProjection', 'materialSlots'])
   })
 
   it('无 UV 模型夹具可被导入，且确实没有 uv 属性', async () => {

@@ -864,6 +864,47 @@ const idID: WebMessages = {
 
   editorFilterMesh: 'Mesh',
   editorFilterGroup: 'Grup',
+
+  editorModifiers: 'Modifier',
+  editorModifierAddBoolean: 'Tambah boolean',
+  editorModifierAddBevel: 'Tambah bevel',
+  editorModifierEmpty: 'Belum ada modifier. Tambahkan potongan boolean atau bevel.',
+  editorModifierBoolean: 'Boolean',
+  editorModifierBevel: 'Bevel',
+  editorModifierEnabled: 'Diaktifkan',
+  editorModifierOperation: 'Operasi',
+  editorModifierDifference: 'Selisih',
+  editorModifierUnion: 'Gabungan',
+  editorModifierIntersect: 'Irisan',
+  editorModifierOperand: 'Operand',
+  editorModifierOperandMissing: 'Operand tidak ditemukan. Pilih mesh lain.',
+  editorModifierAmount: 'Ukuran bevel',
+  editorModifierSegments: 'Segmen',
+  editorModifierAngleLimit: 'Batas sudut',
+  editorModifierClamp: 'Batasi tumpang tindih',
+  editorModifierUnsupported:
+    'Hanya bevel cembung terkontrol pada kotak yang didukung; hasil boolean dan mesh bebas tidak.',
+  editorModifierLimit: 'Maksimal {limit} modifier per mesh',
+  editorModifierBakedHint: 'Modifier dipanggang menjadi geometri statis untuk render dan ekspor.',
+  editorMaterialSlots: 'Slot material',
+  editorMaterialSlotAdd: 'Tambah slot material',
+  editorMaterialSlotEmpty: 'Belum ada slot material; material tunggal digunakan.',
+  editorMaterialSlotGroups: 'Grup geometri → slot',
+  editorMaterialSlotGroup: 'Grup {index}',
+  editorMaterialSlotGroupHint: 'Grup tanpa penetapan memakai slot pertama.',
+  editorMaterialSlotFallbackHint: 'Slot yang dihapus kembali ke slot pertama.',
+  editorMaterialSlotLimit: 'Maksimal {limit} slot material per mesh',
+  editorMaterialProjection: 'Proyeksi UV',
+  editorMaterialProjectionUv: 'UV asli',
+  editorMaterialProjectionBox: 'Proyeksi kotak',
+  editorMaterialProjectionTriplanar: 'Triplanar',
+  editorMaterialProjectionScale: 'Ubin proyeksi',
+  editorMaterialProjectionHint:
+    'Kotak/triplanar membuat UV dari koordinat lokal; triplanar diekspor sebagai UV kotak di GLB.',
+  editorExportLossModifierBake: 'Modifier dipanggang; parameter tidak dapat diedit setelah ekspor',
+  editorExportLossTriplanar: 'Material triplanar diekspor sebagai UV kotak',
+  editorExportModifierError:
+    'Evaluasi modifier gagal; ekspor diblokir. Periksa operand boolean atau bevel.',
 }
 
 export default idID

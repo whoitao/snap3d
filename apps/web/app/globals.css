@@ -6074,6 +6074,28 @@ html[data-theme='dark'] .download-badge {
   font-weight: 600;
 }
 
+/* M2：修改器卡片与材质槽行 */
+.inspector-body .modifier-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-sm);
+  background: color-mix(in srgb, var(--s3d-surface) 88%, transparent);
+}
+
+.inspector-body .modifier-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inspector-body .material-slot-row {
+  align-items: center;
+}
+
 /* 材质区两行等分：左侧 label 1/3，右侧控件 2/3。 */
 /* 与下方三列参数表单共用 .param-grid.equal-3，列宽与 gap 完全一致。 */
 .material-field-row {

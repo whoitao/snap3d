@@ -52,12 +52,17 @@ import {
   changeMotionType,
   createDefaultMotion,
   createSceneId,
+  createThreeGeometry,
   isModelGeometry,
+  MODIFIER_LIMITS,
   readAutoDoorConfig,
   readMotionConfig,
   RENDER_POST_EFFECT_ORDER,
   type AutoDoorConfig,
+  type BooleanModifier,
+  type MeshSceneNodeV3,
   type ModelGeometry,
+  type Modifier,
   type MotionConfig,
   type MotionType,
   type RenderProfilePostEffect,
@@ -68,6 +73,8 @@ import {
 } from '@snap3d/scene'
 import {
   AppWindow,
+  ArrowDown,
+  ArrowUp,
   Check,
   ChevronRight,
   ClipboardCopy,
@@ -101,7 +108,7 @@ import { ApiError } from '@/lib/api'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { FieldHelp } from '@/components/field-help'
 import { useWebPreferences } from '@/components/preferences-provider'
-import { SelectField } from '@/components/select-field'
+import { SelectField, type SelectOption } from '@/components/select-field'
 import { TruncatedText } from '@/components/truncated-text'
 import { storageUrl } from '@/lib/storage'
 import { TextureUploadValidationError, uploadEditorTexture } from '@/lib/texture-upload'
@@ -604,6 +611,8 @@ function MaterialFields({
   const normalScaleX = aggregateNumber(materials.map((item) => item.normalScale[0]))
   const normalScaleY = aggregateNumber(materials.map((item) => item.normalScale[1]))
   const alphaTest = aggregateNumber(materials.map((item) => item.alphaTest))
+  const projection = aggregateString(materials.map((item) => item.projection ?? 'uv'))
+  const projectionScale = aggregateNumber(materials.map((item) => item.projectionScale ?? 1))
   const activeChannels = TEXTURE_CHANNELS.filter((channel) =>
     materials.some((item) => item[channel]),
   )
@@ -842,6 +851,46 @@ function MaterialFields({
             onChange={(value) => onPatch(() => ({ alphaTest: value }), false)}
           />
         </div>
+        <div className="param-grid equal-3">
+          <label className="field">
+            <TruncatedText
+              text={
+                projection.mixed
+                  ? `${messages.editorMaterialProjection} · ${messages.editorMixedValue}`
+                  : messages.editorMaterialProjection
+              }
+            />
+            <SelectField
+              ariaLabel={messages.editorMaterialProjection}
+              value={projection.mixed ? '' : (projection.value ?? 'uv')}
+              options={[
+                ...(projection.mixed ? [{ value: '', label: messages.editorMixedValue }] : []),
+                { value: 'uv', label: messages.editorMaterialProjectionUv },
+                { value: 'box', label: messages.editorMaterialProjectionBox },
+                { value: 'triplanar', label: messages.editorMaterialProjectionTriplanar },
+              ]}
+              onChange={(value) => {
+                if (!value) return
+                onPatch(
+                  () => ({
+                    projection: value as 'uv' | 'box' | 'triplanar',
+                  }),
+                  true,
+                )
+              }}
+            />
+          </label>
+          <NumberField
+            label={messages.editorMaterialProjectionScale}
+            value={projectionScale.value}
+            mixed={projectionScale.mixed}
+            step={0.05}
+            min={0.01}
+            max={100}
+            onChange={(value) => onPatch(() => ({ projectionScale: value }), false)}
+          />
+        </div>
+        <small className="field-hint">{messages.editorMaterialProjectionHint}</small>
       </div>
     </>
   )
@@ -909,6 +958,493 @@ function FlatShadingField({
       mixed={flatShading.mixed}
       onChange={(value) => onPatch(() => ({ flatShading: value }), true)}
     />
+  )
+}
+
+function createModifierId(): string {
+  return `mod_${Math.random().toString(36).slice(2, 10)}`
+}
+
+/**
+ * 添加布尔边前检查循环：从候选操作数沿已有布尔边是否能回到目标节点。
+ * Schema 也会拒绝，这里提前过滤，避免用户保存时才看到 400。
+ */
+function wouldCreateModifierCycle(scene: Scene, nodeId: string, operandNodeId: string): boolean {
+  if (operandNodeId === nodeId) return true
+  const byId = new Map(scene.nodes.map((node) => [node.id, node]))
+  const stack = [operandNodeId]
+  const seen = new Set<string>()
+  while (stack.length > 0) {
+    const current = stack.pop()!
+    if (current === nodeId) return true
+    if (seen.has(current)) continue
+    seen.add(current)
+    const node = byId.get(current)
+    if (!node || node.type !== 'mesh') continue
+    for (const modifier of (node as unknown as MeshSceneNodeV3).modifiers ?? []) {
+      if (modifier.type === 'boolean') stack.push(modifier.operandNodeId)
+    }
+  }
+  return false
+}
+
+/** 派生几何 group 数量：材质槽只按 group 分配，不保存 start/count。 */
+function geometryGroupCount(node: MeshSceneNodeV3): number {
+  if (isModelGeometry(node.geometry)) return 0
+  try {
+    const geometry = createThreeGeometry(node.geometry as EditableGeometry)
+    const count = Math.max(1, geometry.groups.length)
+    geometry.dispose()
+    return Math.min(count, MODIFIER_LIMITS.geometryGroups)
+  } catch {
+    return 0
+  }
+}
+
+function ModifierPanel({
+  node,
+  scene,
+  displayFactor,
+  displayUnit,
+}: {
+  node: MeshSceneNodeV3
+  scene: Scene
+  displayFactor: number
+  displayUnit: string
+}) {
+  const { messages } = useWebPreferences()
+  const patchNode = useEditorStore((state) => state.patchNode)
+  const modifiers = node.modifiers ?? []
+  const meshNodes = useMemo(
+    () =>
+      scene.nodes.filter(
+        (item): item is Extract<SceneNode, { type: 'mesh' }> =>
+          item.type === 'mesh' && item.id !== node.id,
+      ),
+    [scene.nodes, node.id],
+  )
+
+  const update = (next: Modifier[]) => {
+    patchNode(node.id, { modifiers: next.length > 0 ? next : undefined })
+  }
+  const updateModifier = (id: string, patch: Partial<Modifier>) => {
+    update(
+      modifiers.map((modifier) =>
+        modifier.id === id ? ({ ...modifier, ...patch } as Modifier) : modifier,
+      ),
+    )
+  }
+  const moveModifier = (index: number, direction: -1 | 1) => {
+    const target = index + direction
+    if (target < 0 || target >= modifiers.length) return
+    const next = [...modifiers]
+    const [item] = next.splice(index, 1)
+    if (!item) return
+    next.splice(target, 0, item)
+    update(next)
+  }
+  const addBoolean = () => {
+    const operand = meshNodes.find(
+      (candidate) => !wouldCreateModifierCycle(scene, node.id, candidate.id),
+    )
+    if (!operand || modifiers.length >= MODIFIER_LIMITS.perMesh) return
+    update([
+      ...modifiers,
+      {
+        id: createModifierId(),
+        type: 'boolean',
+        enabled: true,
+        operation: 'difference',
+        operandNodeId: operand.id,
+      } satisfies BooleanModifier,
+    ])
+  }
+  const addBevel = () => {
+    if (modifiers.length >= MODIFIER_LIMITS.perMesh) return
+    update([
+      ...modifiers,
+      {
+        id: createModifierId(),
+        type: 'bevel',
+        enabled: true,
+        amount: 0.002,
+        segments: 2,
+        angleLimit: 30,
+        clampOverlap: true,
+      },
+    ])
+  }
+
+  const booleanCount = modifiers.filter((modifier) => modifier.type === 'boolean').length
+
+  return (
+    <InspectorBlock
+      title={messages.editorModifiers}
+      action={<FieldHelp text={messages.editorModifierBakedHint} />}
+    >
+      <div className="inspector-row">
+        <button
+          type="button"
+          className="button button-ghost button-sm"
+          disabled={
+            meshNodes.length === 0 ||
+            modifiers.length >= MODIFIER_LIMITS.perMesh ||
+            booleanCount >= MODIFIER_LIMITS.booleanPerMesh
+          }
+          onClick={addBoolean}
+        >
+          <Plus size={12} aria-hidden="true" />
+          {messages.editorModifierAddBoolean}
+        </button>
+        <button
+          type="button"
+          className="button button-ghost button-sm"
+          disabled={modifiers.length >= MODIFIER_LIMITS.perMesh}
+          onClick={addBevel}
+        >
+          <Plus size={12} aria-hidden="true" />
+          {messages.editorModifierAddBevel}
+        </button>
+      </div>
+
+      {modifiers.length === 0 && (
+        <small className="field-hint">{messages.editorModifierEmpty}</small>
+      )}
+
+      {modifiers.map((modifier, index) => {
+        const operandNodeId = modifier.type === 'boolean' ? modifier.operandNodeId : null
+        const operandMissing =
+          operandNodeId !== null && !meshNodes.some((candidate) => candidate.id === operandNodeId)
+        const operandOptions: SelectOption[] = meshNodes
+          .filter(
+            (candidate) =>
+              candidate.id === operandNodeId ||
+              !wouldCreateModifierCycle(scene, node.id, candidate.id),
+          )
+          .map((candidate) => ({ value: candidate.id, label: candidate.name }))
+        if (operandNodeId !== null && operandMissing) {
+          operandOptions.unshift({
+            value: operandNodeId,
+            label: messages.editorModifierOperandMissing,
+          })
+        }
+        const priorBoolean = modifiers
+          .slice(0, index)
+          .some((item) => item.type === 'boolean' && item.enabled)
+        const bevelSupported =
+          node.geometry.kind === 'primitive' && node.geometry.shape === 'box' && !priorBoolean
+
+        return (
+          <div className="modifier-card" key={modifier.id}>
+            <div className="modifier-head">
+              <strong>
+                {modifier.type === 'boolean'
+                  ? messages.editorModifierBoolean
+                  : messages.editorModifierBevel}
+              </strong>
+              <div className="inspector-actions">
+                <button
+                  type="button"
+                  className="icon-button tiny"
+                  title={messages.editorMoveUp}
+                  aria-label={messages.editorMoveUp}
+                  disabled={index === 0}
+                  onClick={() => moveModifier(index, -1)}
+                >
+                  <ArrowUp size={12} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="icon-button tiny"
+                  title={messages.editorMoveDown}
+                  aria-label={messages.editorMoveDown}
+                  disabled={index === modifiers.length - 1}
+                  onClick={() => moveModifier(index, 1)}
+                >
+                  <ArrowDown size={12} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="icon-button tiny danger"
+                  title={messages.delete}
+                  aria-label={messages.delete}
+                  onClick={() => update(modifiers.filter((item) => item.id !== modifier.id))}
+                >
+                  <Trash2 size={12} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <TriStateCheck
+              label={messages.editorModifierEnabled}
+              checked={modifier.enabled}
+              onChange={(value) => updateModifier(modifier.id, { enabled: value })}
+            />
+
+            {modifier.type === 'boolean' ? (
+              <>
+                <label className="field inline">
+                  <TruncatedText text={messages.editorModifierOperation} />
+                  <SelectField
+                    ariaLabel={messages.editorModifierOperation}
+                    value={modifier.operation}
+                    options={[
+                      { value: 'difference', label: messages.editorModifierDifference },
+                      { value: 'union', label: messages.editorModifierUnion },
+                      { value: 'intersect', label: messages.editorModifierIntersect },
+                    ]}
+                    onChange={(value) =>
+                      updateModifier(modifier.id, {
+                        operation: value as BooleanModifier['operation'],
+                      })
+                    }
+                  />
+                </label>
+                <label className="field inline">
+                  <TruncatedText text={messages.editorModifierOperand} />
+                  <SelectField
+                    ariaLabel={messages.editorModifierOperand}
+                    value={modifier.operandNodeId}
+                    options={operandOptions}
+                    onChange={(value) => updateModifier(modifier.id, { operandNodeId: value })}
+                  />
+                </label>
+                {operandMissing && (
+                  <p className="alert alert-error">{messages.editorModifierOperandMissing}</p>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="param-grid equal-3">
+                  <NumberField
+                    label={`${messages.editorModifierAmount} (${displayUnit})`}
+                    value={roundLength(modifier.amount * displayFactor)}
+                    step={0.001 * displayFactor}
+                    min={0.0001 * displayFactor}
+                    max={1 * displayFactor}
+                    onChange={(value) =>
+                      updateModifier(modifier.id, {
+                        amount: Math.max(0.0001, roundLength(value / displayFactor)),
+                      })
+                    }
+                  />
+                  <NumberField
+                    label={messages.editorModifierSegments}
+                    value={modifier.segments}
+                    integer
+                    step={1}
+                    min={1}
+                    max={16}
+                    onChange={(value) =>
+                      updateModifier(modifier.id, { segments: Math.round(value) })
+                    }
+                  />
+                  <NumberField
+                    label={`${messages.editorModifierAngleLimit}°`}
+                    value={modifier.angleLimit}
+                    step={1}
+                    min={0}
+                    max={180}
+                    onChange={(value) => updateModifier(modifier.id, { angleLimit: value })}
+                  />
+                </div>
+                <TriStateCheck
+                  label={messages.editorModifierClamp}
+                  checked={modifier.clampOverlap}
+                  onChange={(value) => updateModifier(modifier.id, { clampOverlap: value })}
+                />
+                {!bevelSupported && (
+                  <small className="field-hint">{messages.editorModifierUnsupported}</small>
+                )}
+              </>
+            )}
+          </div>
+        )
+      })}
+      {modifiers.length >= MODIFIER_LIMITS.perMesh && (
+        <small className="field-hint">
+          {formatWebMessage(messages.editorModifierLimit, {
+            limit: MODIFIER_LIMITS.perMesh,
+          })}
+        </small>
+      )}
+    </InspectorBlock>
+  )
+}
+
+function MaterialSlotsPanel({
+  node,
+  materialOptions,
+  defaultMaterialId,
+}: {
+  node: MeshSceneNodeV3
+  materialOptions: SelectOption[]
+  defaultMaterialId: string | null
+}) {
+  const { messages } = useWebPreferences()
+  const patchNode = useEditorStore((state) => state.patchNode)
+  const slots = node.materialSlots ?? []
+  const groupCount = useMemo(
+    () => (slots.length > 0 ? geometryGroupCount(node) : 0),
+    [node, slots.length],
+  )
+  const options = useMemo(
+    () => materialOptions.filter((option) => option.value !== ''),
+    [materialOptions],
+  )
+
+  const commit = (nextSlots: string[], nextGroups?: number[]) => {
+    patchNode(node.id, {
+      materialSlots: nextSlots.length > 0 ? nextSlots : undefined,
+      groupSlots: nextGroups && nextGroups.length > 0 ? nextGroups : undefined,
+    })
+  }
+
+  const addSlot = () => {
+    const fallback = defaultMaterialId ?? options[0]?.value
+    if (!fallback || slots.length >= MODIFIER_LIMITS.materialSlots) return
+    commit([...slots, fallback], node.groupSlots)
+  }
+  const removeSlot = (index: number) => {
+    const nextSlots = slots.filter((_, slotIndex) => slotIndex !== index)
+    const nextGroups = node.groupSlots?.map((slot) =>
+      slot === index ? 0 : slot > index ? slot - 1 : slot,
+    )
+    commit(nextSlots, nextGroups)
+  }
+  const moveSlot = (index: number, direction: -1 | 1) => {
+    const target = index + direction
+    if (target < 0 || target >= slots.length) return
+    const nextSlots = [...slots]
+    const [item] = nextSlots.splice(index, 1)
+    if (!item) return
+    nextSlots.splice(target, 0, item)
+    const nextGroups = node.groupSlots?.map((slot) => {
+      if (slot === index) return target
+      if (slot === target) return index
+      return slot
+    })
+    commit(nextSlots, nextGroups)
+  }
+  const setSlotMaterial = (index: number, materialId: string) => {
+    if (!materialId) return
+    const nextSlots = [...slots]
+    nextSlots[index] = materialId
+    commit(nextSlots, node.groupSlots)
+  }
+  const setGroupSlot = (groupIndex: number, slot: number) => {
+    const nextGroups = Array.from({ length: groupCount }, (_, index) => {
+      if (index === groupIndex) return slot
+      return node.groupSlots?.[index] ?? 0
+    })
+    commit(slots, nextGroups)
+  }
+
+  return (
+    <InspectorBlock
+      title={messages.editorMaterialSlots}
+      action={
+        <button
+          type="button"
+          className="icon-button tiny"
+          title={messages.editorMaterialSlotAdd}
+          aria-label={messages.editorMaterialSlotAdd}
+          disabled={
+            !defaultMaterialId && options.length === 0
+              ? true
+              : slots.length >= MODIFIER_LIMITS.materialSlots
+          }
+          onClick={addSlot}
+        >
+          <Plus size={12} aria-hidden="true" />
+        </button>
+      }
+    >
+      {slots.length === 0 ? (
+        <small className="field-hint">{messages.editorMaterialSlotEmpty}</small>
+      ) : (
+        <>
+          {slots.map((slotId, index) => (
+            <div className="param-grid equal-3 material-slot-row" key={`${slotId}:${index}`}>
+              <SelectField
+                ariaLabel={messages.editorMaterialSlots}
+                value={slotId}
+                options={options}
+                onChange={(value) => setSlotMaterial(index, value)}
+              />
+              <button
+                type="button"
+                className="icon-button tiny"
+                title={messages.editorMoveUp}
+                aria-label={messages.editorMoveUp}
+                disabled={index === 0}
+                onClick={() => moveSlot(index, -1)}
+              >
+                <ArrowUp size={12} aria-hidden="true" />
+              </button>
+              <div className="inspector-actions">
+                <button
+                  type="button"
+                  className="icon-button tiny"
+                  title={messages.editorMoveDown}
+                  aria-label={messages.editorMoveDown}
+                  disabled={index === slots.length - 1}
+                  onClick={() => moveSlot(index, 1)}
+                >
+                  <ArrowDown size={12} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="icon-button tiny danger"
+                  title={messages.delete}
+                  aria-label={messages.delete}
+                  onClick={() => removeSlot(index)}
+                >
+                  <Trash2 size={12} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          ))}
+          {groupCount > 1 && (
+            <>
+              <div className="material-subhead">{messages.editorMaterialSlotGroups}</div>
+              {Array.from({ length: groupCount }, (_, groupIndex) => (
+                <label className="field inline" key={groupIndex}>
+                  <TruncatedText
+                    text={formatWebMessage(messages.editorMaterialSlotGroup, {
+                      index: groupIndex + 1,
+                    })}
+                  />
+                  <SelectField
+                    ariaLabel={formatWebMessage(messages.editorMaterialSlotGroup, {
+                      index: groupIndex + 1,
+                    })}
+                    value={String(node.groupSlots?.[groupIndex] ?? 0)}
+                    options={slots.map((_, slotIndex) => ({
+                      value: String(slotIndex),
+                      label: `${slotIndex + 1} · ${
+                        options.find((option) => option.value === slots[slotIndex])?.label ??
+                        slots[slotIndex]
+                      }`,
+                    }))}
+                    onChange={(value) => setGroupSlot(groupIndex, Number(value))}
+                  />
+                </label>
+              ))}
+            </>
+          )}
+          <small className="field-hint">{messages.editorMaterialSlotGroupHint}</small>
+          <small className="field-hint">{messages.editorMaterialSlotFallbackHint}</small>
+        </>
+      )}
+      {slots.length >= MODIFIER_LIMITS.materialSlots && (
+        <small className="field-hint">
+          {formatWebMessage(messages.editorMaterialSlotLimit, {
+            limit: MODIFIER_LIMITS.materialSlots,
+          })}
+        </small>
+      )}
+    </InspectorBlock>
   )
 }
 
@@ -4563,6 +5099,19 @@ export function InspectorPanel({
             </InspectorBlock>
 
             <RadialArrayForm node={node} />
+
+            <ModifierPanel
+              node={node as unknown as MeshSceneNodeV3}
+              scene={scene}
+              displayFactor={displayFactor}
+              displayUnit={displayUnitOf(projectType)}
+            />
+
+            <MaterialSlotsPanel
+              node={node as unknown as MeshSceneNodeV3}
+              materialOptions={singleMaterialOptions}
+              defaultMaterialId={defaultMaterialId}
+            />
 
             <InspectorBlock title={messages.editorMaterial}>
               <MaterialFieldRow

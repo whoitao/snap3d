@@ -1,6 +1,7 @@
 'use client'
 
 import type { WebMessages } from '@snap3d/shared'
+import type { MeshSceneNodeV3, Modifier, Scene } from '@snap3d/scene'
 
 import {
   distributeGapTransforms,
@@ -60,6 +61,71 @@ function distributeGaps(axis: AlignAxis): void {
 export function createEditorCommands(deps: CommandDeps): EditorCommand[] {
   const { messages } = deps
   const store = () => useEditorStore.getState()
+
+  const selectedMeshes = (scene: Scene, selectedIds: ReadonlySet<string>) =>
+    getSelectedNodes(scene, selectedIds).filter(
+      (node): node is Extract<typeof node, { type: 'mesh' }> => node.type === 'mesh',
+    )
+
+  const wouldCycle = (scene: Scene, targetId: string, operandId: string): boolean => {
+    const byId = new Map(scene.nodes.map((node) => [node.id, node]))
+    const stack = [operandId]
+    const seen = new Set<string>()
+    while (stack.length > 0) {
+      const current = stack.pop()!
+      if (current === targetId) return true
+      if (seen.has(current)) continue
+      seen.add(current)
+      const node = byId.get(current)
+      if (!node || node.type !== 'mesh') continue
+      for (const modifier of (node as unknown as MeshSceneNodeV3).modifiers ?? []) {
+        if (modifier.type === 'boolean') stack.push(modifier.operandNodeId)
+      }
+    }
+    return false
+  }
+
+  const addBooleanModifier = (operation: 'difference' | 'union' | 'intersect') => {
+    const state = store()
+    if (!state.scene) return
+    const meshes = selectedMeshes(state.scene, state.selectedIds)
+    if (meshes.length !== 2) return
+    const target = meshes.find((node) => node.id === state.selectedId) ?? meshes[0]!
+    const operand = meshes.find((node) => node.id !== target.id)
+    if (!operand || wouldCycle(state.scene, target.id, operand.id)) return
+    const current = (target as unknown as MeshSceneNodeV3).modifiers ?? []
+    if (current.length >= 8 || current.filter((item) => item.type === 'boolean').length >= 4) {
+      return
+    }
+    const modifier: Modifier = {
+      id: `mod_${Math.random().toString(36).slice(2, 10)}`,
+      type: 'boolean',
+      enabled: true,
+      operation,
+      operandNodeId: operand.id,
+    }
+    state.patchNode(target.id, { modifiers: [...current, modifier] })
+  }
+
+  const addBevelModifier = () => {
+    const state = store()
+    if (!state.scene) return
+    const meshes = selectedMeshes(state.scene, state.selectedIds)
+    if (meshes.length !== 1) return
+    const target = meshes[0]!
+    const current = (target as unknown as MeshSceneNodeV3).modifiers ?? []
+    if (current.length >= 8) return
+    const modifier: Modifier = {
+      id: `mod_${Math.random().toString(36).slice(2, 10)}`,
+      type: 'bevel',
+      enabled: true,
+      amount: 0.002,
+      segments: 2,
+      angleLimit: 30,
+      clampOverlap: true,
+    }
+    state.patchNode(target.id, { modifiers: [...current, modifier] })
+  }
 
   const deleteSelection = () => {
     const state = store()
@@ -382,6 +448,50 @@ export function createEditorCommands(deps: CommandDeps): EditorCommand[] {
       category: 'edit',
       shortcuts: [],
       run: deps.openHistory,
+    },
+    {
+      id: 'modifier.boolean.difference',
+      label: `${messages.editorModifierAddBoolean} · ${messages.editorModifierDifference}`,
+      category: 'object',
+      shortcuts: [],
+      when: () => {
+        const state = store()
+        return state.scene !== null && selectedMeshes(state.scene, state.selectedIds).length === 2
+      },
+      run: () => addBooleanModifier('difference'),
+    },
+    {
+      id: 'modifier.boolean.union',
+      label: `${messages.editorModifierAddBoolean} · ${messages.editorModifierUnion}`,
+      category: 'object',
+      shortcuts: [],
+      when: () => {
+        const state = store()
+        return state.scene !== null && selectedMeshes(state.scene, state.selectedIds).length === 2
+      },
+      run: () => addBooleanModifier('union'),
+    },
+    {
+      id: 'modifier.boolean.intersect',
+      label: `${messages.editorModifierAddBoolean} · ${messages.editorModifierIntersect}`,
+      category: 'object',
+      shortcuts: [],
+      when: () => {
+        const state = store()
+        return state.scene !== null && selectedMeshes(state.scene, state.selectedIds).length === 2
+      },
+      run: () => addBooleanModifier('intersect'),
+    },
+    {
+      id: 'modifier.bevel',
+      label: messages.editorModifierAddBevel,
+      category: 'object',
+      shortcuts: ['Ctrl+Shift+B'],
+      when: () => {
+        const state = store()
+        return state.scene !== null && selectedMeshes(state.scene, state.selectedIds).length === 1
+      },
+      run: addBevelModifier,
     },
     ...alignEntries.map<EditorCommand>((entry) => ({
       id: entry.id,

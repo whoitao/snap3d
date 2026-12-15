@@ -875,6 +875,49 @@ const deDE: WebMessages = {
 
   editorFilterMesh: 'Mesh',
   editorFilterGroup: 'Gruppe',
+
+  editorModifiers: 'Modifikatoren',
+  editorModifierAddBoolean: 'Boolean hinzufügen',
+  editorModifierAddBevel: 'Fase hinzufügen',
+  editorModifierEmpty: 'Noch keine Modifikatoren. Booleschen Schnitt oder Fase hinzufügen.',
+  editorModifierBoolean: 'Boolesch',
+  editorModifierBevel: 'Fase',
+  editorModifierEnabled: 'Aktiviert',
+  editorModifierOperation: 'Operation',
+  editorModifierDifference: 'Differenz',
+  editorModifierUnion: 'Vereinigung',
+  editorModifierIntersect: 'Schnittmenge',
+  editorModifierOperand: 'Operand',
+  editorModifierOperandMissing: 'Operand fehlt. Anderes Mesh wählen.',
+  editorModifierAmount: 'Fasengröße',
+  editorModifierSegments: 'Segmente',
+  editorModifierAngleLimit: 'Winkellimit',
+  editorModifierClamp: 'Überlappung begrenzen',
+  editorModifierUnsupported:
+    'Nur kontrollierte konvexe Fasen an Boxen werden unterstützt; boolesche Ergebnisse und freie Meshes nicht.',
+  editorModifierLimit: 'Maximal {limit} Modifikatoren pro Mesh',
+  editorModifierBakedHint:
+    'Modifikatoren werden beim Rendern und Export in statische Geometrie gebacken.',
+  editorMaterialSlots: 'Materialslots',
+  editorMaterialSlotAdd: 'Materialslot hinzufügen',
+  editorMaterialSlotEmpty: 'Keine Materialslots; das Einzelmaterial wird verwendet.',
+  editorMaterialSlotGroups: 'Geometriegruppen → Slots',
+  editorMaterialSlotGroup: 'Gruppe {index}',
+  editorMaterialSlotGroupHint: 'Nicht zugewiesene Gruppen verwenden den ersten Slot.',
+  editorMaterialSlotFallbackHint: 'Entfernte Slots fallen auf den ersten Slot zurück.',
+  editorMaterialSlotLimit: 'Maximal {limit} Materialslots pro Mesh',
+  editorMaterialProjection: 'UV-Projektion',
+  editorMaterialProjectionUv: 'Original-UV',
+  editorMaterialProjectionBox: 'Box-Projektion',
+  editorMaterialProjectionTriplanar: 'Triplanar',
+  editorMaterialProjectionScale: 'Projektionskachelung',
+  editorMaterialProjectionHint:
+    'Box/Triplanar erzeugen UVs aus lokalen Koordinaten; Triplanar wird im GLB als Box-UV exportiert.',
+  editorExportLossModifierBake:
+    'Modifikatoren werden gebacken; Parameter können nach dem Export nicht mehr bearbeitet werden',
+  editorExportLossTriplanar: 'Triplanar-Materialien werden als Box-UV exportiert',
+  editorExportModifierError:
+    'Modifikator-Auswertung fehlgeschlagen; Export blockiert. Boolesche Operanden oder Fasenparameter prüfen.',
 }
 
 export default deDE

@@ -1,13 +1,16 @@
 'use client'
 
 import {
+  collectBooleanOperandIds,
   isModelGeometry,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
   type LightSceneNode,
+  type MeshSceneNodeV3,
   type RenderProfileShadows,
   type Scene,
   type SceneMaterial,
   type SceneNode,
+  type SceneV3,
 } from '@snap3d/scene'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
@@ -15,6 +18,7 @@ import * as THREE from 'three'
 import { useModelMesh } from '@/components/scene/use-model-mesh'
 
 import { MeshMaterialView } from './mesh-material'
+import { useEvaluatedMeshGeometry } from './use-evaluated-geometry'
 import { useSharedGeometry } from './use-shared-geometry'
 
 /**
@@ -34,10 +38,15 @@ export function ReadonlyScene({
   /** 编辑器本地覆盖的半球地色（v3 字段未持久化）。 */
   hemisphereGroundColors?: Record<string, string>
 }) {
+  const booleanOperandIds = useMemo(
+    () => collectBooleanOperandIds(scene as unknown as SceneV3),
+    [scene],
+  )
+
   return (
     <group>
       {scene.nodes
-        .filter((node) => node.parentId === null)
+        .filter((node) => node.parentId === null && !booleanOperandIds.has(node.id))
         .map((node) => (
           <ReadonlyNode
             key={node.id}
@@ -46,6 +55,7 @@ export function ReadonlyScene({
             shadows={shadows}
             materialEnvMapIntensity={materialEnvMapIntensity}
             hemisphereGroundColors={hemisphereGroundColors}
+            booleanOperandIds={booleanOperandIds}
           />
         ))}
     </group>
@@ -58,14 +68,18 @@ function ReadonlyNode({
   shadows,
   materialEnvMapIntensity,
   hemisphereGroundColors,
+  booleanOperandIds,
 }: {
   node: SceneNode
   scene: Scene
   shadows: RenderProfileShadows
   materialEnvMapIntensity?: Record<string, number>
   hemisphereGroundColors?: Record<string, string>
+  booleanOperandIds: ReadonlySet<string>
 }) {
-  const children = scene.nodes.filter((child) => child.parentId === node.id)
+  const children = scene.nodes.filter(
+    (child) => child.parentId === node.id && !booleanOperandIds.has(child.id),
+  )
 
   return (
     <group
@@ -78,8 +92,8 @@ function ReadonlyNode({
       {node.type === 'mesh' && (
         <ReadonlyMesh
           node={node}
-          material={node.materialId ? scene.materials[node.materialId] : undefined}
-          envMapIntensity={node.materialId ? materialEnvMapIntensity?.[node.materialId] : undefined}
+          scene={scene}
+          envMapIntensityByMaterial={materialEnvMapIntensity}
         />
       )}
       {node.type === 'light' && (
@@ -97,6 +111,7 @@ function ReadonlyNode({
           shadows={shadows}
           materialEnvMapIntensity={materialEnvMapIntensity}
           hemisphereGroundColors={hemisphereGroundColors}
+          booleanOperandIds={booleanOperandIds}
         />
       ))}
     </group>
@@ -105,17 +120,26 @@ function ReadonlyNode({
 
 export function ReadonlyMesh({
   node,
-  material,
-  envMapIntensity,
+  scene,
+  envMapIntensityByMaterial,
 }: {
   node: Extract<SceneNode, { type: 'mesh' }>
-  material: SceneMaterial | undefined
-  envMapIntensity?: number
+  scene: Scene
+  envMapIntensityByMaterial?: Record<string, number>
 }) {
   const modelGeometry = isModelGeometry(node.geometry) ? node.geometry : null
   const modelMesh = useModelMesh(modelGeometry?.modelId ?? '', modelGeometry?.meshKey ?? '')
-  const geometry = useSharedGeometry(modelGeometry ? null : node.geometry, { preview: false })
-  const resolvedGeometry = modelGeometry ? modelMesh.geometry : geometry
+  const baseGeometry = useSharedGeometry(modelGeometry ? null : node.geometry, { preview: false })
+  const evaluated = useEvaluatedMeshGeometry(
+    node as unknown as MeshSceneNodeV3,
+    scene as unknown as SceneV3,
+  )
+  const resolvedGeometry =
+    evaluated.needsEvaluation && evaluated.geometry
+      ? evaluated.geometry
+      : modelGeometry
+        ? modelMesh.geometry
+        : baseGeometry
 
   if (modelGeometry && modelMesh.status === 'missing') {
     return (
@@ -127,10 +151,32 @@ export function ReadonlyMesh({
   }
   if (!resolvedGeometry) return null
 
+  const slotIds = (node as unknown as MeshSceneNodeV3).materialSlots?.length
+    ? (node as unknown as MeshSceneNodeV3).materialSlots!
+    : null
+  const material = node.materialId ? scene.materials[node.materialId] : undefined
+
   return (
     <mesh castShadow={node.castShadow} receiveShadow={node.receiveShadow}>
       <primitive object={resolvedGeometry} attach="geometry" />
-      <MeshMaterialView material={material} envMapIntensity={envMapIntensity} />
+      {slotIds ? (
+        slotIds.map((id, index) => {
+          const slotMaterial = scene.materials[id] as SceneMaterial | undefined
+          return (
+            <MeshMaterialView
+              key={`${node.id}:${index}`}
+              material={slotMaterial}
+              envMapIntensity={envMapIntensityByMaterial?.[id] ?? 1}
+              attach={`material-${index}`}
+            />
+          )
+        })
+      ) : (
+        <MeshMaterialView
+          material={material}
+          envMapIntensity={node.materialId ? envMapIntensityByMaterial?.[node.materialId] : 1}
+        />
+      )}
     </mesh>
   )
 }

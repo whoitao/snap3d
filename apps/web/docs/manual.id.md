@@ -92,6 +92,12 @@ Hanya objek mesh yang menampilkan blok “Parameter geometri”; grup, cahaya, d
 
 <div class="callout"><p>Editor <strong>tidak memiliki</strong> pengeditan simpul/tepi/muka, operasi boolean, pahatan, impor model, atau editor UV terpisah; pengulangan, offset, dan rotasi tekstur dilakukan pada tingkat kanal material.</p></div>
 
+### 3.6 Permukaan keras: boolean, bevel, UV, dan slot material
+
+<ol class="steps"><li>Pilih mesh target, lalu <kbd>Ctrl</kbd> / <kbd>⌘</kbd>-klik mesh lain sebagai operand.</li><li>Di inspektur, buka «Modifier» dan pilih «Tambah boolean»: selisih, gabungan, atau irisan. Operand otomatis disembunyikan.</li><li>Pilih «Tambah bevel» untuk mengatur ukuran, segmen, dan batas sudut. Bevel hanya berlaku pada kotak; hasil boolean dan mesh bebas mempertahankan tepinya dan menampilkan peringatan.</li><li>Di «Material», pilih proyeksi kotak atau triplanar dan atur ubin. Gunakan «Slot material» untuk menetapkan material per grup geometri. GLB menghasilkan beberapa primitif; triplanar diekspor sebagai UV kotak.</li></ol>
+
+<div class="callout warn"><p><strong>Cakupan M2:</strong> boolean dan bevel dievaluasi di thread utama. Bevel terbatas pada tepi cembung terkontrol pada kotak; bevel tepi lubang boolean dan evaluasi Worker belum diterapkan.</p></div>
+
 ## 4 Tampilan
 
 ### 4.1 Material dan Tekstur

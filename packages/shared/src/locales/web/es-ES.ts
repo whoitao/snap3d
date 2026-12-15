@@ -870,6 +870,49 @@ const esES: WebMessages = {
 
   editorFilterMesh: 'Malla',
   editorFilterGroup: 'Grupo',
+
+  editorModifiers: 'Modificadores',
+  editorModifierAddBoolean: 'Añadir booleano',
+  editorModifierAddBevel: 'Añadir bisel',
+  editorModifierEmpty: 'Aún no hay modificadores. Añade un corte booleano o un bisel.',
+  editorModifierBoolean: 'Booleano',
+  editorModifierBevel: 'Bisel',
+  editorModifierEnabled: 'Activado',
+  editorModifierOperation: 'Operación',
+  editorModifierDifference: 'Diferencia',
+  editorModifierUnion: 'Unión',
+  editorModifierIntersect: 'Intersección',
+  editorModifierOperand: 'Operando',
+  editorModifierOperandMissing: 'Falta el operando. Elige otra malla.',
+  editorModifierAmount: 'Tamaño del bisel',
+  editorModifierSegments: 'Segmentos',
+  editorModifierAngleLimit: 'Límite de ángulo',
+  editorModifierClamp: 'Limitar solapamiento',
+  editorModifierUnsupported:
+    'Solo se admiten biseles convexos controlados en cajas; los resultados booleanos y las mallas libres no.',
+  editorModifierLimit: 'Máximo {limit} modificadores por malla',
+  editorModifierBakedHint:
+    'Los modificadores se hornean en geometría estática para renderizado y exportación.',
+  editorMaterialSlots: 'Ranuras de material',
+  editorMaterialSlotAdd: 'Añadir ranura de material',
+  editorMaterialSlotEmpty: 'Sin ranuras de material; se usa el material único.',
+  editorMaterialSlotGroups: 'Grupos de geometría → ranuras',
+  editorMaterialSlotGroup: 'Grupo {index}',
+  editorMaterialSlotGroupHint: 'Los grupos sin asignar usan la primera ranura.',
+  editorMaterialSlotFallbackHint: 'Las ranuras eliminadas vuelven a la primera.',
+  editorMaterialSlotLimit: 'Máximo {limit} ranuras de material por malla',
+  editorMaterialProjection: 'Proyección UV',
+  editorMaterialProjectionUv: 'UV original',
+  editorMaterialProjectionBox: 'Proyección de caja',
+  editorMaterialProjectionTriplanar: 'Triplanar',
+  editorMaterialProjectionScale: 'Mosaico de proyección',
+  editorMaterialProjectionHint:
+    'Caja/triplanar generan UV desde coordenadas locales; triplanar se exporta como UV de caja en GLB.',
+  editorExportLossModifierBake:
+    'Los modificadores se hornean; los parámetros no se pueden editar tras exportar',
+  editorExportLossTriplanar: 'Los materiales triplanar se exportan como UV de caja',
+  editorExportModifierError:
+    'Falló la evaluación de modificadores; exportación bloqueada. Revisa los operandos booleanos o el bisel.',
 }
 
 export default esES

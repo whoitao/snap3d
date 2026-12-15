@@ -92,6 +92,12 @@ Nur Mesh-Objekte zeigen den Block „Geometrieparameter“; Gruppen, Lichter und
 
 <div class="callout"><p>Der Editor bietet <strong>keine</strong> Bearbeitung von Eckpunkten/Kanten/Flächen, keine Booleschen Operationen, kein Sculpting, keinen Modellimport und keinen eigenständigen UV-Editor; Kachelung, Versatz und Rotation von Texturen erfolgen auf Ebene der Materialkanäle.</p></div>
 
+### 3.6 Hartflächen: Boolesche Operationen, Fasen, UV und Materialslots
+
+<ol class="steps"><li>Wählen Sie ein Ziel-Mesh und <kbd>Ctrl</kbd> / <kbd>⌘</kbd>-klicken Sie ein weiteres Mesh als Operand.</li><li>Öffnen Sie im Inspektor „Modifikatoren“ und wählen Sie „Boolean hinzufügen“: Differenz, Vereinigung oder Schnittmenge. Der Operand wird automatisch ausgeblendet.</li><li>„Fase hinzufügen“ legt Größe, Segmente und Winkellimit fest. Fasen gelten nur für Boxen; boolesche Ergebnisse und freie Meshes behalten ihre Kanten und zeigen einen Hinweis.</li><li>Wählen Sie unter „Material“ Box- oder Triplanar-Projektion und stellen Sie die Kachelung ein. Mehrere Materialien weisen Sie über „Materialslots“ je Geometriegruppe zu. GLB erzeugt mehrere Primitive; Triplanar wird als Box-UV exportiert.</li></ol>
+
+<div class="callout warn"><p><strong>M2-Umfang:</strong> Boolesche Operationen und Fasen werden im Hauptthread ausgewertet. Fasen sind auf kontrollierte konvexe Kanten von Boxen begrenzt; Fasen an booleschen Lochkanten und Worker-Auswertung sind noch nicht umgesetzt.</p></div>
+
 ## 4 Erscheinungsbild
 
 ### 4.1 Materialien und Texturen

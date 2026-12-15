@@ -1432,6 +1432,56 @@ describe('A5 发布前场景预算体检', () => {
     expect(body.message).toContain('场景能力')
   })
 
+  it('声明 M2 能力后可以保存修改器/材质槽场景', async () => {
+    const { app } = buildBudgetApp(PROJECT_TYPE)
+    const auth = await registerUser(app, 'capability-m2@snap3d.local')
+    const scene = sceneWithSpheres(2) as unknown as {
+      nodes: Array<Record<string, unknown>>
+      materials: Record<string, unknown>
+    }
+    const materialId = Object.keys(scene.materials)[0]!
+    scene.nodes[1] = {
+      ...scene.nodes[1],
+      modifiers: [
+        {
+          id: 'mod_m2_bevel',
+          type: 'bevel',
+          enabled: true,
+          amount: 0.002,
+          segments: 2,
+          angleLimit: 30,
+          clampOverlap: true,
+        },
+      ],
+      materialSlots: [materialId, 'mat_wood00000001'],
+      groupSlots: [1],
+    }
+    scene.materials.mat_wood00000001 = {
+      ...(Object.values(scene.materials)[0] as Record<string, unknown>),
+      name: '木纹',
+      projection: 'box',
+    }
+
+    const response = await app.request('/v1/projects', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrf,
+        'x-snap3d-capabilities': 'modifiers,uvProjection,materialSlots',
+        'accept-language': 'zh-CN',
+      },
+      body: JSON.stringify({
+        name: 'M2 能力项目',
+        projectTypeId: PROJECT_TYPE_ID,
+        scene,
+      }),
+    })
+    const body = await readBody(response)
+    expect(response.status).toBe(201)
+    expect((body.data as { id?: string }).id).toBeTruthy()
+  })
+
   it('普通场景不因缺少能力声明而被拒绝', async () => {
     const { app } = buildBudgetApp(PROJECT_TYPE)
     const auth = await registerUser(app, 'capability-baseline@snap3d.local')

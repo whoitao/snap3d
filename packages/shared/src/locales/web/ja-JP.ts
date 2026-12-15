@@ -859,6 +859,48 @@ const jaJP: WebMessages = {
 
   editorFilterMesh: 'メッシュ',
   editorFilterGroup: 'グループ',
+
+  editorModifiers: 'モディファイア',
+  editorModifierAddBoolean: 'ブールを追加',
+  editorModifierAddBevel: 'ベベルを追加',
+  editorModifierEmpty: 'モディファイアはありません。ブール穴あけかベベルを追加してください。',
+  editorModifierBoolean: 'ブール',
+  editorModifierBevel: 'ベベル',
+  editorModifierEnabled: '有効',
+  editorModifierOperation: '演算',
+  editorModifierDifference: '差',
+  editorModifierUnion: '和',
+  editorModifierIntersect: '積',
+  editorModifierOperand: 'オペランド',
+  editorModifierOperandMissing: 'オペランドが見つかりません。別のメッシュを選択してください。',
+  editorModifierAmount: 'ベベルサイズ',
+  editorModifierSegments: 'セグメント',
+  editorModifierAngleLimit: '角度制限',
+  editorModifierClamp: '重なりを制限',
+  editorModifierUnsupported:
+    'ボックスの制御された凸ベベルのみ対応しています。ブール結果や自由メッシュは未対応です。',
+  editorModifierLimit: 'メッシュあたり最大 {limit} 個のモディファイア',
+  editorModifierBakedHint: 'モディファイアは表示と書き出し時に静的ジオメトリへベイクされます。',
+  editorMaterialSlots: 'マテリアルスロット',
+  editorMaterialSlotAdd: 'マテリアルスロットを追加',
+  editorMaterialSlotEmpty: 'マテリアルスロットは未使用です。単一マテリアルを使用します。',
+  editorMaterialSlotGroups: 'ジオメトリグループ → スロット',
+  editorMaterialSlotGroup: 'グループ {index}',
+  editorMaterialSlotGroupHint: '未指定のグループは最初のスロットを使用します。',
+  editorMaterialSlotFallbackHint: '削除したスロットは最初のスロットに戻ります。',
+  editorMaterialSlotLimit: 'メッシュあたり最大 {limit} 個のマテリアルスロット',
+  editorMaterialProjection: 'UV 投影',
+  editorMaterialProjectionUv: '元の UV',
+  editorMaterialProjectionBox: 'ボックス投影',
+  editorMaterialProjectionTriplanar: 'トライプラナー',
+  editorMaterialProjectionScale: '投影タイリング',
+  editorMaterialProjectionHint:
+    'ボックス/トライプラナーはローカル座標から UV を生成します。トライプラナーは GLB ではボックス UV として書き出されます。',
+  editorExportLossModifierBake:
+    'モディファイアはベイクされ、書き出し後はパラメータを編集できません',
+  editorExportLossTriplanar: 'トライプラナーマテリアルはボックス UV として書き出されます',
+  editorExportModifierError:
+    'モディファイアの評価に失敗したため書き出しを中止しました。ブールのオペランドかベベル設定を確認してください。',
 }
 
 export default jaJP

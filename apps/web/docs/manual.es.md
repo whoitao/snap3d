@@ -92,6 +92,12 @@ Solo los objetos de malla (mesh) muestran el bloque «Parámetros de geometría�
 
 <div class="callout"><p>El editor <strong>no</strong> dispone de edición de vértices/aristas/caras, operaciones booleanas, esculpido, importación de modelos ni un editor de UV independiente; la repetición, el desplazamiento y la rotación de las texturas se realizan a nivel de canal de material.</p></div>
 
+### 3.6 Superficies duras: booleanos, biseles, UV y ranuras de material
+
+<ol class="steps"><li>Selecciona una malla objetivo y, con <kbd>Ctrl</kbd> / <kbd>⌘</kbd>, otra malla como operando.</li><li>En el inspector, abre «Modificadores» y elige «Añadir booleano»: diferencia, unión o intersección. El operando se oculta automáticamente.</li><li>Elige «Añadir bisel» para ajustar tamaño, segmentos y límite de ángulo. El bisel solo se aplica a cajas; los resultados booleanos y las mallas libres conservan sus aristas y muestran un aviso.</li><li>En «Material», elige proyección de caja o triplanar y ajusta el mosaico. Usa «Ranuras de material» para asignar materiales por grupo de geometría. El GLB genera varias primitivas; triplanar se exporta como UV de caja.</li></ol>
+
+<div class="callout warn"><p><strong>Alcance de M2:</strong> los booleanos y biseles se evalúan en el hilo principal. El bisel se limita a aristas convexas controladas de cajas; el bisel de bordes de agujeros booleanos y la evaluación en Worker aún no están implementados.</p></div>
+
 ## 4 Apariencia
 
 ### 4.1 Materiales y texturas

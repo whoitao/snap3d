@@ -852,6 +852,47 @@ const koKR: WebMessages = {
 
   editorFilterMesh: '메시',
   editorFilterGroup: '그룹',
+
+  editorModifiers: '모디파이어',
+  editorModifierAddBoolean: '불리언 추가',
+  editorModifierAddBevel: '베벨 추가',
+  editorModifierEmpty: '모디파이어가 없습니다. 불리언 컷이나 베벨을 추가하세요.',
+  editorModifierBoolean: '불리언',
+  editorModifierBevel: '베벨',
+  editorModifierEnabled: '활성화',
+  editorModifierOperation: '연산',
+  editorModifierDifference: '차이',
+  editorModifierUnion: '합집합',
+  editorModifierIntersect: '교집합',
+  editorModifierOperand: '오퍼랜드',
+  editorModifierOperandMissing: '오퍼랜드가 없습니다. 다른 메시를 선택하세요.',
+  editorModifierAmount: '베벨 크기',
+  editorModifierSegments: '세그먼트',
+  editorModifierAngleLimit: '각도 제한',
+  editorModifierClamp: '겹침 제한',
+  editorModifierUnsupported:
+    '박스의 제어된 볼록 베벨만 지원합니다. 불리언 결과와 자유 메시는 지원되지 않습니다.',
+  editorModifierLimit: '메시당 최대 {limit}개 모디파이어',
+  editorModifierBakedHint: '모디파이어는 렌더링과 내보내기 시 정적 지오메트리로 베이크됩니다.',
+  editorMaterialSlots: '머티리얼 슬롯',
+  editorMaterialSlotAdd: '머티리얼 슬롯 추가',
+  editorMaterialSlotEmpty: '머티리얼 슬롯이 없습니다. 단일 머티리얼을 사용합니다.',
+  editorMaterialSlotGroups: '지오메트리 그룹 → 슬롯',
+  editorMaterialSlotGroup: '그룹 {index}',
+  editorMaterialSlotGroupHint: '지정되지 않은 그룹은 첫 번째 슬롯을 사용합니다.',
+  editorMaterialSlotFallbackHint: '삭제된 슬롯은 첫 번째 슬롯으로 돌아갑니다.',
+  editorMaterialSlotLimit: '메시당 최대 {limit}개 머티리얼 슬롯',
+  editorMaterialProjection: 'UV 투영',
+  editorMaterialProjectionUv: '원본 UV',
+  editorMaterialProjectionBox: '박스 투영',
+  editorMaterialProjectionTriplanar: '트라이플래너',
+  editorMaterialProjectionScale: '투영 타일링',
+  editorMaterialProjectionHint:
+    '박스/트라이플래너는 로컬 좌표에서 UV를 생성합니다. 트라이플래너는 GLB에서 박스 UV로 내보내집니다.',
+  editorExportLossModifierBake: '모디파이어는 베이크되어 내보낸 후 매개변수를 편집할 수 없습니다',
+  editorExportLossTriplanar: '트라이플래너 머티리얼은 박스 UV로 내보내집니다',
+  editorExportModifierError:
+    '모디파이어 평가에 실패하여 내보내기를 차단했습니다. 불리언 오퍼랜드나 베벨 설정을 확인하세요.',
 }
 
 export default koKR

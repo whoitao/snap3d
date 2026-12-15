@@ -68,3 +68,65 @@ export function createStandardMaterial(
 ): THREE.MeshStandardMaterial {
   return MATERIAL_REGISTRY.standard.create(params, textures)
 }
+
+/**
+ * M2：把材质的 UV 投影方式注入 MeshStandardMaterial。
+ *
+ * - box：几何构建阶段已经生成 box UV，这里无需改 shader；
+ * - triplanar：在片元着色器里按世界法线混合三个平面采样，避免接缝。
+ *
+ * 三平面只影响编辑器/分享页；GLB 导出会降级为 box UV 并给出警告。
+ * 同一个函数由 editor-canvas 与 MeshMaterialView 共用，禁止各自复制 shader。
+ */
+export function applyMaterialProjection(
+  material: THREE.MeshStandardMaterial,
+  projection: 'uv' | 'box' | 'triplanar' | undefined,
+  scale = 1,
+): void {
+  const mode = projection ?? 'uv'
+  const key = `${mode}:${scale}`
+  const current = (material.userData.projectionKey as string | undefined) ?? ''
+  if (current === key) return
+  material.userData.projectionKey = key
+
+  if (mode !== 'triplanar') {
+    material.onBeforeCompile = () => {}
+    material.needsUpdate = true
+    return
+  }
+
+  const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTriplanarScale = { value: safeScale }
+    shader.vertexShader = `
+varying vec3 vTriplanarPosition;
+varying vec3 vTriplanarNormal;
+${shader.vertexShader}
+`.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+vTriplanarPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vTriplanarNormal = normalize(mat3(modelMatrix) * normal);`,
+    )
+
+    shader.fragmentShader = `
+varying vec3 vTriplanarPosition;
+varying vec3 vTriplanarNormal;
+uniform float uTriplanarScale;
+${shader.fragmentShader}
+`.replace(
+      '#include <map_fragment>',
+      `#ifdef USE_MAP
+  vec3 triBlend = abs(normalize(vTriplanarNormal));
+  triBlend = pow(triBlend, vec3(4.0));
+  triBlend /= max(triBlend.x + triBlend.y + triBlend.z, 0.0001);
+  vec3 triPos = vTriplanarPosition / max(uTriplanarScale, 0.0001);
+  vec4 triX = texture2D(map, triPos.yz) * triBlend.x;
+  vec4 triY = texture2D(map, triPos.xz) * triBlend.y;
+  vec4 triZ = texture2D(map, triPos.xy) * triBlend.z;
+  diffuseColor *= triX + triY + triZ;
+#endif`,
+    )
+  }
+  material.needsUpdate = true
+}

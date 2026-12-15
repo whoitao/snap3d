@@ -858,6 +858,47 @@ const viVN: WebMessages = {
 
   editorFilterMesh: 'Lưới',
   editorFilterGroup: 'Nhóm',
+
+  editorModifiers: 'Bộ điều chỉnh',
+  editorModifierAddBoolean: 'Thêm boolean',
+  editorModifierAddBevel: 'Thêm vát',
+  editorModifierEmpty: 'Chưa có bộ điều chỉnh. Thêm lỗ boolean hoặc vát.',
+  editorModifierBoolean: 'Boolean',
+  editorModifierBevel: 'Vát',
+  editorModifierEnabled: 'Bật',
+  editorModifierOperation: 'Phép toán',
+  editorModifierDifference: 'Hiệu',
+  editorModifierUnion: 'Hợp',
+  editorModifierIntersect: 'Giao',
+  editorModifierOperand: 'Toán hạng',
+  editorModifierOperandMissing: 'Không tìm thấy toán hạng. Chọn lưới khác.',
+  editorModifierAmount: 'Kích thước vát',
+  editorModifierSegments: 'Phân đoạn',
+  editorModifierAngleLimit: 'Giới hạn góc',
+  editorModifierClamp: 'Giới hạn chồng lấn',
+  editorModifierUnsupported:
+    'Chỉ hỗ trợ vát lồi có kiểm soát trên hộp; kết quả boolean và lưới tự do không được hỗ trợ.',
+  editorModifierLimit: 'Tối đa {limit} bộ điều chỉnh mỗi lưới',
+  editorModifierBakedHint: 'Bộ điều chỉnh được nướng thành hình học tĩnh khi kết xuất và xuất.',
+  editorMaterialSlots: 'Khe vật liệu',
+  editorMaterialSlotAdd: 'Thêm khe vật liệu',
+  editorMaterialSlotEmpty: 'Chưa có khe vật liệu; dùng vật liệu đơn.',
+  editorMaterialSlotGroups: 'Nhóm hình học → khe',
+  editorMaterialSlotGroup: 'Nhóm {index}',
+  editorMaterialSlotGroupHint: 'Nhóm chưa gán dùng khe đầu tiên.',
+  editorMaterialSlotFallbackHint: 'Khe đã xóa quay về khe đầu tiên.',
+  editorMaterialSlotLimit: 'Tối đa {limit} khe vật liệu mỗi lưới',
+  editorMaterialProjection: 'Chiếu UV',
+  editorMaterialProjectionUv: 'UV gốc',
+  editorMaterialProjectionBox: 'Chiếu hộp',
+  editorMaterialProjectionTriplanar: 'Ba mặt phẳng',
+  editorMaterialProjectionScale: 'Lặp chiếu',
+  editorMaterialProjectionHint:
+    'Hộp/ba mặt phẳng tạo UV từ tọa độ cục bộ; ba mặt phẳng được xuất thành UV hộp trong GLB.',
+  editorExportLossModifierBake: 'Bộ điều chỉnh được nướng; không thể sửa tham số sau khi xuất',
+  editorExportLossTriplanar: 'Vật liệu ba mặt phẳng được xuất thành UV hộp',
+  editorExportModifierError:
+    'Đánh giá bộ điều chỉnh thất bại; đã chặn xuất. Kiểm tra toán hạng boolean hoặc tham số vát.',
 }
 
 export default viVN

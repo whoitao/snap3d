@@ -1,31 +1,34 @@
 'use client'
 
-import { Edges, OrbitControls, Outlines, TransformControls } from '@react-three/drei'
+import { Edges, Html, OrbitControls, Outlines, TransformControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import {
+  collectBooleanOperandIds,
   getNode,
   isLodEligible,
   isModelGeometry,
   readMotionConfig,
   resolveRenderProfile,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
+  type MeshSceneNodeV3,
   type RenderProfileEnvironmentPreset,
   type RenderProfileShadows,
   type Scene,
   type SceneNode,
   type SceneTransform,
+  type SceneV3,
 } from '@snap3d/scene'
 import { getGeometryDefinition, isWallGeometry, type EditableGeometry } from '@snap3d/shared'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 
-import { materialSide, materialTransparent } from '../scene/material-appearance'
+import { MeshMaterialView } from '../scene/mesh-material'
 import { MotionNode } from '../scene/motion-node'
 import { PathMotionNode } from '../scene/path-motion-node'
 import { RenderProfileStage } from '../scene/render-profile-stage'
 import { useDistanceLod } from '../scene/use-distance-lod'
+import { useEvaluatedMeshGeometry } from '../scene/use-evaluated-geometry'
 import { useSharedGeometry } from '../scene/use-shared-geometry'
-import { useMaterialTextures } from '../use-material-textures'
 import { usePageVisible, usePrefersReducedMotion } from '../use-motion-preferences'
 import { topLevelSelectionIds } from './align-distribute'
 import { writeEditorView } from './editor-view'
@@ -499,40 +502,38 @@ function MeshNode({
   const lodTier = useDistanceLod(meshRef, lodEnabled && lodEligible, 'preview')
   const preview = !fullPrecision && (!lodEnabled || !lodEligible || lodTier === 'preview')
   // D13.2：与分享页/缩略图/导出共用引用计数几何缓存。
-  const geometry = useSharedGeometry(modelGeometry ? null : node.geometry, { preview })
+  const baseGeometry = useSharedGeometry(modelGeometry ? null : node.geometry, { preview })
+  // M2：修改器/材质槽/投影走与 GLB 导出相同的求值器。
+  const evaluated = useEvaluatedMeshGeometry(
+    node as unknown as MeshSceneNodeV3,
+    scene as unknown as SceneV3,
+  )
+  const geometry =
+    evaluated.needsEvaluation && evaluated.geometry
+      ? evaluated.geometry
+      : modelGeometry
+        ? modelMesh.geometry
+        : baseGeometry
 
-  const material = node.materialId ? scene.materials[node.materialId] : undefined
-  const textures = useMaterialTextures(material)
   const invalidate = useThree((state) => state.invalidate)
+  const envMapIntensityByMaterial = useEditorRenderSettings(
+    (state) => state.materialEnvMapIntensity,
+  )
 
   // D13.6：贴图/模型几何异步就绪后按需渲染不会自动出帧，需要补一次 invalidate。
   useEffect(() => {
     invalidate()
-  }, [invalidate, geometry, modelMesh.geometry, textures])
-  const transparent = materialTransparent(material, textures)
-  const envMapIntensity = useEditorRenderSettings((state) =>
-    node.materialId ? (state.materialEnvMapIntensity[node.materialId] ?? 1) : 1,
-  )
+  }, [invalidate, geometry, modelMesh.geometry, evaluated.issues])
   const edgeHighlight = useMemo(
     () => (isModelGeometry(node.geometry) ? false : usesEdgeHighlight(node.geometry)),
     [node.geometry],
   )
-  const materialRef = useRef<THREE.MeshStandardMaterial>(null)
-  const flatShading = material?.flatShading ?? false
-  const previousFlatShading = useRef(flatShading)
+  const booleanOperand = useMemo(
+    () => collectBooleanOperandIds(scene as unknown as SceneV3).has(node.id),
+    [node.id, scene],
+  )
 
-  // 贴图异步加载完成或移除后，着色器需要重新编译。
-  useEffect(() => {
-    if (materialRef.current) materialRef.current.needsUpdate = true
-  }, [textures])
-
-  // flatShading 是着色器宏，切换后必须重新编译；只在值变化时触发。
-  useEffect(() => {
-    if (previousFlatShading.current === flatShading) return
-    previousFlatShading.current = flatShading
-    if (materialRef.current) materialRef.current.needsUpdate = true
-  }, [flatShading])
-
+  if (booleanOperand) return null
   if (modelGeometry && modelMesh.status === 'missing') {
     return (
       <mesh
@@ -546,6 +547,15 @@ function MeshNode({
     )
   }
   if (!geometry) return null
+
+  const slotIds = (node as unknown as MeshSceneNodeV3).materialSlots?.length
+    ? (node as unknown as MeshSceneNodeV3).materialSlots!
+    : null
+  const material = node.materialId ? scene.materials[node.materialId] : undefined
+  const slotMaterials = slotIds
+    ? slotIds.map((id) => scene.materials[id] as (typeof scene.materials)[string] | undefined)
+    : null
+  const envMapIntensity = node.materialId ? (envMapIntensityByMaterial[node.materialId] ?? 1) : 1
 
   return (
     <mesh
@@ -564,35 +574,48 @@ function MeshNode({
       }}
     >
       <primitive object={geometry} attach="geometry" />
-      <meshStandardMaterial
-        ref={materialRef}
-        color={material?.baseColor ?? '#c9ced6'}
-        map={textures.map ?? null}
-        normalMap={textures.normalMap ?? null}
-        normalScale={material?.normalScale ?? ([1, 1] as [number, number])}
-        roughnessMap={textures.roughnessMap ?? null}
-        aoMap={textures.aoMap ?? null}
-        metalnessMap={textures.metalnessMap ?? null}
-        emissiveMap={textures.emissiveMap ?? null}
-        alphaMap={textures.alphaMap ?? null}
-        metalness={material?.metalness ?? 0.1}
-        roughness={material?.roughness ?? 0.6}
-        envMapIntensity={envMapIntensity}
-        opacity={material?.opacity ?? 1}
-        transparent={transparent}
-        emissive={material?.emissive ?? '#000000'}
-        emissiveIntensity={material?.emissiveIntensity ?? 0}
-        flatShading={material?.flatShading ?? false}
-        alphaTest={material?.alphaTest ?? 0}
-        side={materialSide(material)}
-        depthWrite={!transparent}
-      />
+      {slotMaterials ? (
+        slotMaterials.map((slotMaterial, index) => (
+          <MeshMaterialView
+            key={`${node.id}:${index}`}
+            material={slotMaterial}
+            envMapIntensity={
+              slotIds?.[index] ? (envMapIntensityByMaterial[slotIds[index]] ?? 1) : 1
+            }
+            attach={`material-${index}`}
+          />
+        ))
+      ) : (
+        <MeshMaterialView material={material} envMapIntensity={envMapIntensity} />
+      )}
       {selected &&
         (edgeHighlight ? (
           <Edges color="#38bdf8" threshold={15} />
         ) : (
           <Outlines thickness={1} color="#38bdf8" />
         ))}
+      {evaluated.issues.length > 0 && (
+        <Html position={[0, 0.5, 0]} center zIndexRange={[20, 0]}>
+          <div
+            title={evaluated.issues.map((issue) => issue.message).join('\n')}
+            style={{
+              width: 18,
+              height: 18,
+              borderRadius: 999,
+              background: '#dc2626',
+              color: '#fff',
+              fontSize: 12,
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'help',
+            }}
+          >
+            !
+          </div>
+        </Html>
+      )}
     </mesh>
   )
 }

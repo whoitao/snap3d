@@ -878,6 +878,49 @@ const frFR: WebMessages = {
 
   editorFilterMesh: 'Maillage',
   editorFilterGroup: 'Groupe',
+
+  editorModifiers: 'Modificateurs',
+  editorModifierAddBoolean: 'Ajouter un booléen',
+  editorModifierAddBevel: 'Ajouter un chanfrein',
+  editorModifierEmpty: 'Aucun modificateur. Ajoutez une découpe booléenne ou un chanfrein.',
+  editorModifierBoolean: 'Booléen',
+  editorModifierBevel: 'Chanfrein',
+  editorModifierEnabled: 'Activé',
+  editorModifierOperation: 'Opération',
+  editorModifierDifference: 'Différence',
+  editorModifierUnion: 'Union',
+  editorModifierIntersect: 'Intersection',
+  editorModifierOperand: 'Opérande',
+  editorModifierOperandMissing: 'Opérande introuvable. Choisissez un autre maillage.',
+  editorModifierAmount: 'Taille du chanfrein',
+  editorModifierSegments: 'Segments',
+  editorModifierAngleLimit: 'Angle max.',
+  editorModifierClamp: 'Limiter le chevauchement',
+  editorModifierUnsupported:
+    'Seuls les chanfreins convexes contrôlés sur des boîtes sont pris en charge ; les résultats booléens et les maillages libres ne le sont pas.',
+  editorModifierLimit: '{limit} modificateurs maximum par maillage',
+  editorModifierBakedHint:
+    'Les modificateurs sont cuits en géométrie statique pour le rendu et l’export.',
+  editorMaterialSlots: 'Emplacements de matériau',
+  editorMaterialSlotAdd: 'Ajouter un emplacement',
+  editorMaterialSlotEmpty: 'Aucun emplacement ; le matériau unique est utilisé.',
+  editorMaterialSlotGroups: 'Groupes de géométrie → emplacements',
+  editorMaterialSlotGroup: 'Groupe {index}',
+  editorMaterialSlotGroupHint: 'Les groupes non assignés utilisent le premier emplacement.',
+  editorMaterialSlotFallbackHint: 'Les emplacements supprimés reviennent au premier.',
+  editorMaterialSlotLimit: '{limit} emplacements de matériau maximum par maillage',
+  editorMaterialProjection: 'Projection UV',
+  editorMaterialProjectionUv: 'UV d’origine',
+  editorMaterialProjectionBox: 'Projection boîte',
+  editorMaterialProjectionTriplanar: 'Triplanaire',
+  editorMaterialProjectionScale: 'Mosaïque de projection',
+  editorMaterialProjectionHint:
+    'Boîte/triplanaire génèrent des UV à partir des coordonnées locales ; le triplanaire est exporté en UV boîte dans le GLB.',
+  editorExportLossModifierBake:
+    'Les modificateurs sont cuits ; les paramètres ne sont plus modifiables après export',
+  editorExportLossTriplanar: 'Les matériaux triplanaires sont exportés en UV boîte',
+  editorExportModifierError:
+    'Échec de l’évaluation des modificateurs ; export bloqué. Vérifiez les opérandes booléens ou le chanfrein.',
 }
 
 export default frFR
