@@ -963,7 +963,7 @@ input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='
   min-height: 0;
   overflow-y: auto;
   padding-top: var(--oc-space-4, 16px);
-  padding-bottom: var(--oc-space-6, 24px);
+  padding-bottom: var(--oc-space-4, 16px);
 }
 
 .home-main {
