@@ -247,6 +247,73 @@ export function distributeSelectionTransforms(
   return transformsFromWorldDeltas(scene, distributeBoxes(selectionBoxes(scene, ids), axis))
 }
 
+/**
+ * 对齐到活动对象（主选中项）：其余选中项按边缘对齐到活动对象的包围盒。
+ * 活动对象自身不移动；锁定节点不参与。
+ */
+export function alignToActiveTransforms(
+  scene: Scene,
+  ids: Iterable<string>,
+  activeId: string | null,
+  axis: AlignAxis,
+  edge: AlignEdge,
+): Array<{ id: string; transform: SceneTransform }> {
+  if (!activeId) return []
+  const entries = selectionBoxes(scene, ids).filter((entry) => {
+    const node = getNode(scene, entry.id)
+    return node !== null && !node.locked
+  })
+  const active = selectionBoxes(scene, [activeId])[0]
+  if (!active || entries.length < 2 || !entries.some((entry) => entry.id === activeId)) return []
+
+  const index = AXIS_INDEX[axis]
+  const target = edge === 'min' ? active.min[index] : active.max[index]
+  const deltas = new Map<string, VectorDelta>()
+
+  for (const entry of entries) {
+    if (entry.id === activeId) continue
+    const current = edge === 'min' ? entry.min[index] : entry.max[index]
+    const delta = emptyDelta()
+    delta[index] = round(target - current)
+    deltas.set(entry.id, delta)
+  }
+  return transformsFromWorldDeltas(scene, deltas)
+}
+
+/**
+ * 按间隙等距：固定第一个（沿轴最靠前）对象，其余对象保持自身宽度、
+ * 以相同间隙依次排开。少于 3 项返回空。
+ */
+export function distributeGapTransforms(
+  scene: Scene,
+  ids: Iterable<string>,
+  axis: AlignAxis,
+): Array<{ id: string; transform: SceneTransform }> {
+  const entries = selectionBoxes(scene, ids).filter((entry) => {
+    const node = getNode(scene, entry.id)
+    return node !== null && !node.locked
+  })
+  if (entries.length < 3) return []
+
+  const index = AXIS_INDEX[axis]
+  const sorted = [...entries].sort((a, b) => a.min[index] - b.min[index])
+  const first = sorted[0]
+  const last = sorted[sorted.length - 1]
+  const totalWidth = sorted.reduce((sum, entry) => sum + (entry.max[index] - entry.min[index]), 0)
+  const gap = (last.max[index] - first.min[index] - totalWidth) / (sorted.length - 1)
+
+  const deltas = new Map<string, VectorDelta>()
+  let cursor = first.max[index] + gap
+  for (let order = 1; order < sorted.length; order += 1) {
+    const entry = sorted[order]
+    const delta = emptyDelta()
+    delta[index] = round(cursor - entry.min[index])
+    deltas.set(entry.id, delta)
+    cursor += entry.max[index] - entry.min[index] + gap
+  }
+  return transformsFromWorldDeltas(scene, deltas)
+}
+
 /** 世界矩阵直接分解为 transform（父级为单位矩阵时使用，如分组/粘贴根节点）。 */
 export function decomposeWorldTransform(worldMatrix: THREE.Matrix4): SceneTransform {
   const position = new THREE.Vector3()

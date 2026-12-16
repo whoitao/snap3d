@@ -92,6 +92,24 @@
 
 <div class="callout"><p>편집기에는 정점/모서리/면 편집, 불리언 연산, 스컬프팅, 모델 가져오기 또는 독립 UV 편집기가 <strong>없습니다</strong>. 텍스처의 타일링, 오프셋, 회전은 머티리얼 채널 수준에서 처리됩니다.</p></div>
 
+### 3.6 하드 서피스: 불리언, 베벨, UV 및 머티리얼 슬롯
+
+<ol class="steps"><li>대상 메시를 선택한 뒤 <kbd>Ctrl</kbd> / <kbd>⌘</kbd>를 누르고 다른 메시를 오퍼랜드로 선택합니다.</li><li>속성 패널의 「모디파이어」에서 「불리언 추가」를 선택하고 차이/합집합/교집합을 지정합니다. 오퍼랜드는 자동으로 숨겨집니다.</li><li>「베벨 추가」에서 크기, 세그먼트, 각도 제한을 설정합니다. 베벨은 박스에만 적용되며 불리언 결과와 자유 메시는 모서리를 유지하고 경고를 표시합니다.</li><li>「머티리얼」에서 박스/트라이플래너 투영과 타일링을 설정하고, 다중 머티리얼은 「머티리얼 슬롯」에서 지오메트리 그룹별로 지정합니다. GLB는 여러 primitive로 내보내지며 트라이플래너는 박스 UV로 낮아집니다.</li></ol>
+
+<div class="callout warn"><p><strong>M2 범위:</strong> 불리언과 베벨은 메인 스레드에서 평가합니다. 베벨은 박스의 제어된 볼록 모서리만 지원하며, 불리언 구멍 모서리 베벨과 Worker 평가는 아직 구현되지 않았습니다.</p></div>
+
+### 3.7 메시 수정: 편집 모드, 모디파이어, 피벗
+
+<ol class="steps"><li><strong>단일</strong> 메시를 선택하고 인스펙터에서 「편집 가능한 메시로 변환」을 클릭합니다(파라메트릭 객체는 원본 파라미터를 잃지만 한 번 실행 취소 가능). 가져온 모델은 바로 편집 모드로 들어갈 수 있습니다.</li><li><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd>으로 정점/모서리/면을 전환하고 클릭 또는 박스 선택으로 요소를 선택한 뒤 이동/회전/크기 조절합니다. <kbd>Esc</kbd>로 편집 모드를 종료합니다.</li><li>「메시 편집」에서 돌출(기본 0.2 m), 인셋(0.05 m), 모서리 베벨(2 mm), 거리 기준 병합, 선택 면 분리, 세분화를 실행합니다. 각 작업은 한 번의 실행 취소입니다.</li><li>면 재질: 면을 선택해 재질 슬롯을 지정하면 오브젝트 모드와 GLB 내보내기 모두 다중 재질을 유지합니다.</li><li>모디파이어: Mirror / Array / Solidify / Subdivision은 M2와 동일한 평가 파이프라인을 사용하며 순서 변경, 개별 켜기/끄기, 내보내기 시 베이크가 가능합니다.</li><li>피벗: 중앙값/개별/3D 커서/활성 오브젝트와 world/local/normal/view를 툴바에서 전환합니다. 3D 커서는 초기화할 수 있고 비례 편집은 구 반경 안에서 부드럽게 감쇠합니다.</li></ol>
+
+<div class="callout warn"><p><strong>M3 범위:</strong> 단일 오브젝트, ≤20,000 삼각형만 지원합니다. 정확히 20k 면에서는 면을 늘리는 작업이 거부됩니다. UV 봉합, 리토폴로지, 정점 그룹, 셰이프 키는 지원하지 않습니다. 새 면은 평면/박스 UV로 보완하고 편집 후 법선을 다시 계산합니다. Subdivision은 단순 세분화 + 라플라시안 평활화이며 Catmull-Clark가 아닙니다. 모서리 루프/링은 근사 구현입니다. 19k 메시의 단일 모서리 베벨은 약 2.5~3프레임, 나머지 편집은 2프레임 이내입니다. Worker는 아직 없습니다. 중국어/영어 외 12개 UI 로케일은 영어 문자열로 대체됩니다.</p></div>
+
+### 3.8 Quality, viewport, and collections
+
+<ol class="steps"><li><strong>Viewport toolbar</strong>: from left to right the canvas overlay holds the view menu, pivot, render quality (Auto / Low / Medium / High), projection (auto / perspective / orthographic), shading (shaded / wireframe / X-Ray), section clipping, walk/fly, auto instancing, and the performance panel.</li><li><strong>Quality tiers</strong>: Low disables SSAO and soft shadows (1024 shadow map) and approximates transmission with opacity; Medium enables SSAO (16 samples) with VSM 2048 soft shadows and light bloom; High uses 32-sample SSAO, softer shadows, stronger environment GI-lite, and real transmission. Auto picks a tier from device hints; a manual choice overrides it. These settings are stored in the browser only.</li><li><strong>Collections</strong>: create one from the hierarchy header, then drag node rows onto it. The eye/lock buttons toggle visibility and locking (written into the scene). Clicking a collection name filters the hierarchy; click again to clear. Deleting a collection removes its children and clears node membership.</li><li><strong>Batch rename</strong>: the tag button in the hierarchy header applies a prefix, suffix, and starting index to the selection (or to the current filter result when nothing is selected). Names become prefix + index + suffix and the whole edit is a single undo step.</li><li><strong>Advanced lights</strong>: the Light block switches type (including area lights), sets color temperature (0 disables it), IES presets, and area-light width/height. Light links restrict a light to the selected collections or nodes.</li><li><strong>Physical materials</strong>: choose the physical material type to use the glass, clearcoat, fabric, or brushed-metal presets, or expand the advanced parameters to edit clearcoat, transmission, thickness, ior, sheen, iridescence, and anisotropy.</li><li><strong>Performance panel</strong>: shows nodes/triangles, draw calls before and after instancing, LOD candidates, and texture memory estimates, with a warning when the budget is exceeded.</li></ol>
+
+<div class="callout warn"><p><strong>M4 scope:</strong> SSAO, GI-lite, and bloom are real-time approximations, not path tracing. Quality tiers only affect the viewport and never write scene data. GLB export downgrades area lights to point lights, keeps only approximated IES intensity, drops light links, and warns when a physical feature cannot be preserved. Quad view, KTX2 compression, triplanar baking, and occlusion culling are not shipped yet.</p></div>
+
 ## 4 외관
 
 ### 4.1 머티리얼과 텍스처

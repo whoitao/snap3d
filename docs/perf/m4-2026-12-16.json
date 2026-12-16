@@ -1,0 +1,94 @@
+{
+  "schema": "snap3d.perf-m4",
+  "version": 1,
+  "label": "M4 scene quality / viewport / instancing",
+  "generatedAt": "2026-12-16T10:10:00.000Z",
+  "baselineCommit": "cd98066",
+  "dirty": true,
+  "environment": {
+    "os": "linux x64（容器 5 核 / 8 GB）",
+    "browser": "Chrome 157 headless=new，1440x900，DPR 1",
+    "gpu": "ANGLE Vulkan SwiftShader（软件渲染，无硬件 GPU）",
+    "note": "软件光栅器下 FPS 只能反映帧成本量级，不能作为 60 fps 判决；draw call / 几何数 / JS 堆 / 导出耗时可用。"
+  },
+  "fixture": {
+    "page": "/perf?nodes=500&duration=10&warmup=2&autorotate=0",
+    "nodes": 500,
+    "meshes": 496,
+    "triangles": 297600,
+    "geometryMode": "shared",
+    "hdri": null
+  },
+  "budget": {
+    "targetFps": 60,
+    "targetFpsP1Low": 30,
+    "textureMemoryBudgetBytes": 268435456,
+    "textureRecommendedMaxDimension": 2048,
+    "textureHardMaxDimension": 4096
+  },
+  "results": {
+    "raw": {
+      "drawCalls": 497,
+      "geometries": 497,
+      "fpsAvg": 1.2,
+      "fpsP1Low": 1.1,
+      "frameTimeP50Ms": 855.6,
+      "frameTimeP99Ms": 920.3,
+      "firstFrameMs": 4045,
+      "glbMs": 203,
+      "png1080pMs": 2081
+    },
+    "optimized": {
+      "drawCalls": 2,
+      "geometries": 2,
+      "instancedGroups": 1,
+      "instancedItems": 496,
+      "fpsAvg": 0.8,
+      "fpsP1Low": 0.3,
+      "frameTimeP50Ms": 1248.2,
+      "frameTimeP99Ms": 3891.5,
+      "firstFrameMs": 4481,
+      "glbMs": 181,
+      "png1080pMs": 2157
+    },
+    "warmDevServer": {
+      "note": "同一机器、已预热 dev server、CDP 单轮；用于观察 CPU/内存与导出收益。",
+      "raw": {
+        "drawCalls": 497,
+        "fpsAvg": 1.164,
+        "firstFrameMs": 1720.9,
+        "usedJsHeapBytes": 85879474,
+        "png1080pMs": 5885.6
+      },
+      "optimized": {
+        "drawCalls": 2,
+        "fpsAvg": 0.726,
+        "firstFrameMs": 804.4,
+        "usedJsHeapBytes": 38097068,
+        "png1080pMs": 1232.9
+      }
+    },
+    "editorViewportSmoke": {
+      "scene": "室内模板（14 节点 / 280 三角面）",
+      "drawCalls": 10,
+      "baselineDrawCalls": 11,
+      "instancedMeshes": 2,
+      "instancedGroups": 1,
+      "lodEligible": 0,
+      "textureEstimateMb": 0,
+      "consoleErrors": 0
+    }
+  },
+  "delta": {
+    "drawCallsPercent": -99.6,
+    "jsHeapPercent": -55.6,
+    "firstFrameWarmPercent": -53.3,
+    "png1080pWarmPercent": -79.1
+  },
+  "knownLimitations": [
+    "无硬件 GPU：60 fps 目标待真机复测",
+    "SwiftShader 下 SSAO 视觉差异不可辨，仅验证着色器编译与参数生效",
+    "遮挡剔除仅为 Spike 结论，未上线",
+    "KTX2 / Triplanar 烘焙 / 四视图为 stretch，未实现"
+  ]
+}

@@ -3,8 +3,13 @@
 import type { PublicEnvironment } from '@snap3d/shared'
 import {
   canReparent,
+  collectionChain,
+  collectionMemberIds,
+  collectionSubtreeNodeIds,
   createIdentityTransform,
   createSceneId,
+  filterNodeIds,
+  isCollectionVisible,
   type Scene,
   type SceneNode,
 } from '@snap3d/scene'
@@ -15,13 +20,27 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
+  Eye,
+  EyeOff,
   FolderPlus,
+  FolderTree,
   Globe,
   Lock,
+  LockOpen,
+  Search,
   Sun,
+  Tag,
+  Trash2,
   Video,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type MouseEvent as ReactMouseEvent,
+} from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
 import { TruncatedText } from '@/components/truncated-text'
@@ -79,10 +98,66 @@ export function HierarchyPanel({
   const setParent = useEditorStore((state) => state.setParent)
   const addNodes = useEditorStore((state) => state.addNodes)
   const moveNode = useEditorStore((state) => state.moveNode)
+  const addCollection = useEditorStore((state) => state.addCollection)
+  const renameCollection = useEditorStore((state) => state.renameCollection)
+  const setCollectionVisible = useEditorStore((state) => state.setCollectionVisible)
+  const setCollectionLocked = useEditorStore((state) => state.setCollectionLocked)
+  const removeCollection = useEditorStore((state) => state.removeCollection)
+  const assignNodesToCollection = useEditorStore((state) => state.assignNodesToCollection)
+  const batchRenameNodes = useEditorStore((state) => state.batchRenameNodes)
   const listRef = useRef<HTMLUListElement>(null)
 
   const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(new Set())
-  const rows = useMemo(() => flatten(scene, collapsedGroups), [scene, collapsedGroups])
+  const [filterText, setFilterText] = useState('')
+  const [collectionFilter, setCollectionFilter] = useState<string | null>(null)
+  const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [renameValue, setRenameValue] = useState('')
+  const [batchOpen, setBatchOpen] = useState(false)
+  const [batchPrefix, setBatchPrefix] = useState('')
+  const [batchSuffix, setBatchSuffix] = useState('')
+  const [batchStart, setBatchStart] = useState('1')
+
+  const filteredIds = useMemo(
+    () =>
+      filterNodeIds(scene, {
+        ...(collectionFilter ? { collectionId: collectionFilter } : {}),
+        ...(filterText.trim() ? { text: filterText } : {}),
+      }),
+    [scene, collectionFilter, filterText],
+  )
+  const isFiltering = filterText.trim().length > 0 || collectionFilter !== null
+  const rows = useMemo(
+    () =>
+      flatten(scene, collapsedGroups).filter((row) => !isFiltering || filteredIds.has(row.node.id)),
+    [scene, collapsedGroups, isFiltering, filteredIds],
+  )
+
+  /** 集合按父子顺序扁平展示，深度来自父链。 */
+  const collectionRows = useMemo(() => {
+    const collections = scene.collections ?? []
+    const order: Array<{ id: string; depth: number }> = []
+    const visit = (parentId: string | null, depth: number) => {
+      for (const collection of collections.filter((item) => item.parentId === parentId)) {
+        order.push({ id: collection.id, depth })
+        visit(collection.id, depth + 1)
+      }
+    }
+    visit(null, 0)
+    const byId = new Map(collections.map((collection) => [collection.id, collection]))
+    return order.flatMap((entry) => {
+      const collection = byId.get(entry.id)
+      return collection
+        ? [
+            {
+              collection,
+              depth: entry.depth,
+              memberCount: collectionMemberIds(scene, collection.id).length,
+              subtreeCount: collectionSubtreeNodeIds(scene, collection.id).length,
+            },
+          ]
+        : []
+    })
+  }, [scene])
 
   // 画布选中或快捷键改变主选中项时，把对应行滚到可见区域；输入框聚焦时不抢焦点。
   useEffect(() => {
@@ -153,11 +228,48 @@ export function HierarchyPanel({
     useEditorStore.getState().setActiveCamera(camera.id, { record: false })
   }
 
+  const handleDropOnCollection = (event: DragEvent<HTMLLIElement>, collectionId: string) => {
+    const dragged = event.dataTransfer.getData('text/x-snap3d-node')
+    if (!dragged) return
+    event.preventDefault()
+    event.stopPropagation()
+    const ids = selectedIds.has(dragged) && selectedIds.size > 0 ? [...selectedIds] : [dragged]
+    assignNodesToCollection(ids, collectionId)
+  }
+
+  const commitRename = (id: string) => {
+    if (renameValue.trim()) renameCollection(id, renameValue)
+    setRenamingId(null)
+  }
+
+  const batchTargetIds = useMemo(() => {
+    const ids = selectedIds.size > 0 ? [...selectedIds] : rows.map((row) => row.node.id)
+    return ids
+  }, [selectedIds, rows])
+
   return (
     <section className="editor-hierarchy">
       <header className="editor-panel-head">
         <h2>{messages.editorHierarchy}</h2>
         <div className="panel-head-actions">
+          <button
+            type="button"
+            className="icon-button tiny"
+            title={messages.editorNewCollection}
+            aria-label={messages.editorNewCollection}
+            onClick={() => addCollection()}
+          >
+            <FolderTree size={14} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="icon-button tiny"
+            title={messages.editorBatchRename}
+            aria-label={messages.editorBatchRename}
+            onClick={() => setBatchOpen(true)}
+          >
+            <Tag size={14} aria-hidden="true" />
+          </button>
           <button
             type="button"
             className="icon-button tiny"
@@ -189,6 +301,159 @@ export function HierarchyPanel({
           )}
         </div>
       </header>
+
+      <label className="hierarchy-filter">
+        <Search size={12} aria-hidden="true" />
+        <input
+          type="search"
+          value={filterText}
+          placeholder={messages.editorCollectionFilterPlaceholder}
+          aria-label={messages.editorCollectionFilter}
+          onChange={(event) => setFilterText(event.target.value)}
+        />
+      </label>
+
+      {collectionRows.length > 0 && (
+        <ul className="hierarchy-collections" aria-label={messages.editorCollections}>
+          <li className="hierarchy-collection-head">
+            <TruncatedText text={messages.editorCollections} />
+            {collectionFilter && (
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => setCollectionFilter(null)}
+              >
+                {messages.editorCollectionShowAll}
+              </button>
+            )}
+          </li>
+          {collectionRows.map(({ collection, depth, memberCount, subtreeCount }) => {
+            const visible = isCollectionVisible(scene.collections, collection.id)
+            return (
+              <li
+                key={collection.id}
+                className={
+                  collectionFilter === collection.id
+                    ? 'hierarchy-collection is-selected'
+                    : 'hierarchy-collection'
+                }
+                style={{ paddingInlineStart: `${8 + depth * 12}px` }}
+                data-collection-id={collection.id}
+                draggable={false}
+                onDragOver={(event) => {
+                  if (event.dataTransfer.types.includes('text/x-snap3d-node')) {
+                    event.preventDefault()
+                  }
+                }}
+                onDrop={(event) => handleDropOnCollection(event, collection.id)}
+                onClick={() =>
+                  setCollectionFilter((current) =>
+                    current === collection.id ? null : collection.id,
+                  )
+                }
+              >
+                <span className="hierarchy-icon">
+                  <FolderTree size={12} aria-hidden="true" />
+                </span>
+                {renamingId === collection.id ? (
+                  <input
+                    className="hierarchy-rename-input"
+                    value={renameValue}
+                    autoFocus
+                    onClick={(event) => event.stopPropagation()}
+                    onChange={(event) => setRenameValue(event.target.value)}
+                    onBlur={() => commitRename(collection.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') commitRename(collection.id)
+                      if (event.key === 'Escape') setRenamingId(null)
+                    }}
+                  />
+                ) : (
+                  <TruncatedText
+                    className="hierarchy-name"
+                    text={`${collection.name} (${memberCount}/${subtreeCount})`}
+                  />
+                )}
+                <button
+                  type="button"
+                  className="icon-button tiny"
+                  title={
+                    collection.visible
+                      ? messages.editorCollectionHidden
+                      : messages.editorCollectionVisible
+                  }
+                  aria-label={
+                    collection.visible
+                      ? messages.editorCollectionHidden
+                      : messages.editorCollectionVisible
+                  }
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    setCollectionVisible(collection.id, !collection.visible)
+                  }}
+                >
+                  {collection.visible ? (
+                    <Eye size={11} aria-hidden="true" />
+                  ) : (
+                    <EyeOff size={11} aria-hidden="true" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="icon-button tiny"
+                  title={
+                    collection.locked
+                      ? messages.editorCollectionUnlock
+                      : messages.editorCollectionLocked
+                  }
+                  aria-label={
+                    collection.locked
+                      ? messages.editorCollectionUnlock
+                      : messages.editorCollectionLocked
+                  }
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    setCollectionLocked(collection.id, !collection.locked)
+                  }}
+                >
+                  {collection.locked ? (
+                    <Lock size={11} aria-hidden="true" />
+                  ) : (
+                    <LockOpen size={11} aria-hidden="true" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="icon-button tiny"
+                  title={messages.editorCollectionDelete}
+                  aria-label={messages.editorCollectionDelete}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    removeCollection(collection.id)
+                    if (collectionFilter === collection.id) setCollectionFilter(null)
+                  }}
+                >
+                  <Trash2 size={11} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="icon-button tiny"
+                  title={messages.editorCollectionRename}
+                  aria-label={messages.editorCollectionRename}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    setRenamingId(collection.id)
+                    setRenameValue(collection.name)
+                  }}
+                >
+                  <Tag size={11} aria-hidden="true" />
+                </button>
+                {!visible && <span className="hierarchy-flag">{messages.editorFlagHidden}</span>}
+              </li>
+            )
+          })}
+        </ul>
+      )}
 
       <ul
         ref={listRef}
@@ -297,6 +562,12 @@ export function HierarchyPanel({
 
             <TruncatedText className="hierarchy-name" text={node.name} />
 
+            {node.collectionId && (
+              <span className="hierarchy-badge">
+                {collectionChain(scene.collections, node.collectionId).at(-1)?.name ?? ''}
+              </span>
+            )}
+
             {(!node.visible || node.locked || node.id === scene.editor.activeCameraId) && (
               <span className="hierarchy-tags">
                 {!node.visible && (
@@ -351,6 +622,72 @@ export function HierarchyPanel({
         ))}
       </ul>
       {rows.length === 0 && <p className="editor-empty">{messages.editorNoNodes}</p>}
+
+      {batchOpen && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setBatchOpen(false)}>
+          <section
+            className="modal confirm-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={messages.editorBatchRename}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 className="confirm-title">{messages.editorBatchRename}</h2>
+            <p className="confirm-message">{messages.editorBatchRenameHint}</p>
+            <div className="param-grid equal-3">
+              <label className="field">
+                <TruncatedText text={messages.editorBatchRenamePrefix} />
+                <input
+                  value={batchPrefix}
+                  onChange={(event) => setBatchPrefix(event.target.value)}
+                  placeholder="Leg_"
+                />
+              </label>
+              <label className="field">
+                <TruncatedText text={messages.editorBatchRenameSuffix} />
+                <input
+                  value={batchSuffix}
+                  onChange={(event) => setBatchSuffix(event.target.value)}
+                  placeholder="_A"
+                />
+              </label>
+              <label className="field">
+                <TruncatedText text={messages.editorBatchRenameStart} />
+                <input
+                  type="number"
+                  min={0}
+                  value={batchStart}
+                  onChange={(event) => setBatchStart(event.target.value)}
+                />
+              </label>
+            </div>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="button button-ghost"
+                onClick={() => setBatchOpen(false)}
+              >
+                {messages.cancel}
+              </button>
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  const start = batchStart.trim() === '' ? null : Number(batchStart)
+                  batchRenameNodes(batchTargetIds, {
+                    prefix: batchPrefix,
+                    suffix: batchSuffix,
+                    startIndex: start !== null && Number.isFinite(start) ? start : null,
+                  })
+                  setBatchOpen(false)
+                }}
+              >
+                {messages.editorBatchRenameApply}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </section>
   )
 }

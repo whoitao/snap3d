@@ -7,7 +7,7 @@ import {
 
 import { createSceneId } from './defaults'
 import type { Scene, SceneNode } from './schema'
-import { isModelGeometry } from './schema-v3'
+import { isCustomGeometry, isModelGeometry } from './schema-v3'
 
 export function getNode(scene: Scene, id: string | null): SceneNode | null {
   if (!id) return null
@@ -131,6 +131,8 @@ export function estimateTriangleCount(scene: Scene): number {
   return scene.nodes.reduce((total, node) => {
     if (node.type !== 'mesh') return total
     if (isModelGeometry(node.geometry)) return total
+    const custom = node.geometry as unknown as { indices?: number[] }
+    if (isCustomGeometry(custom)) return total + (custom.indices?.length ?? 0) / 3
     if (node.geometry.kind === 'sweep') {
       return total + estimateSweepTriangles(node.geometry)
     }
@@ -149,6 +151,14 @@ export function estimateTriangleCount(scene: Scene): number {
 export function getGroundOffset(node: SceneNode): number {
   if (node.type !== 'mesh') return 0
   if (isModelGeometry(node.geometry)) return 0
+  const customGeometry = node.geometry as unknown as { positions?: number[] }
+  if (isCustomGeometry(customGeometry)) {
+    let minY = Infinity
+    for (let index = 1; index < (customGeometry.positions?.length ?? 0); index += 3) {
+      minY = Math.min(minY, customGeometry.positions![index]!)
+    }
+    return Number.isFinite(minY) ? -minY * node.transform.scale[1] : 0
+  }
   if (node.geometry.kind === 'sweep') {
     const { points, radius } = node.geometry
     const minY = points.reduce((min, point) => Math.min(min, point[1]), Infinity)

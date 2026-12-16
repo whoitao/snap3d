@@ -1,0 +1,86 @@
+{
+  "kind": "M0-4 geometry kernel spike",
+  "generatedAt": "2026-12-15T09:48:25.082Z",
+  "environment": {
+    "node": "v22.23.4",
+    "platform": "linux-x64",
+    "three": "0.182.0",
+    "three-bvh-csg": "0.0.19",
+    "manifold-3d": "4.0.0"
+  },
+  "manifold": {
+    "wasmBytes": 601953,
+    "initMs": 13.6,
+    "npmUnpackedBytes": 841432,
+    "license": "Apache-2.0"
+  },
+  "threeBvhCsg": {
+    "npmUnpackedBytes": 1417129,
+    "license": "MIT"
+  },
+  "memory": {
+    "unit": "MB",
+    "rssBefore": 54.4,
+    "rssAfterManifoldInit": 57.7,
+    "rssAfterCsg": 76.5,
+    "rssAfterManifold": 77.5,
+    "heapUsedBefore": 15.4,
+    "heapUsedAfterManifoldInit": 16.7,
+    "heapUsedAfterCsg": 17.4,
+    "heapUsedAfterManifold": 17.5,
+    "note": "Node 22.23.4 单进程，先做一次 CSG 再做一次 Manifold difference；RSS 含 three/CSG 模块加载，不代表浏览器 Worker 峰值"
+  },
+  "inputs": {
+    "cubeTriangles": 12,
+    "cylinderTriangles": 256,
+    "cylinderHiTriangles": 1024,
+    "sphereTriangles": 6016
+  },
+  "results": [
+    {
+      "operation": "cube - cylinder",
+      "threeBvhCsg": { "medianMs": 8.27, "triangles": 722 },
+      "manifold": { "medianMs": 1.49, "triangles": 272 }
+    },
+    {
+      "operation": "cube union cube",
+      "threeBvhCsg": { "medianMs": 1.76, "triangles": 51 },
+      "manifold": { "medianMs": 0.29, "triangles": 12 }
+    },
+    {
+      "operation": "cube intersect sphere",
+      "threeBvhCsg": { "medianMs": 27.15, "triangles": 5106 },
+      "manifold": { "medianMs": 3.58, "triangles": 1892 }
+    },
+    {
+      "operation": "cube - high-segment cylinder",
+      "threeBvhCsg": { "medianMs": 53.97, "triangles": 2756 },
+      "manifold": { "medianMs": 9.06, "triangles": 1040 }
+    },
+    {
+      "operation": "fetched sphere(96x72) - imported box",
+      "threeBvhCsg": null,
+      "manifold": { "medianMs": 6.93, "triangles": 2244 }
+    }
+  ],
+  "importedMeshFindings": {
+    "box30": {
+      "triangles": 10800,
+      "threeBvhCsg": { "medianMs": 31.85, "triangles": 11100 },
+      "manifold": { "error": "ManifoldError: Not manifold" }
+    },
+    "sphere96x72": {
+      "threeBvhCsg": null,
+      "manifold": { "error": "ManifoldError: Not manifold" }
+    },
+    "nonManifoldTriangle": {
+      "threeBvhCsg": { "error": "CSG Operations: Attribute uv not available on geometry." },
+      "manifold": { "error": "ManifoldError: Not manifold" }
+    }
+  },
+  "bevel": {
+    "threeBvhCsg": "没有倒角 API",
+    "manifoldApi": ["hull", "refine", "refineToLength", "refineToTolerance", "smoothByNormals", "simplify"],
+    "conclusion": "两个依赖都不提供通用倒角；M2 只能做受控的凸边倒角/盒子倒角，通用倒角归 M3"
+  }
+}

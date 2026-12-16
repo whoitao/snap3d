@@ -72,4 +72,26 @@ describe('V2.1.0 · 能力开关骨架', () => {
       resolveFeatureFlagsFromEnv({ [FEATURE_FLAG_ENV_KEYS.sceneV3]: 'enabled' }),
     ).toThrowError(/SNAP3D_FEATURE_SCENE_V3/)
   })
+
+  it('M0 新增能力开关默认全部关闭', () => {
+    const flags = resolveFeatureFlags({})
+    expect(flags.modifiers).toBe(false)
+    expect(flags.uvProjection).toBe(false)
+    expect(flags.materialSlots).toBe(false)
+    expect(flags.meshEdit).toBe(false)
+    expect(flags.animation).toBe(false)
+    expect(flags.collections).toBe(false)
+  })
+
+  it('M0 新增能力开关可由环境变量逐项打开', () => {
+    const flags = resolveFeatureFlagsFromEnv({
+      [FEATURE_FLAG_ENV_KEYS.modifiers]: '1',
+      [FEATURE_FLAG_ENV_KEYS.meshEdit]: 'true',
+      [FEATURE_FLAG_ENV_KEYS.animation]: 'on',
+    })
+    expect(flags.modifiers).toBe(true)
+    expect(flags.meshEdit).toBe(true)
+    expect(flags.animation).toBe(true)
+    expect(flags.materialSlots).toBe(false)
+  })
 })

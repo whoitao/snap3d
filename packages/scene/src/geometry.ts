@@ -1,7 +1,9 @@
 import {
   GEOMETRY_DEFS,
   getGeometryDefinition,
+  isCustomGeometry,
   isPrimitiveGeometryDefinition,
+  type CustomGeometry,
   type EditableGeometry,
   type GeometryConstructorName,
   type PrimitiveGeometry,
@@ -141,10 +143,28 @@ export function createPrimitiveGeometryObject(geometry: PrimitiveGeometry): THRE
  * v3 几何统一入口：primitive 走 three 构造表，procedural 走纯函数 builder。
  * 分享、缩略图、GLB 与编辑器画布都必须经过这里，避免三端形体不一致。
  */
+/** M3：custom 几何是编辑器保存的 baked 结果，直接还原 BufferGeometry。 */
+export function createCustomGeometryObject(geometry: CustomGeometry): THREE.BufferGeometry {
+  const result = new THREE.BufferGeometry()
+  result.setAttribute('position', new THREE.Float32BufferAttribute(geometry.positions, 3))
+  if (geometry.uvs) result.setAttribute('uv', new THREE.Float32BufferAttribute(geometry.uvs, 2))
+  if (geometry.normals) {
+    result.setAttribute('normal', new THREE.Float32BufferAttribute(geometry.normals, 3))
+  }
+  result.setIndex(new THREE.Uint32BufferAttribute(geometry.indices, 1))
+  if (!geometry.normals) result.computeVertexNormals()
+  result.computeBoundingBox()
+  result.computeBoundingSphere()
+  return result
+}
+
 export function createGeometryObject(
-  geometry: EditableGeometry,
+  geometry: EditableGeometry | CustomGeometry,
   options: ProceduralGeometryOptions = {},
 ): THREE.BufferGeometry {
+  if (isCustomGeometry(geometry)) {
+    return createCustomGeometryObject(geometry)
+  }
   if (geometry.kind === 'procedural') {
     return createProceduralGeometryObject(geometry, options)
   }

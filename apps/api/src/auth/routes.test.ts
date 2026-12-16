@@ -1400,6 +1400,135 @@ describe('A5 发布前场景预算体检', () => {
     return (body.data as { id: string }).id
   }
 
+  it('未声明能力时拒绝保存含新字段的场景（409 UPGRADE_REQUIRED）', async () => {
+    const { app } = buildBudgetApp(PROJECT_TYPE)
+    const auth = await registerUser(app, 'capability-gate@snap3d.local')
+    const scene = sceneWithSpheres(1) as unknown as {
+      nodes: Array<Record<string, unknown>>
+    }
+    scene.nodes[1] = {
+      ...scene.nodes[1],
+      modifiers: [{ id: 'mod_1', type: 'bevel', enabled: true }],
+    }
+
+    const response = await app.request('/v1/projects', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrf,
+        'accept-language': 'zh-CN',
+      },
+      body: JSON.stringify({
+        name: '能力门槛项目',
+        projectTypeId: PROJECT_TYPE_ID,
+        scene,
+      }),
+    })
+    const body = await readBody(response)
+
+    expect(response.status).toBe(409)
+    expect(body.code).toBe(40906)
+    expect(body.message).toContain('场景能力')
+  })
+
+  it('声明 M2 能力后可以保存修改器/材质槽场景', async () => {
+    const { app } = buildBudgetApp(PROJECT_TYPE)
+    const auth = await registerUser(app, 'capability-m2@snap3d.local')
+    const scene = sceneWithSpheres(2) as unknown as {
+      nodes: Array<Record<string, unknown>>
+      materials: Record<string, unknown>
+    }
+    const materialId = Object.keys(scene.materials)[0]!
+    scene.nodes[1] = {
+      ...scene.nodes[1],
+      modifiers: [
+        {
+          id: 'mod_m2_bevel',
+          type: 'bevel',
+          enabled: true,
+          amount: 0.002,
+          segments: 2,
+          angleLimit: 30,
+          clampOverlap: true,
+        },
+      ],
+      materialSlots: [materialId, 'mat_wood00000001'],
+      groupSlots: [1],
+    }
+    scene.materials.mat_wood00000001 = {
+      ...(Object.values(scene.materials)[0] as Record<string, unknown>),
+      name: '木纹',
+      projection: 'box',
+    }
+
+    const response = await app.request('/v1/projects', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrf,
+        'x-snap3d-capabilities': 'modifiers,uvProjection,materialSlots',
+        'accept-language': 'zh-CN',
+      },
+      body: JSON.stringify({
+        name: 'M2 能力项目',
+        projectTypeId: PROJECT_TYPE_ID,
+        scene,
+      }),
+    })
+    const body = await readBody(response)
+    expect(response.status).toBe(201)
+    expect((body.data as { id?: string }).id).toBeTruthy()
+  })
+
+  it('自定义几何需要 meshEdit 能力，声明后可保存', async () => {
+    const { app } = buildBudgetApp(PROJECT_TYPE)
+    const auth = await registerUser(app, 'capability-m3@snap3d.local')
+    const scene = sceneWithSpheres(1) as unknown as {
+      nodes: Array<Record<string, unknown>>
+    }
+    scene.nodes[1] = {
+      ...scene.nodes[1],
+      geometry: {
+        kind: 'custom',
+        positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+        indices: [0, 1, 2],
+        uvs: [0, 0, 1, 0, 0, 1],
+      },
+    }
+    const body = JSON.stringify({
+      name: 'M3 自定义几何项目',
+      projectTypeId: PROJECT_TYPE_ID,
+      scene,
+    })
+    const request = (capabilities?: string) =>
+      app.request('/v1/projects', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          cookie: auth.cookie,
+          'x-csrf-token': auth.csrf,
+          'accept-language': 'zh-CN',
+          ...(capabilities ? { 'x-snap3d-capabilities': capabilities } : {}),
+        },
+        body,
+      })
+
+    const blocked = await request('modifiers,uvProjection,materialSlots')
+    expect(blocked.status).toBe(409)
+
+    const accepted = await request('modifiers,uvProjection,materialSlots,meshEdit')
+    expect(accepted.status).toBe(201)
+  })
+
+  it('普通场景不因缺少能力声明而被拒绝', async () => {
+    const { app } = buildBudgetApp(PROJECT_TYPE)
+    const auth = await registerUser(app, 'capability-baseline@snap3d.local')
+    const projectId = await createProject(app, auth, sceneWithSpheres(1))
+    expect(projectId).toBeTruthy()
+  })
+
   const publish = (app: TestApp, auth: { cookie: string; csrf: string }, projectId: string) =>
     app.request(`/v1/projects/${projectId}/publish`, {
       method: 'POST',

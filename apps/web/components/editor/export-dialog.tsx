@@ -3,7 +3,9 @@
 import type { ProjectTypeConfig, PublicEnvironment } from '@snap3d/shared'
 import {
   exportSceneFile,
+  ModifierEvaluationError,
   resolveRenderProfile,
+  sceneExportWarnings,
   sceneV3RenderOverrides,
   type Scene,
   type SceneExportFormat,
@@ -69,27 +71,68 @@ export function ExportDialog({
     [],
   )
 
+  const modifierBake = useMemo(
+    () =>
+      scene.nodes.some(
+        (node) =>
+          node.type === 'mesh' && ((node as { modifiers?: unknown[] }).modifiers?.length ?? 0) > 0,
+      ),
+    [scene.nodes],
+  )
+  const exportWarnings = useMemo(() => sceneExportWarnings(scene, format), [scene, format])
+  const triplanarDowngraded = exportWarnings.includes('triplanar_downgraded_to_box')
+  const physicalApproximated = exportWarnings.includes('physical_material_approximated')
+  const lightLinksDropped = exportWarnings.includes('light_links_not_exported')
+  const iesApproximated = exportWarnings.includes('ies_preset_approximated')
+  const rectAreaDowngraded = exportWarnings.includes('rect_area_light_downgraded')
+
   const lossItems = useMemo(() => {
     const common = [messages.editorExportLossEnvironment, messages.editorExportLossPost]
+    const m2 = [
+      ...(modifierBake ? [messages.editorExportLossModifierBake] : []),
+      ...(triplanarDowngraded ? [messages.editorExportLossTriplanar] : []),
+    ]
+    const m4 = [
+      ...(physicalApproximated ? [messages.editorExportLossPhysical] : []),
+      ...(lightLinksDropped ? [messages.editorExportLossLightLinks] : []),
+      ...(iesApproximated ? [messages.editorExportLossIes] : []),
+      ...(rectAreaDowngraded ? [messages.editorExportLossRectArea] : []),
+    ]
     if (format === 'obj') {
-      return [...common, messages.editorExportLossObjPbr, messages.editorExportLossLightsCameras]
+      return [
+        ...common,
+        ...m2,
+        ...m4,
+        messages.editorExportLossObjPbr,
+        messages.editorExportLossLightsCameras,
+      ]
     }
     if (format === 'stl') {
       return [
+        ...m2,
+        ...m4,
         messages.editorExportLossStlMaterial,
         messages.editorExportLossStlHierarchy,
         messages.editorExportLossLightsCameras,
       ]
     }
-    return common
+    return [...common, ...m2, ...m4]
   }, [
     format,
+    modifierBake,
+    triplanarDowngraded,
+    physicalApproximated,
+    lightLinksDropped,
+    iesApproximated,
+    rectAreaDowngraded,
     messages.editorExportLossEnvironment,
     messages.editorExportLossLightsCameras,
+    messages.editorExportLossModifierBake,
     messages.editorExportLossObjPbr,
     messages.editorExportLossPost,
     messages.editorExportLossStlHierarchy,
     messages.editorExportLossStlMaterial,
+    messages.editorExportLossTriplanar,
   ])
 
   const handleExport = async () => {
@@ -114,6 +157,8 @@ export function ExportDialog({
         selectedIds: selectedOnly ? selectedIds : undefined,
         resolveModel: resolveModelGeometry,
         stlBinary: true,
+        // M2：带错误修改器时禁止静默导出回退几何。
+        failOnModifierIssue: true,
       })
 
       const blob = new Blob([result.data as BlobPart], { type: result.mimeType })
@@ -126,7 +171,11 @@ export function ExportDialog({
       onClose()
     } catch (caught) {
       setError(
-        caught instanceof Error && caught.message ? caught.message : messages.editorExportFailed,
+        caught instanceof ModifierEvaluationError
+          ? messages.editorExportModifierError
+          : caught instanceof Error && caught.message
+            ? caught.message
+            : messages.editorExportFailed,
       )
       onError(messages.editorExportFailed)
     } finally {

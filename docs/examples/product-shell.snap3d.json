@@ -1,0 +1,336 @@
+{
+  "meta": {
+    "appVersion": "0.1.0-m0",
+    "createdAt": "2026-03-01T00:00:00.000Z",
+    "updatedAt": "2026-03-01T00:00:00.000Z"
+  },
+  "projectType": "generic",
+  "units": "m",
+  "environment": {
+    "environmentId": "studio.soft",
+    "background": {
+      "type": "color",
+      "color": "#0d1420",
+      "from": "#0d1420",
+      "to": "#1c2a3a"
+    },
+    "exposure": 1,
+    "toneMapping": "ACESFilmic",
+    "environmentIntensity": 1
+  },
+  "materials": {
+    "mat_fixture00001": {
+      "name": "默认灰",
+      "sourceMaterialId": null,
+      "baseColor": "#c9ced6",
+      "metalness": 0.1,
+      "roughness": 0.6,
+      "opacity": 1,
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "map": null,
+      "normalMap": null,
+      "roughnessMap": null,
+      "aoMap": null,
+      "metalnessMap": null,
+      "emissiveMap": null,
+      "alphaMap": null,
+      "mapRepeat": [
+        1,
+        1
+      ],
+      "normalScale": [
+        1,
+        1
+      ],
+      "flatShading": false,
+      "side": "double",
+      "alphaTest": 0,
+      "envMapIntensity": 1
+    },
+    "mat_metal0000001": {
+      "name": "拉丝金属",
+      "sourceMaterialId": null,
+      "baseColor": "#9aa4b2",
+      "metalness": 0.85,
+      "roughness": 0.28,
+      "opacity": 1,
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "map": null,
+      "normalMap": null,
+      "roughnessMap": null,
+      "aoMap": null,
+      "metalnessMap": null,
+      "emissiveMap": null,
+      "alphaMap": null,
+      "mapRepeat": [
+        1,
+        1
+      ],
+      "normalScale": [
+        1,
+        1
+      ],
+      "flatShading": false,
+      "side": "double",
+      "alphaTest": 0,
+      "projection": "box",
+      "projectionScale": 1,
+      "envMapIntensity": 1
+    },
+    "mat_wood00000001": {
+      "name": "胡桃木",
+      "sourceMaterialId": null,
+      "baseColor": "#8b5a2b",
+      "metalness": 0.05,
+      "roughness": 0.55,
+      "opacity": 1,
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "map": null,
+      "normalMap": null,
+      "roughnessMap": null,
+      "aoMap": null,
+      "metalnessMap": null,
+      "emissiveMap": null,
+      "alphaMap": null,
+      "mapRepeat": [
+        1,
+        1
+      ],
+      "normalScale": [
+        1,
+        1
+      ],
+      "flatShading": false,
+      "side": "double",
+      "alphaTest": 0,
+      "projection": "triplanar",
+      "projectionScale": 0.5,
+      "envMapIntensity": 1
+    }
+  },
+  "nodes": [
+    {
+      "id": "cam_fixture00001",
+      "type": "camera",
+      "name": "主相机",
+      "parentId": null,
+      "transform": {
+        "position": [
+          2.4,
+          1.6,
+          3.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "visible": true,
+      "locked": false,
+      "camera": {
+        "kind": "perspective",
+        "fov": 35,
+        "near": 0.1,
+        "far": 200,
+        "target": [
+          0,
+          0.9,
+          0
+        ]
+      }
+    },
+    {
+      "id": "n_product_shell",
+      "type": "mesh",
+      "name": "产品外壳 · 金属",
+      "parentId": null,
+      "transform": {
+        "position": [
+          0,
+          0.3,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "visible": true,
+      "locked": false,
+      "geometry": {
+        "kind": "primitive",
+        "shape": "box",
+        "params": {
+          "width": 3,
+          "height": 0.6,
+          "depth": 2
+        }
+      },
+      "materialId": "mat_metal0000001",
+      "modifiers": [
+        {
+          "id": "mod_shell_bevel",
+          "type": "bevel",
+          "enabled": true,
+          "amount": 0.002,
+          "segments": 2,
+          "angleLimit": 30,
+          "clampOverlap": true
+        },
+        {
+          "id": "mod_shell_hole",
+          "type": "boolean",
+          "enabled": true,
+          "operation": "difference",
+          "operandNodeId": "n_product_cutter"
+        }
+      ],
+      "castShadow": true,
+      "receiveShadow": true
+    },
+    {
+      "id": "n_product_top",
+      "type": "mesh",
+      "name": "顶板 · 木纹",
+      "parentId": null,
+      "transform": {
+        "position": [
+          0,
+          0.62,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "visible": true,
+      "locked": false,
+      "geometry": {
+        "kind": "primitive",
+        "shape": "box",
+        "params": {
+          "width": 3.02,
+          "height": 0.04,
+          "depth": 2.02
+        }
+      },
+      "materialId": "mat_wood00000001",
+      "modifiers": [
+        {
+          "id": "mod_top_bevel",
+          "type": "bevel",
+          "enabled": true,
+          "amount": 0.002,
+          "segments": 2,
+          "angleLimit": 30,
+          "clampOverlap": true
+        },
+        {
+          "id": "mod_top_hole",
+          "type": "boolean",
+          "enabled": true,
+          "operation": "difference",
+          "operandNodeId": "n_product_cutter"
+        }
+      ],
+      "castShadow": true,
+      "receiveShadow": true
+    },
+    {
+      "id": "n_product_cutter",
+      "type": "mesh",
+      "name": "方孔操作数",
+      "parentId": null,
+      "transform": {
+        "position": [
+          0,
+          0.4,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "visible": true,
+      "locked": false,
+      "geometry": {
+        "kind": "primitive",
+        "shape": "box",
+        "params": {
+          "width": 1,
+          "height": 2,
+          "depth": 1
+        }
+      },
+      "materialId": "mat_fixture00001",
+      "castShadow": false,
+      "receiveShadow": false
+    }
+  ],
+  "editor": {
+    "activeCameraId": "cam_fixture00001",
+    "activeTool": "translate",
+    "space": "world",
+    "grid": true,
+    "snap": {
+      "translate": 0.01,
+      "rotate": 15,
+      "scale": 0.1
+    },
+    "bookmarks": []
+  },
+  "schemaVersion": 3,
+  "rendering": {
+    "version": 1,
+    "shadows": {
+      "enabled": true,
+      "mapSize": 1024,
+      "type": "pcfsoft",
+      "radius": 1
+    },
+    "ground": {
+      "enabled": true,
+      "color": "#111a23",
+      "size": 200
+    },
+    "postProcessing": {
+      "version": 1,
+      "enabled": false,
+      "quality": "medium",
+      "effects": []
+    }
+  }
+}

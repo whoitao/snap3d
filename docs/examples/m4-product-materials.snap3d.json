@@ -1,0 +1,573 @@
+{
+  "meta": {
+    "appVersion": "0.1.0",
+    "createdAt": "2026-12-16T10:00:00.000Z",
+    "updatedAt": "2026-12-16T10:00:00.000Z"
+  },
+  "projectType": "product",
+  "units": "m",
+  "environment": {
+    "environmentId": "studio.soft",
+    "background": {
+      "type": "gradient",
+      "color": "#232a31",
+      "from": "#232a31",
+      "to": "#4a545f"
+    },
+    "exposure": 1.15,
+    "toneMapping": "ACESFilmic",
+    "environmentIntensity": 1.1
+  },
+  "materials": {
+    "mat_plinth001": {
+      "name": "展台",
+      "sourceMaterialId": null,
+      "baseColor": "#3a424c",
+      "metalness": 0.45,
+      "roughness": 0.4,
+      "opacity": 1,
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "map": null,
+      "normalMap": null,
+      "roughnessMap": null,
+      "aoMap": null,
+      "metalnessMap": null,
+      "emissiveMap": null,
+      "alphaMap": null,
+      "mapRepeat": [
+        1,
+        1
+      ],
+      "normalScale": [
+        1,
+        1
+      ],
+      "flatShading": false,
+      "side": "double",
+      "alphaTest": 0,
+      "envMapIntensity": 1
+    },
+    "mat_glass0001": {
+      "name": "玻璃",
+      "sourceMaterialId": null,
+      "baseColor": "#eef6ff",
+      "metalness": 0,
+      "roughness": 0.02,
+      "opacity": 1,
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "map": null,
+      "normalMap": null,
+      "roughnessMap": null,
+      "aoMap": null,
+      "metalnessMap": null,
+      "emissiveMap": null,
+      "alphaMap": null,
+      "mapRepeat": [
+        1,
+        1
+      ],
+      "normalScale": [
+        1,
+        1
+      ],
+      "flatShading": false,
+      "side": "double",
+      "alphaTest": 0,
+      "clearcoat": 0.1,
+      "clearcoatRoughness": 0.03,
+      "transmission": 0.98,
+      "thickness": 0.6,
+      "ior": 1.33,
+      "envMapIntensity": 1
+    },
+    "mat_coat00001": {
+      "name": "清漆",
+      "sourceMaterialId": null,
+      "baseColor": "#8f1d1d",
+      "metalness": 0.1,
+      "roughness": 0.35,
+      "opacity": 1,
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "map": null,
+      "normalMap": null,
+      "roughnessMap": null,
+      "aoMap": null,
+      "metalnessMap": null,
+      "emissiveMap": null,
+      "alphaMap": null,
+      "mapRepeat": [
+        1,
+        1
+      ],
+      "normalScale": [
+        1,
+        1
+      ],
+      "flatShading": false,
+      "side": "double",
+      "alphaTest": 0,
+      "clearcoat": 1,
+      "clearcoatRoughness": 0.06,
+      "envMapIntensity": 1
+    },
+    "mat_brush0001": {
+      "name": "拉丝金属",
+      "sourceMaterialId": null,
+      "baseColor": "#b8bec6",
+      "metalness": 1,
+      "roughness": 0.3,
+      "opacity": 1,
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "map": null,
+      "normalMap": null,
+      "roughnessMap": null,
+      "aoMap": null,
+      "metalnessMap": null,
+      "emissiveMap": null,
+      "alphaMap": null,
+      "mapRepeat": [
+        1,
+        1
+      ],
+      "normalScale": [
+        1,
+        1
+      ],
+      "flatShading": false,
+      "side": "double",
+      "alphaTest": 0,
+      "anisotropy": 0.7,
+      "anisotropyRotation": 0,
+      "envMapIntensity": 1
+    },
+    "mat_fabric001": {
+      "name": "织物",
+      "sourceMaterialId": null,
+      "baseColor": "#74806a",
+      "metalness": 0,
+      "roughness": 0.92,
+      "opacity": 1,
+      "emissive": "#000000",
+      "emissiveIntensity": 0,
+      "map": null,
+      "normalMap": null,
+      "roughnessMap": null,
+      "aoMap": null,
+      "metalnessMap": null,
+      "emissiveMap": null,
+      "alphaMap": null,
+      "mapRepeat": [
+        1,
+        1
+      ],
+      "normalScale": [
+        1,
+        1
+      ],
+      "flatShading": false,
+      "side": "double",
+      "alphaTest": 0,
+      "sheen": 0.85,
+      "sheenRoughness": 0.7,
+      "sheenColor": "#d8e2c8",
+      "envMapIntensity": 1
+    }
+  },
+  "nodes": [
+    {
+      "id": "cam_main0000000",
+      "type": "camera",
+      "name": "产品相机",
+      "parentId": null,
+      "transform": {
+        "position": [
+          3.3,
+          2.15,
+          3.5
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "visible": true,
+      "locked": false,
+      "camera": {
+        "kind": "perspective",
+        "fov": 32,
+        "near": 0.1,
+        "far": 100,
+        "target": [
+          0,
+          0.85,
+          0
+        ],
+        "zoom": 1
+      }
+    },
+    {
+      "id": "n_m4plinth001",
+      "type": "mesh",
+      "name": "展台",
+      "parentId": null,
+      "transform": {
+        "position": [
+          0,
+          0.28,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "visible": true,
+      "locked": false,
+      "geometry": {
+        "kind": "primitive",
+        "shape": "cylinder",
+        "params": {
+          "radiusTop": 0.95,
+          "radiusBottom": 1.05,
+          "height": 0.56,
+          "radialSegments": 48
+        }
+      },
+      "materialId": "mat_plinth001",
+      "castShadow": true,
+      "receiveShadow": true
+    },
+    {
+      "id": "n_m4glass0001",
+      "type": "mesh",
+      "name": "玻璃球",
+      "parentId": null,
+      "transform": {
+        "position": [
+          -0.46,
+          0.86,
+          0.22
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "visible": true,
+      "locked": false,
+      "geometry": {
+        "kind": "primitive",
+        "shape": "sphere",
+        "params": {
+          "radius": 0.3,
+          "widthSegments": 64,
+          "heightSegments": 48
+        }
+      },
+      "materialId": "mat_glass0001",
+      "castShadow": true,
+      "receiveShadow": true
+    },
+    {
+      "id": "n_m4coat00001",
+      "type": "mesh",
+      "name": "清漆盒",
+      "parentId": null,
+      "transform": {
+        "position": [
+          0.2,
+          0.79,
+          0.18
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "visible": true,
+      "locked": false,
+      "geometry": {
+        "kind": "primitive",
+        "shape": "box",
+        "params": {
+          "width": 0.46,
+          "height": 0.46,
+          "depth": 0.46
+        }
+      },
+      "materialId": "mat_coat00001",
+      "castShadow": true,
+      "receiveShadow": true
+    },
+    {
+      "id": "n_m4brushed01",
+      "type": "mesh",
+      "name": "拉丝球",
+      "parentId": null,
+      "transform": {
+        "position": [
+          0.58,
+          0.8,
+          -0.36
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "visible": true,
+      "locked": false,
+      "geometry": {
+        "kind": "primitive",
+        "shape": "sphere",
+        "params": {
+          "radius": 0.24,
+          "widthSegments": 64,
+          "heightSegments": 48
+        }
+      },
+      "materialId": "mat_brush0001",
+      "castShadow": true,
+      "receiveShadow": true
+    },
+    {
+      "id": "n_m4fabric001",
+      "type": "mesh",
+      "name": "织物球",
+      "parentId": null,
+      "transform": {
+        "position": [
+          -0.18,
+          0.78,
+          0.62
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "visible": true,
+      "locked": false,
+      "geometry": {
+        "kind": "primitive",
+        "shape": "sphere",
+        "params": {
+          "radius": 0.22,
+          "widthSegments": 64,
+          "heightSegments": 48
+        }
+      },
+      "materialId": "mat_fabric001",
+      "castShadow": true,
+      "receiveShadow": true
+    },
+    {
+      "id": "n_m4keylight1",
+      "type": "light",
+      "name": "主光面光",
+      "parentId": null,
+      "transform": {
+        "position": [
+          2.4,
+          3.1,
+          2.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "visible": true,
+      "locked": false,
+      "light": {
+        "kind": "rectArea",
+        "color": "#ffffff",
+        "intensity": 16,
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "castShadow": false,
+        "width": 2.4,
+        "height": 1.4,
+        "colorTemperature": 5600
+      }
+    },
+    {
+      "id": "n_m4filllight",
+      "type": "light",
+      "name": "补光面光",
+      "parentId": null,
+      "transform": {
+        "position": [
+          -2.1,
+          1.9,
+          2.4
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "visible": true,
+      "locked": false,
+      "light": {
+        "kind": "rectArea",
+        "color": "#ffffff",
+        "intensity": 5,
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "castShadow": false,
+        "width": 2,
+        "height": 1.2,
+        "colorTemperature": 3200
+      }
+    },
+    {
+      "id": "n_m4rimlight1",
+      "type": "light",
+      "name": "轮廓光",
+      "parentId": null,
+      "transform": {
+        "position": [
+          -2.2,
+          2.4,
+          -1.8
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "visible": true,
+      "locked": false,
+      "light": {
+        "kind": "spot",
+        "color": "#ffffff",
+        "intensity": 8,
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "castShadow": false,
+        "angle": 0.5235987755982988,
+        "penumbra": 0.5,
+        "colorTemperature": 7000
+      }
+    }
+  ],
+  "collections": [
+    {
+      "id": "col_products01",
+      "name": "产品",
+      "parentId": null,
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "editor": {
+    "activeCameraId": "cam_main0000000",
+    "activeTool": "translate",
+    "space": "world",
+    "grid": true,
+    "snap": {
+      "translate": 0.01,
+      "rotate": 15,
+      "scale": 0.1
+    },
+    "bookmarks": []
+  },
+  "schemaVersion": 3,
+  "rendering": {
+    "version": 1,
+    "shadows": {
+      "enabled": true,
+      "mapSize": 1024,
+      "type": "pcfsoft",
+      "radius": 1
+    },
+    "ground": {
+      "enabled": true,
+      "color": "#111a23",
+      "size": 200
+    },
+    "postProcessing": {
+      "version": 1,
+      "enabled": false,
+      "quality": "medium",
+      "effects": []
+    }
+  }
+}

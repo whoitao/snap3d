@@ -56,6 +56,103 @@ export interface SceneBudgetOptions {
   catalogs?: SceneBudgetCatalogs
   /** D13.7：导入模型的三角面与项目模型卷宗统计。 */
   modelCatalog?: SceneBudgetModelCatalog
+  /**
+   * M2：求值后的真实三角面（编辑器预检/导出前由求值器统计后传入）。
+   * 未提供时对修改器做保守估算，保证服务端不依赖 three 也能拦截明显超限。
+   */
+  evaluation?: SceneBudgetEvaluation
+}
+
+export interface SceneBudgetEvaluation {
+  /** nodeId → 求值后三角面。 */
+  triangles?: Readonly<Record<string, number>>
+  /** 布尔操作数节点：只参与求值，不进入渲染/导出，不重复计入三角面。 */
+  hiddenNodeIds?: readonly string[]
+}
+
+/** 布尔操作数不进入渲染；没有求值结果时也要从预算里排除。 */
+export function collectModifierOperandIds(
+  nodes: readonly Pick<SceneNode, 'id' | 'type'>[],
+): Set<string> {
+  const ids = new Set<string>()
+  for (const node of nodes) {
+    if (node.type !== 'mesh') continue
+    const modifiers = (node as { modifiers?: readonly { type?: string; operandNodeId?: string }[] })
+      .modifiers
+    if (!modifiers) continue
+    for (const modifier of modifiers) {
+      if (modifier.type === 'boolean' && typeof modifier.operandNodeId === 'string') {
+        ids.add(modifier.operandNodeId)
+      }
+    }
+  }
+  return ids
+}
+
+/**
+ * 没有求值结果时的修改器三角面估算：
+ * - 盒子倒角：RoundedBoxGeometry 的三角面为 12 × (2·segments + 1)²；
+ * - 布尔：差集按目标面数（孔壁少量增加），并集相加，交集取较小值。
+ * 只用于服务端预检，客户端发布前应传入 `evaluation.triangles` 精确值。
+ */
+function estimateWithModifiers(
+  baseTriangles: number,
+  geometry: { kind?: unknown; shape?: unknown },
+  modifiers: readonly {
+    type?: string
+    enabled?: boolean
+    operation?: string
+    segments?: number
+    count?: number
+    levels?: number
+  }[],
+): { triangles: number; modified: boolean } {
+  let triangles = baseTriangles
+  let hasBoolean = false
+  let modified = false
+
+  for (const modifier of modifiers) {
+    if (modifier.enabled === false) continue
+    if (modifier.type === 'mirror') {
+      triangles *= 2
+      modified = true
+      continue
+    }
+    if (modifier.type === 'array') {
+      triangles *= Math.max(1, Math.min(50, Math.round(modifier.count ?? 2)))
+      modified = true
+      continue
+    }
+    if (modifier.type === 'solidify') {
+      // 前后两面 + 边界侧壁；侧壁按开放边估算，上限约 base/2。
+      triangles = triangles * 2 + Math.ceil(baseTriangles / 2)
+      modified = true
+      continue
+    }
+    if (modifier.type === 'subdivision') {
+      const levels = Math.max(1, Math.min(3, Math.round(modifier.levels ?? 1)))
+      triangles *= 4 ** levels
+      modified = true
+      continue
+    }
+    if (modifier.type === 'boolean') {
+      hasBoolean = true
+      modified = true
+      const operand = Math.max(1, Math.round(baseTriangles * 0.5))
+      if (modifier.operation === 'union') triangles = triangles + operand
+      else if (modifier.operation === 'intersect')
+        triangles = Math.max(1, Math.min(triangles, operand))
+      else triangles = triangles + Math.round(operand * 0.15)
+      continue
+    }
+    if (modifier.type === 'bevel' && !hasBoolean && geometry.shape === 'box') {
+      const segments = Math.max(1, Math.min(16, Math.round(modifier.segments ?? 2)))
+      triangles = 12 * (2 * segments + 1) ** 2
+      modified = true
+    }
+  }
+
+  return { triangles, modified }
 }
 
 export interface SceneBudgetResult {
@@ -132,7 +229,7 @@ export function findUnknownGeometryNodes(scene: unknown): Array<{
       geometry?: { kind?: unknown; shape?: unknown }
     }
     if (node.type !== 'mesh') continue
-    if (node.geometry?.kind === 'sweep') continue
+    if (node.geometry?.kind === 'sweep' || node.geometry?.kind === 'custom') continue
     const shape = node.geometry?.shape
     if (typeof shape !== 'string') continue
     if (getGeometryDefinition(shape)) continue
@@ -177,7 +274,21 @@ export function computeSceneBudget(
   const shadowLightIds: string[] = []
   const countedModels = new Set<string>()
   const referencedModels = new Set<string>()
+  const hiddenNodeIds = new Set(
+    options.evaluation?.hiddenNodeIds ?? collectModifierOperandIds(scene.nodes),
+  )
+  const evaluatedTriangles = options.evaluation?.triangles ?? null
+  const baseStats = new Map<
+    string,
+    {
+      shape: string
+      triangles: number
+      source: 'exact' | 'estimate' | 'unknown'
+      modified: boolean
+    }
+  >()
 
+  // 第一遍：统计基础几何与节点/灯光；布尔操作数跳过，避免和结果重复计数。
   for (const node of scene.nodes) {
     if (!node || typeof node !== 'object') continue
 
@@ -195,6 +306,8 @@ export function computeSceneBudget(
 
     const materialMissing = node.materialId !== null && !(node.materialId in materialMap)
     if (materialMissing) missingMaterialNodeIds.push(node.id)
+
+    if (hiddenNodeIds.has(node.id)) continue
 
     const geometry = node.geometry as
       | {
@@ -221,17 +334,26 @@ export function computeSceneBudget(
         countedModels.add(modelId)
         nodeTriangles = Math.max(0, Math.round(info.triangleCount))
         modelTriangles += nodeTriangles
-        triangles += nodeTriangles
       }
-      if (collectBreakdown) {
-        breakdown.push({
-          id: node.id,
-          name: node.name,
-          shape: 'model',
-          triangles: nodeTriangles,
-          source: info ? 'exact' : 'unknown',
-        })
-      }
+      baseStats.set(node.id, {
+        shape: 'model',
+        triangles: nodeTriangles,
+        source: info ? 'exact' : 'unknown',
+        modified: false,
+      })
+      continue
+    }
+
+    // M3：custom 几何直接按索引数统计，不再走形状注册表。
+    if (geometry?.kind === 'custom') {
+      const custom = geometry as { indices?: unknown }
+      const indices = Array.isArray(custom.indices) ? custom.indices.length : 0
+      baseStats.set(node.id, {
+        shape: 'custom',
+        triangles: Math.max(0, Math.floor(indices / 3)),
+        source: 'exact',
+        modified: false,
+      })
       continue
     }
 
@@ -241,17 +363,12 @@ export function computeSceneBudget(
 
     // 曲线管没有 params 表，按 TubeGeometry + 两端封口公式精确估算。
     if (geometry?.kind === 'sweep') {
-      const estimate = estimateSweepTriangles(geometry)
-      triangles += estimate
-      if (collectBreakdown) {
-        breakdown.push({
-          id: node.id,
-          name: node.name,
-          shape: 'sweep',
-          triangles: estimate,
-          source: 'exact',
-        })
-      }
+      baseStats.set(node.id, {
+        shape: 'sweep',
+        triangles: estimateSweepTriangles(geometry),
+        source: 'exact',
+        modified: false,
+      })
       continue
     }
 
@@ -262,17 +379,47 @@ export function computeSceneBudget(
 
     const enumFields = geometry ? geometryEnumFields(geometry) : {}
     const estimate = estimateTriangles(shape, params, enumFields)
-    triangles += estimate.triangles
+    baseStats.set(node.id, {
+      shape,
+      triangles: estimate.triangles,
+      source: estimate.source,
+      modified: false,
+    })
+  }
 
-    if (estimate.source === 'unknown') unknownNodeIds.push(node.id)
+  // 第二遍：套用求值后三角面（或修改器估算），再汇总明细。
+  for (const node of scene.nodes) {
+    if (node.type !== 'mesh' || hiddenNodeIds.has(node.id)) continue
+    const base = baseStats.get(node.id)
+    if (!base) continue
+
+    const evaluated = evaluatedTriangles?.[node.id]
+    const hasExact = typeof evaluated === 'number' && Number.isFinite(evaluated)
+    let nodeTriangles = base.triangles
+    let source = base.source
+
+    if (hasExact) {
+      nodeTriangles = Math.max(0, Math.round(evaluated))
+      source = 'exact'
+    } else {
+      const modifiers = (node as { modifiers?: readonly { type?: string }[] }).modifiers ?? []
+      if (modifiers.length > 0) {
+        const result = estimateWithModifiers(base.triangles, node.geometry, modifiers)
+        nodeTriangles = result.triangles
+        if (result.modified && source !== 'unknown') source = 'estimate'
+      }
+    }
+
+    if (source === 'unknown') unknownNodeIds.push(node.id)
+    triangles += nodeTriangles
 
     if (collectBreakdown) {
       breakdown.push({
         id: node.id,
         name: node.name,
-        shape,
-        triangles: estimate.triangles,
-        source: estimate.source,
+        shape: base.shape,
+        triangles: nodeTriangles,
+        source,
       })
     }
   }

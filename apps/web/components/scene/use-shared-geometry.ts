@@ -22,7 +22,9 @@ export function useSharedGeometry(
   options: { preview?: boolean } = {},
 ): THREE.BufferGeometry | null {
   const preview = options.preview === true
-  const usable = geometry && geometry.kind !== 'model' ? geometry : null
+  const kind = geometry?.kind as string | undefined
+  const usable =
+    geometry && kind !== 'model' && kind !== 'custom' ? (geometry as EditableGeometry) : null
   const key = usable ? geometryCacheKey(usable, { preview }) : null
   const [entry, setEntry] = useState<CachedGeometryEntry | null>(null)
 

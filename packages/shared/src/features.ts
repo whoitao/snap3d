@@ -20,6 +20,12 @@ export const FEATURE_FLAG_NAMES = [
   'proceduralGeometry',
   'modelImport',
   'lodExperimental',
+  'modifiers',
+  'uvProjection',
+  'materialSlots',
+  'meshEdit',
+  'animation',
+  'collections',
 ] as const
 
 export type FeatureFlagName = (typeof FEATURE_FLAG_NAMES)[number]
@@ -33,6 +39,12 @@ export const DEFAULT_FEATURE_FLAGS: FeatureFlagState = Object.freeze({
   proceduralGeometry: false,
   modelImport: false,
   lodExperimental: false,
+  modifiers: false,
+  uvProjection: false,
+  materialSlots: false,
+  meshEdit: false,
+  animation: false,
+  collections: false,
 })
 
 export type FeatureFlagOverrides = Partial<Record<FeatureFlagName, boolean>>
@@ -45,6 +57,12 @@ export const FEATURE_FLAG_ENV_KEYS: Readonly<Record<FeatureFlagName, string>> = 
   proceduralGeometry: 'SNAP3D_FEATURE_PROCEDURAL_GEOMETRY',
   modelImport: 'SNAP3D_FEATURE_MODEL_IMPORT',
   lodExperimental: 'SNAP3D_FEATURE_LOD_EXPERIMENTAL',
+  modifiers: 'SNAP3D_FEATURE_MODIFIERS',
+  uvProjection: 'SNAP3D_FEATURE_UV_PROJECTION',
+  materialSlots: 'SNAP3D_FEATURE_MATERIAL_SLOTS',
+  meshEdit: 'SNAP3D_FEATURE_MESH_EDIT',
+  animation: 'SNAP3D_FEATURE_ANIMATION',
+  collections: 'SNAP3D_FEATURE_COLLECTIONS',
 })
 
 const ENV_TRUE_VALUES = new Set(['1', 'true', 'on', 'yes'])

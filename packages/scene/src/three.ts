@@ -2,19 +2,30 @@ import * as THREE from 'three'
 import { GLTFExporter, OBJExporter, STLExporter } from 'three-stdlib'
 import { strToU8, zipSync } from 'fflate'
 
-import { resolveTextureTransform, type EditableGeometry, type TextureChannel } from '@snap3d/shared'
+import {
+  resolveTextureTransform,
+  hasPhysicalMaterialParams,
+  type EditableGeometry,
+  type TextureChannel,
+} from '@snap3d/shared'
 
 import { createDefaultMaterial } from './defaults'
 import { createGeometryObject } from './geometry'
 import {
-  acquireCachedGeometry,
-  releaseCachedGeometry,
-  type CachedGeometryEntry,
-} from './geometry-cache'
+  collectBooleanOperandIds,
+  disposeEvaluatedMeshes,
+  evaluateSceneMeshes,
+  type ModifierIssue,
+} from './modifiers'
 import type { ProceduralGeometryOptions } from './procedural'
-import { createStandardMaterial } from './material'
+import {
+  applyMaterialProjection,
+  createMaterialFromParams,
+  type MaterialTextures,
+} from './material'
+import { resolveIesLighting, resolveLightColor } from './lighting'
 import { mapRenderProfileToGltf, type GltfLightExport, type RenderProfile } from './render-profile'
-import { isModelGeometry, type ModelGeometry } from './schema-v3'
+import type { ModelGeometry } from './schema-v3'
 import type { Scene, SceneMaterial, SceneNode } from './schema'
 
 export interface BuildSceneOptions {
@@ -31,11 +42,33 @@ export interface BuildSceneOptions {
   includeNodeIds?: ReadonlySet<string>
   /** 导出单位缩放：只作用于导出根 group，不改写 Scene。 */
   unitScale?: number
+  /** M2：修改器求值失败时的回调；用于编辑器错误徽标与导出预检。 */
+  onModifierIssue?: (issue: ModifierIssue) => void
+  /** 导出时遇到修改器错误直接失败，禁止静默导出降级几何。 */
+  failOnModifierIssue?: boolean
+  /**
+   * M4：是否真实启用 transmission（默认 true，GLB/缩略图保留物理透射）。
+   * 编辑器低质量档传 false，用不透明度近似。
+   */
+  transmission?: boolean
 }
 
 export interface BuiltScene {
   group: THREE.Group
   dispose: () => void
+  /** M2：本次构建产出的修改器错误（仍会回退到上一层几何）。 */
+  issues: ModifierIssue[]
+}
+
+/** 导出预检使用：带错误的修改器不允许静默导出。 */
+export class ModifierEvaluationError extends Error {
+  readonly issues: readonly ModifierIssue[]
+
+  constructor(issues: readonly ModifierIssue[]) {
+    super(`修改器求值失败（${issues.length} 项），已阻止导出`)
+    this.name = 'ModifierEvaluationError'
+    this.issues = issues
+  }
 }
 
 export function createThreeGeometry(
@@ -71,7 +104,10 @@ async function loadTexture(
   }
 }
 
-async function buildMaterial(material: SceneMaterial): Promise<THREE.MeshStandardMaterial> {
+async function buildMaterial(
+  material: SceneMaterial,
+  options: { transmission?: boolean } = {},
+): Promise<THREE.MeshStandardMaterial> {
   const [map, normalMap, roughnessMap, aoMap, metalnessMap, emissiveMap, alphaMap] =
     await Promise.all([
       loadTexture(material, 'map', THREE.SRGBColorSpace),
@@ -83,7 +119,7 @@ async function buildMaterial(material: SceneMaterial): Promise<THREE.MeshStandar
       loadTexture(material, 'alphaMap', THREE.NoColorSpace),
     ])
 
-  const built = createStandardMaterial(material, {
+  const textures: MaterialTextures = {
     map,
     normalMap,
     roughnessMap,
@@ -91,6 +127,9 @@ async function buildMaterial(material: SceneMaterial): Promise<THREE.MeshStandar
     metalnessMap,
     emissiveMap,
     alphaMap,
+  }
+  const built = createMaterialFromParams(material, textures, {
+    transmission: options.transmission !== false,
   })
   if (map || normalMap || roughnessMap || aoMap || metalnessMap || emissiveMap || alphaMap) {
     built.needsUpdate = true
@@ -100,26 +139,43 @@ async function buildMaterial(material: SceneMaterial): Promise<THREE.MeshStandar
 
 function createLight(node: Extract<SceneNode, { type: 'light' }>): THREE.Light {
   const light = node.light
+  const color = resolveLightColor(light)
+  const ies = resolveIesLighting(light)
 
   switch (light.kind) {
     case 'ambient':
-      return new THREE.AmbientLight(light.color, light.intensity)
+      return new THREE.AmbientLight(color, light.intensity)
     case 'hemisphere':
-      return new THREE.HemisphereLight(light.color, '#3d4652', light.intensity)
+      return new THREE.HemisphereLight(color, '#3d4652', light.intensity)
     case 'point':
-      return new THREE.PointLight(light.color, light.intensity, light.distance ?? 0, 2)
+      return new THREE.PointLight(
+        color,
+        ies?.intensity ?? light.intensity,
+        ies?.distance ?? light.distance ?? 0,
+        2,
+      )
     case 'spot':
       return new THREE.SpotLight(
-        light.color,
-        light.intensity,
-        light.distance ?? 0,
-        light.angle ?? Math.PI / 6,
-        light.penumbra ?? 0.3,
+        color,
+        ies?.intensity ?? light.intensity,
+        ies?.distance ?? light.distance ?? 0,
+        ies?.angle ?? light.angle ?? Math.PI / 6,
+        ies?.penumbra ?? light.penumbra ?? 0.3,
+        2,
+      )
+    case 'rectArea':
+      // three 的 RectAreaLight 需要 LTC 纹理且不被 glTF 支持；构建阶段（导出/缩略图）
+      // 统一降级为同位置点光，强度按面积折算，导出预检会提示面光不可完整保留。
+      return new THREE.PointLight(
+        color,
+        ies?.intensity ??
+          Math.min(50, light.intensity * Math.max(0.2, (light.width ?? 1) * (light.height ?? 1))),
+        0,
         2,
       )
     case 'directional':
     default:
-      return new THREE.DirectionalLight(light.color, light.intensity)
+      return new THREE.DirectionalLight(color, light.intensity)
   }
 }
 
@@ -176,12 +232,12 @@ export async function buildSceneGroup(
 
   const objects = new Map<string, THREE.Object3D>()
   const materials = new Map<string, THREE.MeshStandardMaterial>()
-  const geometries: THREE.BufferGeometry[] = []
-  const cachedGeometries: CachedGeometryEntry[] = []
 
   const builtMaterials = await Promise.all(
     Object.entries(scene.materials).map(async ([materialId, material]) => {
-      const built = await buildMaterial(material)
+      const built = await buildMaterial(material, { transmission: options.transmission })
+      // 缩略图/离屏渲染与编辑器共用同一投影着色器；GLB 仍使用烘焙后的 box UV。
+      applyMaterialProjection(built, material.projection ?? 'uv', material.projectionScale ?? 1)
       const intensity = options.materialEnvMapIntensity?.[materialId]
       if (typeof intensity === 'number' && Number.isFinite(intensity)) {
         built.envMapIntensity = Math.min(4, Math.max(0, intensity))
@@ -193,33 +249,47 @@ export async function buildSceneGroup(
     materials.set(materialId, material)
   }
 
+  const evaluateOptions = { resolveModel: options.resolveModel }
+  const evaluatedMeshes = await evaluateSceneMeshes(
+    scene as unknown as Parameters<typeof evaluateSceneMeshes>[0],
+    evaluateOptions,
+  )
+  const issues = [...evaluatedMeshes.values()].flatMap((entry) => entry.issues)
+  for (const issue of issues) options.onModifierIssue?.(issue)
+  if (options.failOnModifierIssue && issues.length > 0) {
+    throw new ModifierEvaluationError(issues)
+  }
+  const booleanOperandIds = collectBooleanOperandIds(
+    scene as unknown as Parameters<typeof collectBooleanOperandIds>[0],
+  )
+
+  let fallbackMaterial: THREE.MeshStandardMaterial | null = null
+  const getFallbackMaterial = async (): Promise<THREE.MeshStandardMaterial> => {
+    if (!fallbackMaterial) {
+      fallbackMaterial = await buildMaterial(createDefaultMaterial(), {
+        transmission: options.transmission,
+      })
+    }
+    return fallbackMaterial
+  }
+
   const includeNodeIds = options.includeNodeIds
 
   for (const node of scene.nodes) {
     if (includeNodeIds && !includeNodeIds.has(node.id)) continue
     if (node.type === 'light' && !includeLights) continue
     if (node.type === 'camera' && !includeCameras) continue
+    // 布尔操作数只参与求值，不进入渲染/导出结果。
+    if (node.type === 'mesh' && booleanOperandIds.has(node.id)) continue
 
     let object: THREE.Object3D
 
     if (node.type === 'group') {
       object = new THREE.Group()
     } else if (node.type === 'mesh') {
-      let geometry: THREE.BufferGeometry | null
-      if (isModelGeometry(node.geometry)) {
-        geometry = (await options.resolveModel?.(node.geometry)) ?? null
-        if (geometry) geometries.push(geometry)
-      } else {
-        // D13.2：缩略图/导出与编辑器/分享页共用几何缓存；group 存活期间持有引用。
-        const cached = acquireCachedGeometry(
-          node.geometry,
-          { preview: false },
-          createGeometryObject,
-        )
-        cachedGeometries.push(cached)
-        geometry = cached.geometry
-      }
-      if (!geometry) {
+      const evaluated = evaluatedMeshes.get(node.id)
+      const geometry = evaluated?.geometry ?? null
+      if (!geometry || !geometry.getAttribute('position')) {
         // 模型缺失/404 不应白屏或中断整次导出：用空几何占位，节点仍保留层级。
         object = new THREE.Object3D()
         object.name = node.name
@@ -230,14 +300,20 @@ export async function buildSceneGroup(
         objects.set(node.id, object)
         continue
       }
-      const material = node.materialId ? materials.get(node.materialId) : undefined
-      if (!material) {
-        const defaultMaterial = await buildMaterial(createDefaultMaterial())
-        materials.set(`fallback_${node.id}`, defaultMaterial)
-        object = new THREE.Mesh(geometry, defaultMaterial)
+
+      const slots = (node as { materialSlots?: readonly string[] }).materialSlots
+      let material: THREE.Material | THREE.Material[]
+      if (slots && slots.length > 0) {
+        const list: THREE.Material[] = []
+        for (const slotId of slots) {
+          list.push(materials.get(slotId) ?? (await getFallbackMaterial()))
+        }
+        material = list
       } else {
-        object = new THREE.Mesh(geometry, material)
+        const single = node.materialId ? materials.get(node.materialId) : undefined
+        material = single ?? (await getFallbackMaterial())
       }
+      object = new THREE.Mesh(geometry, material)
       const mesh = object as THREE.Mesh
       mesh.castShadow = node.castShadow
       mesh.receiveShadow = node.receiveShadow
@@ -294,10 +370,11 @@ export async function buildSceneGroup(
 
   return {
     group: root,
+    issues,
     dispose: () => {
-      for (const entry of cachedGeometries) releaseCachedGeometry(entry)
-      for (const geometry of geometries) geometry.dispose()
+      disposeEvaluatedMeshes(evaluatedMeshes.values())
       for (const material of materials.values()) material.dispose()
+      fallbackMaterial?.dispose()
     },
   }
 }
@@ -316,7 +393,19 @@ export interface ExportSceneOptions extends BuildSceneOptions {
 export type SceneExportFormat = 'glb' | 'gltf' | 'obj' | 'stl'
 
 export type SceneExportWarning =
-  'obj_mtl_textures_missing' | 'obj_pbr_approximated' | 'stl_no_materials'
+  | 'obj_mtl_textures_missing'
+  | 'obj_pbr_approximated'
+  | 'stl_no_materials'
+  | 'triplanar_downgraded_to_box'
+  | 'modifier_geometry_fallback'
+  /** M4：OBJ/STL 无法表达 clearcoat/transmission/sheen 等物性。 */
+  | 'physical_material_approximated'
+  /** M4：灯光链接是编辑器能力，glTF/OBJ/STL 均不保留。 */
+  | 'light_links_not_exported'
+  /** M4：IES 预设已折算为聚光灯参数，不再是原始配光曲线。 */
+  | 'ies_preset_approximated'
+  /** M4：面光降级为点光近似。 */
+  | 'rect_area_light_downgraded'
 
 export interface SceneExportOptions extends ExportSceneOptions {
   format: SceneExportFormat
@@ -380,6 +469,9 @@ async function createExportGroup(scene: Scene, options: ExportSceneOptions): Pro
     includeNodeIds: selectedNodeIds(scene, options.selectedIds),
     unitScale: options.unitScale,
     resolveModel: options.resolveModel,
+    onModifierIssue: options.onModifierIssue,
+    failOnModifierIssue: options.failOnModifierIssue,
+    transmission: options.transmission,
   })
 
   if (useProfileLights && profile) {
@@ -622,17 +714,51 @@ async function exportSceneToStl(
   }
 }
 
+/**
+ * 导出预检：返回本次导出会丢失/降级的能力。
+ * - triplanar → box UV；
+ * - 面光 → 点光近似；IES 预设 → 聚光灯参数；灯光链接不导出；
+ * - OBJ/STL 无法表达 physical 物性。
+ */
+export function sceneExportWarnings(
+  scene: Scene,
+  format: SceneExportFormat = 'glb',
+): SceneExportWarning[] {
+  const warnings = new Set<SceneExportWarning>()
+  for (const material of Object.values(scene.materials)) {
+    if (material.projection === 'triplanar') warnings.add('triplanar_downgraded_to_box')
+    if (hasPhysicalMaterialParams(material) && (format === 'obj' || format === 'stl')) {
+      warnings.add('physical_material_approximated')
+    }
+  }
+
+  for (const node of scene.nodes) {
+    if (node.type !== 'light') continue
+    if (node.light.kind === 'rectArea') warnings.add('rect_area_light_downgraded')
+    if (node.light.ies && node.light.ies !== 'off') warnings.add('ies_preset_approximated')
+    if (
+      (node.light.linkNodeIds?.length ?? 0) > 0 ||
+      (node.light.linkCollectionIds?.length ?? 0) > 0
+    ) {
+      warnings.add('light_links_not_exported')
+    }
+  }
+
+  return [...warnings]
+}
+
 /** D12.7–D12.9：按格式生成下载数据；编辑器/测试共用同一入口。 */
 export async function exportSceneFile(
   scene: Scene,
   options: SceneExportOptions,
 ): Promise<SceneExportResult> {
+  const baseWarnings = sceneExportWarnings(scene, options.format)
   if (options.format === 'glb') {
     return {
       data: await exportSceneToGlb(scene, options),
       mimeType: 'model/gltf-binary',
       extension: 'glb',
-      warnings: [],
+      warnings: baseWarnings,
     }
   }
   if (options.format === 'gltf') {
@@ -640,7 +766,7 @@ export async function exportSceneFile(
       data: await exportSceneToGltf(scene, options),
       mimeType: 'model/gltf+json',
       extension: 'gltf',
-      warnings: [],
+      warnings: baseWarnings,
     }
   }
   if (options.format === 'obj') {
@@ -649,7 +775,7 @@ export async function exportSceneFile(
       data: result.data,
       mimeType: 'application/zip',
       extension: 'obj',
-      warnings: result.warnings,
+      warnings: [...baseWarnings, ...result.warnings],
     }
   }
   const data = await exportSceneToStl(scene, options, options.stlBinary ?? true)
@@ -657,6 +783,6 @@ export async function exportSceneFile(
     data,
     mimeType: 'model/stl',
     extension: 'stl',
-    warnings: ['stl_no_materials'],
+    warnings: [...baseWarnings, 'stl_no_materials'],
   }
 }

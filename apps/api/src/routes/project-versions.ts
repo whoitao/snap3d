@@ -12,6 +12,7 @@ import { Hono, type MiddlewareHandler } from 'hono'
 import type { ContentStore } from '../content/store'
 import { fail, type AppContext } from '../http'
 import type { ModelStore } from '../models/store'
+import { rejectMissingSceneCapabilities } from '../projects/capabilities'
 import { guardSceneForProjectType } from '../projects/scene-guard'
 import type { ProjectStore } from '../projects/store'
 import type { AppEnv } from '../types'
@@ -113,6 +114,9 @@ export function createProjectVersionRouter(options: ProjectVersionRouteOptions):
 
     const version = await store.findVersion(access.id, versionId)
     if (!version) return fail(c, ERROR_CODES.NOT_FOUND, 404, '版本不存在')
+
+    const capabilityError = rejectMissingSceneCapabilities(c, version.scene)
+    if (capabilityError) return capabilityError
 
     const projectType = await contentStore.findProjectTypeById(access.project.projectTypeId)
     if (!projectType) return fail(c, ERROR_CODES.NOT_FOUND, 404)

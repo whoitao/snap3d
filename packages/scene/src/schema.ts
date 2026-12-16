@@ -26,6 +26,8 @@ export const DEFAULT_SCENE_LIMITS = {
   maxTriangles: 300_000,
   maxShadowLights: 8,
   maxBytes: 2_000_000,
+  /** M4：集合数量上限；集合不是变换节点，不占 maxNodes。 */
+  maxCollections: 100,
 } as const
 
 export interface SceneLimits {
@@ -33,6 +35,7 @@ export interface SceneLimits {
   maxTriangles: number
   maxShadowLights: number
   maxBytes: number
+  maxCollections: number
 }
 
 const ID_BODY = '[A-Za-z0-9_-]{8,24}'
@@ -40,10 +43,14 @@ const ID_BODY = '[A-Za-z0-9_-]{8,24}'
 export const NODE_ID_PATTERN = new RegExp(`^n_${ID_BODY}$`)
 export const CAMERA_ID_PATTERN = new RegExp(`^cam_${ID_BODY}$`)
 export const MATERIAL_ID_PATTERN = new RegExp(`^mat_${ID_BODY}$`)
+export const COLLECTION_ID_PATTERN = new RegExp(`^col_${ID_BODY}$`)
 
 export const nodeIdSchema = z.string().regex(NODE_ID_PATTERN, '节点 ID 必须以 n_ 开头')
 export const cameraIdSchema = z.string().regex(CAMERA_ID_PATTERN, '相机 ID 必须以 cam_ 开头')
 export const materialIdSchema = z.string().regex(MATERIAL_ID_PATTERN, '材质 ID 必须以 mat_ 开头')
+export const collectionIdSchema = z
+  .string()
+  .regex(COLLECTION_ID_PATTERN, '集合 ID 必须以 col_ 开头')
 
 export const transformSchema = z.strictObject({
   position: vec3Schema,
@@ -63,12 +70,26 @@ export const sceneMaterialSchema = z.strictObject({
   name: z.string().trim().min(1, '材质名称不能为空').max(80),
   sourceMaterialId: z.string().uuid().nullable().default(null),
   ...materialParamsSchema.shape,
+  /** M2：UV 投影；缺省保持原始 UV，旧场景不写默认值。 */
+  projection: z.enum(['uv', 'box', 'triplanar']).optional(),
+  projectionScale: z.number().finite().positive().max(100).optional(),
 })
 
 export type SceneMaterial = z.infer<typeof sceneMaterialSchema>
 
+/**
+ * M4-2：灯光进阶字段（全部可选，旧场景不写默认值）。
+ * - rectArea：面光，需要 RectAreaLightUniformsLib；不支持阴影；
+ * - colorTemperature：色温（K），设置后优先于 color；
+ * - ies：IES 预设（不做任意文件解析），运行时降级为聚光灯参数；
+ * - linkNodeIds / linkCollectionIds：灯光链接，用 Object3D.layers 实现；
+ *   glTF 不支持，导出时明确提示。
+ */
+export const LIGHT_IES_PRESETS = ['off', 'downlight', 'wallwash', 'spot'] as const
+export type LightIesPreset = (typeof LIGHT_IES_PRESETS)[number]
+
 export const lightNodeConfigSchema = z.strictObject({
-  kind: z.enum(['ambient', 'hemisphere', 'directional', 'point', 'spot']),
+  kind: z.enum(['ambient', 'hemisphere', 'directional', 'point', 'spot', 'rectArea']),
   color: hexColorSchema,
   intensity: z.number().min(0).max(50),
   target: vec3Schema,
@@ -80,6 +101,16 @@ export const lightNodeConfigSchema = z.strictObject({
     .max(Math.PI / 2)
     .optional(),
   penumbra: z.number().min(0).max(1).optional(),
+  /** 面光尺寸（米）；rectArea 专用。 */
+  width: z.number().positive().max(20).optional(),
+  height: z.number().positive().max(20).optional(),
+  /** 色温 1000–20000 K；存在时忽略 color。 */
+  colorTemperature: z.number().int().min(1000).max(20000).optional(),
+  ies: z.enum(LIGHT_IES_PRESETS).optional(),
+  /** 灯光链接：只照亮这些节点（含其子树）。 */
+  linkNodeIds: z.array(nodeIdSchema).max(100).optional(),
+  /** 灯光链接：只照亮这些集合内的节点。 */
+  linkCollectionIds: z.array(collectionIdSchema).max(50).optional(),
 })
 
 export type LightNodeConfig = z.infer<typeof lightNodeConfigSchema>
@@ -177,12 +208,29 @@ export const sceneEditorSchema = z.strictObject({
 
 export type SceneEditorState = z.infer<typeof sceneEditorSchema>
 
+/**
+ * M4-4：集合不是 transform 节点，只做组织/显隐/锁定/过滤。
+ * 采用扁平数组 + parentId，避免与 group 的变换语义混淆；
+ * 节点的归属写在 `node.collectionId?`。
+ */
+export const sceneCollectionSchema = z.strictObject({
+  id: collectionIdSchema,
+  name: z.string().trim().min(1, '集合名称不能为空').max(120),
+  parentId: collectionIdSchema.nullable(),
+  visible: z.boolean(),
+  locked: z.boolean(),
+})
+
+export type SceneCollection = z.infer<typeof sceneCollectionSchema>
+
 export const nodeBaseShape = {
   name: z.string().trim().min(1, '节点名称不能为空').max(120),
   parentId: nodeIdSchema.nullable(),
   transform: transformSchema,
   visible: z.boolean(),
   locked: z.boolean(),
+  /** M4：所属集合；null/缺省表示未归类。 */
+  collectionId: collectionIdSchema.nullable().optional(),
 }
 
 export const groupNodeSchema = z.strictObject({
@@ -268,6 +316,14 @@ function sceneTopShape(limits: ResolvedSceneLimits) {
     environment: sceneEnvironmentSchema,
     materials: z.record(materialIdSchema, sceneMaterialSchema),
     nodes: z.array(sceneNodeSchema).max(limits.maxNodes, `节点数量不能超过 ${limits.maxNodes}`),
+    /** M4：可选集合数组；旧场景不写，保持逐字节稳定。 */
+    collections: z
+      .array(sceneCollectionSchema)
+      .max(
+        DEFAULT_SCENE_LIMITS.maxCollections,
+        `集合数量不能超过 ${DEFAULT_SCENE_LIMITS.maxCollections}`,
+      )
+      .optional(),
     editor: sceneEditorSchema,
   }
 }
@@ -283,12 +339,20 @@ export interface SceneRefinementNode {
   materialId?: string | null
   camera?: { near: number; far: number }
   light?: { castShadow: boolean }
+  /** M4：所属集合；用于集合引用与可见性校验。 */
+  collectionId?: string | null
+}
+
+export interface SceneRefinementCollection {
+  id: string
+  parentId: string | null
 }
 
 export interface SceneRefinementInput {
   nodes: SceneRefinementNode[]
   materials: Record<string, unknown>
   editor: { activeCameraId: string | null }
+  collections?: SceneRefinementCollection[]
 }
 
 /** v1 / v2 / v3 共用的结构校验：ID、父子关系、材质引用、相机与阴影灯上限。 */
@@ -401,7 +465,75 @@ export function refineSceneStructure(limits: ResolvedSceneLimits) {
         path: ['nodes'],
       })
     }
+
+    refineCollections(scene, ctx)
   }
+}
+
+/** M4：集合 ID、父子关系与节点归属校验。 */
+function refineCollections(scene: SceneRefinementInput, ctx: z.RefinementCtx): void {
+  const collections = scene.collections
+  if (!collections || collections.length === 0) {
+    // 没有集合时不允许节点带归属（避免悬空引用）。
+    scene.nodes.forEach((node, index) => {
+      if (node.collectionId) {
+        ctx.addIssue({
+          code: 'custom',
+          message: '节点引用了不存在的集合',
+          path: ['nodes', index, 'collectionId'],
+        })
+      }
+    })
+    return
+  }
+
+  const byId = new Map<string, SceneRefinementCollection>()
+  collections.forEach((collection, index) => {
+    if (byId.has(collection.id)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: '集合 ID 重复',
+        path: ['collections', index, 'id'],
+      })
+    }
+    byId.set(collection.id, collection)
+  })
+
+  collections.forEach((collection, index) => {
+    if (collection.parentId === null) return
+    if (!byId.has(collection.parentId)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: '父集合不存在',
+        path: ['collections', index, 'parentId'],
+      })
+      return
+    }
+    const visited = new Set<string>([collection.id])
+    let cursor: string | null = collection.parentId
+    while (cursor) {
+      if (visited.has(cursor)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: '集合父子关系不能形成环',
+          path: ['collections', index, 'parentId'],
+        })
+        break
+      }
+      visited.add(cursor)
+      cursor = byId.get(cursor)?.parentId ?? null
+    }
+  })
+
+  scene.nodes.forEach((node, index) => {
+    if (node.collectionId && !byId.has(node.collectionId)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: '节点引用了不存在的集合',
+        path: ['nodes', index, 'collectionId'],
+      })
+    }
+  })
 }
 
 /** 当前版本（v2）校验器；按项目类型替换节点与阴影灯上限。 */

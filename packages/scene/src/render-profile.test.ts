@@ -431,6 +431,7 @@ describe('GLB 降级映射', () => {
       'postProcessing',
       'environmentMap',
       'environmentIntensity',
+      'lightLinks',
     ])
     expect(mapping.notes.length).toBeGreaterThan(0)
   })

@@ -9,7 +9,9 @@ import { useWebPreferences } from '@/components/preferences-provider'
 import { CameraBookmarks } from './camera-bookmarks'
 import { CameraPip } from './camera-pip'
 import { useEditorStore } from './editor-store'
+import { PivotControls } from './pivot-controls'
 import { useEditorRenderSettings } from './render-settings'
+import { ViewportTools } from './viewport-tools'
 
 /**
  * 视口视角菜单：Top / Front / Right / Iso。
@@ -72,6 +74,8 @@ export function ViewportOverlay({
     <>
       <div className="editor-view-overlay">
         <ViewportAxesMenu />
+        <PivotControls />
+        <ViewportTools scene={scene} />
         <div className="editor-view-overlay__group">
           <button
             type="button"

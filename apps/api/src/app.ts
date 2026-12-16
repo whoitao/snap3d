@@ -201,7 +201,14 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
     cors({
       origin: (origin) => (allowedOrigins.has(origin) ? origin : null),
       credentials: true,
-      allowHeaders: ['Content-Type', 'X-CSRF-Token', 'X-Request-Id', 'Authorization', 'If-Match'],
+      allowHeaders: [
+        'Content-Type',
+        'X-CSRF-Token',
+        'X-Request-Id',
+        'X-Snap3D-Capabilities',
+        'Authorization',
+        'If-Match',
+      ],
       exposeHeaders: ['X-Request-Id', 'Retry-After'],
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       maxAge: 600,

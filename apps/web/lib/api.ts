@@ -1,4 +1,9 @@
 import { getWebMessages, type SceneBudgetFailureDetail } from '@snap3d/shared'
+import {
+  CLIENT_CAPABILITIES_HEADER,
+  CURRENT_CLIENT_SCENE_CAPABILITIES,
+  formatClientCapabilities,
+} from '@snap3d/scene'
 
 import { readClientLocale } from './preferences'
 
@@ -68,6 +73,12 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 
   if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
+  }
+
+  // M0-3：声明客户端理解的场景能力；为空时不发头，服务端按“旧客户端”处理。
+  const capabilities = formatClientCapabilities(CURRENT_CLIENT_SCENE_CAPABILITIES)
+  if (capabilities && !headers.has(CLIENT_CAPABILITIES_HEADER)) {
+    headers.set(CLIENT_CAPABILITIES_HEADER, capabilities)
   }
 
   if (!headers.has('Accept-Language')) headers.set('Accept-Language', locale)

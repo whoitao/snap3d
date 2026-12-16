@@ -30,7 +30,14 @@ import {
   scaleGeometryParams,
   validateGeometryParams,
 } from './geometry-registry'
-import { MATERIAL_DEFS, getMaterialDefinition } from './material-registry'
+import {
+  MATERIAL_DEFS,
+  activePhysicalFeatures,
+  applyMaterialSurfacePreset,
+  getMaterialDefinition,
+  getMaterialSurfacePreset,
+  hasPhysicalMaterialParams,
+} from './material-registry'
 
 function geometryWith(shape: PrimitiveShape, params: Record<string, number>) {
   return { kind: 'primitive' as const, shape, params } as unknown as Parameters<
@@ -503,7 +510,7 @@ describe('A4 材质注册表', () => {
   it('standard 覆盖全部材质参数，默认值与 schema 对齐', () => {
     const definition = getMaterialDefinition('standard')
     expect(definition).not.toBeNull()
-    expect(getMaterialDefinition('physical')).toBeNull()
+    expect(getMaterialDefinition('physical')).not.toBeNull()
 
     const keys = definition!.params.map((param) => param.key).sort()
     expect(keys).toEqual(Object.keys(DEFAULT_MATERIAL_PARAMS).sort())
@@ -517,6 +524,29 @@ describe('A4 材质注册表', () => {
     }
 
     expect(materialParamsSchema.safeParse(MATERIAL_DEFS.standard.defaults).success).toBe(true)
+  })
+
+  it('M4 physical 白名单参数可校验，预设可应用', () => {
+    const physical = MATERIAL_DEFS.physical
+    expect(physical.params.length).toBeGreaterThan(0)
+    for (const param of physical.params) {
+      if (param.valueType !== 'number') continue
+      const candidate = { ...DEFAULT_MATERIAL_PARAMS, [param.key]: param.min }
+      expect(materialParamsSchema.safeParse(candidate).success, String(param.key)).toBe(true)
+    }
+
+    expect(hasPhysicalMaterialParams({ transmission: 0.8 })).toBe(true)
+    expect(hasPhysicalMaterialParams({ clearcoat: 0 })).toBe(false)
+    expect(activePhysicalFeatures({ transmission: 0.8, clearcoat: 1 })).toEqual([
+      'clearcoat',
+      'transmission',
+    ])
+
+    const glass = applyMaterialSurfacePreset(DEFAULT_MATERIAL_PARAMS, 'glass')
+    expect(glass.transmission).toBeGreaterThan(0.5)
+    expect(glass.ior).toBeCloseTo(1.5)
+    expect(materialParamsSchema.safeParse(glass).success).toBe(true)
+    expect(getMaterialSurfacePreset('missing')).toBeNull()
   })
 
   it('材质参数的数值范围与 schema 一致', () => {

@@ -4,6 +4,7 @@ import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import type { PublicEnvironment, PublicSharedShowcase } from '@snap3d/shared'
 import {
+  detectSceneCapabilityGate,
   detectSceneVersionGate,
   getNode,
   normalizeSceneForRuntime,
@@ -24,6 +25,7 @@ import { useWebPreferences } from '@/components/preferences-provider'
 import { MotionNode } from '@/components/scene/motion-node'
 import { PathMotionNode } from '@/components/scene/path-motion-node'
 import { RenderProfileStage } from '@/components/scene/render-profile-stage'
+import { SceneCapabilityGate } from '@/components/scene-capability-gate'
 import { SceneVersionGate } from '@/components/scene-version-gate'
 import { usePageVisible, usePrefersReducedMotion } from '@/components/use-motion-preferences'
 import { OptimizedMeshLayer } from './optimized-mesh-layer'
@@ -61,6 +63,12 @@ export function ShareViewer({
   // Q1：v3 快照必须在 normalize 之前拦截，旧客户端不能静默降级渲染。
   const gate = detectSceneVersionGate(showcase.scene, SCENE_V3_SCHEMA_VERSION)
   if (gate) return <SceneVersionGate gate={gate} backTo="home" />
+
+  // M0-3：能力门槛同样必须早于 normalize，避免新字段被 strictObject 丢弃。
+  const capabilityGate = detectSceneCapabilityGate(showcase.scene)
+  if (capabilityGate.length > 0) {
+    return <SceneCapabilityGate capabilities={capabilityGate} backTo="home" />
+  }
 
   return <ShareSceneViewer showcase={showcase} environments={environments} />
 }

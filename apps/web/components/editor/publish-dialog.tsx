@@ -9,7 +9,14 @@ import {
   type PublicEnvironment,
   type SceneBudgetLimits,
 } from '@snap3d/shared'
-import { computeSceneBudget, type Scene, type SceneV3Presentation } from '@snap3d/scene'
+import {
+  computeSceneBudget,
+  evaluateSceneTriangleStats,
+  type Scene,
+  type SceneBudgetEvaluation,
+  type SceneV3,
+  type SceneV3Presentation,
+} from '@snap3d/scene'
 import { X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -19,6 +26,7 @@ import { SelectField } from '@/components/select-field'
 import { Toast } from '@/components/toast'
 import { ApiError, apiFetch } from '@/lib/api'
 import { copyText } from '@/lib/desktop-bridge'
+import { resolveModelGeometry } from '@/lib/model-loader'
 
 import { PublishCheck } from './publish-check'
 
@@ -62,10 +70,45 @@ export function PublishDialog({
 }: PublishDialogProps) {
   const { messages, locale } = useWebPreferences()
   const modelCatalog = useSceneModelCatalog(scene)
+  const [evaluation, setEvaluation] = useState<SceneBudgetEvaluation | null>(null)
+
+  // M2：有修改器时先求值再体检，预算按真实三角面统计（操作数不重复计入）。
+  useEffect(() => {
+    let active = true
+    const hasModifiers =
+      scene?.nodes.some(
+        (node) =>
+          node.type === 'mesh' &&
+          ((node as unknown as { modifiers?: unknown[] }).modifiers?.length ?? 0) > 0,
+      ) ?? false
+    if (!scene || !hasModifiers) {
+      setEvaluation(null)
+      return
+    }
+    void evaluateSceneTriangleStats(scene as unknown as SceneV3, {
+      resolveModel: resolveModelGeometry,
+    })
+      .then((stats) => {
+        if (active) setEvaluation(stats)
+      })
+      .catch(() => {
+        if (active) setEvaluation(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [scene])
 
   const check = useMemo(
-    () => (scene ? computeSceneBudget(scene, { limits, modelCatalog }) : null),
-    [scene, limits, modelCatalog],
+    () =>
+      scene
+        ? computeSceneBudget(scene, {
+            limits,
+            modelCatalog,
+            evaluation: evaluation ?? undefined,
+          })
+        : null,
+    [scene, limits, modelCatalog, evaluation],
   )
   const blocked = check ? !check.ok : false
 

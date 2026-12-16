@@ -2,6 +2,7 @@ import {
   AUDIT_ACTIONS,
   ERROR_CODES,
   buildPagination,
+  buildProjectCopyBody,
   createProjectBodySchema,
   createProjectShareBodySchema,
   projectListQuerySchema,
@@ -26,6 +27,7 @@ import type { ContentStore } from '../content/store'
 import { recordAudit } from '../audit'
 import type { AuthStore } from '../auth/store'
 import { fail, readJson, type AppContext } from '../http'
+import { readRawScene, rejectMissingSceneCapabilities } from '../projects/capabilities'
 import type { ModelStore } from '../models/store'
 import { guardSceneForProjectType, validateSceneForType } from '../projects/scene-guard'
 import { sceneNodeCount, type ProjectStore } from '../projects/store'
@@ -143,6 +145,9 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
     if (body.ok === false)
       return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
 
+    const capabilityError = rejectMissingSceneCapabilities(c, readRawScene(body.raw))
+    if (capabilityError) return capabilityError
+
     const ownerId = c.get('user').id
     const used = await store.countProjects(ownerId)
     if (used >= resolveQuota(c)) {
@@ -188,6 +193,43 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
     }
   })
 
+  /**
+   * M4-4：项目复制。复制可编辑内容，不继承发布状态/分享/封面。
+   * 场景已经是服务端校验过的存量数据，这里按原样复制，不做二次缩放校验，
+   * 避免旧版本项目（v2）因写入策略升级而被拒绝复制。
+   */
+  router.post('/projects/:id/copy', ...guard, async (c) => {
+    const id = readId(c)
+    if (!id) return fail(c, ERROR_CODES.NOT_FOUND, 404)
+
+    const ownerId = c.get('user').id
+    const project = await store.findProjectForOwner(id, ownerId)
+    if (!project) return fail(c, ERROR_CODES.NOT_FOUND, 404)
+
+    const used = await store.countProjects(ownerId)
+    if (used >= resolveQuota(c)) {
+      return fail(c, ERROR_CODES.QUOTA_EXCEEDED, 422, '项目数量已达上限')
+    }
+
+    const projectType = await contentStore.findProjectTypeById(project.projectTypeId)
+    if (!projectType || !projectType.isActive) {
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, '项目类型不存在或已停用', {
+        projectTypeId: '项目类型不存在或已停用',
+      })
+    }
+
+    try {
+      const created = await store.createProject(
+        ownerId,
+        buildProjectCopyBody(project, { suffix: ' copy' }),
+      )
+      return c.json(successResponse(created), 201)
+    } catch (error) {
+      console.error('[snap3d-api] copy project failed', error)
+      return fail(c, ERROR_CODES.INTERNAL_ERROR, 500)
+    }
+  })
+
   router.get('/projects/:id', ...guard, async (c) => {
     const id = readId(c)
     if (!id) return fail(c, ERROR_CODES.NOT_FOUND, 404)
@@ -214,6 +256,9 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
     const body = await readJson(c, updateProjectBodySchema)
     if (body.ok === false)
       return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+
+    const capabilityError = rejectMissingSceneCapabilities(c, readRawScene(body.raw))
+    if (capabilityError) return capabilityError
 
     let payload = body.data
     if (body.data.scene) {
@@ -385,6 +430,9 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
     const body = await readJson(c, publishProjectBodySchema)
     if (body.ok === false)
       return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, body.message, body.fields)
+
+    const capabilityError = rejectMissingSceneCapabilities(c, project.scene)
+    if (capabilityError) return capabilityError
 
     let thumbnailUrl = body.data.thumbnailUrl
     if (typeof thumbnailUrl === 'string') {
