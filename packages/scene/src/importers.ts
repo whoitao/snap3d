@@ -1,11 +1,13 @@
 import {
+  MODEL_MAX_TRIANGLES,
+  MODEL_UPLOAD_MAX_BYTES,
   ModelValidationError,
   inspectModelBytes,
   type ModelErrorCode,
   type ModelFormat,
 } from '@snap3d/shared'
 import * as THREE from 'three'
-import { GLTFLoader, OBJLoader, STLLoader } from 'three-stdlib'
+import { FBXLoader, GLTFLoader, OBJLoader, STLLoader } from 'three-stdlib'
 
 /**
  * D12.2：浏览器与 Node 共用的模型导入器。
@@ -39,7 +41,11 @@ export interface ImportedMeshTemplate {
   materialKey: string | null
 }
 
-export type ModelImportWarning = 'obj_mtl_ignored' | 'materials_approximated'
+export type ModelImportWarning =
+  | 'obj_mtl_ignored'
+  | 'materials_approximated'
+  /** M5：FBX 的动画/骨骼不进入 Scene，导入后是静态网格。 */
+  | 'fbx_animation_ignored'
 
 export interface ImportedModelTemplate {
   format: ModelFormat
@@ -326,4 +332,89 @@ export function cloneTemplateGeometry(
 ): THREE.BufferGeometry | null {
   const mesh = template.meshes.find((item) => item.key === meshKey)
   return mesh ? mesh.geometry.clone() : null
+}
+
+/**
+ * M5-5：FBX 模板。FBX 不进模型库（上传会写库），导入时直接烘成
+ * `custom` 几何节点，因此这里不带 ModelFormat 的 `modelId` 语义。
+ */
+export interface ImportedFbxTemplate extends Omit<ImportedModelTemplate, 'format'> {
+  format: 'fbx'
+  /** 原文件里的动画条数；导入后丢弃，仅用于提示。 */
+  animationCount: number
+  skinnedMeshCount: number
+}
+
+const FBX_BINARY_MAGIC = 'Kaydara FBX Binary'
+const FBX_ASCII_HEADER = /FBX \d+\.\d+\.\d+ project file/
+
+function assertFbxBytes(bytes: Uint8Array): void {
+  if (bytes.byteLength === 0) {
+    throw new ModelImportError('damaged', '模型文件为空')
+  }
+  if (bytes.byteLength > MODEL_UPLOAD_MAX_BYTES) {
+    throw new ModelImportError(
+      'too_large',
+      `FBX 文件超过上限 ${Math.round(MODEL_UPLOAD_MAX_BYTES / 1024 / 1024)} MB`,
+    )
+  }
+  const head = new TextDecoder('latin1').decode(bytes.subarray(0, 64))
+  if (head.startsWith(FBX_BINARY_MAGIC) || FBX_ASCII_HEADER.test(head)) return
+  throw new ModelImportError('format', '不是有效的 FBX 文件（缺少 FBX 头）')
+}
+
+/**
+ * 解析 FBX 为静态网格模板。
+ *
+ * - 浏览器与 Node 共用 `FBXLoader`（二进制与 ASCII 均可）；
+ * - 动画/骨骼不进入 Scene：只取当前姿态的静态网格，并在 warnings 中提示；
+ * - 三角面上限与其它导入格式一致；超过上限直接报错，避免撑爆 Scene JSON。
+ */
+export async function parseFbxFile(bytes: Uint8Array): Promise<ImportedFbxTemplate> {
+  assertFbxBytes(bytes)
+
+  let root: THREE.Group
+  try {
+    root = new FBXLoader().parse(toArrayBuffer(bytes), '')
+  } catch (error) {
+    throw new ModelImportError('loader', error instanceof Error ? error.message : 'FBX 解析失败')
+  }
+
+  let skinnedMeshCount = 0
+  root.traverse((object) => {
+    if ((object as THREE.SkinnedMesh).isSkinnedMesh) skinnedMeshCount += 1
+  })
+  const animationCount = root.animations?.length ?? 0
+
+  const extracted = extractMeshes(root)
+  disposeObjectTextures(root)
+
+  if (extracted.meshes.length === 0) {
+    throw new ModelImportError('damaged', '模型中没有可导入的网格')
+  }
+
+  const counts = countGeometries(extracted.meshes)
+  if (counts.triangleCount > MODEL_MAX_TRIANGLES) {
+    throw new ModelImportError(
+      'triangles',
+      `模型三角面 ${counts.triangleCount} 超过上限 ${MODEL_MAX_TRIANGLES}`,
+    )
+  }
+
+  const warnings: ModelImportWarning[] = []
+  if (extracted.meshes.some((mesh) => mesh.materialKey !== null)) {
+    warnings.push('materials_approximated')
+  }
+  if (animationCount > 0 || skinnedMeshCount > 0) warnings.push('fbx_animation_ignored')
+
+  return {
+    format: 'fbx',
+    meshes: extracted.meshes,
+    materials: extracted.materials,
+    triangleCount: counts.triangleCount,
+    vertexCount: counts.vertexCount,
+    warnings,
+    animationCount,
+    skinnedMeshCount,
+  }
 }

@@ -4,6 +4,8 @@ import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import type { PublicEnvironment, PublicSharedShowcase } from '@snap3d/shared'
 import {
+  animationDuration,
+  collectAnimatedNodeIds,
   detectSceneCapabilityGate,
   detectSceneVersionGate,
   getNode,
@@ -22,6 +24,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { AnimationDriver } from '@/components/scene/animation-driver'
 import { MotionNode } from '@/components/scene/motion-node'
 import { PathMotionNode } from '@/components/scene/path-motion-node'
 import { RenderProfileStage } from '@/components/scene/render-profile-stage'
@@ -92,11 +95,21 @@ function ShareSceneViewer({
   // 碰撞与自动门共用 GLB 包围盒；门扇网格会从静态合批中排除，单独驱动。
   const modelBoxes = useWalkModelBoxes(scene)
   const doors = useMemo(() => collectSceneDoors(scene, modelBoxes), [scene, modelBoxes])
+  const animation = scene.animation
+  const animationTracks = animation?.tracks.length ?? 0
+  const hasAnimation = animationTracks > 0
+  const animationCuts = animation?.cameraCuts?.length ?? 0
+  const animatedNodeIds = useMemo(() => collectAnimatedNodeIds(animation), [animation])
+  // 关键帧驱动的节点不再套用 motion 预设（与编辑器同一优先级规则）。
   const motion = useMemo(
-    () => planShareMotion(scene.nodes, doors.excludedMeshIds),
-    [scene.nodes, doors.excludedMeshIds],
+    () => planShareMotion(scene.nodes, doors.excludedMeshIds, animation),
+    [scene.nodes, doors.excludedMeshIds, animation],
   )
-  const hasMotion = motion.rootIds.size > 0
+  const hasMotion = useMemo(
+    () =>
+      scene.nodes.some((node) => readMotionConfig(node) !== null && !animatedNodeIds.has(node.id)),
+    [scene.nodes, animatedNodeIds],
+  )
   // 漫游世界只构建一次：既是 WalkRig 的碰撞来源，也用来判断场景有没有可站立地面。
   const walkWorld = useMemo(
     () => buildWalkWorld(scene, modelBoxes, motion.renderMeshIds),
@@ -125,6 +138,15 @@ function ShareSceneViewer({
     if (!motionTouched.current) setMotionPlaying(!reducedMotion)
   }, [reducedMotion])
   const motionActive = motionPlaying && pageVisible
+  // M5-3：关键帧动画默认按 reduced-motion 偏好决定是否自动播放。
+  const [animationPlaying, setAnimationPlaying] = useState(false)
+  const [animationTime, setAnimationTime] = useState(0)
+  const animationTouched = useRef(false)
+  useEffect(() => {
+    if (!animationTouched.current) setAnimationPlaying(!reducedMotion)
+  }, [reducedMotion])
+  const animationDurationSeconds = animation ? animationDuration(animation) : 0
+  const animationActive = animationPlaying && pageVisible
   const moveRef = useRef<MoveState>({ forward: 0, right: 0 })
   const hasProcedural = useMemo(
     () => scene.nodes.some((node) => node.type === 'mesh' && node.geometry.kind === 'procedural'),
@@ -208,6 +230,7 @@ function ShareSceneViewer({
                   skipMeshes
                   motionMeshIds={motion.renderMeshIds}
                   motionActive={motionActive}
+                  animatedNodeIds={animatedNodeIds}
                 />
               ))}
             <OptimizedMeshLayer
@@ -218,7 +241,19 @@ function ShareSceneViewer({
             />
           </group>
 
-          {mode === 'orbit' && (
+          {animation && hasAnimation && (
+            <AnimationDriver
+              animation={animation}
+              sceneNodes={scene.nodes}
+              playing={animationActive}
+              time={animationTime}
+              onTime={setAnimationTime}
+              onEnd={() => setAnimationPlaying(false)}
+              driveCamera={mode === 'orbit' && animationCuts > 0}
+            />
+          )}
+
+          {mode === 'orbit' && animationCuts === 0 && (
             <OrbitRig
               key={`${cameraId ?? 'default'}:${orthographic ? 'ortho' : 'persp'}`}
               start={startPosition}
@@ -335,6 +370,42 @@ function ShareSceneViewer({
           </button>
         )}
 
+        {hasAnimation && (
+          <div className="share-animation">
+            <button
+              type="button"
+              className="button button-ghost button-sm"
+              aria-pressed={animationPlaying}
+              onClick={() => {
+                animationTouched.current = true
+                setAnimationPlaying((value) => !value)
+              }}
+            >
+              {animationPlaying ? messages.shareAnimationPause : messages.shareAnimationPlay}
+            </button>
+            <input
+              type="range"
+              className="share-animation-progress"
+              min={0}
+              max={Math.max(0.1, animationDurationSeconds)}
+              step={0.01}
+              value={Math.min(animationTime, animationDurationSeconds)}
+              aria-label={messages.shareAnimationProgress}
+              title={messages.shareAnimationProgress}
+              onChange={(event) => {
+                animationTouched.current = true
+                setAnimationPlaying(false)
+                setAnimationTime(Number(event.target.value))
+              }}
+            />
+            {reducedMotion && (
+              <span className="share-animation-hint muted small">
+                {messages.shareAnimationReducedMotion}
+              </span>
+            )}
+          </div>
+        )}
+
         {mode === 'tour' && (
           <button
             type="button"
@@ -419,6 +490,7 @@ function ViewerNode({
   skipMeshes = false,
   motionMeshIds,
   motionActive,
+  animatedNodeIds,
 }: {
   node: SceneNode
   scene: Scene
@@ -429,9 +501,12 @@ function ViewerNode({
   /** 动效子树网格：已从静态合批中排除，需要在这里按层级渲染。 */
   motionMeshIds: ReadonlySet<string>
   motionActive: boolean
+  /** 关键帧驱动的节点：不再套用 motion 预设。 */
+  animatedNodeIds: ReadonlySet<string>
 }) {
   const children = scene.nodes.filter((child) => child.parentId === node.id)
-  const motion = useMemo(() => readMotionConfig(node), [node])
+  const animated = animatedNodeIds.has(node.id)
+  const motion = useMemo(() => (animated ? null : readMotionConfig(node)), [node, animated])
   const renderMesh = node.type === 'mesh' && (!skipMeshes || motionMeshIds.has(node.id))
 
   const contents = (
@@ -458,6 +533,7 @@ function ViewerNode({
           skipMeshes={skipMeshes}
           motionMeshIds={motionMeshIds}
           motionActive={motionActive}
+          animatedNodeIds={animatedNodeIds}
         />
       ))}
     </>
@@ -466,6 +542,7 @@ function ViewerNode({
   return (
     <group
       name={node.name}
+      userData={{ nodeId: node.id }}
       position={node.transform.position}
       quaternion={node.transform.rotation}
       scale={node.transform.scale}

@@ -314,6 +314,14 @@ function collectDowngradeBlockers(scene: Record<string, unknown>): SceneV3Downgr
     })
   }
 
+  if (isRecord(scene.animation)) {
+    blockers.push({
+      path: 'animation',
+      feature: 'animation',
+      message: '关键帧动画无法降级到 v2',
+    })
+  }
+
   const editor = isRecord(scene.editor) ? scene.editor : {}
   if (Array.isArray(editor.bookmarks) && editor.bookmarks.length > 0) {
     blockers.push({

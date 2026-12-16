@@ -96,7 +96,7 @@ describe('M0-3 · 场景能力协商', () => {
     expect(detectSceneCapabilityGate(scene, ['materialSlots'])).toEqual([])
   })
 
-  it('M4 客户端声明已实现能力，未实现能力仍被拦截', () => {
+  it('M5 客户端声明已实现能力，未实现能力仍被拦截', () => {
     expect(CURRENT_CLIENT_SCENE_CAPABILITIES).toEqual([
       'modifiers',
       'uvProjection',
@@ -105,6 +105,7 @@ describe('M0-3 · 场景能力协商', () => {
       'physicalMaterial',
       'lighting',
       'collections',
+      'animation',
     ])
     expect(SCENE_CAPABILITIES).toContain('modifiers')
 
@@ -122,8 +123,9 @@ describe('M0-3 · 场景能力协商', () => {
       ),
     ).toEqual(['modifiers', 'uvProjection', 'meshEdit'])
 
-    // 未实现的 M5 能力不在客户端声明里。
-    expect(CURRENT_CLIENT_SCENE_CAPABILITIES).not.toContain('animation')
+    // M5 动画能力已实现并声明；未实现的能力仍被拦截。
+    expect(CURRENT_CLIENT_SCENE_CAPABILITIES).toContain('animation')
+    expect(CURRENT_CLIENT_SCENE_CAPABILITIES).not.toContain('particles')
     expect(CURRENT_CLIENT_SCENE_CAPABILITIES).toContain('collections')
     expect(CLIENT_CAPABILITIES_HEADER).toBe('x-snap3d-capabilities')
   })

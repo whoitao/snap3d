@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { GLTFExporter, OBJExporter, STLExporter } from 'three-stdlib'
+import { GLTFExporter, OBJExporter, STLExporter, USDZExporter } from 'three-stdlib'
 import { strToU8, zipSync } from 'fflate'
 
 import {
@@ -27,6 +27,7 @@ import { resolveIesLighting, resolveLightColor } from './lighting'
 import { mapRenderProfileToGltf, type GltfLightExport, type RenderProfile } from './render-profile'
 import type { ModelGeometry } from './schema-v3'
 import type { Scene, SceneMaterial, SceneNode } from './schema'
+import { createAnimationClip, createCameraCutClip, summarizeAnimationExport } from './animation'
 
 export interface BuildSceneOptions {
   includeLights?: boolean
@@ -58,6 +59,8 @@ export interface BuiltScene {
   dispose: () => void
   /** M2：本次构建产出的修改器错误（仍会回退到上一层几何）。 */
   issues: ModifierIssue[]
+  /** M5：节点 id → three 对象；动画轨道按此绑定。 */
+  objects: Map<string, THREE.Object3D>
 }
 
 /** 导出预检使用：带错误的修改器不允许静默导出。 */
@@ -371,6 +374,7 @@ export async function buildSceneGroup(
   return {
     group: root,
     issues,
+    objects,
     dispose: () => {
       disposeEvaluatedMeshes(evaluatedMeshes.values())
       for (const material of materials.values()) material.dispose()
@@ -388,9 +392,11 @@ export interface ExportSceneOptions extends BuildSceneOptions {
    * 避免与预设灯/场景灯合并后的结果重复。profile 已包含环境预设灯 + 场景灯。
    */
   profile?: RenderProfile
+  /** M5：是否把关键帧动画写入 GLB/glTF（默认 true）。 */
+  includeAnimation?: boolean
 }
 
-export type SceneExportFormat = 'glb' | 'gltf' | 'obj' | 'stl'
+export type SceneExportFormat = 'glb' | 'gltf' | 'obj' | 'stl' | 'usdz'
 
 export type SceneExportWarning =
   | 'obj_mtl_textures_missing'
@@ -406,6 +412,14 @@ export type SceneExportWarning =
   | 'ies_preset_approximated'
   /** M4：面光降级为点光近似。 */
   | 'rect_area_light_downgraded'
+  /** M5：材质颜色/不透明度轨道无法写入 glTF 核心动画。 */
+  | 'material_animation_not_exported'
+  /** M5：相机切换被烘焙为专用相机轨迹，播放器不会切换“活动相机”。 */
+  | 'camera_cuts_baked'
+  /** M5：程序化动效预设不进 GLB/glTF，由播放端自行实现。 */
+  | 'motion_not_exported'
+  /** M5：USDZ 只承诺静态几何 + 材质。 */
+  | 'usdz_animation_not_supported'
 
 export interface SceneExportOptions extends ExportSceneOptions {
   format: SceneExportFormat
@@ -503,12 +517,65 @@ async function createExportGroup(scene: Scene, options: ExportSceneOptions): Pro
   return built
 }
 
+/** M5-4：导出用的动画结果；GLB/glTF 共用。 */
+export interface ExportAnimationBundle {
+  clips: THREE.AnimationClip[]
+  /** 无法写入 glTF 的材质轨道数量。 */
+  materialTracks: number
+  missingObjectIds: string[]
+  missingCameraIds: string[]
+}
+
+/**
+ * 构建 GLB/glTF 的 AnimationClip 列表。
+ * - 节点变换轨道按 `${uuid}.position|quaternion|scale` 绑定；
+ * - cameraCuts 烘焙成挂在导出根下的专用相机轨迹（glTF 没有切换活动相机）。
+ */
+export function collectExportAnimationClips(
+  scene: Scene,
+  built: BuiltScene,
+  options: { includeAnimation?: boolean } = {},
+): ExportAnimationBundle {
+  const empty: ExportAnimationBundle = {
+    clips: [],
+    materialTracks: 0,
+    missingObjectIds: [],
+    missingCameraIds: [],
+  }
+  const animation = scene.animation
+  if (!animation || options.includeAnimation === false) return empty
+
+  const transform = createAnimationClip(animation, built.objects)
+  const clips = transform.clip ? [transform.clip] : []
+
+  const cameraNodes = new Map<string, Extract<SceneNode, { type: 'camera' }>>()
+  for (const node of scene.nodes) {
+    if (node.type === 'camera') cameraNodes.set(node.id, node)
+  }
+  const cuts = createCameraCutClip(animation, built.objects, cameraNodes, { root: built.group })
+  if (cuts.clip && cuts.camera) {
+    built.group.add(cuts.camera)
+    built.group.updateMatrixWorld(true)
+    clips.push(cuts.clip)
+  }
+
+  return {
+    clips,
+    materialTracks: transform.materialTrackCount,
+    missingObjectIds: transform.missingObjectIds,
+    missingCameraIds: cuts.missingCameraIds,
+  }
+}
+
 /** 浏览器与 Node 均可运行的最小 GLB 导出。 */
 export async function exportSceneToGlb(
   scene: Scene,
   options: ExportSceneOptions = {},
 ): Promise<Uint8Array> {
   const built = await createExportGroup(scene, options)
+  const bundle = collectExportAnimationClips(scene, built, {
+    includeAnimation: options.includeAnimation,
+  })
   const exporter = new GLTFExporter()
 
   try {
@@ -523,7 +590,12 @@ export async function exportSceneToGlb(
           reject(new Error('GLTFExporter 未返回二进制 GLB'))
         },
         (error) => reject(error instanceof Error ? error : new Error(String(error))),
-        { binary: true, onlyVisible: false, includeCustomExtensions: false },
+        {
+          binary: true,
+          onlyVisible: false,
+          includeCustomExtensions: false,
+          animations: bundle.clips,
+        },
       )
     })
 
@@ -535,6 +607,9 @@ export async function exportSceneToGlb(
 
 async function exportSceneToGltf(scene: Scene, options: ExportSceneOptions): Promise<Uint8Array> {
   const built = await createExportGroup(scene, options)
+  const bundle = collectExportAnimationClips(scene, built, {
+    includeAnimation: options.includeAnimation,
+  })
   const exporter = new GLTFExporter()
   try {
     const json = await new Promise<Record<string, unknown>>((resolve, reject) => {
@@ -548,7 +623,13 @@ async function exportSceneToGltf(scene: Scene, options: ExportSceneOptions): Pro
           resolve(output as Record<string, unknown>)
         },
         (error) => reject(error instanceof Error ? error : new Error(String(error))),
-        { binary: false, onlyVisible: false, includeCustomExtensions: false, embedImages: true },
+        {
+          binary: false,
+          onlyVisible: false,
+          includeCustomExtensions: false,
+          embedImages: true,
+          animations: bundle.clips,
+        },
       )
     })
     return strToU8(JSON.stringify(json))
@@ -714,11 +795,22 @@ async function exportSceneToStl(
   }
 }
 
+async function exportSceneToUsdz(scene: Scene, options: ExportSceneOptions): Promise<Uint8Array> {
+  const built = await createExportGroup(scene, options)
+  try {
+    // USDZ 只承诺静态几何 + 材质；灯光/动画/相机不保证，预检里提示。
+    return await new USDZExporter().parse(built.group)
+  } finally {
+    built.dispose()
+  }
+}
+
 /**
  * 导出预检：返回本次导出会丢失/降级的能力。
  * - triplanar → box UV；
  * - 面光 → 点光近似；IES 预设 → 聚光灯参数；灯光链接不导出；
- * - OBJ/STL 无法表达 physical 物性。
+ * - OBJ/STL 无法表达 physical 物性；
+ * - 动画：材质轨道不写 glTF、相机切换被烘焙、动效预设不导出、USDZ 不支持动画。
  */
 export function sceneExportWarnings(
   scene: Scene,
@@ -742,6 +834,21 @@ export function sceneExportWarnings(
     ) {
       warnings.add('light_links_not_exported')
     }
+  }
+
+  if (scene.nodes.some((node) => 'motion' in node && node.motion !== undefined)) {
+    warnings.add('motion_not_exported')
+  }
+
+  const animation = scene.animation
+  if (animation) {
+    const summary = summarizeAnimationExport(animation)
+    if (format === 'usdz') {
+      warnings.add('usdz_animation_not_supported')
+    } else if (format === 'glb' || format === 'gltf') {
+      if (summary.materialTracks > 0) warnings.add('material_animation_not_exported')
+    }
+    if (summary.cameraCuts > 0) warnings.add('camera_cuts_baked')
   }
 
   return [...warnings]
@@ -776,6 +883,14 @@ export async function exportSceneFile(
       mimeType: 'application/zip',
       extension: 'obj',
       warnings: [...baseWarnings, ...result.warnings],
+    }
+  }
+  if (options.format === 'usdz') {
+    return {
+      data: await exportSceneToUsdz(scene, options),
+      mimeType: 'model/vnd.usdz+zip',
+      extension: 'usdz',
+      warnings: baseWarnings,
     }
   }
   const data = await exportSceneToStl(scene, options, options.stlBinary ?? true)

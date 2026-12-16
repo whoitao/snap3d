@@ -55,6 +55,7 @@ export const DOCS_OUTLINE: DocsUnit[] = [
       { id: 'publish', label: '发布与分享' },
       { id: 'versions', label: '版本历史' },
       { id: 'save-as-asset', label: '存为素材' },
+      { id: 'animation-delivery', label: '动画与交付' },
     ],
   },
   {
@@ -115,6 +116,7 @@ export const DOCS_OUTLINE_EN: DocsUnit[] = [
       { id: 'publish', label: 'Publish and share' },
       { id: 'versions', label: 'Version history' },
       { id: 'save-as-asset', label: 'Save as asset' },
+      { id: 'animation-delivery', label: 'Animation and delivery' },
     ],
   },
   {
@@ -175,6 +177,7 @@ export const DOCS_OUTLINE_ZH_TW: DocsUnit[] = [
       { id: 'publish', label: '發佈與分享' },
       { id: 'versions', label: '版本歷史' },
       { id: 'save-as-asset', label: '存為素材' },
+      { id: 'animation-delivery', label: '動畫與交付' },
     ],
   },
   {
@@ -235,6 +238,7 @@ export const DOCS_OUTLINE_JA: DocsUnit[] = [
       { id: 'publish', label: '公開と共有' },
       { id: 'versions', label: 'バージョン履歴' },
       { id: 'save-as-asset', label: 'アセットとして保存' },
+      { id: 'animation-delivery', label: 'アニメーションと書き出し' },
     ],
   },
   {
@@ -295,6 +299,7 @@ export const DOCS_OUTLINE_KO: DocsUnit[] = [
       { id: 'publish', label: '게시와 공유' },
       { id: 'versions', label: '버전 기록' },
       { id: 'save-as-asset', label: '에셋으로 저장' },
+      { id: 'animation-delivery', label: '애니메이션과 내보내기' },
     ],
   },
   {
@@ -355,6 +360,7 @@ export const DOCS_OUTLINE_FR: DocsUnit[] = [
       { id: 'publish', label: 'Publier et partager' },
       { id: 'versions', label: 'Historique des versions' },
       { id: 'save-as-asset', label: 'Enregistrer comme actif' },
+      { id: 'animation-delivery', label: 'Animation et export' },
     ],
   },
   {
@@ -415,6 +421,7 @@ export const DOCS_OUTLINE_DE: DocsUnit[] = [
       { id: 'publish', label: 'Veröffentlichen und Teilen' },
       { id: 'versions', label: 'Versionsverlauf' },
       { id: 'save-as-asset', label: 'Als Asset speichern' },
+      { id: 'animation-delivery', label: 'Animation und Export' },
     ],
   },
   {
@@ -475,6 +482,7 @@ export const DOCS_OUTLINE_ES: DocsUnit[] = [
       { id: 'publish', label: 'Publicación y uso compartido' },
       { id: 'versions', label: 'Historial de versiones' },
       { id: 'save-as-asset', label: 'Guardar como recurso' },
+      { id: 'animation-delivery', label: 'Animación y exportación' },
     ],
   },
   {
@@ -535,6 +543,7 @@ export const DOCS_OUTLINE_PT: DocsUnit[] = [
       { id: 'publish', label: 'Publicação e compartilhamento' },
       { id: 'versions', label: 'Histórico de versões' },
       { id: 'save-as-asset', label: 'Salvar como recurso' },
+      { id: 'animation-delivery', label: 'Animação e exportação' },
     ],
   },
   {
@@ -595,6 +604,7 @@ export const DOCS_OUTLINE_ID: DocsUnit[] = [
       { id: 'publish', label: 'Publikasi dan berbagi' },
       { id: 'versions', label: 'Riwayat versi' },
       { id: 'save-as-asset', label: 'Simpan sebagai aset' },
+      { id: 'animation-delivery', label: 'Animasi dan ekspor' },
     ],
   },
   {
@@ -655,6 +665,7 @@ export const DOCS_OUTLINE_RU: DocsUnit[] = [
       { id: 'publish', label: 'Публикация и общий доступ' },
       { id: 'versions', label: 'История версий' },
       { id: 'save-as-asset', label: 'Сохранить как ресурс' },
+      { id: 'animation-delivery', label: 'Анимация и экспорт' },
     ],
   },
   {
@@ -715,6 +726,7 @@ export const DOCS_OUTLINE_VI: DocsUnit[] = [
       { id: 'publish', label: 'Xuất bản và chia sẻ' },
       { id: 'versions', label: 'Lịch sử phiên bản' },
       { id: 'save-as-asset', label: 'Lưu thành tài nguyên' },
+      { id: 'animation-delivery', label: 'Hoạt ảnh và xuất' },
     ],
   },
   {
@@ -775,6 +787,7 @@ export const DOCS_OUTLINE_HI: DocsUnit[] = [
       { id: 'publish', label: 'प्रकाशन और साझाकरण' },
       { id: 'versions', label: 'संस्करण इतिहास' },
       { id: 'save-as-asset', label: 'एसेट के रूप में सहेजें' },
+      { id: 'animation-delivery', label: 'एनिमेशन और निर्यात' },
     ],
   },
   {
@@ -835,6 +848,7 @@ export const DOCS_OUTLINE_AR: DocsUnit[] = [
       { id: 'publish', label: 'النشر والمشاركة' },
       { id: 'versions', label: 'سجل الإصدارات' },
       { id: 'save-as-asset', label: 'حفظ كأصل' },
+      { id: 'animation-delivery', label: 'الرسوم المتحركة والتصدير' },
     ],
   },
   {
@@ -1216,6 +1230,20 @@ export const DOCS_CHAPTER_IDS: Record<string, string> = {
   'جدول شامل لاختصارات لوحة المفاتيح': 'shortcut-table',
   'مرجع سريع لعمليات الفأرة': 'mouse-table',
   'العمليات التي لا تملك اختصارات': 'no-shortcut',
+  动画与交付: 'animation-delivery',
+  'Animation and delivery': 'animation-delivery',
+  動畫與交付: 'animation-delivery',
+  アニメーションと書き出し: 'animation-delivery',
+  '애니메이션과 내보내기': 'animation-delivery',
+  'Animation et export': 'animation-delivery',
+  'Animation und Export': 'animation-delivery',
+  'Animación y exportación': 'animation-delivery',
+  'Animação e exportação': 'animation-delivery',
+  'Animasi dan ekspor': 'animation-delivery',
+  'Анимация и экспорт': 'animation-delivery',
+  'Hoạt ảnh và xuất': 'animation-delivery',
+  'एनिमेशन और निर्यात': 'animation-delivery',
+  'الرسوم المتحركة والتصدير': 'animation-delivery',
 }
 
 export const DOCS_SUB_IDS: Record<string, string> = {

@@ -76,5 +76,31 @@ describe('planShareMotion', () => {
     expect(plan.rootIds.size).toBe(0)
     expect(plan.renderMeshIds.size).toBe(0)
     expect(plan.excludedMeshIds.size).toBe(0)
+    expect(plan.animatedMeshIds.size).toBe(0)
+  })
+
+  it('关键帧子树的网格退出静态合批，并交给动画运行时', () => {
+    const plan = planShareMotion(
+      [groupNode('n_root', null), meshNode('n_door', 'n_root'), meshNode('n_static', 'n_root')],
+      new Set(),
+      {
+        duration: 5,
+        loop: true,
+        tracks: [
+          {
+            nodeId: 'n_root',
+            property: 'rotation',
+            keyframes: [
+              { time: 0, value: [0, 0, 0, 1] },
+              { time: 2, value: [0, 0.3826834, 0, 0.9238795] },
+            ],
+          },
+        ],
+      },
+    )
+    expect([...plan.animatedMeshIds].sort()).toEqual(['n_door', 'n_static'])
+    expect([...plan.excludedMeshIds].sort()).toEqual(['n_door', 'n_static'])
+    expect([...plan.renderMeshIds].sort()).toEqual(['n_door', 'n_static'])
+    expect(plan.rootIds.size).toBe(0)
   })
 })

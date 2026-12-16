@@ -8879,3 +8879,318 @@ html[data-theme='dark'] .download-badge {
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
+
+/* M5-2：时间轴（dopesheet）。底部独立条，不参与 editor-body 的伸缩。 */
+.timeline-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 196px;
+  min-height: 120px;
+  padding: 6px 10px 8px;
+  border-top: 1px solid var(--s3d-border);
+  background: var(--s3d-surface);
+  overflow: hidden;
+}
+
+.timeline-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.timeline-clock {
+  min-width: 128px;
+  color: var(--s3d-text);
+  font-size: var(--s3d-font-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-duration {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+}
+
+.timeline-duration input {
+  width: 64px;
+  padding: 2px 4px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: var(--s3d-surface-2, transparent);
+  color: var(--s3d-text);
+  font-size: var(--s3d-font-xs);
+}
+
+.timeline-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--s3d-border);
+}
+
+.timeline-channels {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.timeline-channel-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 120px;
+  padding: 2px 6px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: transparent;
+  color: var(--s3d-text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.timeline-channel-button:hover:not(:disabled) {
+  color: var(--s3d-text);
+  border-color: var(--s3d-accent, var(--s3d-text));
+}
+
+.timeline-channel-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.timeline-channel-button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-spacer {
+  flex: 1;
+}
+
+.timeline-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.timeline-labels {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 168px;
+  overflow: hidden;
+  border-right: 1px solid var(--s3d-border);
+}
+
+.timeline-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 6px;
+  color: var(--s3d-text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.timeline-label.is-ruler,
+.timeline-label.is-cut {
+  font-weight: 600;
+  color: var(--s3d-text);
+}
+
+.timeline-node-name {
+  max-width: 92px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--s3d-text);
+}
+
+.timeline-track-props {
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.8;
+}
+
+.timeline-lanes {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.timeline-ruler {
+  position: relative;
+  flex: 0 0 24px;
+  height: 24px;
+  border-bottom: 1px solid var(--s3d-border);
+  cursor: pointer;
+}
+
+.timeline-tick {
+  position: absolute;
+  top: 4px;
+  height: 16px;
+  border-left: 1px solid var(--s3d-border);
+  padding-left: 3px;
+  color: var(--s3d-text-muted);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.timeline-lane {
+  position: relative;
+  flex: 0 0 24px;
+  height: 24px;
+  border-bottom: 1px solid color-mix(in srgb, var(--s3d-border) 60%, transparent);
+}
+
+.timeline-lane.is-cut {
+  background: color-mix(in srgb, var(--s3d-border) 30%, transparent);
+}
+
+.timeline-key {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: 1px solid var(--s3d-accent, #6aa9ff);
+  border-radius: 2px;
+  background: var(--s3d-surface);
+  transform: translate(-50%, -50%) rotate(45deg);
+  cursor: ew-resize;
+}
+
+.timeline-key.is-active {
+  background: var(--s3d-accent, #6aa9ff);
+}
+
+.timeline-cut {
+  position: absolute;
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--s3d-accent, #6aa9ff);
+  border-radius: 3px;
+  background: var(--s3d-surface);
+  color: var(--s3d-text);
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.timeline-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+}
+
+.timeline-empty p {
+  margin: 0;
+}
+
+.timeline-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #f472b6;
+  pointer-events: none;
+}
+
+.timeline-warning,
+.timeline-hint {
+  margin: 0;
+  font-size: var(--s3d-font-xs);
+}
+
+.timeline-warning {
+  color: #fbbf24;
+}
+
+/* M5-3：分享页动画播放控件。 */
+.share-animation {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.share-animation-progress {
+  width: 140px;
+}
+
+.share-animation-hint {
+  white-space: nowrap;
+}
+
+/* M5-4/5：导出预设、视频区与进度。 */
+.export-presets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: var(--s3d-font-xs);
+  color: var(--s3d-text-muted);
+}
+
+.export-preset-buttons {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.export-video {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--s3d-border);
+}
+
+.export-video header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--s3d-font-sm);
+  color: var(--s3d-text);
+}
+
+.export-video p {
+  margin: 0;
+}
+
+.export-video-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--s3d-font-xs);
+  color: var(--s3d-text-muted);
+}
+
+.export-video-progress progress {
+  flex: 1;
+  height: 6px;
+}

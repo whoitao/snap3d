@@ -29,6 +29,7 @@ import {
   type SceneMaterial,
   type SceneNode,
 } from '@snap3d/scene'
+import type * as THREE from 'three'
 
 export type LightKind = LightNodeConfig['kind']
 
@@ -656,6 +657,137 @@ export function createImportedModelNodes(
     castShadow: true,
     receiveShadow: true,
   }))
+
+  return { nodes: [root, ...children], rootId, materials }
+}
+
+/** 自定义几何数值压缩到 5 位小数：保留视觉精度，显著缩小 Scene JSON。 */
+function roundGeometryValue(value: number): number {
+  return Math.round(value * 1e5) / 1e5
+}
+
+function attributeArray(
+  geometry: THREE.BufferGeometry,
+  name: 'position' | 'normal' | 'uv',
+): number[] | null {
+  const attribute = geometry.getAttribute(name)
+  if (!attribute) return null
+  const values: number[] = []
+  for (let index = 0; index < attribute.array.length; index += 1) {
+    values.push(roundGeometryValue(Number(attribute.array[index])))
+  }
+  return values
+}
+
+/**
+ * M5-5：把 FBX 等本地解析出的模板直接转成自定义几何节点（不写模型文件/数据库）。
+ *
+ * 与 `createImportedModelNodes` 的差别只在几何来源：这里把 BufferGeometry 展开为
+ * `{kind:'custom'}` 数组，保存/刷新/导出与编辑器内编辑完全一致。
+ */
+export function createLocalTemplateNodes(options: {
+  template: Pick<ImportedModelTemplate, 'meshes' | 'materials'>
+  name: string
+  drop: [number, number, number]
+  materialStrategy: ImportedMaterialStrategy
+  fallbackMaterialId?: string
+}): ImportedModelInstantiation {
+  const rootId = createSceneId('n')
+  const materials: Record<string, SceneMaterial> = {}
+  const materialIds = new Map<string, string>()
+  let fallbackMaterialId = options.fallbackMaterialId
+  if (!fallbackMaterialId) {
+    fallbackMaterialId = createSceneId('mat')
+    materials[fallbackMaterialId] = {
+      name: '默认灰',
+      sourceMaterialId: null,
+      ...DEFAULT_MATERIAL_PARAMS,
+    }
+  }
+  const resolveMaterial = (materialKey: string | null): string => {
+    if (!materialKey || options.materialStrategy === 'replace') {
+      return fallbackMaterialId as string
+    }
+    const existing = materialIds.get(materialKey)
+    if (existing) return existing
+    const summary = options.template.materials.find((item) => item.key === materialKey)
+    const id = createSceneId('mat')
+    materials[id] = summary
+      ? {
+          name: summary.name.slice(0, 80),
+          sourceMaterialId: null,
+          ...DEFAULT_MATERIAL_PARAMS,
+          baseColor: summary.baseColor,
+          metalness: summary.metalness,
+          roughness: summary.roughness,
+          opacity: summary.opacity,
+          emissive: summary.emissive,
+          emissiveIntensity: summary.emissiveIntensity,
+          side: summary.side,
+        }
+      : {
+          name: '导入材质',
+          sourceMaterialId: null,
+          ...DEFAULT_MATERIAL_PARAMS,
+        }
+    materialIds.set(materialKey, id)
+    return id
+  }
+
+  const root: SceneNode = {
+    id: rootId,
+    type: 'group',
+    name: options.name.slice(0, 120),
+    parentId: null,
+    transform: createIdentityTransform(options.drop),
+    visible: true,
+    locked: false,
+  }
+
+  const children: SceneNode[] = []
+  options.template.meshes.forEach((mesh, index) => {
+    const positions = attributeArray(mesh.geometry, 'position')
+    if (!positions || positions.length % 3 !== 0 || positions.length === 0) return
+    const vertexCount = positions.length / 3
+    const indexAttribute = mesh.geometry.getIndex()
+    let indices: number[]
+    if (indexAttribute) {
+      indices = []
+      for (let cursor = 0; cursor < indexAttribute.array.length; cursor += 1) {
+        indices.push(Number(indexAttribute.array[cursor]))
+      }
+    } else {
+      indices = Array.from({ length: vertexCount }, (_, vertex) => vertex)
+    }
+    if (indices.length === 0 || indices.length % 3 !== 0) return
+    const normals = attributeArray(mesh.geometry, 'normal')
+    const uvs = attributeArray(mesh.geometry, 'uv')
+    const geometry: EditableGeometry = {
+      kind: 'custom',
+      positions,
+      indices,
+      ...(normals && normals.length === vertexCount * 3 ? { normals } : {}),
+      ...(uvs && uvs.length === vertexCount * 2 ? { uvs } : {}),
+      source: { kind: 'model', label: options.name.slice(0, 80) },
+    } as unknown as EditableGeometry
+    children.push({
+      id: createSceneId('n'),
+      type: 'mesh',
+      name: (mesh.name || `mesh_${index + 1}`).slice(0, 120),
+      parentId: rootId,
+      transform: {
+        position: mesh.position,
+        rotation: mesh.rotation,
+        scale: mesh.scale,
+      },
+      geometry,
+      materialId: resolveMaterial(mesh.materialKey),
+      visible: true,
+      locked: false,
+      castShadow: true,
+      receiveShadow: true,
+    })
+  })
 
   return { nodes: [root, ...children], rootId, materials }
 }

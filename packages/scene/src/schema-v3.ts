@@ -376,6 +376,163 @@ export function readMotionConfig(node: unknown): MotionConfig | null {
   return parsed.success ? parsed.data : null
 }
 
+/**
+ * M5-1：场景级关键帧动画
+ * =====================
+ *
+ * 只描述“节点属性随时间变化”，不承载骨骼、NLA 或曲线手柄：
+ * - tracks 按 nodeId + property 唯一；关键帧时间必须严格递增；
+ * - rotation 的 value 是四元数 [x,y,z,w]，其它通道为 3 分量（opacity 1 分量）；
+ * - cameraCuts 只负责切换活动相机，导出时尽量烘焙为相机轨迹；
+ * - 字段整体可选：旧场景不写，保持逐字节稳定。
+ */
+export const ANIMATION_PROPERTIES = [
+  'position',
+  'rotation',
+  'scale',
+  'material.color',
+  'material.opacity',
+] as const
+export type AnimationProperty = (typeof ANIMATION_PROPERTIES)[number]
+
+export const KEYFRAME_EASINGS = ['linear', 'easeIn', 'easeOut', 'easeInOut'] as const
+export type KeyframeEasing = (typeof KEYFRAME_EASINGS)[number]
+
+export const ANIMATION_LIMITS = Object.freeze({
+  maxTracks: 200,
+  maxKeyframesPerTrack: 500,
+  maxKeyframesTotal: 20_000,
+  maxCameraCuts: 100,
+  minDuration: 0.1,
+  maxDuration: 600,
+})
+
+/** 每个通道的 value 长度；材质颜色为 sRGB 0–1 三通道。 */
+export const ANIMATION_PROPERTY_COMPONENTS: Record<AnimationProperty, number> = {
+  position: 3,
+  rotation: 4,
+  scale: 3,
+  'material.color': 3,
+  'material.opacity': 1,
+}
+
+export const keyframeSchema = z.strictObject({
+  time: z.number().finite().min(0).max(ANIMATION_LIMITS.maxDuration),
+  value: z.array(z.number().finite()).min(1).max(4),
+  easing: z.enum(KEYFRAME_EASINGS).optional(),
+})
+
+export type SceneKeyframe = z.infer<typeof keyframeSchema>
+
+export const animationTrackSchema = z
+  .strictObject({
+    nodeId: nodeIdSchema,
+    property: z.enum(ANIMATION_PROPERTIES),
+    keyframes: z
+      .array(keyframeSchema)
+      .min(1, '动画轨道至少需要 1 个关键帧')
+      .max(ANIMATION_LIMITS.maxKeyframesPerTrack),
+  })
+  .superRefine((track, ctx) => {
+    const expected = ANIMATION_PROPERTY_COMPONENTS[track.property]
+    track.keyframes.forEach((keyframe, index) => {
+      if (keyframe.value.length !== expected) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['keyframes', index, 'value'],
+          message: `${track.property} 需要 ${expected} 个分量`,
+        })
+      }
+      const previous = track.keyframes[index - 1]
+      if (previous && keyframe.time <= previous.time) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['keyframes', index, 'time'],
+          message: '关键帧时间必须严格递增',
+        })
+      }
+    })
+  })
+
+export type SceneAnimationTrack = z.infer<typeof animationTrackSchema>
+
+export const cameraCutSchema = z.strictObject({
+  time: z.number().finite().min(0).max(ANIMATION_LIMITS.maxDuration),
+  cameraId: cameraIdSchema,
+})
+
+export type SceneCameraCut = z.infer<typeof cameraCutSchema>
+
+export const sceneAnimationSchema = z
+  .strictObject({
+    duration: z
+      .number()
+      .finite()
+      .min(ANIMATION_LIMITS.minDuration)
+      .max(ANIMATION_LIMITS.maxDuration),
+    loop: z.boolean(),
+    tracks: z.array(animationTrackSchema).max(ANIMATION_LIMITS.maxTracks),
+    cameraCuts: z.array(cameraCutSchema).max(ANIMATION_LIMITS.maxCameraCuts).optional(),
+  })
+  .superRefine((animation, ctx) => {
+    const seen = new Set<string>()
+    let total = 0
+    animation.tracks.forEach((track, index) => {
+      const key = `${track.nodeId}:${track.property}`
+      if (seen.has(key)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['tracks', index],
+          message: `同一节点的 ${track.property} 只能有一条动画轨道`,
+        })
+      }
+      seen.add(key)
+      total += track.keyframes.length
+      track.keyframes.forEach((keyframe, keyframeIndex) => {
+        if (keyframe.time > animation.duration) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['tracks', index, 'keyframes', keyframeIndex, 'time'],
+            message: `关键帧时间不能超过时长 ${animation.duration}s`,
+          })
+        }
+      })
+    })
+    if (total > ANIMATION_LIMITS.maxKeyframesTotal) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['tracks'],
+        message: `关键帧总数不能超过 ${ANIMATION_LIMITS.maxKeyframesTotal}`,
+      })
+    }
+
+    const cuts = animation.cameraCuts ?? []
+    cuts.forEach((cut, index) => {
+      if (cut.time > animation.duration) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['cameraCuts', index, 'time'],
+          message: `相机切换时间不能超过时长 ${animation.duration}s`,
+        })
+      }
+      const previous = cuts[index - 1]
+      if (previous && cut.time <= previous.time) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['cameraCuts', index, 'time'],
+          message: '相机切换时间必须严格递增',
+        })
+      }
+    })
+  })
+
+export type SceneAnimation = z.infer<typeof sceneAnimationSchema>
+
+/** 创建默认空动画；空轨道数组也合法，用户逐步添加关键帧。 */
+export function createDefaultSceneAnimation(duration = 5): SceneAnimation {
+  return { duration, loop: true, tracks: [] }
+}
+
 export const groupNodeV3Schema = z.strictObject({
   id: nodeIdSchema,
   type: z.literal('group'),
@@ -563,11 +720,61 @@ export function createSceneV3Schema(limits: SceneValidationLimits = {}) {
       editor: sceneEditorV3Schema,
       schemaVersion: z.literal(SCENE_V3_SCHEMA_VERSION),
       rendering: sceneRenderingV3Schema.default(() => createDefaultSceneRenderingV3()),
+      /** M5：可选动画；旧场景不写，保持逐字节稳定。 */
+      animation: sceneAnimationSchema.optional(),
     })
     .superRefine((scene, ctx) => {
       refineSceneStructure(resolved)(scene, ctx)
       refineModifierGraph(scene, ctx)
+      refineSceneAnimation(scene, ctx)
     })
+}
+
+/** M5-1：动画引用与材质通道校验（节点/相机必须存在）。 */
+function refineSceneAnimation(
+  scene: { nodes: readonly SceneNodeV3[]; animation?: SceneAnimation },
+  ctx: z.RefinementCtx,
+): void {
+  const animation = scene.animation
+  if (!animation) return
+
+  const byId = new Map(scene.nodes.map((node) => [node.id, node]))
+  animation.tracks.forEach((track, index) => {
+    const node = byId.get(track.nodeId)
+    if (!node) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['animation', 'tracks', index, 'nodeId'],
+        message: `动画节点不存在：${track.nodeId}`,
+      })
+      return
+    }
+    if (track.property.startsWith('material.') && node.type !== 'mesh') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['animation', 'tracks', index, 'property'],
+        message: `${track.property} 只能用于网格节点`,
+      })
+    }
+    if (track.property.startsWith('material.') && node.type === 'mesh' && !node.materialId) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['animation', 'tracks', index, 'property'],
+        message: '材质动画需要网格绑定材质',
+      })
+    }
+  })
+
+  ;(animation.cameraCuts ?? []).forEach((cut, index) => {
+    const node = byId.get(cut.cameraId)
+    if (!node || node.type !== 'camera') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['animation', 'cameraCuts', index, 'cameraId'],
+        message: `相机切换引用了不存在的相机：${cut.cameraId}`,
+      })
+    }
+  })
 }
 
 /**

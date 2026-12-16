@@ -1,0 +1,36 @@
+{
+  "schema": "snap3d.perf-m5",
+  "version": 1,
+  "label": "M5 animation sampling / timeline grouping",
+  "generatedAt": "2026-12-16T08:10:00.000Z",
+  "baselineCommit": "cbe8a35",
+  "dirty": true,
+  "environment": {
+    "os": "linux x64 container",
+    "node": "v22.23.4",
+    "runtime": "vitest + @snap3d/scene（纯函数，无浏览器/GPU）",
+    "note": "容器内 CPU 抢占明显，单次运行偏差可达 ±30%；表中为 20 次预热后 200 次中位数。"
+  },
+  "fixtures": {
+    "exampleSceneBytes": 10879,
+    "exampleTracks": 2,
+    "exampleDuration": 6,
+    "stressTracks": 200,
+    "stressKeyframesPerTrack": 5,
+    "note": "压力夹具按 Schema 上限（200 轨）构造；单轨关键帧上限 500 未单独压测。"
+  },
+  "budget": {
+    "twoFramesMs": 33.3,
+    "frameRate": 60
+  },
+  "results": [
+    { "case": "sampleSceneAnimation (example, 2 tracks)", "medianMs": 0.004, "withinTwoFrames": true },
+    { "case": "sampleSceneAnimation (200 tracks)", "medianMs": 0.095, "withinTwoFrames": true },
+    { "case": "groupAnimationTracks (200 tracks)", "medianMs": 0.029, "withinTwoFrames": true },
+    { "case": "sample throughput (200 tracks)", "samplesPerSecond": 14866, "withinTwoFrames": true }
+  ],
+  "knownLimits": [
+    "未在真实 GPU 上量测 60 fps；需在桌面端 WebView2/WKWebView 复测。",
+    "MP4 长时长/高分辨率内存峰值未压测，产品上限 30 s / 1920×1080 / 60 fps。"
+  ]
+}

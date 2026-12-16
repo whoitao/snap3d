@@ -11,6 +11,9 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@react-three/postprocessing": "^3.2.2",
@@ -18,8 +21,10 @@
     "@snap3d/shared": "workspace:*",
     "@snap3d/ui": "workspace:*",
     "@vercel/analytics": "^2.0.1",
+    "draco3dgltf": "^1.5.9",
     "lucide-react": "^1.80.0",
     "marked": "^18.4.0",
+    "mp4-muxer": "^5.2.2",
     "next": "16.4.6",
     "postprocessing": "^6.39.6",
     "react": "19.3.0",

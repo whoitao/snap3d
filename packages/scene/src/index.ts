@@ -1,3 +1,4 @@
+export * from './animation'
 export * from './budget'
 export * from './capabilities'
 export * from './collections'
