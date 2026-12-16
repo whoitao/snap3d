@@ -89,10 +89,12 @@ export function WebPreferencesProvider({
       setLocaleState(resolved)
 
       // 公开页使用语言 URL，切换语言时同步地址栏，保证分享与索引指向正确版本。
+      // 必须整页跳转：proxy 把带语言前缀的路径重写到同一条内部路由，客户端软导航会被
+      // 服务端判定为同路由导航而返回空载荷，正文会停留在旧语言。
       if (isPublicLocalizedPath(pathname)) {
         const target = localizedPath(resolved, stripLocalePrefix(pathname))
         if (target !== pathname) {
-          router.push(target)
+          window.location.assign(target)
           return
         }
       }

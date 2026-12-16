@@ -6,11 +6,10 @@ import type { DocsUnit } from '@/lib/docs'
 
 interface DocsTocProps {
   units: DocsUnit[]
-  title: string
   ariaLabel: string
 }
 
-export function DocsToc({ units, title, ariaLabel }: DocsTocProps) {
+export function DocsToc({ units, ariaLabel }: DocsTocProps) {
   const navRef = useRef<HTMLElement>(null)
   const [activeId, setActiveId] = useState('')
 
@@ -85,7 +84,6 @@ export function DocsToc({ units, title, ariaLabel }: DocsTocProps) {
 
   return (
     <nav className="docs-toc" aria-label={ariaLabel} ref={navRef}>
-      <p className="docs-toc-title">{title}</p>
       {units.map((unit) => (
         <details key={unit.id} open>
           <summary>{unit.label}</summary>

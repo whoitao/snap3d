@@ -89,11 +89,7 @@ export default async function DocsPage() {
         </header>
 
         <div className="docs-layout">
-          <DocsToc
-            units={getDocsOutline(locale)}
-            title={docs.tocTitle}
-            ariaLabel={docs.tocAriaLabel}
-          />
+          <DocsToc units={getDocsOutline(locale)} ariaLabel={docs.tocAriaLabel} />
           <article
             className="docs-content"
             dangerouslySetInnerHTML={{ __html: html }}

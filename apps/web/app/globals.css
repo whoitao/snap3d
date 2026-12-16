@@ -7918,20 +7918,6 @@ html[data-theme='dark'] .download-badge {
   }
 }
 
-.docs-toc-title {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  margin: 0 0 10px 6px;
-  padding: 2px 0;
-  background: var(--s3d-surface);
-  color: var(--s3d-text-muted);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
 .docs-toc details + details {
   margin-top: 4px;
 }
@@ -8367,10 +8353,6 @@ html[data-theme='dark'] .download-badge {
 
 /* 阿拉伯语文档从右到左排版：目录、列表、表格、提示卡与步骤卡按书写方向镜像，
    代码/快捷键保持 LTR，避免组合键顺序被双向文本打乱。 */
-.docs-page[dir='rtl'] .docs-toc-title {
-  margin: 0 6px 10px 0;
-}
-
 .docs-page[dir='rtl'] .docs-toc summary::after {
   margin-left: 0;
   margin-right: auto;
@@ -8553,11 +8535,6 @@ html[data-theme='dark'] .download-badge {
 
   .docs-toc summary::after {
     display: none;
-  }
-
-  .docs-toc-title {
-    position: static;
-    background: none;
   }
 
   .docs-toc a {

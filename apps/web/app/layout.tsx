@@ -1,6 +1,6 @@
 import '@snap3d/ui/tokens.css'
 
-import { getWebMessages, isRtlLanguage, resolveWebLocale } from '@snap3d/shared'
+import { getWebMessages, isRtlLanguage } from '@snap3d/shared'
 import { Analytics } from '@vercel/analytics/react'
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
@@ -84,7 +84,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html
       lang={locale}
-      dir={isRtlLanguage(resolveWebLocale(locale)) ? 'rtl' : 'ltr'}
+      dir={isRtlLanguage(locale) ? 'rtl' : 'ltr'}
       data-theme={resolvedTheme}
       style={{ colorScheme: resolvedTheme }}
     >

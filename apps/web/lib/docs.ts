@@ -36,6 +36,9 @@ export const DOCS_OUTLINE: DocsUnit[] = [
       { id: 'hierarchy', label: '层级面板' },
       { id: 'add-copy-delete', label: '新增、复制、删除与撤销' },
       { id: 'geometry', label: '几何参数' },
+      { id: 'hard-surface', label: '硬表面' },
+      { id: 'mesh-repair', label: '网格修补' },
+      { id: 'quality-viewport', label: '质量、视口与集合' },
     ],
   },
   {
@@ -68,6 +71,18 @@ export const DOCS_OUTLINE: DocsUnit[] = [
       { id: 'no-shortcut', label: '没有快捷键的操作' },
     ],
   },
+  {
+    id: 'unit-7',
+    label: '已知限制',
+    chapters: [
+      { id: 'limits-modeling', label: '建模与网格' },
+      { id: 'limits-rendering', label: '渲染与视口' },
+      { id: 'limits-animation', label: '动画与时间轴' },
+      { id: 'limits-import-export', label: '导入与导出' },
+      { id: 'limits-collaboration', label: '协作与发布' },
+      { id: 'limits-devices', label: '设备与浏览器' },
+    ],
+  },
 ]
 
 /** 英文版目录；章节 id 与中文版一一对应。 */
@@ -97,6 +112,9 @@ export const DOCS_OUTLINE_EN: DocsUnit[] = [
       { id: 'hierarchy', label: 'Hierarchy panel' },
       { id: 'add-copy-delete', label: 'Add, duplicate, delete, and undo' },
       { id: 'geometry', label: 'Geometry parameters' },
+      { id: 'hard-surface', label: 'Hard surface' },
+      { id: 'mesh-repair', label: 'Mesh repair' },
+      { id: 'quality-viewport', label: 'Quality, viewport, and collections' },
     ],
   },
   {
@@ -129,6 +147,18 @@ export const DOCS_OUTLINE_EN: DocsUnit[] = [
       { id: 'no-shortcut', label: 'Actions without shortcuts' },
     ],
   },
+  {
+    id: 'unit-7',
+    label: 'Known limitations',
+    chapters: [
+      { id: 'limits-modeling', label: 'Modeling and meshes' },
+      { id: 'limits-rendering', label: 'Rendering and viewport' },
+      { id: 'limits-animation', label: 'Animation and timeline' },
+      { id: 'limits-import-export', label: 'Import and export' },
+      { id: 'limits-collaboration', label: 'Collaboration and publishing' },
+      { id: 'limits-devices', label: 'Devices and browsers' },
+    ],
+  },
 ]
 
 /** 繁體中文版目录；章节 id 与中文版一一对应。 */
@@ -158,6 +188,9 @@ export const DOCS_OUTLINE_ZH_TW: DocsUnit[] = [
       { id: 'hierarchy', label: '階層面板' },
       { id: 'add-copy-delete', label: '新增、複製、刪除與復原' },
       { id: 'geometry', label: '幾何參數' },
+      { id: 'hard-surface', label: '硬表面' },
+      { id: 'mesh-repair', label: '網格修補' },
+      { id: 'quality-viewport', label: '品質、視口與集合' },
     ],
   },
   {
@@ -190,6 +223,18 @@ export const DOCS_OUTLINE_ZH_TW: DocsUnit[] = [
       { id: 'no-shortcut', label: '沒有快速鍵的操作' },
     ],
   },
+  {
+    id: 'unit-7',
+    label: '已知限制',
+    chapters: [
+      { id: 'limits-modeling', label: '建模與網格' },
+      { id: 'limits-rendering', label: '渲染與視口' },
+      { id: 'limits-animation', label: '動畫與時間軸' },
+      { id: 'limits-import-export', label: '匯入與匯出' },
+      { id: 'limits-collaboration', label: '協作與發佈' },
+      { id: 'limits-devices', label: '裝置與瀏覽器' },
+    ],
+  },
 ]
 
 /** 日本語版目录；章节 id 与中文版一一对应。 */
@@ -219,6 +264,9 @@ export const DOCS_OUTLINE_JA: DocsUnit[] = [
       { id: 'hierarchy', label: '階層パネル' },
       { id: 'add-copy-delete', label: '追加、コピー、削除、元に戻す' },
       { id: 'geometry', label: 'ジオメトリパラメータ' },
+      { id: 'hard-surface', label: 'ハードサーフェス' },
+      { id: 'mesh-repair', label: 'メッシュ修復' },
+      { id: 'quality-viewport', label: '品質、ビューポート、コレクション' },
     ],
   },
   {
@@ -238,7 +286,7 @@ export const DOCS_OUTLINE_JA: DocsUnit[] = [
       { id: 'publish', label: '公開と共有' },
       { id: 'versions', label: 'バージョン履歴' },
       { id: 'save-as-asset', label: 'アセットとして保存' },
-      { id: 'animation-delivery', label: 'アニメーションと書き出し' },
+      { id: 'animation-delivery', label: 'アニメーションと納品' },
     ],
   },
   {
@@ -249,6 +297,18 @@ export const DOCS_OUTLINE_JA: DocsUnit[] = [
       { id: 'shortcut-table', label: 'キーボードショートカット一覧' },
       { id: 'mouse-table', label: 'マウス操作クイックリファレンス' },
       { id: 'no-shortcut', label: 'ショートカットのない操作' },
+    ],
+  },
+  {
+    id: 'unit-7',
+    label: '既知の制限',
+    chapters: [
+      { id: 'limits-modeling', label: 'モデリングとメッシュ' },
+      { id: 'limits-rendering', label: 'レンダリングとビューポート' },
+      { id: 'limits-animation', label: 'アニメーションとタイムライン' },
+      { id: 'limits-import-export', label: '読み込みと書き出し' },
+      { id: 'limits-collaboration', label: 'コラボレーションと公開' },
+      { id: 'limits-devices', label: 'デバイスとブラウザー' },
     ],
   },
 ]
@@ -280,6 +340,9 @@ export const DOCS_OUTLINE_KO: DocsUnit[] = [
       { id: 'hierarchy', label: '계층 패널' },
       { id: 'add-copy-delete', label: '추가, 복사, 삭제 및 실행 취소' },
       { id: 'geometry', label: '지오메트리 파라미터' },
+      { id: 'hard-surface', label: '하드 서피스' },
+      { id: 'mesh-repair', label: '메시 수정' },
+      { id: 'quality-viewport', label: '품질, 뷰포트 및 컬렉션' },
     ],
   },
   {
@@ -299,7 +362,7 @@ export const DOCS_OUTLINE_KO: DocsUnit[] = [
       { id: 'publish', label: '게시와 공유' },
       { id: 'versions', label: '버전 기록' },
       { id: 'save-as-asset', label: '에셋으로 저장' },
-      { id: 'animation-delivery', label: '애니메이션과 내보내기' },
+      { id: 'animation-delivery', label: '애니메이션과 전달' },
     ],
   },
   {
@@ -310,6 +373,18 @@ export const DOCS_OUTLINE_KO: DocsUnit[] = [
       { id: 'shortcut-table', label: '키보드 단축키 전체 표' },
       { id: 'mouse-table', label: '마우스 조작 빠른 참조' },
       { id: 'no-shortcut', label: '단축키가 없는 작업' },
+    ],
+  },
+  {
+    id: 'unit-7',
+    label: '알려진 제한',
+    chapters: [
+      { id: 'limits-modeling', label: '모델링과 메시' },
+      { id: 'limits-rendering', label: '렌더링과 뷰포트' },
+      { id: 'limits-animation', label: '애니메이션과 타임라인' },
+      { id: 'limits-import-export', label: '가져오기와 내보내기' },
+      { id: 'limits-collaboration', label: '협업과 게시' },
+      { id: 'limits-devices', label: '기기와 브라우저' },
     ],
   },
 ]
@@ -341,6 +416,15 @@ export const DOCS_OUTLINE_FR: DocsUnit[] = [
       { id: 'hierarchy', label: 'Panneau Hiérarchie' },
       { id: 'add-copy-delete', label: 'Ajout, copie, suppression et annulation' },
       { id: 'geometry', label: 'Paramètres de géométrie' },
+      {
+        id: 'hard-surface',
+        label: 'Surfaces dures',
+      },
+      {
+        id: 'mesh-repair',
+        label: 'Réparation de maillage',
+      },
+      { id: 'quality-viewport', label: 'Qualité, viewport et collections' },
     ],
   },
   {
@@ -373,6 +457,18 @@ export const DOCS_OUTLINE_FR: DocsUnit[] = [
       { id: 'no-shortcut', label: 'Opérations sans raccourci' },
     ],
   },
+  {
+    id: 'unit-7',
+    label: 'Limites connues',
+    chapters: [
+      { id: 'limits-modeling', label: 'Modélisation et maillages' },
+      { id: 'limits-rendering', label: 'Rendu et viewport' },
+      { id: 'limits-animation', label: 'Animation et timeline' },
+      { id: 'limits-import-export', label: 'Import et export' },
+      { id: 'limits-collaboration', label: 'Collaboration et publication' },
+      { id: 'limits-devices', label: 'Appareils et navigateurs' },
+    ],
+  },
 ]
 
 /** Deutsches Inhaltsverzeichnis ; Kapitel-IDs entsprechen der chinesischen Fassung. */
@@ -402,6 +498,12 @@ export const DOCS_OUTLINE_DE: DocsUnit[] = [
       { id: 'hierarchy', label: 'Hierarchie-Panel' },
       { id: 'add-copy-delete', label: 'Hinzufügen, Kopieren, Löschen und Rückgängig' },
       { id: 'geometry', label: 'Geometrieparameter' },
+      {
+        id: 'hard-surface',
+        label: 'Hartflächen',
+      },
+      { id: 'mesh-repair', label: 'Netzreparatur' },
+      { id: 'quality-viewport', label: 'Qualität, Viewport und Kollektionen' },
     ],
   },
   {
@@ -434,6 +536,18 @@ export const DOCS_OUTLINE_DE: DocsUnit[] = [
       { id: 'no-shortcut', label: 'Aktionen ohne Tastenkürzel' },
     ],
   },
+  {
+    id: 'unit-7',
+    label: 'Bekannte Einschränkungen',
+    chapters: [
+      { id: 'limits-modeling', label: 'Modellierung und Meshes' },
+      { id: 'limits-rendering', label: 'Rendering und Viewport' },
+      { id: 'limits-animation', label: 'Animation und Zeitleiste' },
+      { id: 'limits-import-export', label: 'Import und Export' },
+      { id: 'limits-collaboration', label: 'Zusammenarbeit und Veröffentlichung' },
+      { id: 'limits-devices', label: 'Geräte und Browser' },
+    ],
+  },
 ]
 
 /** Índice en español ; los id de capítulo corresponden a la versión china. */
@@ -463,6 +577,12 @@ export const DOCS_OUTLINE_ES: DocsUnit[] = [
       { id: 'hierarchy', label: 'Panel de jerarquía' },
       { id: 'add-copy-delete', label: 'Añadir, copiar, eliminar y deshacer' },
       { id: 'geometry', label: 'Parámetros de geometría' },
+      {
+        id: 'hard-surface',
+        label: 'Superficies duras',
+      },
+      { id: 'mesh-repair', label: 'Reparación de malla' },
+      { id: 'quality-viewport', label: 'Calidad, visor y colecciones' },
     ],
   },
   {
@@ -482,7 +602,7 @@ export const DOCS_OUTLINE_ES: DocsUnit[] = [
       { id: 'publish', label: 'Publicación y uso compartido' },
       { id: 'versions', label: 'Historial de versiones' },
       { id: 'save-as-asset', label: 'Guardar como recurso' },
-      { id: 'animation-delivery', label: 'Animación y exportación' },
+      { id: 'animation-delivery', label: 'Animación y entrega' },
     ],
   },
   {
@@ -493,6 +613,18 @@ export const DOCS_OUTLINE_ES: DocsUnit[] = [
       { id: 'shortcut-table', label: 'Tabla general de atajos de teclado' },
       { id: 'mouse-table', label: 'Referencia rápida de operaciones con el ratón' },
       { id: 'no-shortcut', label: 'Operaciones sin atajos de teclado' },
+    ],
+  },
+  {
+    id: 'unit-7',
+    label: 'Limitaciones conocidas',
+    chapters: [
+      { id: 'limits-modeling', label: 'Modelado y mallas' },
+      { id: 'limits-rendering', label: 'Renderizado y visor' },
+      { id: 'limits-animation', label: 'Animación y línea de tiempo' },
+      { id: 'limits-import-export', label: 'Importación y exportación' },
+      { id: 'limits-collaboration', label: 'Colaboración y publicación' },
+      { id: 'limits-devices', label: 'Dispositivos y navegadores' },
     ],
   },
 ]
@@ -524,6 +656,12 @@ export const DOCS_OUTLINE_PT: DocsUnit[] = [
       { id: 'hierarchy', label: 'Painel de hierarquia' },
       { id: 'add-copy-delete', label: 'Adicionar, copiar, excluir e desfazer' },
       { id: 'geometry', label: 'Parâmetros de geometria' },
+      {
+        id: 'hard-surface',
+        label: 'Superfícies rígidas',
+      },
+      { id: 'mesh-repair', label: 'Reparo de malha' },
+      { id: 'quality-viewport', label: 'Qualidade, visualização e coleções' },
     ],
   },
   {
@@ -543,7 +681,7 @@ export const DOCS_OUTLINE_PT: DocsUnit[] = [
       { id: 'publish', label: 'Publicação e compartilhamento' },
       { id: 'versions', label: 'Histórico de versões' },
       { id: 'save-as-asset', label: 'Salvar como recurso' },
-      { id: 'animation-delivery', label: 'Animação e exportação' },
+      { id: 'animation-delivery', label: 'Animação e entrega' },
     ],
   },
   {
@@ -554,6 +692,18 @@ export const DOCS_OUTLINE_PT: DocsUnit[] = [
       { id: 'shortcut-table', label: 'Tabela geral de atalhos de teclado' },
       { id: 'mouse-table', label: 'Referência rápida de operações com o mouse' },
       { id: 'no-shortcut', label: 'Operações sem atalhos' },
+    ],
+  },
+  {
+    id: 'unit-7',
+    label: 'Limitações conhecidas',
+    chapters: [
+      { id: 'limits-modeling', label: 'Modelagem e malhas' },
+      { id: 'limits-rendering', label: 'Renderização e visualização' },
+      { id: 'limits-animation', label: 'Animação e linha do tempo' },
+      { id: 'limits-import-export', label: 'Importação e exportação' },
+      { id: 'limits-collaboration', label: 'Colaboração e publicação' },
+      { id: 'limits-devices', label: 'Dispositivos e navegadores' },
     ],
   },
 ]
@@ -585,6 +735,9 @@ export const DOCS_OUTLINE_ID: DocsUnit[] = [
       { id: 'hierarchy', label: 'Panel Hierarki' },
       { id: 'add-copy-delete', label: 'Tambah, Salin, Hapus, dan Urungkan' },
       { id: 'geometry', label: 'Parameter Geometri' },
+      { id: 'hard-surface', label: 'Permukaan keras' },
+      { id: 'mesh-repair', label: 'Perbaikan mesh' },
+      { id: 'quality-viewport', label: 'Kualitas, viewport, dan koleksi' },
     ],
   },
   {
@@ -617,6 +770,18 @@ export const DOCS_OUTLINE_ID: DocsUnit[] = [
       { id: 'no-shortcut', label: 'Operasi Tanpa Pintasan' },
     ],
   },
+  {
+    id: 'unit-7',
+    label: 'Batasan yang diketahui',
+    chapters: [
+      { id: 'limits-modeling', label: 'Pemodelan dan mesh' },
+      { id: 'limits-rendering', label: 'Render dan viewport' },
+      { id: 'limits-animation', label: 'Animasi dan linimasa' },
+      { id: 'limits-import-export', label: 'Impor dan ekspor' },
+      { id: 'limits-collaboration', label: 'Kolaborasi dan publikasi' },
+      { id: 'limits-devices', label: 'Perangkat dan peramban' },
+    ],
+  },
 ]
 
 /** Оглавление на русском ; идентификаторы глав соответствуют китайской версии. */
@@ -646,6 +811,12 @@ export const DOCS_OUTLINE_RU: DocsUnit[] = [
       { id: 'hierarchy', label: 'Панель иерархии' },
       { id: 'add-copy-delete', label: 'Добавление, копирование, удаление и отмена' },
       { id: 'geometry', label: 'Параметры геометрии' },
+      {
+        id: 'hard-surface',
+        label: 'Твердотельные поверхности',
+      },
+      { id: 'mesh-repair', label: 'Ремонт сетки' },
+      { id: 'quality-viewport', label: 'Качество, вьюпорт и коллекции' },
     ],
   },
   {
@@ -678,6 +849,18 @@ export const DOCS_OUTLINE_RU: DocsUnit[] = [
       { id: 'no-shortcut', label: 'Операции без горячих клавиш' },
     ],
   },
+  {
+    id: 'unit-7',
+    label: 'Известные ограничения',
+    chapters: [
+      { id: 'limits-modeling', label: 'Моделирование и сетки' },
+      { id: 'limits-rendering', label: 'Рендеринг и вьюпорт' },
+      { id: 'limits-animation', label: 'Анимация и таймлайн' },
+      { id: 'limits-import-export', label: 'Импорт и экспорт' },
+      { id: 'limits-collaboration', label: 'Совместная работа и публикация' },
+      { id: 'limits-devices', label: 'Устройства и браузеры' },
+    ],
+  },
 ]
 
 /** Mục lục tiếng Việt ; id chương tương ứng với bản tiếng Trung. */
@@ -707,6 +890,9 @@ export const DOCS_OUTLINE_VI: DocsUnit[] = [
       { id: 'hierarchy', label: 'Bảng phân cấp' },
       { id: 'add-copy-delete', label: 'Thêm mới, sao chép, xóa và hoàn tác' },
       { id: 'geometry', label: 'Tham số hình khối' },
+      { id: 'hard-surface', label: 'Bề mặt cứng' },
+      { id: 'mesh-repair', label: 'Sửa lưới' },
+      { id: 'quality-viewport', label: 'Chất lượng, khung nhìn và bộ sưu tập' },
     ],
   },
   {
@@ -726,7 +912,7 @@ export const DOCS_OUTLINE_VI: DocsUnit[] = [
       { id: 'publish', label: 'Xuất bản và chia sẻ' },
       { id: 'versions', label: 'Lịch sử phiên bản' },
       { id: 'save-as-asset', label: 'Lưu thành tài nguyên' },
-      { id: 'animation-delivery', label: 'Hoạt ảnh và xuất' },
+      { id: 'animation-delivery', label: 'Hoạt ảnh và xuất bản' },
     ],
   },
   {
@@ -737,6 +923,18 @@ export const DOCS_OUTLINE_VI: DocsUnit[] = [
       { id: 'shortcut-table', label: 'Bảng tổng hợp phím tắt bàn phím' },
       { id: 'mouse-table', label: 'Tra cứu nhanh thao tác chuột' },
       { id: 'no-shortcut', label: 'Thao tác không có phím tắt' },
+    ],
+  },
+  {
+    id: 'unit-7',
+    label: 'Giới hạn đã biết',
+    chapters: [
+      { id: 'limits-modeling', label: 'Dựng hình và lưới' },
+      { id: 'limits-rendering', label: 'Kết xuất và khung nhìn' },
+      { id: 'limits-animation', label: 'Hoạt ảnh và dòng thời gian' },
+      { id: 'limits-import-export', label: 'Nhập và xuất' },
+      { id: 'limits-collaboration', label: 'Cộng tác và xuất bản' },
+      { id: 'limits-devices', label: 'Thiết bị và trình duyệt' },
     ],
   },
 ]
@@ -768,6 +966,9 @@ export const DOCS_OUTLINE_HI: DocsUnit[] = [
       { id: 'hierarchy', label: 'पदानुक्रम पैनल' },
       { id: 'add-copy-delete', label: 'जोड़ें, कॉपी करें, हटाएँ और पूर्ववत करें' },
       { id: 'geometry', label: 'ज्यामिति पैरामीटर' },
+      { id: 'hard-surface', label: 'हार्ड सरफेस' },
+      { id: 'mesh-repair', label: 'मेश मरम्मत' },
+      { id: 'quality-viewport', label: 'गुणवत्ता, व्यूपोर्ट और संग्रह' },
     ],
   },
   {
@@ -800,6 +1001,18 @@ export const DOCS_OUTLINE_HI: DocsUnit[] = [
       { id: 'no-shortcut', label: 'ऐसे संचालन जिनके लिए कोई शॉर्टकट नहीं है' },
     ],
   },
+  {
+    id: 'unit-7',
+    label: 'ज्ञात सीमाएँ',
+    chapters: [
+      { id: 'limits-modeling', label: 'मॉडलिंग और मेश' },
+      { id: 'limits-rendering', label: 'रेंडरिंग और व्यूपोर्ट' },
+      { id: 'limits-animation', label: 'एनिमेशन और टाइमलाइन' },
+      { id: 'limits-import-export', label: 'आयात और निर्यात' },
+      { id: 'limits-collaboration', label: 'सहयोग और प्रकाशन' },
+      { id: 'limits-devices', label: 'डिवाइस और ब्राउज़र' },
+    ],
+  },
 ]
 
 /** فهرس الدليل بالعربية ; معرّفات الفصول تطابق النسخة الصينية. */
@@ -829,6 +1042,9 @@ export const DOCS_OUTLINE_AR: DocsUnit[] = [
       { id: 'hierarchy', label: 'لوحة التسلسل الهرمي' },
       { id: 'add-copy-delete', label: 'الإضافة والنسخ والحذف والتراجع' },
       { id: 'geometry', label: 'معاملات الهندسة' },
+      { id: 'hard-surface', label: 'الأسطح الصلبة' },
+      { id: 'mesh-repair', label: 'إصلاح الشبكة' },
+      { id: 'quality-viewport', label: 'الجودة ومنفذ العرض والمجموعات' },
     ],
   },
   {
@@ -859,6 +1075,18 @@ export const DOCS_OUTLINE_AR: DocsUnit[] = [
       { id: 'shortcut-table', label: 'جدول شامل لاختصارات لوحة المفاتيح' },
       { id: 'mouse-table', label: 'مرجع سريع لعمليات الفأرة' },
       { id: 'no-shortcut', label: 'العمليات التي لا تملك اختصارات' },
+    ],
+  },
+  {
+    id: 'unit-7',
+    label: 'القيود المعروفة',
+    chapters: [
+      { id: 'limits-modeling', label: 'النمذجة والشبكات' },
+      { id: 'limits-rendering', label: 'التصيير ومنفذ العرض' },
+      { id: 'limits-animation', label: 'الحركة والخط الزمني' },
+      { id: 'limits-import-export', label: 'الاستيراد والتصدير' },
+      { id: 'limits-collaboration', label: 'التعاون والنشر' },
+      { id: 'limits-devices', label: 'الأجهزة والمتصفحات' },
     ],
   },
 ]
@@ -949,6 +1177,19 @@ export const DOCS_UNIT_IDS: Record<string, string> = {
   المظهر: 'unit-4-title',
   'المشروع والتسليم': 'unit-5-title',
   'الواجهة والمرجع السريع': 'unit-6-title',
+  已知限制: 'unit-7-title',
+  'Known limitations': 'unit-7-title',
+  既知の制限: 'unit-7-title',
+  '알려진 제한': 'unit-7-title',
+  'Limites connues': 'unit-7-title',
+  'Bekannte Einschränkungen': 'unit-7-title',
+  'Limitaciones conocidas': 'unit-7-title',
+  'Limitações conhecidas': 'unit-7-title',
+  'Batasan yang diketahui': 'unit-7-title',
+  'Известные ограничения': 'unit-7-title',
+  'Giới hạn đã biết': 'unit-7-title',
+  'ज्ञात सीमाएँ': 'unit-7-title',
+  'القيود المعروفة': 'unit-7-title',
 }
 
 export const DOCS_CHAPTER_IDS: Record<string, string> = {
@@ -1233,17 +1474,143 @@ export const DOCS_CHAPTER_IDS: Record<string, string> = {
   动画与交付: 'animation-delivery',
   'Animation and delivery': 'animation-delivery',
   動畫與交付: 'animation-delivery',
-  アニメーションと書き出し: 'animation-delivery',
-  '애니메이션과 내보내기': 'animation-delivery',
+  アニメーションと納品: 'animation-delivery',
+  '애니메이션과 전달': 'animation-delivery',
   'Animation et export': 'animation-delivery',
   'Animation und Export': 'animation-delivery',
-  'Animación y exportación': 'animation-delivery',
-  'Animação e exportação': 'animation-delivery',
+  'Animación y entrega': 'animation-delivery',
+  'Animação e entrega': 'animation-delivery',
   'Animasi dan ekspor': 'animation-delivery',
   'Анимация и экспорт': 'animation-delivery',
-  'Hoạt ảnh và xuất': 'animation-delivery',
+  'Hoạt ảnh và xuất bản': 'animation-delivery',
   'एनिमेशन और निर्यात': 'animation-delivery',
   'الرسوم المتحركة والتصدير': 'animation-delivery',
+  '硬表面：布尔、倒角、UV 与材质槽': 'hard-surface',
+  '网格修补：编辑模式、修改器与枢轴': 'mesh-repair',
+  '质量、视口与集合': 'quality-viewport',
+  建模与网格: 'limits-modeling',
+  渲染与视口: 'limits-rendering',
+  动画与时间轴: 'limits-animation',
+  导入与导出: 'limits-import-export',
+  协作与发布: 'limits-collaboration',
+  设备与浏览器: 'limits-devices',
+  'Hard surface: booleans, bevels, UV, and material slots': 'hard-surface',
+  'Mesh repair: edit mode, modifiers, and pivots': 'mesh-repair',
+  'Quality, viewport, and collections': 'quality-viewport',
+  'Modeling and meshes': 'limits-modeling',
+  'Rendering and viewport': 'limits-rendering',
+  'Animation and timeline': 'limits-animation',
+  'Import and export': 'limits-import-export',
+  'Collaboration and publishing': 'limits-collaboration',
+  'Devices and browsers': 'limits-devices',
+  '硬表面：布林、倒角、UV 與材質槽': 'hard-surface',
+  '網格修補：編輯模式、修改器與樞軸': 'mesh-repair',
+  '品質、視口與集合': 'quality-viewport',
+  建模與網格: 'limits-modeling',
+  渲染與視口: 'limits-rendering',
+  動畫與時間軸: 'limits-animation',
+  匯入與匯出: 'limits-import-export',
+  協作與發佈: 'limits-collaboration',
+  裝置與瀏覽器: 'limits-devices',
+  'ハードサーフェス：ブール、ベベル、UV、マテリアルスロット': 'hard-surface',
+  'メッシュ修復：編集モード、モディファイア、ピボット': 'mesh-repair',
+  '品質、ビューポート、コレクション': 'quality-viewport',
+  モデリングとメッシュ: 'limits-modeling',
+  レンダリングとビューポート: 'limits-rendering',
+  アニメーションとタイムライン: 'limits-animation',
+  読み込みと書き出し: 'limits-import-export',
+  コラボレーションと公開: 'limits-collaboration',
+  デバイスとブラウザー: 'limits-devices',
+  '하드 서피스: 불리언, 베벨, UV 및 머티리얼 슬롯': 'hard-surface',
+  '메시 수정: 편집 모드, 모디파이어, 피벗': 'mesh-repair',
+  '품질, 뷰포트 및 컬렉션': 'quality-viewport',
+  '모델링과 메시': 'limits-modeling',
+  '렌더링과 뷰포트': 'limits-rendering',
+  '애니메이션과 타임라인': 'limits-animation',
+  '가져오기와 내보내기': 'limits-import-export',
+  '협업과 게시': 'limits-collaboration',
+  '기기와 브라우저': 'limits-devices',
+  'Surfaces dures : booléens, chanfreins, UV et emplacements de matériau': 'hard-surface',
+  'Réparation de maillage : mode édition, modificateurs et pivots': 'mesh-repair',
+  'Qualité, viewport et collections': 'quality-viewport',
+  'Modélisation et maillages': 'limits-modeling',
+  'Rendu et viewport': 'limits-rendering',
+  'Animation et timeline': 'limits-animation',
+  'Import et export': 'limits-import-export',
+  'Collaboration et publication': 'limits-collaboration',
+  'Appareils et navigateurs': 'limits-devices',
+  'Hartflächen: Boolesche Operationen, Fasen, UV und Materialslots': 'hard-surface',
+  'Netzreparatur: Editiermodus, Modifikatoren und Pivots': 'mesh-repair',
+  'Qualität, Viewport und Kollektionen': 'quality-viewport',
+  'Modellierung und Meshes': 'limits-modeling',
+  'Rendering und Viewport': 'limits-rendering',
+  'Animation und Zeitleiste': 'limits-animation',
+  'Import und Export': 'limits-import-export',
+  'Zusammenarbeit und Veröffentlichung': 'limits-collaboration',
+  'Geräte und Browser': 'limits-devices',
+  'Superficies duras: booleanos, biseles, UV y ranuras de material': 'hard-surface',
+  'Reparación de malla: modo edición, modificadores y pivotes': 'mesh-repair',
+  'Calidad, visor y colecciones': 'quality-viewport',
+  'Modelado y mallas': 'limits-modeling',
+  'Renderizado y visor': 'limits-rendering',
+  'Animación y línea de tiempo': 'limits-animation',
+  'Importación y exportación': 'limits-import-export',
+  'Colaboración y publicación': 'limits-collaboration',
+  'Dispositivos y navegadores': 'limits-devices',
+  'Superfícies rígidas: booleanos, chanfros, UV e slots de material': 'hard-surface',
+  'Reparo de malha: modo de edição, modificadores e pivôs': 'mesh-repair',
+  'Qualidade, visualização e coleções': 'quality-viewport',
+  'Modelagem e malhas': 'limits-modeling',
+  'Renderização e visualização': 'limits-rendering',
+  'Animação e linha do tempo': 'limits-animation',
+  'Importação e exportação': 'limits-import-export',
+  'Colaboração e publicação': 'limits-collaboration',
+  'Dispositivos e navegadores': 'limits-devices',
+  'Permukaan keras: boolean, bevel, UV, dan slot material': 'hard-surface',
+  'Perbaikan mesh: mode edit, modifier, dan pivot': 'mesh-repair',
+  'Kualitas, viewport, dan koleksi': 'quality-viewport',
+  'Pemodelan dan mesh': 'limits-modeling',
+  'Render dan viewport': 'limits-rendering',
+  'Animasi dan linimasa': 'limits-animation',
+  'Impor dan ekspor': 'limits-import-export',
+  'Kolaborasi dan publikasi': 'limits-collaboration',
+  'Perangkat dan peramban': 'limits-devices',
+  'Твердотельные поверхности: булевы операции, фаски, UV и слоты материалов': 'hard-surface',
+  'Ремонт сетки: режим редактирования, модификаторы и пивоты': 'mesh-repair',
+  'Качество, вьюпорт и коллекции': 'quality-viewport',
+  'Моделирование и сетки': 'limits-modeling',
+  'Рендеринг и вьюпорт': 'limits-rendering',
+  'Анимация и таймлайн': 'limits-animation',
+  'Импорт и экспорт': 'limits-import-export',
+  'Совместная работа и публикация': 'limits-collaboration',
+  'Устройства и браузеры': 'limits-devices',
+  'Bề mặt cứng: boolean, vát, UV và khe vật liệu': 'hard-surface',
+  'Sửa lưới: chế độ chỉnh sửa, bộ điều chỉnh và điểm xoay': 'mesh-repair',
+  'Chất lượng, khung nhìn và bộ sưu tập': 'quality-viewport',
+  'Dựng hình và lưới': 'limits-modeling',
+  'Kết xuất và khung nhìn': 'limits-rendering',
+  'Hoạt ảnh và dòng thời gian': 'limits-animation',
+  'Nhập và xuất': 'limits-import-export',
+  'Cộng tác và xuất bản': 'limits-collaboration',
+  'Thiết bị và trình duyệt': 'limits-devices',
+  'हार्ड सरफेस: बूलियन, बेवल, UV और मटेरियल स्लॉट': 'hard-surface',
+  'मेश मरम्मत: एडिट मोड, मॉडिफायर और पिवोट': 'mesh-repair',
+  'गुणवत्ता, व्यूपोर्ट और संग्रह': 'quality-viewport',
+  'मॉडलिंग और मेश': 'limits-modeling',
+  'रेंडरिंग और व्यूपोर्ट': 'limits-rendering',
+  'एनिमेशन और टाइमलाइन': 'limits-animation',
+  'आयात और निर्यात': 'limits-import-export',
+  'सहयोग और प्रकाशन': 'limits-collaboration',
+  'डिवाइस और ब्राउज़र': 'limits-devices',
+  'الأسطح الصلبة: العمليات المنطقية والشطب وUV وخانات المواد': 'hard-surface',
+  'إصلاح الشبكة: وضع التحرير والمعدّلات والمحاور': 'mesh-repair',
+  'الجودة ومنفذ العرض والمجموعات': 'quality-viewport',
+  'النمذجة والشبكات': 'limits-modeling',
+  'التصيير ومنفذ العرض': 'limits-rendering',
+  'الحركة والخط الزمني': 'limits-animation',
+  'الاستيراد والتصدير': 'limits-import-export',
+  'التعاون والنشر': 'limits-collaboration',
+  'الأجهزة والمتصفحات': 'limits-devices',
 }
 
 export const DOCS_SUB_IDS: Record<string, string> = {
@@ -1271,8 +1638,8 @@ export const DOCS_SUB_IDS: Record<string, string> = {
   'Save and autosave': 'file-save',
   版本冲突: 'file-conflict',
   'Version conflicts': 'file-conflict',
-  导出: 'file-export',
-  Export: 'file-export',
+  导入与导出: 'file-export',
+  'Import and export': 'file-export',
   访客保存: 'file-guest',
   'Guest saving': 'file-guest',
   對齊: 'align',
@@ -1287,7 +1654,7 @@ export const DOCS_SUB_IDS: Record<string, string> = {
   專案名稱與返回: 'file-name',
   儲存與自動儲存: 'file-save',
   版本衝突: 'file-conflict',
-  匯出: 'file-export',
+  匯入與匯出: 'file-export',
   訪客儲存: 'file-guest',
   整列: 'align',
   'グループ化 / グループ解除': 'group',
@@ -1300,7 +1667,7 @@ export const DOCS_SUB_IDS: Record<string, string> = {
   プロジェクト名と戻る: 'file-name',
   保存と自動保存: 'file-save',
   バージョン競合: 'file-conflict',
-  書き出し: 'file-export',
+  読み込みと書き出し: 'file-export',
   ゲストの保存: 'file-guest',
   정렬: 'align',
   배분: 'distribute',
@@ -1314,7 +1681,7 @@ export const DOCS_SUB_IDS: Record<string, string> = {
   '프로젝트 이름과 돌아가기': 'file-name',
   '저장과 자동 저장': 'file-save',
   '버전 충돌': 'file-conflict',
-  내보내기: 'file-export',
+  '가져오기와 내보내기': 'file-export',
   '게스트 저장': 'file-guest',
   Alignement: 'align',
   Répartition: 'distribute',
@@ -1328,7 +1695,7 @@ export const DOCS_SUB_IDS: Record<string, string> = {
   'Nom du projet et retour': 'file-name',
   'Enregistrement et enregistrement automatique': 'file-save',
   'Conflit de versions': 'file-conflict',
-  Exporter: 'file-export',
+  'Importer et exporter': 'file-export',
   'Enregistrement en mode invité': 'file-guest',
   Ausrichten: 'align',
   Verteilen: 'distribute',
@@ -1342,7 +1709,7 @@ export const DOCS_SUB_IDS: Record<string, string> = {
   'Projektname und Zurück': 'file-name',
   'Speichern und automatisches Speichern': 'file-save',
   Versionskonflikt: 'file-conflict',
-  Exportieren: 'file-export',
+  'Import und Export': 'file-export',
   'Speichern als Gast': 'file-guest',
   Alinear: 'align',
   Distribuir: 'distribute',
@@ -1356,7 +1723,7 @@ export const DOCS_SUB_IDS: Record<string, string> = {
   'Nombre del proyecto y volver': 'file-name',
   'Guardado y guardado automático': 'file-save',
   'Conflicto de versiones': 'file-conflict',
-  Exportar: 'file-export',
+  'Importar y exportar': 'file-export',
   'Guardado de invitados': 'file-guest',
   Alinhar: 'align',
   'Agrupar / Desagrupar': 'group',
@@ -1369,7 +1736,7 @@ export const DOCS_SUB_IDS: Record<string, string> = {
   'Nome do projeto e retorno': 'file-name',
   'Salvamento e salvamento automático': 'file-save',
   'Conflito de versões': 'file-conflict',
-  Exportação: 'file-export',
+  'Importação e exportação': 'file-export',
   'Salvamento de convidados': 'file-guest',
   Ratakan: 'align',
   Distribusikan: 'distribute',
@@ -1383,7 +1750,7 @@ export const DOCS_SUB_IDS: Record<string, string> = {
   'Nama proyek dan kembali': 'file-name',
   'Simpan dan simpan otomatis': 'file-save',
   'Konflik versi': 'file-conflict',
-  Ekspor: 'file-export',
+  'Impor dan ekspor': 'file-export',
   'Penyimpanan tamu': 'file-guest',
   Выравнивание: 'align',
   Распределение: 'distribute',
@@ -1397,7 +1764,7 @@ export const DOCS_SUB_IDS: Record<string, string> = {
   'Название проекта и возврат': 'file-name',
   'Сохранение и автосохранение': 'file-save',
   'Конфликт версий': 'file-conflict',
-  Экспорт: 'file-export',
+  'Импорт и экспорт': 'file-export',
   'Сохранение для гостя': 'file-guest',
   'Căn chỉnh': 'align',
   'Phân bố': 'distribute',
@@ -1411,7 +1778,7 @@ export const DOCS_SUB_IDS: Record<string, string> = {
   'Tên dự án và quay lại': 'file-name',
   'Lưu và tự động lưu': 'file-save',
   'Xung đột phiên bản': 'file-conflict',
-  Xuất: 'file-export',
+  'Nhập và xuất': 'file-export',
   'Lưu cho khách': 'file-guest',
   'संरेखित करें': 'align',
   'वितरित करें': 'distribute',
@@ -1425,7 +1792,7 @@ export const DOCS_SUB_IDS: Record<string, string> = {
   'प्रोजेक्ट नाम और वापसी': 'file-name',
   'सहेजना और स्वतः सहेजना': 'file-save',
   'संस्करण टकराव': 'file-conflict',
-  एक्सपोर्ट: 'file-export',
+  'आयात और निर्यात': 'file-export',
   'अतिथि सहेजना': 'file-guest',
   المحاذاة: 'align',
   التوزيع: 'distribute',
@@ -1439,13 +1806,12 @@ export const DOCS_SUB_IDS: Record<string, string> = {
   'اسم المشروع والعودة': 'file-name',
   'الحفظ والحفظ التلقائي': 'file-save',
   'تعارض الإصدارات': 'file-conflict',
-  التصدير: 'file-export',
+  'الاستيراد والتصدير': 'file-export',
   'حفظ الزائر': 'file-guest',
 }
 
 export interface DocsMessages {
   navDocs: string
-  tocTitle: string
   tocAriaLabel: string
   heroEyebrow: string
   heroTitle: string
@@ -1456,7 +1822,6 @@ export interface DocsMessages {
 
 const ZH_CN_DOCS_MESSAGES: DocsMessages = {
   navDocs: '文档',
-  tocTitle: '目录',
   tocAriaLabel: '文档目录',
   heroEyebrow: 'Snap3D',
   heroTitle: '模型编辑器 · 操作与快捷键手册',
@@ -1470,7 +1835,6 @@ const ZH_CN_DOCS_MESSAGES: DocsMessages = {
 
 const EN_US_DOCS_MESSAGES: DocsMessages = {
   navDocs: 'Docs',
-  tocTitle: 'Contents',
   tocAriaLabel: 'Document contents',
   heroEyebrow: 'Snap3D',
   heroTitle: 'Model editor · operations and shortcuts manual',
@@ -1485,7 +1849,6 @@ const EN_US_DOCS_MESSAGES: DocsMessages = {
 
 const ZH_TW_DOCS_MESSAGES: DocsMessages = {
   navDocs: '文件',
-  tocTitle: '目錄',
   tocAriaLabel: '文件目錄',
   heroEyebrow: 'Snap3D',
   heroTitle: '模型編輯器 · 操作與快速鍵手冊',
@@ -1499,7 +1862,6 @@ const ZH_TW_DOCS_MESSAGES: DocsMessages = {
 
 const JA_DOCS_MESSAGES: DocsMessages = {
   navDocs: 'ドキュメント',
-  tocTitle: '目次',
   tocAriaLabel: 'ドキュメント目次',
   heroEyebrow: 'Snap3D',
   heroTitle: 'モデルエディター · 操作とショートカットマニュアル',
@@ -1514,7 +1876,6 @@ const JA_DOCS_MESSAGES: DocsMessages = {
 
 const KO_DOCS_MESSAGES: DocsMessages = {
   navDocs: '문서',
-  tocTitle: '목차',
   tocAriaLabel: '문서 목차',
   heroEyebrow: 'Snap3D',
   heroTitle: '모델 에디터 · 조작 및 단축키 매뉴얼',
@@ -1529,7 +1890,6 @@ const KO_DOCS_MESSAGES: DocsMessages = {
 
 const FR_DOCS_MESSAGES: DocsMessages = {
   navDocs: 'Documentation',
-  tocTitle: 'Sommaire',
   tocAriaLabel: 'Sommaire de la documentation',
   heroEyebrow: 'Snap3D',
   heroTitle: 'Éditeur de modèles · Manuel d’utilisation et de raccourcis',
@@ -1544,7 +1904,6 @@ const FR_DOCS_MESSAGES: DocsMessages = {
 
 const DE_DOCS_MESSAGES: DocsMessages = {
   navDocs: 'Dokumentation',
-  tocTitle: 'Inhalt',
   tocAriaLabel: 'Inhaltsverzeichnis der Dokumentation',
   heroEyebrow: 'Snap3D',
   heroTitle: 'Modell-Editor · Handbuch für Bedienung und Tastenkürzel',
@@ -1559,7 +1918,6 @@ const DE_DOCS_MESSAGES: DocsMessages = {
 
 const ES_DOCS_MESSAGES: DocsMessages = {
   navDocs: 'Documentación',
-  tocTitle: 'Índice',
   tocAriaLabel: 'Índice de la documentación',
   heroEyebrow: 'Snap3D',
   heroTitle: 'Editor de modelos · Manual de uso y atajos',
@@ -1574,7 +1932,6 @@ const ES_DOCS_MESSAGES: DocsMessages = {
 
 const PT_DOCS_MESSAGES: DocsMessages = {
   navDocs: 'Documentação',
-  tocTitle: 'Índice',
   tocAriaLabel: 'Índice da documentação',
   heroEyebrow: 'Snap3D',
   heroTitle: 'Editor de modelos · Manual de uso e atalhos',
@@ -1589,7 +1946,6 @@ const PT_DOCS_MESSAGES: DocsMessages = {
 
 const ID_DOCS_MESSAGES: DocsMessages = {
   navDocs: 'Dokumentasi',
-  tocTitle: 'Daftar isi',
   tocAriaLabel: 'Daftar isi dokumentasi',
   heroEyebrow: 'Snap3D',
   heroTitle: 'Editor Model · Panduan Penggunaan dan Pintasan',
@@ -1604,7 +1960,6 @@ const ID_DOCS_MESSAGES: DocsMessages = {
 
 const RU_DOCS_MESSAGES: DocsMessages = {
   navDocs: 'Документация',
-  tocTitle: 'Содержание',
   tocAriaLabel: 'Содержание документации',
   heroEyebrow: 'Snap3D',
   heroTitle: 'Редактор моделей · Руководство по работе и горячим клавишам',
@@ -1619,7 +1974,6 @@ const RU_DOCS_MESSAGES: DocsMessages = {
 
 const VI_DOCS_MESSAGES: DocsMessages = {
   navDocs: 'Tài liệu',
-  tocTitle: 'Mục lục',
   tocAriaLabel: 'Mục lục tài liệu',
   heroEyebrow: 'Snap3D',
   heroTitle: 'Trình chỉnh sửa mô hình · Hướng dẫn sử dụng và phím tắt',
@@ -1634,7 +1988,6 @@ const VI_DOCS_MESSAGES: DocsMessages = {
 
 const HI_DOCS_MESSAGES: DocsMessages = {
   navDocs: 'दस्तावेज़',
-  tocTitle: 'विषय-सूची',
   tocAriaLabel: 'दस्तावेज़ की विषय-सूची',
   heroEyebrow: 'Snap3D',
   heroTitle: 'मॉडल एडिटर · उपयोग और शॉर्टकट मार्गदर्शिका',
@@ -1648,7 +2001,6 @@ const HI_DOCS_MESSAGES: DocsMessages = {
 
 const AR_DOCS_MESSAGES: DocsMessages = {
   navDocs: 'الدليل',
-  tocTitle: 'المحتويات',
   tocAriaLabel: 'محتويات الدليل',
   heroEyebrow: 'Snap3D',
   heroTitle: 'محرر النماذج · دليل الاستخدام والاختصارات',
