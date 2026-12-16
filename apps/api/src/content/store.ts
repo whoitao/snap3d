@@ -165,6 +165,8 @@ export interface ContentStore {
   ): Promise<PageResult<SceneTemplateView>>
   findSceneTemplateById(id: string, locale?: string): Promise<SceneTemplateView | null>
   findSceneTemplateByKey(key: string): Promise<SceneTemplateView | null>
+  /** 教育教学新建项目：按项目类型取启用的默认模板。 */
+  findDefaultSceneTemplate(projectTypeId: string): Promise<SceneTemplateView | null>
   createSceneTemplate(input: CreateSceneTemplateBody, locale?: string): Promise<SceneTemplateView>
   updateSceneTemplate(
     id: string,
@@ -1385,6 +1387,21 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
         .where(eq(sceneTemplates.key, key))
         .limit(1)
       return row ? toSceneTemplateView(row) : null
+    },
+
+    async findDefaultSceneTemplate(projectTypeId) {
+      const [row] = await getDb()
+        .select({ id: sceneTemplates.id })
+        .from(sceneTemplates)
+        .where(
+          and(
+            eq(sceneTemplates.projectTypeId, projectTypeId),
+            eq(sceneTemplates.isDefault, true),
+            eq(sceneTemplates.isActive, true),
+          ),
+        )
+        .limit(1)
+      return row ? findSceneTemplateView(row.id) : null
     },
 
     async createSceneTemplate(input, locale) {
