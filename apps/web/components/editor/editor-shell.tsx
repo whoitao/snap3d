@@ -55,8 +55,10 @@ import {
   Redo2,
   RotateCw,
   Ruler,
+  Save,
   Scaling,
   ScanEye,
+  Share2,
   Spline,
   Undo2,
 } from 'lucide-react'
@@ -1801,26 +1803,34 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
               </button>
               <button
                 type="button"
-                className="button button-ghost button-sm"
+                className="button button-ghost button-sm button--icon"
                 disabled={saveStatus === 'saving'}
                 onClick={() => void saveCloud(conflict)}
-                title={conflict ? messages.editorConflictOverwrite : messages.editorSave}
-              >
-                <span className="button-label">
-                  {saveStatus === 'saving'
+                title={
+                  saveStatus === 'saving'
                     ? messages.editorSaving
                     : conflict
                       ? messages.editorConflictOverwrite
-                      : messages.editorSave}
-                </span>
+                      : messages.editorSave
+                }
+                aria-label={
+                  saveStatus === 'saving'
+                    ? messages.editorSaving
+                    : conflict
+                      ? messages.editorConflictOverwrite
+                      : messages.editorSave
+                }
+              >
+                <Save size={14} aria-hidden="true" />
               </button>
               <button
                 type="button"
-                className="button button-primary button-sm"
+                className="button button-primary button-sm button--icon"
                 title={messages.editorPublish}
+                aria-label={messages.editorPublish}
                 onClick={() => setPublishOpen(true)}
               >
-                <span className="button-label">{messages.editorPublish}</span>
+                <Share2 size={14} aria-hidden="true" />
               </button>
             </>
           )}

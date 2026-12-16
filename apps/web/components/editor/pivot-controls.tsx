@@ -67,7 +67,7 @@ export function PivotControls() {
       </div>
       <button
         type="button"
-        className={`tool-button is-icon${proportional ? ' is-active' : ''}`}
+        className={proportional ? 'editor-overlay-icon is-active' : 'editor-overlay-icon'}
         title={messages.editorProportional}
         aria-label={messages.editorProportional}
         aria-pressed={proportional}
@@ -91,7 +91,7 @@ export function PivotControls() {
       )}
       <button
         type="button"
-        className="tool-button is-icon"
+        className="editor-overlay-icon"
         title={messages.editorCursorSnap}
         aria-label={messages.editorCursorSnap}
         onClick={snapCursor}
@@ -100,7 +100,7 @@ export function PivotControls() {
       </button>
       <button
         type="button"
-        className="tool-button is-icon"
+        className="editor-overlay-icon"
         title={`${messages.editorPivotCursor} ${cursor.map((v) => v.toFixed(2)).join(', ')} · ${messages.editorCursorReset}`}
         aria-label={messages.editorCursorReset}
         onClick={resetCursor}

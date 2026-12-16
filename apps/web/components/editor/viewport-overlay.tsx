@@ -74,8 +74,6 @@ export function ViewportOverlay({
     <>
       <div className="editor-view-overlay">
         <ViewportAxesMenu />
-        <PivotControls />
-        <ViewportTools scene={scene} />
         <div className="editor-view-overlay__group">
           <button
             type="button"
@@ -118,6 +116,8 @@ export function ViewportOverlay({
             <Bookmark size={14} aria-hidden="true" />
           </button>
         </div>
+        <ViewportTools scene={scene} />
+        <PivotControls />
       </div>
 
       {showPerfHint && (

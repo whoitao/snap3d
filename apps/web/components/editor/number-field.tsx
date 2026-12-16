@@ -49,6 +49,8 @@ export interface NumberFieldProps {
   slider?: boolean
   /** 覆盖上下文中的显示单位（1 显示单位 = 多少米）。 */
   metersPerUnit?: number
+  /** 仅渲染输入控件本身（标签由外层提供），用于紧凑的操作行。 */
+  bare?: boolean
 }
 
 export function NumberField({
@@ -63,6 +65,7 @@ export function NumberField({
   mixed = false,
   slider = false,
   metersPerUnit,
+  bare = false,
 }: NumberFieldProps) {
   const { messages } = useWebPreferences()
   const beginInteraction = useEditorStore((state) => state.beginInteraction)
@@ -118,6 +121,7 @@ export function NumberField({
       inputMode="decimal"
       value={text}
       placeholder={mixed ? messages.editorMixedValue : undefined}
+      aria-label={bare ? label : undefined}
       aria-invalid={invalid || undefined}
       onFocus={() => {
         focused.current = true
@@ -286,6 +290,40 @@ export function NumberField({
       </button>
     </span>
   )
+
+  if (bare) {
+    return (
+      <span className={sliderEnabled ? 'number-field is-bare has-slider' : 'number-field is-bare'}>
+        {sliderEnabled ? (
+          <span className="number-field-controls">
+            <input
+              type="range"
+              value={mixed ? min : clamp(value)}
+              step={integer ? 1 : step}
+              min={min}
+              max={max}
+              aria-label={label}
+              onFocus={() => beginInteraction()}
+              onPointerDown={() => beginInteraction()}
+              onPointerUp={endInteraction}
+              onPointerCancel={endInteraction}
+              onKeyDown={() => beginInteraction()}
+              onKeyUp={endInteraction}
+              onBlur={endInteraction}
+              onChange={(event) => {
+                const next = clamp(Number(event.target.value))
+                setText(formatNumber(next))
+                onChange(next)
+              }}
+            />
+            {stepperInput}
+          </span>
+        ) : (
+          stepperInput
+        )}
+      </span>
+    )
+  }
 
   return (
     <label

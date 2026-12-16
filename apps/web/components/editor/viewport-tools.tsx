@@ -6,7 +6,6 @@ import {
   estimateDrawCalls,
   lodEligibleNodeIds,
   planEditorInstancing,
-  resolveRenderQuality,
   type Scene,
 } from '@snap3d/scene'
 import {
@@ -21,6 +20,7 @@ import {
 import { useMemo, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { SelectField } from '@/components/select-field'
 
 import { useEditorStore } from './editor-store'
 import {
@@ -41,7 +41,6 @@ export function ViewportTools({ scene }: { scene: Scene }) {
   const { messages } = useWebPreferences()
   const store = useViewportStore()
   const tier = resolveQualityTier(store.quality)
-  const preset = resolveRenderQuality(tier)
   const [clipOpen, setClipOpen] = useState(false)
   const [perfOpen, setPerfOpen] = useState(false)
 
@@ -59,50 +58,45 @@ export function ViewportTools({ scene }: { scene: Scene }) {
   return (
     <>
       <div className="editor-view-overlay__group">
-        <label className="editor-view-select" title={messages.editorQualityHint}>
+        <div className="editor-view-select" title={messages.editorQualityHint}>
           <Gauge size={13} aria-hidden="true" />
-          <select
-            aria-label={messages.editorQuality}
+          <SelectField
+            ariaLabel={messages.editorQuality}
             value={store.quality}
-            onChange={(event) => store.setQuality(event.target.value as typeof store.quality)}
-          >
-            <option value="auto">
-              {messages.editorQualityAuto} · {tier}
-            </option>
-            <option value="low">{messages.editorQualityLow}</option>
-            <option value="medium">{messages.editorQualityMedium}</option>
-            <option value="high">{messages.editorQualityHigh}</option>
-          </select>
-        </label>
+            options={[
+              { value: 'auto', label: `${messages.editorQualityAuto} · ${tier}` },
+              { value: 'low', label: messages.editorQualityLow },
+              { value: 'medium', label: messages.editorQualityMedium },
+              { value: 'high', label: messages.editorQualityHigh },
+            ]}
+            onChange={(value) => store.setQuality(value as typeof store.quality)}
+          />
+        </div>
 
-        <label className="editor-view-select" title={messages.editorProjection}>
+        <div className="editor-view-select" title={messages.editorProjection}>
           <View size={13} aria-hidden="true" />
-          <select
-            aria-label={messages.editorProjection}
+          <SelectField
+            ariaLabel={messages.editorProjection}
             value={store.projection}
-            onChange={(event) => store.setProjection(event.target.value as ViewportProjection)}
-          >
-            {VIEWPORT_PROJECTIONS.map((value) => (
-              <option key={value} value={value}>
-                {projectionLabel[value]}
-              </option>
-            ))}
-          </select>
-        </label>
+            options={VIEWPORT_PROJECTIONS.map((value) => ({
+              value,
+              label: projectionLabel[value],
+            }))}
+            onChange={(value) => store.setProjection(value as ViewportProjection)}
+          />
+        </div>
 
-        <label className="editor-view-select" title={messages.editorShading}>
-          <select
-            aria-label={messages.editorShading}
+        <div className="editor-view-select" title={messages.editorShading}>
+          <SelectField
+            ariaLabel={messages.editorShading}
             value={store.shading}
-            onChange={(event) => store.setShading(event.target.value as ViewportShading)}
-          >
-            {VIEWPORT_SHADINGS.map((value) => (
-              <option key={value} value={value}>
-                {shadingLabel[value]}
-              </option>
-            ))}
-          </select>
-        </label>
+            options={VIEWPORT_SHADINGS.map((value) => ({
+              value,
+              label: shadingLabel[value],
+            }))}
+            onChange={(value) => store.setShading(value as ViewportShading)}
+          />
+        </div>
 
         <button
           type="button"
@@ -165,12 +159,6 @@ export function ViewportTools({ scene }: { scene: Scene }) {
           <ChevronDown size={14} aria-hidden="true" />
         </button>
       </div>
-
-      {tier !== 'low' && preset.notes.length > 0 && (
-        <span className="editor-quality-note" role="note">
-          {messages.editorQuality} {tier}
-        </span>
-      )}
 
       {clipOpen && (
         <div className="editor-view-popover" role="dialog" aria-label={messages.editorClipping}>

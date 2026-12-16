@@ -2945,7 +2945,7 @@ html[data-theme='dark'] .download-badge {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  font-size: var(--s3d-font-base);
+  font-size: var(--s3d-font-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -3361,6 +3361,19 @@ html[data-theme='dark'] .download-badge {
 
 .editor-topbar-actions .button.button--icon {
   padding-inline: 7px;
+}
+
+/* 顶栏单图标按钮统一盒模型尺寸，实心主按钮背景按 padding-box 裁切，避免视觉上比描边按钮偏大。 */
+.editor-topbar-actions > .button.button--icon {
+  justify-content: center;
+  width: 30px;
+  min-width: 30px;
+  height: var(--s3d-control-sm);
+  padding-inline: 0;
+}
+
+.editor-topbar-actions > .button-primary.button--icon {
+  background-clip: padding-box;
 }
 
 .editor-icon-group {
@@ -4346,15 +4359,34 @@ html[data-theme='dark'] .download-badge {
 }
 
 .editor-view-overlay__group {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--s3d-border);
   border-radius: var(--s3d-radius-control);
-  background: color-mix(in srgb, var(--s3d-surface) 90%, transparent);
+  background: transparent;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+/* 半透明层放在伪元素上：父级不加 backdrop-filter，避免成为 fixed 下拉菜单的包含块。 */
+.editor-view-overlay__group::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--s3d-surface) 90%, transparent);
   backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+/* 下拉打开时抬升所属分组，避免被 DOM 顺序靠后的工具分组盖住。 */
+.editor-view-overlay__group:has([aria-expanded='true']),
+.pivot-controls:has([aria-expanded='true']) {
+  z-index: 20;
 }
 
 /* D11.7：后处理帧率提示（仅开启后处理且低于 45 FPS 时出现）。 */
@@ -4434,27 +4466,23 @@ html[data-theme='dark'] .download-badge {
   font-size: 11px;
 }
 
-.editor-view-select select {
+.editor-view-select .select-field {
+  flex: 0 0 auto;
+}
+
+.editor-view-select .select-trigger {
+  width: auto;
   min-height: 22px;
-  padding: 0 2px;
-  border: 1px solid var(--s3d-border);
+  gap: 4px;
+  padding: 0 4px;
   border-radius: calc(var(--s3d-radius-control) - 2px);
   background: var(--s3d-surface);
-  color: var(--s3d-text);
-  font: inherit;
   font-size: 11px;
 }
 
-.editor-quality-note {
-  align-self: center;
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: var(--s3d-brand-soft);
-  color: var(--s3d-brand-strong);
-  font-size: 10px;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  pointer-events: none;
+.editor-view-select .select-chevron {
+  width: 12px;
+  height: 12px;
 }
 
 .editor-view-popover {
@@ -4896,10 +4924,44 @@ html[data-theme='dark'] .download-badge {
 }
 
 .material-surface-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
   margin-bottom: 6px;
+}
+
+.material-surface-preset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 24px;
+  padding: 2px 8px;
+  overflow: hidden;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: var(--s3d-surface);
+  color: var(--s3d-text);
+  font: inherit;
+  font-size: var(--s3d-font-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.material-surface-preset:hover {
+  border-color: var(--s3d-brand);
+  background: var(--s3d-elevated);
+  color: var(--s3d-brand-strong);
+}
+
+.material-surface-preset:focus-visible {
+  outline: none;
+  box-shadow: var(--s3d-ring);
 }
 
 .hierarchy-row:hover {
@@ -5509,6 +5571,7 @@ html[data-theme='dark'] .download-badge {
 
 /* 标题行只承接布局；仅左侧箭头+标题组成可点击的折叠开关。 */
 .inspector-block-head {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -5516,16 +5579,26 @@ html[data-theme='dark'] .download-badge {
   min-height: 22px;
 }
 
-/* 标题行带操作按钮时，让标题占满剩余宽度，按钮固定在行尾；
-   长 shape 名允许换行，避免被图标压住或截断。 */
+/* 标题行带操作按钮时，问号紧跟标题，按钮固定在行尾；
+   标题可收缩换行，避免被图标压住或截断。 */
 .inspector-block-head.has-action .inspector-block-toggle {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
-  /* 操作按钮占用行尾后，去掉开关自身左右内边距与偏移，把宽度让给长 shape 名。 */
   margin-inline-start: 0;
   padding: 0;
   gap: 2px;
   letter-spacing: 0.01em;
+}
+
+.inspector-block-head .field-help {
+  position: static;
+}
+
+.inspector-block-head .field-help-tooltip {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  width: min(236px, 100%);
+  max-width: 100%;
 }
 
 .inspector-block-head.has-action .inspector-block-toggle > span {
@@ -5672,19 +5745,6 @@ html[data-theme='dark'] .download-badge {
 
 .inspector-block.is-open .inspector-block-toggle > svg {
   transform: rotate(90deg);
-}
-
-.inspector-block-hint {
-  display: inline-flex;
-  align-items: center;
-  margin-inline-start: 2px;
-  color: var(--s3d-text-muted);
-  cursor: help;
-  line-height: 1;
-}
-
-.inspector-block-hint:hover {
-  color: var(--s3d-text);
 }
 
 .inspector-block-body {
@@ -5866,9 +5926,13 @@ html[data-theme='dark'] .download-badge {
 }
 
 /* 数字默认居中；两侧预留加减号出现时的空间，避免数字被遮挡。 */
-.editor-shell .editor-inspector .inspector-body .number-field input[type='number'] {
-  padding-inline: 22px;
+.editor-shell .editor-inspector .inspector-body .number-field input:not([type='range']),
+.editor-shell input[type='number'] {
   text-align: center;
+}
+
+.editor-shell .editor-inspector .inspector-body .number-field input:not([type='range']) {
+  padding-inline: 22px;
 }
 
 /* 滑杆行里的数字列较窄：缩小加减按钮与留白，保证三位数完整显示。 */
@@ -5881,7 +5945,7 @@ html[data-theme='dark'] .download-badge {
   .inspector-body
   .number-field-controls
   .number-field-stepper
-  input[type='number'] {
+  input:not([type='range']) {
   padding-inline: 18px;
 }
 
@@ -6286,6 +6350,24 @@ html[data-theme='dark'] .download-badge {
   font-weight: 600;
 }
 
+/* 修改器添加按钮：六个动作两列紧凑排列，避免整列大按钮占满面板。 */
+.modifier-add-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.modifier-add-grid .button {
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 24px;
+  padding: 3px 4px;
+  font-size: var(--s3d-font-xs);
+  line-height: 1.15;
+  white-space: normal;
+}
+
 /* M2：修改器卡片与材质槽行 */
 .inspector-body .modifier-card {
   display: flex;
@@ -6305,11 +6387,152 @@ html[data-theme='dark'] .download-badge {
 }
 
 .inspector-body .material-slot-row {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   align-items: center;
 }
 
+.inspector-body .material-slot-row .inspector-actions {
+  justify-content: flex-end;
+}
+
+/* 几何分组 → 槽：标签 1/3、下拉 2/3，与属性表单行对齐。 */
+.inspector-body .field.inline.material-slot-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 0;
+}
+
+.inspector-body .field.inline.material-slot-group > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 网格编辑面板：模式分段、选择工具、分组操作行。 */
+.mesh-edit-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.mesh-edit-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.mesh-edit-modes .button,
+.mesh-edit-tools .button {
+  justify-content: center;
+  min-width: 0;
+  padding-inline: 6px;
+}
+
+/* 两列工具按钮文案较长，降到 11px 并允许换行，避免溢出列宽。 */
+.mesh-edit-tools .button {
+  padding-inline: 4px;
+  font-size: var(--s3d-font-xs);
+  white-space: normal;
+}
+
+.mesh-edit-modes .button.is-active,
+.mesh-edit-tools .button.is-active {
+  border-color: var(--s3d-brand-strong);
+  background: var(--s3d-brand-soft);
+  color: var(--s3d-brand-strong);
+}
+
+.mesh-edit-modes .button.is-active {
+  font-weight: 600;
+}
+
+.mesh-edit-tool-wide {
+  grid-column: 1 / -1;
+}
+
+.mesh-edit-summary {
+  display: block;
+}
+
+.mesh-edit-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--s3d-border);
+}
+
+.mesh-edit-section-title {
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  font-weight: 600;
+}
+
+.mesh-edit-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.mesh-edit-actions .button {
+  justify-content: center;
+  min-width: 0;
+  padding-inline: 6px;
+}
+
+/* 参数 + 行内动作按钮：标签 1/3、控件 2/3，按钮与输入框同高。 */
+.mesh-edit-op-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  column-gap: 8px;
+}
+
+.mesh-edit-op-label {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mesh-edit-op-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mesh-edit-op-controls > .number-field.is-bare {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mesh-edit-op-controls .number-field.is-bare input:not([type='range']) {
+  padding-inline: 14px;
+}
+
+.mesh-edit-op-controls > .select-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mesh-edit-op-controls > .button {
+  flex: 0 0 auto;
+  min-height: 22px;
+  height: 22px;
+  padding: 0 8px;
+  font-size: var(--s3d-font-xs);
+}
+
 /* 材质区两行等分：左侧 label 1/3，右侧控件 2/3。 */
-/* 与下方三列参数表单共用 .param-grid.equal-3，列宽与 gap 完全一致。 */
+/* 材质槽行复用三列等分间距：下拉框 2/3、操作按钮 1/3 右对齐。 */
 .material-field-row {
   position: relative;
   align-items: center;
@@ -8597,99 +8820,104 @@ html[data-theme='dark'] .download-badge {
   overflow-y: auto;
 }
 
-/* 步骤历史面板 */
-.history-panel {
-  position: fixed;
-  inset-block: 64px 28px;
-  inset-inline-end: 12px;
-  z-index: 70;
-  width: min(300px, calc(100vw - 24px));
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--s3d-border);
-  border-radius: var(--s3d-radius-panel, 10px);
-  background: var(--s3d-surface, #fff);
-  box-shadow: 0 16px 40px rgb(15 23 42 / 18%);
-  overflow: hidden;
-}
-
-.history-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--s3d-border);
-}
-
-.history-panel-head h2 {
-  margin: 0;
-  font-size: var(--s3d-font-sm);
-}
-
+/* 步骤历史抽屉（复用 version-drawer 弹层/尺寸/标题栏样式） */
 .history-list {
-  flex: 1;
   margin: 0;
-  padding: 6px;
+  padding: 0;
   list-style: none;
-  overflow-y: auto;
 }
 
 .history-item {
-  border-radius: var(--s3d-radius-control, 6px);
-}
-
-.history-item.is-current {
-  background: var(--s3d-elevated);
-  padding: 6px 8px;
-}
-
-.history-item-button {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  width: 100%;
+  min-width: 0;
   padding: 6px 8px;
-  border: none;
-  border-radius: var(--s3d-radius-control, 6px);
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
   background: transparent;
   color: var(--s3d-text);
-  font-size: var(--s3d-font-xs);
+  font-size: var(--s3d-font-sm);
+}
+
+.history-item.is-current {
+  border-color: var(--s3d-brand);
+  background: var(--s3d-elevated);
+}
+
+.history-item-button {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   text-align: start;
   cursor: pointer;
 }
 
-.history-item-button:hover {
+.history-item:has(.history-item-button):hover {
+  border-color: var(--s3d-brand);
   background: var(--s3d-elevated);
 }
 
 .history-item-label {
+  min-width: 0;
   overflow: hidden;
-  white-space: nowrap;
+  font-size: var(--s3d-font-sm);
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .history-item-time {
   flex: none;
   color: var(--s3d-text-muted);
-  font-family: var(--s3d-font-mono, ui-monospace, monospace);
-  font-size: 10px;
+  font-size: var(--s3d-font-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .history-empty {
-  padding: 8px 12px 14px;
-  color: var(--s3d-text-muted);
-  font-size: var(--s3d-font-xs);
+  margin: 12px 0;
+  font-size: var(--s3d-font-sm);
+  text-align: center;
 }
 
-.history-memory {
-  padding: 0 12px 6px;
-  color: var(--s3d-text-muted);
-  font-size: var(--s3d-font-xs);
+.history-footer {
+  position: relative;
+  padding: 12px;
+  border-top: 1px solid var(--s3d-border);
 }
 
-.history-memory + .history-memory {
-  padding-bottom: 14px;
+.history-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.history-footer p {
+  margin: 0;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-xs);
+  line-height: 1.4;
+}
+
+.history-footer .version-help-trigger {
+  width: 22px;
+  height: 22px;
+}
+
+.history-footer .version-help-tooltip {
+  top: auto;
+  bottom: calc(100% + 6px);
+  inset-inline-end: 12px;
 }
 
 /* 模态变换 HUD */
@@ -8841,33 +9069,63 @@ html[data-theme='dark'] .download-badge {
 
 /* M3-7：枢轴/坐标系/比例编辑浮层（M4 起并入视口工具条，随其换行） */
 .pivot-controls {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--panel) 88%, transparent);
-  backdrop-filter: blur(8px);
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: transparent;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
   font-size: 11px;
+}
+
+/* 半透明层放在伪元素上：父级不加 backdrop-filter，避免成为 fixed 下拉菜单的包含块。 */
+.pivot-controls::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--s3d-surface) 90%, transparent);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
 }
 
 .pivot-control {
   display: flex;
   align-items: center;
   gap: 4px;
-  color: var(--muted);
+  color: var(--s3d-text-muted);
 }
 
-.pivot-control select {
+.pivot-control .select-field {
+  flex: 0 0 auto;
+}
+
+.pivot-control .select-trigger {
+  width: auto;
   max-width: 96px;
+  min-height: 22px;
+  gap: 4px;
+  padding: 0 4px;
+  border-radius: calc(var(--s3d-radius-control) - 2px);
+  background: var(--s3d-surface);
+  font-size: 11px;
+}
+
+.pivot-control .select-chevron {
+  width: 12px;
+  height: 12px;
 }
 
 .pivot-radius {
   display: flex;
   align-items: center;
   gap: 4px;
-  color: var(--muted);
+  color: var(--s3d-text-muted);
 }
 
 .pivot-radius input[type='range'] {
@@ -8876,7 +9134,7 @@ html[data-theme='dark'] .download-badge {
 
 .pivot-radius output {
   min-width: 28px;
-  color: var(--text);
+  color: var(--s3d-text);
   font-variant-numeric: tabular-nums;
 }
 

@@ -94,7 +94,6 @@ import {
   Copy,
   Eye,
   EyeOff,
-  HelpCircle,
   Lock,
   Minus,
   Plus,
@@ -929,7 +928,7 @@ function MaterialFields({
             <button
               key={preset.key}
               type="button"
-              className="editor-axis-button"
+              className="material-surface-preset"
               title={preset.label}
               onClick={() =>
                 onPatch(
@@ -1256,11 +1255,8 @@ function ModifierPanel({
   const booleanCount = modifiers.filter((modifier) => modifier.type === 'boolean').length
 
   return (
-    <InspectorBlock
-      title={messages.editorModifiers}
-      action={<FieldHelp text={messages.editorModifierBakedHint} />}
-    >
-      <div className="inspector-row">
+    <InspectorBlock title={messages.editorModifiers} hint={messages.editorModifierBakedHint}>
+      <div className="modifier-add-grid">
         <button
           type="button"
           className="button button-ghost button-sm"
@@ -1847,10 +1843,35 @@ function MeshEditPanel({
     return result
   }, [mesh])
 
+  const editToggleLabel = editing ? messages.editorMeshEditExit : messages.editorMeshEditEnter
+
   return (
     <InspectorBlock
       title={messages.editorMeshEdit}
-      action={<FieldHelp text={messages.editorMeshEditSelectHint} />}
+      hint={messages.editorMeshEditSelectHint}
+      action={
+        <button
+          type="button"
+          role="switch"
+          aria-checked={editing}
+          aria-label={editToggleLabel}
+          title={editToggleLabel}
+          className="snap-switch"
+          disabled={busy}
+          onClick={() => {
+            if (editing) {
+              setError('')
+              exit()
+            } else if (isCustom) {
+              beginEdit()
+            } else {
+              void convert()
+            }
+          }}
+        >
+          <span className="snap-switch-knob" aria-hidden="true" />
+        </button>
+      }
     >
       {!isCustom ? (
         <>
@@ -1870,18 +1891,16 @@ function MeshEditPanel({
           <p className="field-hint">
             {messages.editorMeshEditTriangles}: {Math.round(triangleCount)}
           </p>
-          <button type="button" className="button button-ghost button-sm" onClick={beginEdit}>
-            {messages.editorMeshEditEnter}
-          </button>
         </>
       ) : (
         <>
-          <div className="inspector-row">
+          <div className="mesh-edit-modes" role="group" aria-label={messages.editorMeshEdit}>
             {(['vertex', 'edge', 'face'] as const).map((value) => (
               <button
                 key={value}
                 type="button"
                 className={`button button-ghost button-sm${mode === value ? ' is-active' : ''}`}
+                aria-pressed={mode === value}
                 onClick={() => setMode(value)}
               >
                 {value === 'vertex'
@@ -1891,12 +1910,9 @@ function MeshEditPanel({
                     : messages.editorMeshEditFace}
               </button>
             ))}
-            <button type="button" className="button button-ghost button-sm" onClick={exit}>
-              {messages.editorMeshEditExit}
-            </button>
           </div>
 
-          <div className="inspector-row">
+          <div className="mesh-edit-tools">
             <button
               type="button"
               className="button button-ghost button-sm"
@@ -1924,26 +1940,27 @@ function MeshEditPanel({
             <button type="button" className="button button-ghost button-sm" onClick={clear}>
               {messages.editorMeshEditClear}
             </button>
+            <button
+              type="button"
+              className={`button button-ghost button-sm${boxSelect ? ' is-active' : ''}`}
+              aria-pressed={boxSelect}
+              onClick={() => setBoxSelect(!boxSelect)}
+            >
+              {messages.editorMeshEditBoxSelect}
+            </button>
             {mode === 'edge' && (
               <button
                 type="button"
-                className="button button-ghost button-sm"
+                className="button button-ghost button-sm mesh-edit-tool-wide"
                 disabled={selected.size === 0}
                 onClick={() => selectLoop()}
               >
                 {messages.editorMeshEditLoop}
               </button>
             )}
-            <button
-              type="button"
-              className={`button button-ghost button-sm${boxSelect ? ' is-active' : ''}`}
-              onClick={() => setBoxSelect(!boxSelect)}
-            >
-              {messages.editorMeshEditBoxSelect}
-            </button>
           </div>
 
-          <small className="field-hint">
+          <small className="field-hint mesh-edit-summary">
             {formatWebMessage(messages.editorMeshEditSelected, {
               count: selected.size,
               kind:
@@ -1959,259 +1976,331 @@ function MeshEditPanel({
           {boxSelect && <small className="field-hint">{messages.editorMeshEditBoxHint}</small>}
           {status && <p className="field-hint">{status}</p>}
 
-          <div className="param-grid equal-3">
-            {(['x', 'y', 'z'] as const).map((axis, index) => (
+          <div className="mesh-edit-section">
+            <div className="mesh-edit-section-title">{messages.editorTransform}</div>
+            <div className="param-grid">
+              {(['x', 'y', 'z'] as const).map((axis, index) => (
+                <NumberField
+                  key={`move-${axis}`}
+                  label={`${messages.editorMeshEditMove} ${axis.toUpperCase()} (${displayFactor === 1 ? 'm' : 'mm'})`}
+                  value={roundLength(move[index]! * displayFactor)}
+                  step={0.01 * displayFactor}
+                  onChange={(value) => {
+                    const next = [...move] as [number, number, number]
+                    next[index] = roundLength(value / displayFactor)
+                    setMove(next)
+                  }}
+                />
+              ))}
+            </div>
+            <div className="mesh-edit-actions">
+              <button
+                type="button"
+                className="button button-ghost button-sm"
+                disabled={selected.size === 0}
+                onClick={() => {
+                  applyMatrix(translationMatrix(move), 'editorMeshEditMove')
+                  setMove([0, 0, 0])
+                }}
+              >
+                {messages.editorMeshEditApply} {messages.editorMeshEditMove}
+              </button>
+              {mode === 'face' && (
+                <button
+                  type="button"
+                  className="button button-ghost button-sm"
+                  disabled={selectedFaces.length === 0}
+                  onClick={() => {
+                    if (!mesh) return
+                    const normal: [number, number, number] = [0, 0, 0]
+                    for (const face of selectedFaces) {
+                      const a = mesh.indices[face * 3]!
+                      const b = mesh.indices[face * 3 + 1]!
+                      const c = mesh.indices[face * 3 + 2]!
+                      const ab = [0, 1, 2].map(
+                        (axis) => mesh.positions[b * 3 + axis]! - mesh.positions[a * 3 + axis]!,
+                      )
+                      const ac = [0, 1, 2].map(
+                        (axis) => mesh.positions[c * 3 + axis]! - mesh.positions[a * 3 + axis]!,
+                      )
+                      normal[0] += ab[1]! * ac[2]! - ab[2]! * ac[1]!
+                      normal[1] += ab[2]! * ac[0]! - ab[0]! * ac[2]!
+                      normal[2] += ab[0]! * ac[1]! - ab[1]! * ac[0]!
+                    }
+                    const length = Math.hypot(normal[0], normal[1], normal[2]) || 1
+                    const distance = extrude
+                    applyMatrix(
+                      translationMatrix([
+                        (normal[0] / length) * distance,
+                        (normal[1] / length) * distance,
+                        (normal[2] / length) * distance,
+                      ]),
+                      'editorMeshEditMove',
+                    )
+                  }}
+                >
+                  {messages.editorMeshEditMove} {messages.editorMeshEditNormal}
+                </button>
+              )}
+            </div>
+            <div className="param-grid">
+              <label className="field inline">
+                <TruncatedText text={messages.editorModifierAxis} />
+                <SelectField
+                  ariaLabel={messages.editorModifierAxis}
+                  value={rotateAxis}
+                  options={[
+                    { value: 'x', label: 'X' },
+                    { value: 'y', label: 'Y' },
+                    { value: 'z', label: 'Z' },
+                  ]}
+                  onChange={(value) => setRotateAxis(value as 'x' | 'y' | 'z')}
+                />
+              </label>
               <NumberField
-                key={`move-${axis}`}
-                label={`${messages.editorMeshEditMove} ${axis.toUpperCase()} (${displayFactor === 1 ? 'm' : 'mm'})`}
-                value={roundLength(move[index]! * displayFactor)}
-                step={0.01 * displayFactor}
+                label={`${messages.editorMeshEditRotate}°`}
+                value={rotate[rotateAxis === 'x' ? 0 : rotateAxis === 'y' ? 1 : 2]!}
+                step={1}
                 onChange={(value) => {
-                  const next = [...move] as [number, number, number]
-                  next[index] = roundLength(value / displayFactor)
-                  setMove(next)
+                  const next = [...rotate] as [number, number, number]
+                  next[rotateAxis === 'x' ? 0 : rotateAxis === 'y' ? 1 : 2] = value
+                  setRotate(next)
                 }}
               />
-            ))}
-          </div>
-          <button
-            type="button"
-            className="button button-ghost button-sm"
-            onClick={() => {
-              applyMatrix(translationMatrix(move), 'editorMeshEditMove')
-              setMove([0, 0, 0])
-            }}
-          >
-            {messages.editorMeshEditApply} {messages.editorMeshEditMove}
-          </button>
-          <button
-            type="button"
-            className="button button-ghost button-sm"
-            disabled={mode !== 'face' || selectedFaces.length === 0}
-            onClick={() => {
-              if (!mesh) return
-              const normal: [number, number, number] = [0, 0, 0]
-              for (const face of selectedFaces) {
-                const a = mesh.indices[face * 3]!
-                const b = mesh.indices[face * 3 + 1]!
-                const c = mesh.indices[face * 3 + 2]!
-                const ab = [0, 1, 2].map(
-                  (axis) => mesh.positions[b * 3 + axis]! - mesh.positions[a * 3 + axis]!,
-                )
-                const ac = [0, 1, 2].map(
-                  (axis) => mesh.positions[c * 3 + axis]! - mesh.positions[a * 3 + axis]!,
-                )
-                normal[0] += ab[1]! * ac[2]! - ab[2]! * ac[1]!
-                normal[1] += ab[2]! * ac[0]! - ab[0]! * ac[2]!
-                normal[2] += ab[0]! * ac[1]! - ab[1]! * ac[0]!
-              }
-              const length = Math.hypot(normal[0], normal[1], normal[2]) || 1
-              const distance = extrude
-              applyMatrix(
-                translationMatrix([
-                  (normal[0] / length) * distance,
-                  (normal[1] / length) * distance,
-                  (normal[2] / length) * distance,
-                ]),
-                'editorMeshEditMove',
-              )
-            }}
-          >
-            {messages.editorMeshEditMove} {messages.editorMeshEditNormal}
-          </button>
-
-          <div className="param-grid equal-2">
-            <label className="field inline">
-              <TruncatedText text={messages.editorModifierAxis} />
-              <SelectField
-                ariaLabel={messages.editorModifierAxis}
-                value={rotateAxis}
-                options={[
-                  { value: 'x', label: 'X' },
-                  { value: 'y', label: 'Y' },
-                  { value: 'z', label: 'Z' },
-                ]}
-                onChange={(value) => setRotateAxis(value as 'x' | 'y' | 'z')}
+            </div>
+            <div className="mesh-edit-actions">
+              <button
+                type="button"
+                className="button button-ghost button-sm"
+                disabled={selected.size === 0}
+                onClick={() => {
+                  const target = selection()
+                  if (!target || !mesh) {
+                    setStatus(messages.editorMeshEditNoSelection)
+                    return
+                  }
+                  const axis: [number, number, number] =
+                    rotateAxis === 'x' ? [1, 0, 0] : rotateAxis === 'y' ? [0, 1, 0] : [0, 0, 1]
+                  const degrees = rotate[rotateAxis === 'x' ? 0 : rotateAxis === 'y' ? 1 : 2]!
+                  applyMatrix(
+                    rotationMatrix(target.pivot, axis, (degrees * Math.PI) / 180),
+                    'editorMeshEditRotate',
+                  )
+                  setRotate([0, 0, 0])
+                  void mesh
+                }}
+              >
+                {messages.editorMeshEditApply} {messages.editorMeshEditRotate}
+              </button>
+            </div>
+            <div className="param-grid">
+              <NumberField
+                label={messages.editorMeshEditScale}
+                value={scale}
+                step={0.01}
+                min={0.01}
+                onChange={setScale}
               />
-            </label>
-            <NumberField
-              label={`${messages.editorMeshEditRotate}°`}
-              value={rotate[rotateAxis === 'x' ? 0 : rotateAxis === 'y' ? 1 : 2]!}
-              step={1}
-              onChange={(value) => {
-                const next = [...rotate] as [number, number, number]
-                next[rotateAxis === 'x' ? 0 : rotateAxis === 'y' ? 1 : 2] = value
-                setRotate(next)
-              }}
-            />
-          </div>
-          <button
-            type="button"
-            className="button button-ghost button-sm"
-            onClick={() => {
-              const target = selection()
-              if (!target || !mesh) return
-              const axis: [number, number, number] =
-                rotateAxis === 'x' ? [1, 0, 0] : rotateAxis === 'y' ? [0, 1, 0] : [0, 0, 1]
-              const degrees = rotate[rotateAxis === 'x' ? 0 : rotateAxis === 'y' ? 1 : 2]!
-              applyMatrix(
-                rotationMatrix(target.pivot, axis, (degrees * Math.PI) / 180),
-                'editorMeshEditRotate',
-              )
-              setRotate([0, 0, 0])
-              void mesh
-            }}
-          >
-            {messages.editorMeshEditApply} {messages.editorMeshEditRotate}
-          </button>
-
-          <div className="param-grid equal-2">
-            <NumberField
-              label={messages.editorMeshEditScale}
-              value={scale}
-              step={0.01}
-              min={0.01}
-              onChange={setScale}
-            />
-          </div>
-          <button
-            type="button"
-            className="button button-ghost button-sm"
-            onClick={() => {
-              const target = selection()
-              if (!target) return
-              applyMatrix(scalingMatrix(target.pivot, scale), 'editorMeshEditScale')
-              setScale(1)
-            }}
-          >
-            {messages.editorMeshEditApply} {messages.editorMeshEditScale}
-          </button>
-
-          <div className="param-grid equal-2">
-            <NumberField
-              label={`${messages.editorMeshEditExtrude} (${displayFactor === 1 ? 'm' : 'mm'})`}
-              value={roundLength(extrude * displayFactor)}
-              step={0.01 * displayFactor}
-              onChange={(value) => setExtrude(roundLength(value / displayFactor))}
-            />
-            <button type="button" className="button button-ghost button-sm" onClick={runExtrude}>
-              {messages.editorMeshEditExtrude}
-            </button>
-            <NumberField
-              label={`${messages.editorMeshEditInset} (${displayFactor === 1 ? 'm' : 'mm'})`}
-              value={roundLength(inset * displayFactor)}
-              step={0.005 * displayFactor}
-              min={0.0001 * displayFactor}
-              onChange={(value) => setInset(Math.max(0.0001, roundLength(value / displayFactor)))}
-            />
-            <button type="button" className="button button-ghost button-sm" onClick={runInset}>
-              {messages.editorMeshEditInset}
-            </button>
+            </div>
+            <div className="mesh-edit-actions">
+              <button
+                type="button"
+                className="button button-ghost button-sm"
+                disabled={selected.size === 0}
+                onClick={() => {
+                  const target = selection()
+                  if (!target) {
+                    setStatus(messages.editorMeshEditNoSelection)
+                    return
+                  }
+                  applyMatrix(scalingMatrix(target.pivot, scale), 'editorMeshEditScale')
+                  setScale(1)
+                }}
+              >
+                {messages.editorMeshEditApply} {messages.editorMeshEditScale}
+              </button>
+            </div>
           </div>
 
-          <div className="param-grid equal-3">
-            <NumberField
-              label={`${messages.editorMeshEditBevel} (${displayFactor === 1 ? 'm' : 'mm'})`}
-              value={roundLength(bevel * displayFactor)}
-              step={0.001 * displayFactor}
-              min={0.0001 * displayFactor}
-              onChange={(value) => setBevel(Math.max(0.0001, roundLength(value / displayFactor)))}
-            />
-            <NumberField
-              label={messages.editorMeshEditSegments}
-              value={bevelSegments}
-              integer
-              min={1}
-              max={8}
-              onChange={(value) => setBevelSegments(Math.round(value))}
-            />
-            <button
-              type="button"
-              className="button button-ghost button-sm"
-              disabled={mode !== 'edge'}
-              onClick={runBevel}
-            >
-              {messages.editorMeshEditBevel}
-            </button>
-          </div>
-
-          <div className="param-grid equal-3">
-            <NumberField
-              label={messages.editorMeshEditTolerance}
-              value={mergeTolerance}
-              step={0.0001}
-              min={0}
-              max={0.1}
-              onChange={setMergeTolerance}
-            />
-            <TriStateCheck
-              label={messages.editorMeshEditMergeAcrossUv}
-              checked={mergeAcrossUv}
-              onChange={setMergeAcrossUv}
-            />
-            <button type="button" className="button button-ghost button-sm" onClick={runMerge}>
-              {messages.editorMeshEditMerge}
-            </button>
-          </div>
-          {mergeAcrossUv && (
-            <small className="field-hint">{messages.editorMeshEditMergeAcrossUvHint}</small>
+          {mode === 'face' && (
+            <div className="mesh-edit-section">
+              <div className="mesh-edit-op-row">
+                <TruncatedText
+                  className="mesh-edit-op-label"
+                  text={`${messages.editorMeshEditExtrude} (${displayFactor === 1 ? 'm' : 'mm'})`}
+                />
+                <div className="mesh-edit-op-controls">
+                  <NumberField
+                    bare
+                    label={`${messages.editorMeshEditExtrude} (${displayFactor === 1 ? 'm' : 'mm'})`}
+                    value={roundLength(extrude * displayFactor)}
+                    step={0.01 * displayFactor}
+                    onChange={(value) => setExtrude(roundLength(value / displayFactor))}
+                  />
+                  <button
+                    type="button"
+                    className="button button-ghost button-sm"
+                    disabled={selectedFaces.length === 0}
+                    onClick={runExtrude}
+                  >
+                    {messages.editorMeshEditExtrude}
+                  </button>
+                </div>
+              </div>
+              <div className="mesh-edit-op-row">
+                <TruncatedText
+                  className="mesh-edit-op-label"
+                  text={`${messages.editorMeshEditInset} (${displayFactor === 1 ? 'm' : 'mm'})`}
+                />
+                <div className="mesh-edit-op-controls">
+                  <NumberField
+                    bare
+                    label={`${messages.editorMeshEditInset} (${displayFactor === 1 ? 'm' : 'mm'})`}
+                    value={roundLength(inset * displayFactor)}
+                    step={0.005 * displayFactor}
+                    min={0.0001 * displayFactor}
+                    onChange={(value) =>
+                      setInset(Math.max(0.0001, roundLength(value / displayFactor)))
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="button button-ghost button-sm"
+                    disabled={selectedFaces.length === 0}
+                    onClick={runInset}
+                  >
+                    {messages.editorMeshEditInset}
+                  </button>
+                </div>
+              </div>
+              <div className="param-grid">
+                <NumberField
+                  label={messages.editorMeshEditLevels}
+                  value={subdivideLevels}
+                  integer
+                  min={1}
+                  max={3}
+                  onChange={(value) => setSubdivideLevels(Math.round(value))}
+                />
+                <TriStateCheck
+                  label={messages.editorMeshEditSmooth}
+                  checked={subdivideSmooth}
+                  onChange={setSubdivideSmooth}
+                />
+              </div>
+              <div className="mesh-edit-actions">
+                <button
+                  type="button"
+                  className="button button-ghost button-sm"
+                  disabled={selectedFaces.length === 0}
+                  onClick={runSubdivide}
+                >
+                  {messages.editorMeshEditSubdivide}
+                </button>
+              </div>
+              <div className="mesh-edit-actions">
+                <button
+                  type="button"
+                  className="button button-ghost button-sm"
+                  disabled={selectedFaces.length === 0}
+                  onClick={runSeparate}
+                >
+                  {messages.editorMeshEditSeparate}
+                </button>
+              </div>
+              <div className="mesh-edit-op-row">
+                <TruncatedText
+                  className="mesh-edit-op-label"
+                  text={messages.editorMeshEditFaceMaterial}
+                />
+                <div className="mesh-edit-op-controls">
+                  <SelectField
+                    ariaLabel={messages.editorMeshEditFaceMaterial}
+                    value={faceMaterial || materialOptions[0]?.value || ''}
+                    options={materialOptions}
+                    onChange={setFaceMaterial}
+                  />
+                  <button
+                    type="button"
+                    className="button button-ghost button-sm"
+                    disabled={selectedFaces.length === 0}
+                    onClick={assignFaceMaterial}
+                  >
+                    {messages.editorMeshEditApply}
+                  </button>
+                </div>
+              </div>
+              <small className="field-hint">{messages.editorMeshEditFaceMaterialHint}</small>
+              <div className="field-hint">
+                {[...counts.entries()].map(([slot, count]) => (
+                  <span key={slot} style={{ marginRight: 8 }}>
+                    {slot + 1}: {formatWebMessage(messages.editorMeshEditFaceCount, { count })}
+                  </span>
+                ))}
+              </div>
+            </div>
           )}
 
-          <div className="param-grid equal-3">
-            <NumberField
-              label={messages.editorMeshEditLevels}
-              value={subdivideLevels}
-              integer
-              min={1}
-              max={3}
-              onChange={(value) => setSubdivideLevels(Math.round(value))}
-            />
-            <TriStateCheck
-              label={messages.editorMeshEditSmooth}
-              checked={subdivideSmooth}
-              onChange={setSubdivideSmooth}
-            />
-            <button type="button" className="button button-ghost button-sm" onClick={runSubdivide}>
-              {messages.editorMeshEditSubdivide}
-            </button>
-          </div>
+          {mode === 'edge' && (
+            <div className="mesh-edit-section">
+              <div className="param-grid">
+                <NumberField
+                  label={`${messages.editorMeshEditBevel} (${displayFactor === 1 ? 'm' : 'mm'})`}
+                  value={roundLength(bevel * displayFactor)}
+                  step={0.001 * displayFactor}
+                  min={0.0001 * displayFactor}
+                  onChange={(value) =>
+                    setBevel(Math.max(0.0001, roundLength(value / displayFactor)))
+                  }
+                />
+                <NumberField
+                  label={messages.editorMeshEditSegments}
+                  value={bevelSegments}
+                  integer
+                  min={1}
+                  max={8}
+                  onChange={(value) => setBevelSegments(Math.round(value))}
+                />
+              </div>
+              <div className="mesh-edit-actions">
+                <button
+                  type="button"
+                  className="button button-ghost button-sm"
+                  disabled={selected.size === 0}
+                  onClick={runBevel}
+                >
+                  {messages.editorMeshEditBevel}
+                </button>
+              </div>
+            </div>
+          )}
 
-          <button
-            type="button"
-            className="button button-ghost button-sm"
-            disabled={mode !== 'face' || selectedFaces.length === 0}
-            onClick={runSeparate}
-          >
-            {messages.editorMeshEditSeparate}
-          </button>
-
-          <div className="param-grid equal-2">
-            <label className="field inline">
-              <TruncatedText text={messages.editorMeshEditFaceMaterial} />
-              <SelectField
-                ariaLabel={messages.editorMeshEditFaceMaterial}
-                value={faceMaterial || materialOptions[0]?.value || ''}
-                options={materialOptions}
-                onChange={setFaceMaterial}
+          <div className="mesh-edit-section">
+            <div className="param-grid">
+              <NumberField
+                label={messages.editorMeshEditTolerance}
+                value={mergeTolerance}
+                step={0.0001}
+                min={0}
+                max={0.1}
+                onChange={setMergeTolerance}
               />
-            </label>
-            <button
-              type="button"
-              className="button button-ghost button-sm"
-              disabled={mode !== 'face' || selectedFaces.length === 0}
-              onClick={assignFaceMaterial}
-            >
-              {messages.editorMeshEditApply}
-            </button>
+              <TriStateCheck
+                label={messages.editorMeshEditMergeAcrossUv}
+                checked={mergeAcrossUv}
+                onChange={setMergeAcrossUv}
+              />
+            </div>
+            {mergeAcrossUv && (
+              <small className="field-hint">{messages.editorMeshEditMergeAcrossUvHint}</small>
+            )}
+            <div className="mesh-edit-actions">
+              <button type="button" className="button button-ghost button-sm" onClick={runMerge}>
+                {messages.editorMeshEditMerge}
+              </button>
+            </div>
           </div>
-          <small className="field-hint">{messages.editorMeshEditFaceMaterialHint}</small>
-          <div className="field-hint">
-            {[...counts.entries()].map(([slot, count]) => (
-              <span key={slot} style={{ marginRight: 8 }}>
-                {slot + 1}: {formatWebMessage(messages.editorMeshEditFaceCount, { count })}
-              </span>
-            ))}
-          </div>
+
           {error && <p className="alert alert-error">{error}</p>}
         </>
       )}
@@ -2312,24 +2401,24 @@ function MaterialSlotsPanel({
       ) : (
         <>
           {slots.map((slotId, index) => (
-            <div className="param-grid equal-3 material-slot-row" key={`${slotId}:${index}`}>
+            <div className="param-grid material-slot-row" key={`${slotId}:${index}`}>
               <SelectField
                 ariaLabel={messages.editorMaterialSlots}
                 value={slotId}
                 options={options}
                 onChange={(value) => setSlotMaterial(index, value)}
               />
-              <button
-                type="button"
-                className="icon-button tiny"
-                title={messages.editorMoveUp}
-                aria-label={messages.editorMoveUp}
-                disabled={index === 0}
-                onClick={() => moveSlot(index, -1)}
-              >
-                <ArrowUp size={12} aria-hidden="true" />
-              </button>
               <div className="inspector-actions">
+                <button
+                  type="button"
+                  className="icon-button tiny"
+                  title={messages.editorMoveUp}
+                  aria-label={messages.editorMoveUp}
+                  disabled={index === 0}
+                  onClick={() => moveSlot(index, -1)}
+                >
+                  <ArrowUp size={12} aria-hidden="true" />
+                </button>
                 <button
                   type="button"
                   className="icon-button tiny"
@@ -2356,7 +2445,7 @@ function MaterialSlotsPanel({
             <>
               <div className="material-subhead">{messages.editorMaterialSlotGroups}</div>
               {Array.from({ length: groupCount }, (_, groupIndex) => (
-                <label className="field inline" key={groupIndex}>
+                <label className="field inline material-slot-group" key={groupIndex}>
                   <TruncatedText
                     text={formatWebMessage(messages.editorMaterialSlotGroup, {
                       index: groupIndex + 1,
@@ -3259,11 +3348,7 @@ function InspectorBlock({
           <ChevronRight size={12} aria-hidden="true" />
           <span>{title}</span>
         </button>
-        {hint && (
-          <span className="inspector-block-hint" title={hint} aria-label={hint}>
-            <HelpCircle size={12} aria-hidden="true" />
-          </span>
-        )}
+        {hint && <FieldHelp text={hint} />}
         {action && <div className="inspector-block-actions">{action}</div>}
       </div>
       {/* 开关关闭时内容为空，不渲染空 body，避免比手动折叠时多出一段间距。 */}
@@ -3650,6 +3735,7 @@ function EnvironmentForm({
 
       <InspectorBlock
         title={messages.editorRenderPost}
+        hint={messages.editorRenderPostScopeHint}
         defaultOpen={true}
         action={
           <button
@@ -3667,7 +3753,6 @@ function EnvironmentForm({
           </button>
         }
       >
-        <p className="inspector-render-hint">{messages.editorRenderPostScopeHint}</p>
         <div className="field">
           <TruncatedText text={messages.editorRenderPostQuality} />
           <SelectField
