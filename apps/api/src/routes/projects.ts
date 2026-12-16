@@ -15,7 +15,6 @@ import {
 import { IMAGE_EXTENSIONS, removePublicImage, uploadProjectCover } from '@snap3d/db'
 import {
   SCENE_V3_SCHEMA_VERSION,
-  createDefaultScene,
   detectSceneVersionGate,
   readSceneSchemaVersion,
   resolveSceneWritePolicy,
@@ -28,6 +27,7 @@ import { recordAudit } from '../audit'
 import type { AuthStore } from '../auth/store'
 import { fail, readJson, type AppContext } from '../http'
 import { readRawScene, rejectMissingSceneCapabilities } from '../projects/capabilities'
+import { createInitialProjectScene, EDUCATION_PROJECT_TYPE_CODE } from '../projects/initial-scene'
 import type { ModelStore } from '../models/store'
 import { guardSceneForProjectType, validateSceneForType } from '../projects/scene-guard'
 import { sceneNodeCount, type ProjectStore } from '../projects/store'
@@ -172,11 +172,13 @@ export function createProjectRouter(options: ProjectRouteOptions): Hono<AppEnv> 
       }
       payload = { ...body.data, scene: scene.scene }
     } else if (writePolicy.saveVersion >= 3) {
-      // 新项目创建默认写 v3；客户端未带场景时用项目类型默认相机生成完整 v3 场景。
-      const defaultScene = createDefaultScene({
-        projectType: projectType.code,
-        camera: projectType.config.defaultCamera,
-      })
+      // 新项目创建默认写 v3；客户端未带场景时按项目类型生成完整 v3 场景。
+      // 教育类型优先用该类型的默认模板（scene_templates，v3），其它类型仍是空场景。
+      const templateScene =
+        projectType.code === EDUCATION_PROJECT_TYPE_CODE
+          ? ((await contentStore.findDefaultSceneTemplate(projectType.id))?.scene ?? null)
+          : null
+      const defaultScene = createInitialProjectScene(projectType, { templateScene })
       const scene = validateSceneForType(defaultScene, projectType, writePolicy.saveVersion)
       if (scene.ok === false) {
         return fail(c, ERROR_CODES.VALIDATION_FAILED, 400, scene.message, scene.fields)

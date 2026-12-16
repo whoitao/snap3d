@@ -1,8 +1,9 @@
 import { createDefaultMaterial, createDefaultScene, type DefaultCameraInput } from './defaults'
 import type { LightSceneNode, MeshSceneNode, Scene, SceneMaterial, SceneNode } from './schema'
+import { createEducationTemplateScene } from './templates-education'
 
-/** M7 三类入门模板；未知 code 回退到通用展台。 */
-export type TemplateSceneCode = 'generic' | 'appliance' | 'interior'
+/** 入门模板；未知 code 回退到通用展台。education 默认起点是地球自转。 */
+export type TemplateSceneCode = 'generic' | 'appliance' | 'interior' | 'education'
 
 export interface CreateTemplateSceneOptions {
   camera?: DefaultCameraInput
@@ -440,6 +441,9 @@ function interiorNodes(): SceneNode[] {
  * 返回完整 Scene v1，可直接用于工作台新建、访客本地编辑或服务端校验。
  */
 export function createTemplateScene(code: string, options: CreateTemplateSceneOptions = {}): Scene {
+  // 教育教学有独立的多模板场景工厂，代码内置起点取默认的「地球自转」。
+  if (code === 'education') return createEducationTemplateScene('earth', options)
+
   const base = createDefaultScene({
     projectType: code,
     camera: options.camera,
