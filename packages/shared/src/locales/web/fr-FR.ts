@@ -929,7 +929,7 @@ const frFR: WebMessages = {
   editorShadingXray: 'X-Ray',
   editorWalkMode: 'Walk mode',
   enabled: 'Enabled',
-  projectTemplateLabel: 'Template',
+  projectTemplateLabel: 'Modèle',
   historyCollection: 'Collection change',
   historyBatchRename: 'Batch rename',
   editorXray: 'Sélection X-Ray',

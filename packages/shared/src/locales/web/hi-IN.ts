@@ -907,7 +907,7 @@ const hiIN: WebMessages = {
   editorShadingXray: 'X-Ray',
   editorWalkMode: 'Walk mode',
   enabled: 'Enabled',
-  projectTemplateLabel: 'Template',
+  projectTemplateLabel: 'टेम्पलेट',
   historyCollection: 'Collection change',
   historyBatchRename: 'Batch rename',
   editorXray: 'X-Ray चयन',

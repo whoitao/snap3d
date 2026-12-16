@@ -922,7 +922,7 @@ const esES: WebMessages = {
   editorShadingXray: 'X-Ray',
   editorWalkMode: 'Walk mode',
   enabled: 'Enabled',
-  projectTemplateLabel: 'Template',
+  projectTemplateLabel: 'Plantilla',
   historyCollection: 'Collection change',
   historyBatchRename: 'Batch rename',
   editorXray: 'Selección X-Ray',

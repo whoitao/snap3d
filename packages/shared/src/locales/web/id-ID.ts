@@ -916,7 +916,7 @@ const idID: WebMessages = {
   editorShadingXray: 'X-Ray',
   editorWalkMode: 'Walk mode',
   enabled: 'Enabled',
-  projectTemplateLabel: 'Template',
+  projectTemplateLabel: 'Templat',
   historyCollection: 'Collection change',
   historyBatchRename: 'Batch rename',
   editorXray: 'Pilihan X-Ray',

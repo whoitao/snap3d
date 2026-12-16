@@ -1301,13 +1301,19 @@ export function createDrizzleContentStore(getDb: () => Database): ContentStore {
       await getDb().update(projectTypes).set(set).where(eq(projectTypes.id, id))
 
       if (patch.name !== undefined || patch.description !== undefined) {
-        const existing = (await loadDisplayTranslations('project_type', [id])).get(id)
-        await syncDefaultTranslation(
-          'project_type',
-          id,
-          patch.name ?? existing?.name ?? '',
-          patch.description !== undefined ? patch.description : (existing?.description ?? null),
-        )
+        // 表单里的名称/描述是「当前界面语言」的那条翻译（后台请求带 Accept-Language / ?locale），
+        // 因此只写回该语言，不再同步默认语言——否则中文后台保存会把 en-US 行覆盖成中文。
+        const targetLocale = locale?.trim() || (await readDefaultLocale())
+        if (targetLocale) {
+          const existing = (await loadDisplayTranslations('project_type', [id], targetLocale)).get(
+            id,
+          )
+          await upsertTranslationRow('project_type', id, targetLocale, {
+            name: patch.name ?? existing?.name ?? '',
+            description:
+              patch.description !== undefined ? patch.description : (existing?.description ?? null),
+          })
+        }
       }
 
       return findProjectTypeById(id, locale)

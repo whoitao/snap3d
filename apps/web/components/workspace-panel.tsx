@@ -106,6 +106,8 @@ export function WorkspacePanel() {
   const [copyingProjectId, setCopyingProjectId] = useState('')
   const [templates, setTemplates] = useState<PublicSceneTemplate[]>([])
   const [templateId, setTemplateId] = useState('')
+  /** 模板按项目类型异步加载：加载期间保持字段可见，避免弹窗打开瞬间布局跳动。 */
+  const [templatesLoading, setTemplatesLoading] = useState(false)
   const [actionError, setActionError] = useState('')
   const [claiming, setClaiming] = useState(false)
   const claimStartedRef = useRef(false)
@@ -251,9 +253,11 @@ export function WorkspacePanel() {
     if (!createOpen || !projectTypeId) {
       setTemplates([])
       setTemplateId('')
+      setTemplatesLoading(false)
       return
     }
     let cancelled = false
+    setTemplatesLoading(true)
     void apiFetch<{ items: PublicSceneTemplate[] }>(
       `/v1/templates?projectTypeId=${encodeURIComponent(projectTypeId)}`,
     )
@@ -261,12 +265,13 @@ export function WorkspacePanel() {
         if (cancelled) return
         setTemplates(result.items)
         setTemplateId(result.items[0]?.id ?? '')
+        setTemplatesLoading(false)
       })
       .catch(() => {
-        if (!cancelled) {
-          setTemplates([])
-          setTemplateId('')
-        }
+        if (cancelled) return
+        setTemplates([])
+        setTemplateId('')
+        setTemplatesLoading(false)
       })
     return () => {
       cancelled = true
@@ -660,6 +665,37 @@ export function WorkspacePanel() {
             )}
 
             <form className="form" onSubmit={handleCreate}>
+              {/* 项目类型与模板并排，窄屏自动折回单列 */}
+              <div className="field-row">
+                <div className="field">
+                  <span>{messages.projectTypeLabel}</span>
+                  <SelectField
+                    ariaLabel={messages.projectTypeLabel}
+                    value={projectTypeId}
+                    onChange={setProjectTypeId}
+                    options={[
+                      { value: '', label: messages.projectTypePlaceholder },
+                      ...types.map((type) => ({ value: type.id, label: type.name })),
+                    ]}
+                  />
+                </div>
+
+                {/* 模板字段常驻，加载中显示占位文案，避免打开瞬间布局跳动 */}
+                <div className="field">
+                  <span>{messages.projectTemplateLabel}</span>
+                  <SelectField
+                    ariaLabel={messages.projectTemplateLabel}
+                    value={templateId}
+                    onChange={setTemplateId}
+                    placeholder={templatesLoading ? messages.loading : undefined}
+                    options={templates.map((template) => ({
+                      value: template.id,
+                      label: template.name,
+                    }))}
+                  />
+                </div>
+              </div>
+
               <label className="field">
                 <span>{messages.projectNameLabel}</span>
                 <input
@@ -671,34 +707,6 @@ export function WorkspacePanel() {
                   onChange={(event) => setName(event.target.value)}
                 />
               </label>
-
-              <div className="field">
-                <span>{messages.projectTypeLabel}</span>
-                <SelectField
-                  ariaLabel={messages.projectTypeLabel}
-                  value={projectTypeId}
-                  onChange={setProjectTypeId}
-                  options={[
-                    { value: '', label: messages.projectTypePlaceholder },
-                    ...types.map((type) => ({ value: type.id, label: type.name })),
-                  ]}
-                />
-              </div>
-
-              {templates.length > 0 && (
-                <div className="field">
-                  <span>{messages.projectTemplateLabel}</span>
-                  <SelectField
-                    ariaLabel={messages.projectTemplateLabel}
-                    value={templateId}
-                    onChange={setTemplateId}
-                    options={templates.map((template) => ({
-                      value: template.id,
-                      label: template.name,
-                    }))}
-                  />
-                </div>
-              )}
 
               <label className="field">
                 <span>{messages.projectDescriptionLabel}</span>

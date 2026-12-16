@@ -909,7 +909,7 @@ const arSA: WebMessages = {
   editorShadingXray: 'X-Ray',
   editorWalkMode: 'Walk mode',
   enabled: 'Enabled',
-  projectTemplateLabel: 'Template',
+  projectTemplateLabel: 'قالب',
   historyCollection: 'Collection change',
   historyBatchRename: 'Batch rename',
   editorXray: 'تحديد X-Ray',

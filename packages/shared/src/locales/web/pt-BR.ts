@@ -918,7 +918,7 @@ const ptBR: WebMessages = {
   editorShadingXray: 'X-Ray',
   editorWalkMode: 'Walk mode',
   enabled: 'Enabled',
-  projectTemplateLabel: 'Template',
+  projectTemplateLabel: 'Modelo',
   historyCollection: 'Collection change',
   historyBatchRename: 'Batch rename',
   editorXray: 'Seleção X-Ray',

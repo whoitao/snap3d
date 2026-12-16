@@ -883,7 +883,7 @@ const zhTW: WebMessages = {
   editorShadingXray: 'X-Ray',
   editorWalkMode: 'Walk mode',
   enabled: 'Enabled',
-  projectTemplateLabel: 'Template',
+  projectTemplateLabel: '範本',
   historyCollection: 'Collection change',
   historyBatchRename: 'Batch rename',
   editorXray: 'X-Ray 穿透選取',

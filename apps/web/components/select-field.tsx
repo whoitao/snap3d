@@ -27,6 +27,8 @@ interface SelectFieldProps {
   ariaLabel?: string
   disabled?: boolean
   className?: string
+  /** 无选中项时触发器显示的占位文案。 */
+  placeholder?: string
 }
 
 /**
@@ -40,6 +42,7 @@ export function SelectField({
   ariaLabel,
   disabled,
   className,
+  placeholder,
 }: SelectFieldProps) {
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
@@ -170,7 +173,10 @@ export function SelectField({
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={handleKeyDown}
       >
-        <TruncatedText className="select-trigger-label" text={selected?.label ?? ''} />
+        <TruncatedText
+          className="select-trigger-label"
+          text={selected?.label ?? placeholder ?? ''}
+        />
         <ChevronDown size={14} className="select-chevron" aria-hidden="true" />
       </button>
 

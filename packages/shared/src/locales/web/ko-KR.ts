@@ -904,7 +904,7 @@ const koKR: WebMessages = {
   editorShadingXray: 'X-Ray',
   editorWalkMode: 'Walk mode',
   enabled: 'Enabled',
-  projectTemplateLabel: 'Template',
+  projectTemplateLabel: '템플릿',
   historyCollection: 'Collection change',
   historyBatchRename: 'Batch rename',
   editorXray: 'X-Ray 관통 선택',

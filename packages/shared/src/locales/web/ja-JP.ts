@@ -911,7 +911,7 @@ const jaJP: WebMessages = {
   editorShadingXray: 'X-Ray',
   editorWalkMode: 'Walk mode',
   enabled: 'Enabled',
-  projectTemplateLabel: 'Template',
+  projectTemplateLabel: 'テンプレート',
   historyCollection: 'Collection change',
   historyBatchRename: 'Batch rename',
   editorXray: 'X-Ray 貫通選択',

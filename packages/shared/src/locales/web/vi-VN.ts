@@ -910,7 +910,7 @@ const viVN: WebMessages = {
   editorShadingXray: 'X-Ray',
   editorWalkMode: 'Walk mode',
   enabled: 'Enabled',
-  projectTemplateLabel: 'Template',
+  projectTemplateLabel: 'Mẫu',
   historyCollection: 'Collection change',
   historyBatchRename: 'Batch rename',
   editorXray: 'Chọn xuyên X-Ray',

@@ -927,7 +927,7 @@ const deDE: WebMessages = {
   editorShadingXray: 'X-Ray',
   editorWalkMode: 'Walk mode',
   enabled: 'Enabled',
-  projectTemplateLabel: 'Template',
+  projectTemplateLabel: 'Vorlage',
   historyCollection: 'Collection change',
   historyBatchRename: 'Batch rename',
   editorXray: 'X-Ray-Auswahl',

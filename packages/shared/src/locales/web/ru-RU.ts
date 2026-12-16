@@ -914,7 +914,7 @@ const ruRU: WebMessages = {
   editorShadingXray: 'X-Ray',
   editorWalkMode: 'Walk mode',
   enabled: 'Enabled',
-  projectTemplateLabel: 'Template',
+  projectTemplateLabel: 'Шаблон',
   historyCollection: 'Collection change',
   historyBatchRename: 'Batch rename',
   editorXray: 'Выделение X-Ray',

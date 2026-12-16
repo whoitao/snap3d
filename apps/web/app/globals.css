@@ -2081,6 +2081,13 @@ html[data-theme='dark'] .download-badge {
   font-weight: 400;
 }
 
+/* 同一行并排的字段：只填一个时占满整行，空间不足时自动折成单列 */
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
 .field textarea {
   resize: vertical;
 }
@@ -2547,23 +2554,45 @@ html[data-theme='dark'] .download-badge {
   gap: 8px;
 }
 
-/* 操作项：≥480px 显示文字，<480px 只显示图标 */
+/* 工作台操作：统一图标按钮，文字标签只留给读屏 */
 .project-actions .action-icon {
-  display: none;
+  display: inline-flex;
 }
 
 .project-actions .action-label {
-  display: inline;
+  display: none;
 }
 
-@media (max-width: 479px) {
-  .project-actions .action-icon {
-    display: inline-flex;
-  }
+.project-actions .link-button {
+  justify-content: center;
+  width: var(--s3d-control-sm);
+  height: var(--s3d-control-sm);
+  border-radius: var(--s3d-radius-control);
+  color: var(--s3d-text-muted);
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
 
-  .project-actions .action-label {
-    display: none;
-  }
+.project-actions .link-button:hover {
+  background: var(--s3d-elevated);
+  color: var(--s3d-brand-strong);
+  text-decoration: none;
+}
+
+/* 删除按钮常驻红/粉色，便于与其它操作区分 */
+.project-actions .link-button.danger {
+  color: var(--s3d-danger);
+}
+
+.project-actions .link-button.danger:hover {
+  background: color-mix(in srgb, var(--s3d-danger) 10%, transparent);
+  color: var(--s3d-danger);
+}
+
+.project-actions .link-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .pager {
