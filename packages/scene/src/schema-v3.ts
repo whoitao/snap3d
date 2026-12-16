@@ -13,6 +13,7 @@ import {
   cameraIdSchema,
   cameraNodeConfigSchema,
   DEFAULT_SCENE_RENDERING,
+  DEFAULT_SCENE_LIMITS,
   lightNodeConfigSchema,
   materialIdSchema,
   nodeBaseShape,
@@ -20,6 +21,7 @@ import {
   refineSceneStructure,
   resolveSceneLimits,
   SCENE_RENDERING_VERSION,
+  sceneCollectionSchema,
   sceneEditorSchema,
   sceneEnvironmentSchema,
   sceneMaterialSchema,
@@ -550,6 +552,14 @@ export function createSceneV3Schema(limits: SceneValidationLimits = {}) {
       nodes: z
         .array(sceneNodeV3Schema)
         .max(resolved.maxNodes, `节点数量不能超过 ${resolved.maxNodes}`),
+      /** M4：可选集合；旧场景不写保持稳定。 */
+      collections: z
+        .array(sceneCollectionSchema)
+        .max(
+          DEFAULT_SCENE_LIMITS.maxCollections,
+          `集合数量不能超过 ${DEFAULT_SCENE_LIMITS.maxCollections}`,
+        )
+        .optional(),
       editor: sceneEditorV3Schema,
       schemaVersion: z.literal(SCENE_V3_SCHEMA_VERSION),
       rendering: sceneRenderingV3Schema.default(() => createDefaultSceneRenderingV3()),

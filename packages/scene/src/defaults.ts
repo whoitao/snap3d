@@ -1,14 +1,16 @@
-import { DEFAULT_MATERIAL_PARAMS, TONE_MAPPINGS, textureTransformsSchema } from '@snap3d/shared'
+import { DEFAULT_MATERIAL_PARAMS, TONE_MAPPINGS, materialParamsSchema } from '@snap3d/shared'
 
 import { migrateScene } from './migrate'
 import {
   SCENE_RENDERING_VERSION,
   SCENE_SCHEMA_VERSION,
   createDefaultSceneRendering,
+  sceneCollectionSchema,
   sceneSchema,
   type CameraSceneNode,
   type Scene,
   type SceneBackground,
+  type SceneCollection,
   type SceneMaterial,
   type SceneNode,
   type SceneRendering,
@@ -35,7 +37,7 @@ function randomIds(count: number): string {
 }
 
 /** 生成符合 Scene Schema v1 约定前缀与长度的 ID。 */
-export function createSceneId(prefix: 'n' | 'mat' | 'cam'): string {
+export function createSceneId(prefix: 'n' | 'mat' | 'cam' | 'col'): string {
   return `${prefix}_${randomIds(12)}`
 }
 
@@ -216,6 +218,9 @@ function normalizeNode(value: unknown, fallback: Scene['nodes'][number]): SceneN
     transform: normalizeTransform(value.transform, fallback.transform),
     visible: typeof value.visible === 'boolean' ? value.visible : true,
     locked: typeof value.locked === 'boolean' ? value.locked : false,
+    ...(typeof value.collectionId === 'string' && value.collectionId
+      ? { collectionId: value.collectionId }
+      : {}),
   }
 
   if (type === 'group') return { ...base, type }
@@ -236,23 +241,42 @@ function normalizeNode(value: unknown, fallback: Scene['nodes'][number]): SceneN
 
   if (type === 'light') {
     const light = isRecord(value.light) ? value.light : {}
+    const kind =
+      light.kind === 'ambient' ||
+      light.kind === 'hemisphere' ||
+      light.kind === 'point' ||
+      light.kind === 'spot' ||
+      light.kind === 'directional' ||
+      light.kind === 'rectArea'
+        ? light.kind
+        : 'directional'
 
     return {
       ...base,
       type,
       light: {
-        kind:
-          light.kind === 'ambient' ||
-          light.kind === 'hemisphere' ||
-          light.kind === 'point' ||
-          light.kind === 'spot' ||
-          light.kind === 'directional'
-            ? light.kind
-            : 'directional',
+        kind,
         color: typeof light.color === 'string' ? light.color : '#ffffff',
         intensity: finiteNumber(light.intensity, 1),
         target: normalizeVec3(light.target),
         castShadow: typeof light.castShadow === 'boolean' ? light.castShadow : false,
+        ...(typeof light.distance === 'number' ? { distance: light.distance } : {}),
+        ...(typeof light.angle === 'number' ? { angle: light.angle } : {}),
+        ...(typeof light.penumbra === 'number' ? { penumbra: light.penumbra } : {}),
+        ...(typeof light.width === 'number' ? { width: light.width } : {}),
+        ...(typeof light.height === 'number' ? { height: light.height } : {}),
+        ...(typeof light.colorTemperature === 'number'
+          ? { colorTemperature: light.colorTemperature }
+          : {}),
+        ...(typeof light.ies === 'string' ? { ies: light.ies as never } : {}),
+        ...(Array.isArray(light.linkNodeIds)
+          ? { linkNodeIds: light.linkNodeIds.filter((item) => typeof item === 'string') }
+          : {}),
+        ...(Array.isArray(light.linkCollectionIds)
+          ? {
+              linkCollectionIds: light.linkCollectionIds.filter((item) => typeof item === 'string'),
+            }
+          : {}),
       },
     }
   }
@@ -337,45 +361,13 @@ export function normalizeScene(input: unknown, fallback?: Scene): Scene {
   }
   for (const [materialId, material] of Object.entries(materials)) {
     if (isRecord(material)) {
-      // 逐通道变换是结构化字段：坏数据整块丢弃，避免未校验值产生 NaN 平铺。
-      const textureTransforms = isRecord(material.textureTransforms)
-        ? textureTransformsSchema.safeParse(material.textureTransforms)
-        : null
+      // 参数统一走 shared 白名单：坏字段回退默认值，physical 可选字段原样保留。
+      const params = materialParamsSchema.safeParse(material)
       mergedMaterials[materialId] = {
         name: typeof material.name === 'string' ? material.name : '材质',
         sourceMaterialId:
           typeof material.sourceMaterialId === 'string' ? material.sourceMaterialId : null,
-        baseColor: typeof material.baseColor === 'string' ? material.baseColor : '#c9ced6',
-        metalness: finiteNumber(material.metalness, 0.1),
-        roughness: finiteNumber(material.roughness, 0.6),
-        opacity: finiteNumber(material.opacity, 1),
-        emissive: typeof material.emissive === 'string' ? material.emissive : '#000000',
-        emissiveIntensity: finiteNumber(material.emissiveIntensity, 0),
-        map: typeof material.map === 'string' ? material.map : null,
-        normalMap: typeof material.normalMap === 'string' ? material.normalMap : null,
-        roughnessMap: typeof material.roughnessMap === 'string' ? material.roughnessMap : null,
-        aoMap: typeof material.aoMap === 'string' ? material.aoMap : null,
-        metalnessMap: typeof material.metalnessMap === 'string' ? material.metalnessMap : null,
-        emissiveMap: typeof material.emissiveMap === 'string' ? material.emissiveMap : null,
-        alphaMap: typeof material.alphaMap === 'string' ? material.alphaMap : null,
-        mapRepeat:
-          Array.isArray(material.mapRepeat) && material.mapRepeat.length === 2
-            ? ([finiteNumber(material.mapRepeat[0], 1), finiteNumber(material.mapRepeat[1], 1)] as [
-                number,
-                number,
-              ])
-            : ([1, 1] as [number, number]),
-        normalScale:
-          Array.isArray(material.normalScale) && material.normalScale.length === 2
-            ? ([
-                finiteNumber(material.normalScale[0], 1),
-                finiteNumber(material.normalScale[1], 1),
-              ] as [number, number])
-            : ([1, 1] as [number, number]),
-        flatShading: material.flatShading === true,
-        side: material.side === 'front' || material.side === 'back' ? material.side : 'double',
-        alphaTest: finiteNumber(material.alphaTest, 0),
-        textureTransforms: textureTransforms?.success ? textureTransforms.data : undefined,
+        ...(params.success ? params.data : DEFAULT_MATERIAL_PARAMS),
       }
     }
   }
@@ -383,6 +375,15 @@ export function normalizeScene(input: unknown, fallback?: Scene): Scene {
   const toneMapping = TONE_MAPPINGS.find((item) => item === environment.toneMapping)
   const activeTool = editor.activeTool
   const space = editor.space
+
+  // M4：集合整块校验；坏数据丢弃，避免半结构导致可见性判断异常。
+  const parsedCollections = Array.isArray(value.collections)
+    ? value.collections
+        .map((item) => sceneCollectionSchema.safeParse(item))
+        .flatMap((result) => (result.success ? [result.data] : []))
+    : []
+  const collections: SceneCollection[] | undefined =
+    parsedCollections.length > 0 ? parsedCollections : undefined
 
   const candidate: Scene = {
     schemaVersion: SCENE_SCHEMA_VERSION,
@@ -407,6 +408,7 @@ export function normalizeScene(input: unknown, fallback?: Scene): Scene {
     },
     materials: mergedMaterials,
     nodes,
+    ...(collections ? { collections } : {}),
     rendering: normalizeRendering(value.rendering),
     editor: {
       activeCameraId,

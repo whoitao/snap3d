@@ -79,10 +79,12 @@ export function ExportDialog({
       ),
     [scene.nodes],
   )
-  const triplanarDowngraded = useMemo(
-    () => sceneExportWarnings(scene).includes('triplanar_downgraded_to_box'),
-    [scene],
-  )
+  const exportWarnings = useMemo(() => sceneExportWarnings(scene, format), [scene, format])
+  const triplanarDowngraded = exportWarnings.includes('triplanar_downgraded_to_box')
+  const physicalApproximated = exportWarnings.includes('physical_material_approximated')
+  const lightLinksDropped = exportWarnings.includes('light_links_not_exported')
+  const iesApproximated = exportWarnings.includes('ies_preset_approximated')
+  const rectAreaDowngraded = exportWarnings.includes('rect_area_light_downgraded')
 
   const lossItems = useMemo(() => {
     const common = [messages.editorExportLossEnvironment, messages.editorExportLossPost]
@@ -90,10 +92,17 @@ export function ExportDialog({
       ...(modifierBake ? [messages.editorExportLossModifierBake] : []),
       ...(triplanarDowngraded ? [messages.editorExportLossTriplanar] : []),
     ]
+    const m4 = [
+      ...(physicalApproximated ? [messages.editorExportLossPhysical] : []),
+      ...(lightLinksDropped ? [messages.editorExportLossLightLinks] : []),
+      ...(iesApproximated ? [messages.editorExportLossIes] : []),
+      ...(rectAreaDowngraded ? [messages.editorExportLossRectArea] : []),
+    ]
     if (format === 'obj') {
       return [
         ...common,
         ...m2,
+        ...m4,
         messages.editorExportLossObjPbr,
         messages.editorExportLossLightsCameras,
       ]
@@ -101,16 +110,21 @@ export function ExportDialog({
     if (format === 'stl') {
       return [
         ...m2,
+        ...m4,
         messages.editorExportLossStlMaterial,
         messages.editorExportLossStlHierarchy,
         messages.editorExportLossLightsCameras,
       ]
     }
-    return [...common, ...m2]
+    return [...common, ...m2, ...m4]
   }, [
     format,
     modifierBake,
     triplanarDowngraded,
+    physicalApproximated,
+    lightLinksDropped,
+    iesApproximated,
+    rectAreaDowngraded,
     messages.editorExportLossEnvironment,
     messages.editorExportLossLightsCameras,
     messages.editorExportLossModifierBake,

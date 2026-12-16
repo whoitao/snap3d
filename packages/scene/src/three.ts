@@ -2,7 +2,12 @@ import * as THREE from 'three'
 import { GLTFExporter, OBJExporter, STLExporter } from 'three-stdlib'
 import { strToU8, zipSync } from 'fflate'
 
-import { resolveTextureTransform, type EditableGeometry, type TextureChannel } from '@snap3d/shared'
+import {
+  resolveTextureTransform,
+  hasPhysicalMaterialParams,
+  type EditableGeometry,
+  type TextureChannel,
+} from '@snap3d/shared'
 
 import { createDefaultMaterial } from './defaults'
 import { createGeometryObject } from './geometry'
@@ -13,7 +18,12 @@ import {
   type ModifierIssue,
 } from './modifiers'
 import type { ProceduralGeometryOptions } from './procedural'
-import { applyMaterialProjection, createStandardMaterial } from './material'
+import {
+  applyMaterialProjection,
+  createMaterialFromParams,
+  type MaterialTextures,
+} from './material'
+import { resolveIesLighting, resolveLightColor } from './lighting'
 import { mapRenderProfileToGltf, type GltfLightExport, type RenderProfile } from './render-profile'
 import type { ModelGeometry } from './schema-v3'
 import type { Scene, SceneMaterial, SceneNode } from './schema'
@@ -36,6 +46,11 @@ export interface BuildSceneOptions {
   onModifierIssue?: (issue: ModifierIssue) => void
   /** 导出时遇到修改器错误直接失败，禁止静默导出降级几何。 */
   failOnModifierIssue?: boolean
+  /**
+   * M4：是否真实启用 transmission（默认 true，GLB/缩略图保留物理透射）。
+   * 编辑器低质量档传 false，用不透明度近似。
+   */
+  transmission?: boolean
 }
 
 export interface BuiltScene {
@@ -89,7 +104,10 @@ async function loadTexture(
   }
 }
 
-async function buildMaterial(material: SceneMaterial): Promise<THREE.MeshStandardMaterial> {
+async function buildMaterial(
+  material: SceneMaterial,
+  options: { transmission?: boolean } = {},
+): Promise<THREE.MeshStandardMaterial> {
   const [map, normalMap, roughnessMap, aoMap, metalnessMap, emissiveMap, alphaMap] =
     await Promise.all([
       loadTexture(material, 'map', THREE.SRGBColorSpace),
@@ -101,7 +119,7 @@ async function buildMaterial(material: SceneMaterial): Promise<THREE.MeshStandar
       loadTexture(material, 'alphaMap', THREE.NoColorSpace),
     ])
 
-  const built = createStandardMaterial(material, {
+  const textures: MaterialTextures = {
     map,
     normalMap,
     roughnessMap,
@@ -109,6 +127,9 @@ async function buildMaterial(material: SceneMaterial): Promise<THREE.MeshStandar
     metalnessMap,
     emissiveMap,
     alphaMap,
+  }
+  const built = createMaterialFromParams(material, textures, {
+    transmission: options.transmission !== false,
   })
   if (map || normalMap || roughnessMap || aoMap || metalnessMap || emissiveMap || alphaMap) {
     built.needsUpdate = true
@@ -118,26 +139,43 @@ async function buildMaterial(material: SceneMaterial): Promise<THREE.MeshStandar
 
 function createLight(node: Extract<SceneNode, { type: 'light' }>): THREE.Light {
   const light = node.light
+  const color = resolveLightColor(light)
+  const ies = resolveIesLighting(light)
 
   switch (light.kind) {
     case 'ambient':
-      return new THREE.AmbientLight(light.color, light.intensity)
+      return new THREE.AmbientLight(color, light.intensity)
     case 'hemisphere':
-      return new THREE.HemisphereLight(light.color, '#3d4652', light.intensity)
+      return new THREE.HemisphereLight(color, '#3d4652', light.intensity)
     case 'point':
-      return new THREE.PointLight(light.color, light.intensity, light.distance ?? 0, 2)
+      return new THREE.PointLight(
+        color,
+        ies?.intensity ?? light.intensity,
+        ies?.distance ?? light.distance ?? 0,
+        2,
+      )
     case 'spot':
       return new THREE.SpotLight(
-        light.color,
-        light.intensity,
-        light.distance ?? 0,
-        light.angle ?? Math.PI / 6,
-        light.penumbra ?? 0.3,
+        color,
+        ies?.intensity ?? light.intensity,
+        ies?.distance ?? light.distance ?? 0,
+        ies?.angle ?? light.angle ?? Math.PI / 6,
+        ies?.penumbra ?? light.penumbra ?? 0.3,
+        2,
+      )
+    case 'rectArea':
+      // three 的 RectAreaLight 需要 LTC 纹理且不被 glTF 支持；构建阶段（导出/缩略图）
+      // 统一降级为同位置点光，强度按面积折算，导出预检会提示面光不可完整保留。
+      return new THREE.PointLight(
+        color,
+        ies?.intensity ??
+          Math.min(50, light.intensity * Math.max(0.2, (light.width ?? 1) * (light.height ?? 1))),
+        0,
         2,
       )
     case 'directional':
     default:
-      return new THREE.DirectionalLight(light.color, light.intensity)
+      return new THREE.DirectionalLight(color, light.intensity)
   }
 }
 
@@ -197,7 +235,7 @@ export async function buildSceneGroup(
 
   const builtMaterials = await Promise.all(
     Object.entries(scene.materials).map(async ([materialId, material]) => {
-      const built = await buildMaterial(material)
+      const built = await buildMaterial(material, { transmission: options.transmission })
       // 缩略图/离屏渲染与编辑器共用同一投影着色器；GLB 仍使用烘焙后的 box UV。
       applyMaterialProjection(built, material.projection ?? 'uv', material.projectionScale ?? 1)
       const intensity = options.materialEnvMapIntensity?.[materialId]
@@ -227,7 +265,11 @@ export async function buildSceneGroup(
 
   let fallbackMaterial: THREE.MeshStandardMaterial | null = null
   const getFallbackMaterial = async (): Promise<THREE.MeshStandardMaterial> => {
-    if (!fallbackMaterial) fallbackMaterial = await buildMaterial(createDefaultMaterial())
+    if (!fallbackMaterial) {
+      fallbackMaterial = await buildMaterial(createDefaultMaterial(), {
+        transmission: options.transmission,
+      })
+    }
     return fallbackMaterial
   }
 
@@ -356,6 +398,14 @@ export type SceneExportWarning =
   | 'stl_no_materials'
   | 'triplanar_downgraded_to_box'
   | 'modifier_geometry_fallback'
+  /** M4：OBJ/STL 无法表达 clearcoat/transmission/sheen 等物性。 */
+  | 'physical_material_approximated'
+  /** M4：灯光链接是编辑器能力，glTF/OBJ/STL 均不保留。 */
+  | 'light_links_not_exported'
+  /** M4：IES 预设已折算为聚光灯参数，不再是原始配光曲线。 */
+  | 'ies_preset_approximated'
+  /** M4：面光降级为点光近似。 */
+  | 'rect_area_light_downgraded'
 
 export interface SceneExportOptions extends ExportSceneOptions {
   format: SceneExportFormat
@@ -421,6 +471,7 @@ async function createExportGroup(scene: Scene, options: ExportSceneOptions): Pro
     resolveModel: options.resolveModel,
     onModifierIssue: options.onModifierIssue,
     failOnModifierIssue: options.failOnModifierIssue,
+    transmission: options.transmission,
   })
 
   if (useProfileLights && profile) {
@@ -663,12 +714,36 @@ async function exportSceneToStl(
   }
 }
 
-/** M2 导出预检：三平面在 GLB 中降级为 box UV，必须显式提示。 */
-export function sceneExportWarnings(scene: Scene): SceneExportWarning[] {
+/**
+ * 导出预检：返回本次导出会丢失/降级的能力。
+ * - triplanar → box UV；
+ * - 面光 → 点光近似；IES 预设 → 聚光灯参数；灯光链接不导出；
+ * - OBJ/STL 无法表达 physical 物性。
+ */
+export function sceneExportWarnings(
+  scene: Scene,
+  format: SceneExportFormat = 'glb',
+): SceneExportWarning[] {
   const warnings = new Set<SceneExportWarning>()
   for (const material of Object.values(scene.materials)) {
     if (material.projection === 'triplanar') warnings.add('triplanar_downgraded_to_box')
+    if (hasPhysicalMaterialParams(material) && (format === 'obj' || format === 'stl')) {
+      warnings.add('physical_material_approximated')
+    }
   }
+
+  for (const node of scene.nodes) {
+    if (node.type !== 'light') continue
+    if (node.light.kind === 'rectArea') warnings.add('rect_area_light_downgraded')
+    if (node.light.ies && node.light.ies !== 'off') warnings.add('ies_preset_approximated')
+    if (
+      (node.light.linkNodeIds?.length ?? 0) > 0 ||
+      (node.light.linkCollectionIds?.length ?? 0) > 0
+    ) {
+      warnings.add('light_links_not_exported')
+    }
+  }
+
   return [...warnings]
 }
 
@@ -677,7 +752,7 @@ export async function exportSceneFile(
   scene: Scene,
   options: SceneExportOptions,
 ): Promise<SceneExportResult> {
-  const baseWarnings = sceneExportWarnings(scene)
+  const baseWarnings = sceneExportWarnings(scene, options.format)
   if (options.format === 'glb') {
     return {
       data: await exportSceneToGlb(scene, options),

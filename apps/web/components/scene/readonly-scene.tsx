@@ -3,7 +3,10 @@
 import {
   collectBooleanOperandIds,
   isModelGeometry,
+  isNodeVisibleWithCollections,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
+  resolveIesLighting,
+  resolveLightColor,
   type LightSceneNode,
   type MeshSceneNodeV3,
   type RenderProfileShadows,
@@ -12,14 +15,19 @@ import {
   type SceneNode,
   type SceneV3,
 } from '@snap3d/scene'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import { RectAreaLightUniformsLib } from 'three-stdlib'
 import * as THREE from 'three'
 
 import { useModelMesh } from '@/components/scene/use-model-mesh'
 
 import { MeshMaterialView } from './mesh-material'
+import { LightLinkLayers } from './light-link-layers'
 import { useEvaluatedMeshGeometry } from './use-evaluated-geometry'
 import { useSharedGeometry } from './use-shared-geometry'
+
+// M4：RectAreaLight 需要 LTC 纹理；模块加载时初始化一次。
+RectAreaLightUniformsLib.init()
 
 /**
  * 只读场景渲染：分享页、编辑器画中画共用。
@@ -45,6 +53,7 @@ export function ReadonlyScene({
 
   return (
     <group>
+      <LightLinkLayers scene={scene} />
       {scene.nodes
         .filter((node) => node.parentId === null && !booleanOperandIds.has(node.id))
         .map((node) => (
@@ -87,7 +96,7 @@ function ReadonlyNode({
       position={node.transform.position}
       quaternion={node.transform.rotation}
       scale={node.transform.scale}
-      visible={node.visible}
+      visible={isNodeVisibleWithCollections(node, scene.collections)}
     >
       {node.type === 'mesh' && (
         <ReadonlyMesh
@@ -206,7 +215,10 @@ export function ReadonlyLight({
   }, [relativeTarget, target])
 
   const light = node.light
-  const castShadow = shadows.enabled && light.castShadow
+  const color = resolveLightColor(light)
+  const ies = resolveIesLighting(light)
+  const intensity = ies?.intensity ?? light.intensity
+  const castShadow = shadows.enabled && light.castShadow && light.kind !== 'rectArea'
   const shadowProps = {
     'shadow-mapSize-width': shadows.mapSize,
     'shadow-mapSize-height': shadows.mapSize,
@@ -217,44 +229,100 @@ export function ReadonlyLight({
 
   return (
     <>
-      {light.kind === 'ambient' && <ambientLight color={light.color} intensity={light.intensity} />}
+      {light.kind === 'ambient' && (
+        <ambientLight color={color} intensity={intensity} userData={{ nodeId: node.id }} />
+      )}
       {light.kind === 'hemisphere' && (
         <hemisphereLight
-          color={light.color}
+          color={color}
           groundColor={groundColor}
-          intensity={light.intensity}
+          intensity={intensity}
+          userData={{ nodeId: node.id }}
         />
       )}
       {light.kind === 'directional' && (
         <directionalLight
-          color={light.color}
-          intensity={light.intensity}
+          color={color}
+          intensity={intensity}
           castShadow={castShadow}
           target={target}
+          userData={{ nodeId: node.id }}
           {...shadowProps}
         />
       )}
       {light.kind === 'point' && (
         <pointLight
-          color={light.color}
-          intensity={light.intensity}
-          distance={light.distance}
+          color={color}
+          intensity={intensity}
+          distance={ies?.distance ?? light.distance}
           castShadow={castShadow}
+          userData={{ nodeId: node.id }}
           {...shadowProps}
         />
       )}
       {light.kind === 'spot' && (
         <spotLight
-          color={light.color}
-          intensity={light.intensity}
-          angle={light.angle ?? Math.PI / 6}
-          penumbra={light.penumbra ?? 0.3}
-          distance={light.distance}
+          color={color}
+          intensity={intensity}
+          angle={ies?.angle ?? light.angle ?? Math.PI / 6}
+          penumbra={ies?.penumbra ?? light.penumbra ?? 0.3}
+          distance={ies?.distance ?? light.distance}
           castShadow={castShadow}
           target={target}
+          userData={{ nodeId: node.id }}
           {...shadowProps}
         />
       )}
+      {light.kind === 'rectArea' && (
+        <RectAreaLightView
+          color={color}
+          intensity={intensity}
+          width={light.width ?? 1}
+          height={light.height ?? 1}
+          target={relativeTarget}
+          nodeId={node.id}
+        />
+      )}
     </>
+  )
+}
+
+/**
+ * M4：面光组件。RectAreaLight 没有 target 属性，用 lookAt 指向目标；
+ * 面光不产生阴影（three 限制），UI 需明确提示。
+ */
+export function RectAreaLightView({
+  color,
+  intensity,
+  width,
+  height,
+  target,
+  nodeId,
+}: {
+  color: string
+  intensity: number
+  width: number
+  height: number
+  target: [number, number, number]
+  nodeId?: string
+}) {
+  const ref = useRef<THREE.RectAreaLight>(null)
+
+  useEffect(() => {
+    const light = ref.current
+    if (!light) return
+    light.lookAt(new THREE.Vector3().fromArray(target))
+    light.updateMatrixWorld()
+  }, [target])
+
+  return (
+    <rectAreaLight
+      ref={ref}
+      color={color}
+      intensity={intensity}
+      width={width}
+      height={height}
+      {...(nodeId ? { userData: { nodeId } } : {})}
+    />
   )
 }

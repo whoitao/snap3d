@@ -1,14 +1,28 @@
 'use client'
 
-import { Edges, Html, OrbitControls, Outlines, TransformControls } from '@react-three/drei'
+import {
+  Edges,
+  GizmoHelper,
+  GizmoViewport,
+  Html,
+  OrbitControls,
+  Outlines,
+  TransformControls,
+} from '@react-three/drei'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import {
+  applyRenderQuality,
   collectBooleanOperandIds,
   getNode,
   isLodEligible,
   isModelGeometry,
+  isNodeVisibleWithCollections,
+  planEditorInstancing,
   readMotionConfig,
+  resolveIesLighting,
+  resolveLightColor,
   resolveRenderProfile,
+  resolveRenderQuality,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
   type MeshSceneNodeV3,
   type RenderProfileEnvironmentPreset,
@@ -22,9 +36,11 @@ import { getGeometryDefinition, isWallGeometry, type EditableGeometry } from '@s
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 
+import { LightLinkLayers } from '../scene/light-link-layers'
 import { MeshMaterialView } from '../scene/mesh-material'
 import { MotionNode } from '../scene/motion-node'
 import { PathMotionNode } from '../scene/path-motion-node'
+import { RectAreaLightView } from '../scene/readonly-scene'
 import { RenderProfileStage } from '../scene/render-profile-stage'
 import { useDistanceLod } from '../scene/use-distance-lod'
 import { useEvaluatedMeshGeometry } from '../scene/use-evaluated-geometry'
@@ -44,10 +60,16 @@ import { useEditorRenderSettings } from './render-settings'
 import { readDragPayload, type DragPayload } from './scene-factory'
 import { TransformSessionController } from './transform-session-controller'
 import { useTransformSession } from './transform-session'
+import { EditorInstancedMeshes } from './editor-instancing'
+import { resolveQualityTier, useViewportStore } from './viewport-settings'
+import { ViewportClipping, WalkFlyController } from './viewport-navigation'
 import { ViewportOverlay } from './viewport-overlay'
 
 /** 孤立模式下可见节点集合：在画布层算一次，避免每个节点重复遍历场景。 */
 const IsolationVisibilityContext = createContext<Set<string> | null>(null)
+
+/** M4-6：被实例化层接管的节点；普通 Mesh 路径必须跳过，避免重复绘制。 */
+const InstancedNodeIdsContext = createContext<Set<string> | null>(null)
 
 interface ObjectRegistry {
   get: (id: string) => THREE.Object3D | undefined
@@ -122,21 +144,31 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
     [scene.nodes],
   )
   const renderSettings = useEditorRenderSettings()
+  const quality = useViewportStore((state) => state.quality)
+  const autoInstancing = useViewportStore((state) => state.autoInstancing)
+  const shading = useViewportStore((state) => state.shading)
+  const viewMode = useViewportStore((state) => state.viewMode)
+  const viewportSettings = useViewportStore()
+  const qualityTier = resolveQualityTier(quality)
+  const qualityPreset = resolveRenderQuality(qualityTier)
   const profile = useMemo(
     () =>
-      resolveRenderProfile(
-        scene,
-        { environments },
-        {
-          postProcessing: renderSettings.postProcessing,
-          shadows: {
-            type: renderSettings.shadowType,
-            radius: renderSettings.shadowRadius,
+      applyRenderQuality(
+        resolveRenderProfile(
+          scene,
+          { environments },
+          {
+            postProcessing: renderSettings.postProcessing,
+            shadows: {
+              type: renderSettings.shadowType,
+              radius: renderSettings.shadowRadius,
+            },
+            ...(renderSettings.environmentIntensity !== null
+              ? { environmentIntensity: renderSettings.environmentIntensity }
+              : {}),
           },
-          ...(renderSettings.environmentIntensity !== null
-            ? { environmentIntensity: renderSettings.environmentIntensity }
-            : {}),
-        },
+        ),
+        qualityTier,
       ),
     [
       scene,
@@ -145,8 +177,28 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
       renderSettings.shadowType,
       renderSettings.shadowRadius,
       renderSettings.environmentIntensity,
+      qualityTier,
     ],
   )
+
+  // M4-6：自动实例化只接管安全集合；选中/编辑节点自动回到普通 Mesh。
+  const selectedIds = useEditorStore((state) => state.selectedIds)
+  const editingNodeId = useMeshEditStore((state) => state.nodeId)
+  const instancingPlan = useMemo(() => {
+    if (!autoInstancing) return null
+    const plan = planEditorInstancing(scene, { selectedIds, editingNodeId })
+    const groups = isolationVisible
+      ? plan.groups
+          .map((group) => ({
+            ...group,
+            nodeIds: group.nodeIds.filter((id) => isolationVisible.has(id)),
+          }))
+          .filter((group) => group.nodeIds.length >= 2)
+      : plan.groups
+    return { groups, ids: new Set(groups.flatMap((group) => group.nodeIds)) }
+  }, [autoInstancing, scene, selectedIds, editingNodeId, isolationVisible])
+  const instancedIds = instancingPlan?.ids ?? null
+  const instancingGroups = instancingPlan?.groups ?? []
 
   const registry = useMemo<ObjectRegistry>(
     () => ({
@@ -199,6 +251,9 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
         <MeasureController />
         <FrameRateProbe />
         <ProjectionSync scene={scene} />
+        <ViewportClipping settings={viewportSettings} />
+        <WalkFlyController mode={viewMode} />
+        <LightLinkLayers scene={scene} />
         <RenderProfileStage
           profile={profile}
           groundOffset={0}
@@ -211,19 +266,30 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
         />
 
         <IsolationVisibilityContext.Provider value={isolationVisible}>
-          <group>
-            {scene.nodes
-              .filter((node) => node.parentId === null)
-              .map((node) => (
-                <SceneNodeView
-                  key={node.id}
-                  node={node}
-                  scene={scene}
-                  shadows={profile.shadows}
-                  motionPlaying={motionActive}
-                />
-              ))}
-          </group>
+          <InstancedNodeIdsContext.Provider value={instancedIds}>
+            <group>
+              {scene.nodes
+                .filter((node) => node.parentId === null)
+                .map((node) => (
+                  <SceneNodeView
+                    key={node.id}
+                    node={node}
+                    scene={scene}
+                    shadows={profile.shadows}
+                    motionPlaying={motionActive}
+                  />
+                ))}
+            </group>
+            {instancingGroups.length > 0 && (
+              <EditorInstancedMeshes
+                scene={scene}
+                groups={instancingGroups}
+                transmission={qualityPreset.transmission}
+                wireframe={shading === 'wireframe'}
+                xray={shading === 'xray'}
+              />
+            )}
+          </InstancedNodeIdsContext.Provider>
         </IsolationVisibilityContext.Provider>
 
         {gridVisible && (
@@ -245,11 +311,52 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
         <CameraRig scene={scene} />
         <GizmoController scene={scene} objectsVersion={objectsVersion} />
         <MultiGizmoController scene={scene} objectsVersion={objectsVersion} />
+        <ViewportGizmo />
         <SweepPointHandles scene={scene} />
         <WallOpeningHandles scene={scene} />
       </Canvas>
       <ViewportOverlay scene={scene} environments={environments} />
     </ObjectRegistryContext.Provider>
+  )
+}
+
+/**
+ * M4-5：轴指示器避开右侧浮动面板。
+ * 画布铺满工作区，右侧 dock 宽度由 `.editor-body` 的 `--dock-width` 变量给出，
+ * 面板折叠/拖拽时会变化，这里跟随重算右下角留白；demand 模式下位置变化后要主动重绘。
+ */
+function ViewportGizmo() {
+  const invalidate = useThree((state) => state.invalidate)
+
+  const [margin, setMargin] = useState<[number, number]>([72, 80])
+
+  useEffect(() => {
+    const body = document.querySelector('.editor-body')
+    if (!body) return
+    const update = () => {
+      const raw = getComputedStyle(body).getPropertyValue('--dock-width')
+      const dock = Number.parseFloat(raw) || 0
+      setMargin([Math.round(dock + 48), 80])
+    }
+    update()
+    const resize = new ResizeObserver(update)
+    resize.observe(body)
+    const mutation = new MutationObserver(update)
+    mutation.observe(body, { attributes: true, attributeFilter: ['class', 'style'] })
+    return () => {
+      resize.disconnect()
+      mutation.disconnect()
+    }
+  }, [])
+
+  useEffect(() => {
+    invalidate()
+  }, [invalidate, margin])
+
+  return (
+    <GizmoHelper alignment="bottom-right" margin={margin}>
+      <GizmoViewport axisColors={['#ef4444', '#22c55e', '#3b82f6']} labelColor="#e2e8f0" />
+    </GizmoHelper>
   )
 }
 
@@ -289,11 +396,14 @@ function ProjectionSync({ scene }: { scene: Scene }) {
   const size = useThree((state) => state.size)
   const camera = useThree((state) => state.camera)
   const lookThroughId = useEditorStore((state) => state.lookThroughId)
+  const projectionOverride = useViewportStore((state) => state.projection)
 
   const lookNode = lookThroughId ? getNode(scene, lookThroughId) : null
   const active = getNode(scene, scene.editor.activeCameraId)
   const source = lookNode?.type === 'camera' ? lookNode : active?.type === 'camera' ? active : null
-  const kind = source?.camera.kind ?? 'perspective'
+  // M4-5：正交/透视切换只影响编辑器视口，不写相机节点；显式覆盖优先。
+  const kind =
+    projectionOverride === 'auto' ? (source?.camera.kind ?? 'perspective') : projectionOverride
 
   useEffect(() => {
     const isOrtho = camera instanceof THREE.OrthographicCamera
@@ -305,7 +415,21 @@ function ProjectionSync({ scene }: { scene: Scene }) {
       const height = 10
       const width = height * aspect
       next = new THREE.OrthographicCamera(-width / 2, width / 2, height / 2, -height / 2, 0.1, 200)
-      ;(next as THREE.OrthographicCamera).zoom = source?.camera.zoom ?? 1
+      // 保持视觉尺度：透视在当前位置的可见高度 → 正交 zoom。
+      const fov = THREE.MathUtils.degToRad(
+        camera instanceof THREE.PerspectiveCamera ? camera.fov : (source?.camera.fov ?? 35),
+      )
+      const distance = Math.max(
+        0.1,
+        camera.position.distanceTo(
+          new THREE.Vector3().fromArray(source?.camera.target ?? [0, 0.9, 0]),
+        ),
+      )
+      const visibleHeight = 2 * distance * Math.tan(fov / 2)
+      ;(next as THREE.OrthographicCamera).zoom = Math.min(
+        100,
+        Math.max(0.01, height / Math.max(visibleHeight, 1e-3)),
+      )
     } else {
       next = new THREE.PerspectiveCamera(source?.camera.fov ?? 35, aspect, 0.1, 200)
     }
@@ -350,10 +474,22 @@ function DemandInvalidator() {
     (state) => `${state.fullPrecision}:${state.lodEnabled}:${state.motionPreview}`,
   )
   const renderSettings = useEditorRenderSettings()
+  const viewportSignature = useViewportStore(
+    (state) =>
+      `${state.shading}:${state.quality}:${state.autoInstancing}:${state.projection}:${state.viewMode}:${state.clipEnabled}:${state.clipAxis}:${state.clipOffset}:${state.clipFlip}`,
+  )
 
   useEffect(() => {
     invalidate()
-  }, [invalidate, scene, selectedIds, lookThroughId, previewSignature, renderSettings])
+  }, [
+    invalidate,
+    scene,
+    selectedIds,
+    lookThroughId,
+    previewSignature,
+    renderSettings,
+    viewportSignature,
+  ])
 
   useEffect(() => {
     const element = gl.domElement
@@ -385,6 +521,7 @@ function SceneNodeView({
   const registry = useObjectRegistry()
   const selected = useEditorStore((state) => state.selectedIds.has(node.id))
   const isolationVisible = useContext(IsolationVisibilityContext)
+  const instancedIds = useContext(InstancedNodeIdsContext)
   const ref = useRef<THREE.Group>(null)
   const motion = useMemo(() => readMotionConfig(node), [node])
 
@@ -394,9 +531,12 @@ function SceneNodeView({
   }, [node.id, registry])
 
   const children = scene.nodes.filter((child) => child.parentId === node.id)
+  const instanced = instancedIds?.has(node.id) ?? false
   const content = (
     <>
-      {node.type === 'mesh' && <MeshNode node={node} scene={scene} selected={selected} />}
+      {node.type === 'mesh' && !instanced && (
+        <MeshNode node={node} scene={scene} selected={selected} />
+      )}
       {node.type === 'light' && <LightNode node={node} selected={selected} shadows={shadows} />}
 
       {children.map((child) => (
@@ -419,7 +559,11 @@ function SceneNodeView({
       position={node.transform.position}
       quaternion={node.transform.rotation}
       scale={node.transform.scale}
-      visible={node.visible && (isolationVisible === null || isolationVisible.has(node.id))}
+      visible={
+        node.visible &&
+        isNodeVisibleWithCollections(node, scene.collections) &&
+        (isolationVisible === null || isolationVisible.has(node.id))
+      }
     >
       {motion ? (
         motion.type === 'path' ? (
@@ -546,6 +690,11 @@ function MeshNode({
   const envMapIntensityByMaterial = useEditorRenderSettings(
     (state) => state.materialEnvMapIntensity,
   )
+  const shading = useViewportStore((state) => state.shading)
+  const qualityChoice = useViewportStore((state) => state.quality)
+  const transmission = resolveRenderQuality(resolveQualityTier(qualityChoice)).transmission
+  const wireframe = shading === 'wireframe'
+  const xray = shading === 'xray'
 
   // D13.6：贴图/模型几何异步就绪后按需渲染不会自动出帧，需要补一次 invalidate。
   useEffect(() => {
@@ -644,10 +793,19 @@ function MeshNode({
                 slotIds?.[index] ? (envMapIntensityByMaterial[slotIds[index]] ?? 1) : 1
               }
               attach={`material-${index}`}
+              transmission={transmission}
+              wireframe={wireframe}
+              xray={xray}
             />
           ))
         ) : (
-          <MeshMaterialView material={material} envMapIntensity={envMapIntensity} />
+          <MeshMaterialView
+            material={material}
+            envMapIntensity={envMapIntensity}
+            transmission={transmission}
+            wireframe={wireframe}
+            xray={xray}
+          />
         )}
         {selected &&
           (edgeHighlight ? (
@@ -707,61 +865,75 @@ function LightNode({
   }, [relativeTarget, target])
 
   const light = node.light
-  const castShadow = shadows.enabled && light.castShadow
+  const color = resolveLightColor(light)
+  const ies = resolveIesLighting(light)
+  const intensity = ies?.intensity ?? light.intensity
+  const castShadow = shadows.enabled && light.castShadow && light.kind !== 'rectArea'
   const groundColor = useEditorRenderSettings(
     (state) => state.hemisphereGroundColors[node.id] ?? RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
   )
+  const shadowProps = {
+    'shadow-mapSize-width': shadows.mapSize,
+    'shadow-mapSize-height': shadows.mapSize,
+    'shadow-bias': shadows.bias,
+    'shadow-normalBias': shadows.normalBias,
+    'shadow-radius': shadows.radius,
+  } as const
 
   return (
     <>
-      {light.kind === 'ambient' && <ambientLight color={light.color} intensity={light.intensity} />}
+      {light.kind === 'ambient' && (
+        <ambientLight color={color} intensity={intensity} userData={{ nodeId: node.id }} />
+      )}
       {light.kind === 'hemisphere' && (
         <hemisphereLight
-          color={light.color}
+          color={color}
           groundColor={groundColor}
-          intensity={light.intensity}
+          intensity={intensity}
+          userData={{ nodeId: node.id }}
         />
       )}
       {light.kind === 'directional' && (
         <directionalLight
-          color={light.color}
-          intensity={light.intensity}
+          color={color}
+          intensity={intensity}
           castShadow={castShadow}
-          shadow-mapSize-width={shadows.mapSize}
-          shadow-mapSize-height={shadows.mapSize}
-          shadow-bias={shadows.bias}
-          shadow-normalBias={shadows.normalBias}
-          shadow-radius={shadows.radius}
+          userData={{ nodeId: node.id }}
+          {...shadowProps}
           target={target}
         />
       )}
       {light.kind === 'point' && (
         <pointLight
-          color={light.color}
-          intensity={light.intensity}
-          distance={light.distance ?? 0}
+          color={color}
+          intensity={intensity}
+          distance={ies?.distance ?? light.distance ?? 0}
           castShadow={castShadow}
-          shadow-mapSize-width={shadows.mapSize}
-          shadow-mapSize-height={shadows.mapSize}
-          shadow-bias={shadows.bias}
-          shadow-normalBias={shadows.normalBias}
-          shadow-radius={shadows.radius}
+          userData={{ nodeId: node.id }}
+          {...shadowProps}
         />
       )}
       {light.kind === 'spot' && (
         <spotLight
-          color={light.color}
-          intensity={light.intensity}
-          distance={light.distance ?? 0}
-          angle={light.angle ?? Math.PI / 6}
-          penumbra={light.penumbra ?? 0.3}
+          color={color}
+          intensity={intensity}
+          distance={ies?.distance ?? light.distance ?? 0}
+          angle={ies?.angle ?? light.angle ?? Math.PI / 6}
+          penumbra={ies?.penumbra ?? light.penumbra ?? 0.3}
           castShadow={castShadow}
-          shadow-mapSize-width={shadows.mapSize}
-          shadow-mapSize-height={shadows.mapSize}
-          shadow-bias={shadows.bias}
-          shadow-normalBias={shadows.normalBias}
-          shadow-radius={shadows.radius}
+          userData={{ nodeId: node.id }}
+          {...shadowProps}
           target={target}
+        />
+      )}
+      {light.kind === 'rectArea' && (
+        <RectAreaLightView
+          color={color}
+          intensity={intensity}
+          width={light.width ?? 1}
+          height={light.height ?? 1}
+          target={relativeTarget}
+          nodeId={node.id}
         />
       )}
       {(light.kind === 'directional' || light.kind === 'spot') && <primitive object={target} />}
@@ -1065,6 +1237,7 @@ function CameraRig({ scene }: { scene: Scene }) {
   const marqueeMode = useEditorStore((state) => state.marqueeMode)
   const measureMode = useEditorStore((state) => state.measureMode)
   const meshBoxSelect = useMeshEditStore((state) => state.boxSelect && state.nodeId !== null)
+  const viewMode = useViewportStore((state) => state.viewMode)
   // 仅在相机参数真正变化时同步视角，避免编辑其它节点时相机被重置。
   const cameraSignature = node
     ? [
@@ -1281,6 +1454,7 @@ function CameraRig({ scene }: { scene: Scene }) {
         key={`${sourceId ?? 'none'}:${kind}`}
         makeDefault
         enabled={
+          viewMode === 'orbit' &&
           !isLookThrough &&
           !transformActive &&
           marqueeMode === null &&

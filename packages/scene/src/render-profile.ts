@@ -9,6 +9,7 @@ import {
 
 import { getNode } from './helpers'
 import { normalizeSceneBackground } from './defaults'
+import { resolveIesLighting, resolveLightColor } from './lighting'
 import {
   DEFAULT_SCENE_RENDERING,
   SCENE_RENDERING_VERSION,
@@ -105,7 +106,8 @@ export interface RenderProfileWarning {
   path?: string
 }
 
-export type RenderProfileLightKind = 'ambient' | 'hemisphere' | 'directional' | 'point' | 'spot'
+export type RenderProfileLightKind =
+  'ambient' | 'hemisphere' | 'directional' | 'point' | 'spot' | 'rectArea'
 
 export interface RenderProfileLight {
   /** 稳定 id：环境预设灯为 `env:<index>`，场景灯为节点 id。 */
@@ -122,6 +124,9 @@ export interface RenderProfileLight {
   distance?: number
   angle?: number
   penumbra?: number
+  /** 面光尺寸（米）；仅 rectArea 使用。 */
+  width?: number
+  height?: number
 }
 
 export type RenderProfileCameraProjection = 'perspective' | 'orthographic'
@@ -437,19 +442,30 @@ function lightFromNode(
         (typeof explicitGround === 'string' ? explicitGround : undefined) ??
         RENDER_PROFILE_HEMISPHERE_GROUND_COLOR)
       : RENDER_PROFILE_HEMISPHERE_GROUND_COLOR
+  // M4：色温优先于 color；IES 预设折算成聚光灯参数（角度/柔边/强度）。
+  const ies = resolveIesLighting(light)
   return {
     id: node.id,
     source: 'scene',
     kind: light.kind,
-    color: light.color,
-    intensity: light.intensity,
+    color: resolveLightColor(light),
+    intensity: ies?.intensity ?? light.intensity,
     groundColor,
     position: [...node.transform.position] as [number, number, number],
     target: [...light.target] as [number, number, number],
     castShadow: light.castShadow,
-    ...(light.distance !== undefined ? { distance: light.distance } : {}),
-    ...(light.kind === 'spot' && light.angle !== undefined ? { angle: light.angle } : {}),
-    ...(light.kind === 'spot' && light.penumbra !== undefined ? { penumbra: light.penumbra } : {}),
+    ...(ies?.distance !== undefined
+      ? { distance: ies.distance }
+      : light.distance !== undefined
+        ? { distance: light.distance }
+        : {}),
+    ...(light.kind === 'spot'
+      ? {
+          angle: ies?.angle ?? light.angle ?? Math.PI / 6,
+          penumbra: ies?.penumbra ?? light.penumbra ?? 0.3,
+        }
+      : {}),
+    ...(light.kind === 'rectArea' ? { width: light.width ?? 1, height: light.height ?? 1 } : {}),
   }
 }
 
@@ -883,6 +899,8 @@ export type GltfOmittedFeature =
   | 'postProcessing'
   | 'environmentMap'
   | 'environmentIntensity'
+  /** M4：灯光链接是编辑器能力，glTF 不保留。 */
+  | 'lightLinks'
 
 export interface GltfRenderProfileMapping {
   camera: GltfCameraMapping
@@ -901,6 +919,7 @@ const GLTF_OMITTED: GltfOmittedFeature[] = [
   'postProcessing',
   'environmentMap',
   'environmentIntensity',
+  'lightLinks',
 ]
 
 const AXES: Array<[number, number, number]> = [
@@ -966,6 +985,25 @@ function mapGltfLight(light: RenderProfileLight): GltfLightMapping {
           ...(light.distance !== undefined ? { distance: light.distance } : {}),
           ...(light.angle !== undefined ? { angle: light.angle } : {}),
           ...(light.penumbra !== undefined ? { penumbra: light.penumbra } : {}),
+        },
+      ],
+    }
+  }
+
+  if (light.kind === 'rectArea') {
+    // glTF 无面光：按面积折算强度后降级为同位置点光。
+    const area = Math.max(0.05, (light.width ?? 1) * (light.height ?? 1))
+    return {
+      sourceId: light.id,
+      sourceKind: light.kind,
+      strategy: 'split-directional',
+      note: 'glTF 无面光，降级为同位置点光（强度按面积折算）',
+      lights: [
+        {
+          kind: 'point',
+          color: light.color,
+          intensity: round(Math.min(50, light.intensity * area)),
+          position: light.position,
         },
       ],
     }
@@ -1059,6 +1097,7 @@ export function mapRenderProfileToGltf(profile: RenderProfile): GltfRenderProfil
     notes: [
       'glTF 核心不包含背景、雾、色调映射、曝光、阴影与地面，查看器需自行决定',
       '环境光/半球光使用方向光近似，亮度和方向与原场景不完全一致',
+      '面光降级为点光；IES 预设已折算为聚光灯参数；灯光链接不导出',
     ],
   }
 }

@@ -76,16 +76,25 @@ export function useMaterialTextures(material: SceneMaterial | undefined): Materi
     // 变换切换时先清空，避免材质继续采样已释放的旧纹理。
     setTextures({})
 
-    void Promise.all(
-      leases.map(async (item) => [item.channel, await item.lease.promise] as const),
-    ).then((entries) => {
-      if (!active) return
-      const next: MaterialTextures = {}
-      for (const [channel, texture] of entries) {
-        if (texture) next[channel] = texture
+    const commit = (channel: TextureChannel, texture: THREE.Texture | null) => {
+      if (!active || !texture) return
+      setTextures((previous) => ({ ...previous, [channel]: texture }))
+    }
+
+    /**
+     * M4-6 渐进加载：baseColor（map）优先，先让物体带上主色贴图，
+     * 其余细节通道（法线/粗糙度/AO/金属度/自发光/透明）随后逐个补齐。
+     * 这样首屏不再等全部贴图就绪才显示贴图，整体仍走同一缓存与租约。
+     */
+    for (const item of leases) {
+      if (item.channel === 'map') {
+        void item.lease.promise.then((texture) => commit('map', texture))
       }
-      setTextures(next)
-    })
+    }
+    for (const item of leases) {
+      if (item.channel === 'map') continue
+      void item.lease.promise.then((texture) => commit(item.channel, texture))
+    }
 
     return () => {
       active = false

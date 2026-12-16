@@ -298,6 +298,14 @@ const LIGHT_DEFAULTS: Record<LightKind, Omit<LightNodeConfig, 'kind'>> = {
     angle: Math.PI / 7,
     penumbra: 0.35,
   },
+  rectArea: {
+    color: '#ffffff',
+    intensity: 6,
+    target: [0, 0, 0],
+    castShadow: false,
+    width: 2,
+    height: 1,
+  },
 }
 
 /** 目录灯光 → 场景灯光节点；目录未提供的参数回退该类型默认值。 */

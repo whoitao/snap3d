@@ -105,7 +105,6 @@ import { executeCommand, useCommandKeyboard } from './commands/use-command-keybo
 import { HistoryPanel } from './history-panel'
 import { MarqueeOverlay } from './marquee-overlay'
 import { SelectionFilterMenu } from './selection-filter-menu'
-import { PivotControls } from './pivot-controls'
 import { TransformHud } from './transform-hud'
 import { useTransformSession } from './transform-session'
 import {
@@ -1941,7 +1940,6 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
             onDrop={handleDrop}
           />
           <MarqueeOverlay />
-          <PivotControls />
           <TransformHud />
           {measureMode && <div className="measure-hint">{messages.editorMeasureHint}</div>}
 

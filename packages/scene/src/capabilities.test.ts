@@ -44,6 +44,24 @@ describe('M0-3 · 场景能力协商', () => {
     ])
   })
 
+  it('M4：physical 物性与进阶灯光要求对应能力', () => {
+    expect(
+      requiredCapabilities({
+        nodes: [
+          { type: 'light', light: { kind: 'rectArea' } },
+          { type: 'light', light: { kind: 'spot', ies: 'downlight' } },
+          { type: 'light', light: { kind: 'point', colorTemperature: 3000 } },
+          { type: 'light', light: { kind: 'spot', linkNodeIds: ['n_aaaaaaaa'] } },
+          { type: 'light', light: { kind: 'spot', ies: 'off' } },
+        ],
+        materials: {
+          mat_glass0001: { transmission: 0.9, clearcoat: 0.4 },
+          mat_plain0001: { baseColor: '#ffffff', clearcoat: 0 },
+        },
+      }),
+    ).toEqual(['physicalMaterial', 'lighting'])
+  })
+
   it('只靠 faceSlots 也要求 materialSlots', () => {
     expect(
       requiredCapabilities({
@@ -78,12 +96,15 @@ describe('M0-3 · 场景能力协商', () => {
     expect(detectSceneCapabilityGate(scene, ['materialSlots'])).toEqual([])
   })
 
-  it('M3 客户端声明已实现能力，未实现能力仍被拦截', () => {
+  it('M4 客户端声明已实现能力，未实现能力仍被拦截', () => {
     expect(CURRENT_CLIENT_SCENE_CAPABILITIES).toEqual([
       'modifiers',
       'uvProjection',
       'materialSlots',
       'meshEdit',
+      'physicalMaterial',
+      'lighting',
+      'collections',
     ])
     expect(SCENE_CAPABILITIES).toContain('modifiers')
 
@@ -103,7 +124,7 @@ describe('M0-3 · 场景能力协商', () => {
 
     // 未实现的 M5 能力不在客户端声明里。
     expect(CURRENT_CLIENT_SCENE_CAPABILITIES).not.toContain('animation')
-    expect(CURRENT_CLIENT_SCENE_CAPABILITIES).not.toContain('collections')
+    expect(CURRENT_CLIENT_SCENE_CAPABILITIES).toContain('collections')
     expect(CLIENT_CAPABILITIES_HEADER).toBe('x-snap3d-capabilities')
   })
 })

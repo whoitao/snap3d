@@ -5,10 +5,15 @@ import * as THREE from 'three'
 
 import type { EditableGeometry } from '@snap3d/shared'
 import {
+  batchRename,
+  collectionNameConflict,
+  createCollection,
   createIdentityTransform,
   createSceneId,
   getNode,
   getNodeMap,
+  removeCollectionCascade,
+  type BatchRenameOptions,
   type CameraNodeConfig,
   type LightNodeConfig,
   type Scene,
@@ -273,6 +278,16 @@ export interface EditorState {
   ) => void
   duplicateNode: (id: string) => string | null
   moveNode: (id: string, direction: -1 | 1) => void
+
+  /** M4-4：集合（组织/显隐/锁定），全部可撤销。返回新集合 id。 */
+  addCollection: (name?: string, parentId?: string | null) => string | null
+  renameCollection: (id: string, name: string) => boolean
+  setCollectionVisible: (id: string, visible: boolean) => void
+  setCollectionLocked: (id: string, locked: boolean) => void
+  removeCollection: (id: string) => void
+  assignNodesToCollection: (ids: readonly string[], collectionId: string | null) => void
+  /** M4-4：批量改名（前缀/后缀/序号），单条历史。 */
+  batchRenameNodes: (ids: readonly string[], options: BatchRenameOptions) => void
 
   upsertMaterial: (id: string, material: SceneMaterial, options?: PatchOptions) => void
   patchMaterial: (id: string, patch: Partial<SceneMaterial>, options?: PatchOptions) => void
@@ -1067,6 +1082,119 @@ export const useEditorStore = create<EditorState>((set, get) => {
       ;[nodes[a], nodes[b]] = [nodes[b], nodes[a]]
 
       commit(touch({ ...state.scene, nodes }), { label: 'historyReorder' })
+    },
+
+    addCollection: (name, parentId = null) => {
+      const state = get()
+      if (!state.scene) return null
+      const collections = state.scene.collections ?? []
+      if (collections.length >= 100) return null
+      const fallbackName = name?.trim() || 'Collection'
+      let candidate = fallbackName.slice(0, 120)
+      let suffix = 2
+      while (collectionNameConflict(collections, candidate, parentId)) {
+        candidate = `${fallbackName.slice(0, 110)} ${suffix}`
+        suffix += 1
+      }
+      const collection = createCollection(candidate, parentId)
+      commit(touch({ ...state.scene, collections: [...collections, collection] }), {
+        label: 'historyCollection',
+      })
+      return collection.id
+    },
+
+    renameCollection: (id, name) => {
+      const state = get()
+      if (!state.scene) return false
+      const collections = state.scene.collections ?? []
+      const target = collections.find((collection) => collection.id === id)
+      const trimmed = name.trim().slice(0, 120)
+      if (!target || !trimmed) return false
+      if (collectionNameConflict(collections, trimmed, target.parentId, id)) return false
+      commit(
+        touch({
+          ...state.scene,
+          collections: collections.map((collection) =>
+            collection.id === id ? { ...collection, name: trimmed } : collection,
+          ),
+        }),
+        { label: 'historyCollection' },
+      )
+      return true
+    },
+
+    setCollectionVisible: (id, visible) => {
+      const state = get()
+      if (!state.scene?.collections) return
+      commit(
+        touch({
+          ...state.scene,
+          collections: state.scene.collections.map((collection) =>
+            collection.id === id ? { ...collection, visible } : collection,
+          ),
+        }),
+        { label: 'historyCollection' },
+      )
+    },
+
+    setCollectionLocked: (id, locked) => {
+      const state = get()
+      if (!state.scene?.collections) return
+      commit(
+        touch({
+          ...state.scene,
+          collections: state.scene.collections.map((collection) =>
+            collection.id === id ? { ...collection, locked } : collection,
+          ),
+        }),
+        { label: 'historyCollection' },
+      )
+    },
+
+    removeCollection: (id) => {
+      const state = get()
+      if (!state.scene?.collections) return
+      const next = removeCollectionCascade(state.scene, id)
+      commit(touch({ ...state.scene, ...next }), { label: 'historyCollection' })
+    },
+
+    assignNodesToCollection: (ids, collectionId) => {
+      const state = get()
+      if (!state.scene) return
+      const set = new Set(ids)
+      if (set.size === 0) return
+      commit(
+        touch({
+          ...state.scene,
+          nodes: state.scene.nodes.map((node) =>
+            set.has(node.id)
+              ? {
+                  ...node,
+                  ...(collectionId === null ? { collectionId: null } : { collectionId }),
+                }
+              : node,
+          ),
+        }),
+        { label: 'historyCollection' },
+      )
+    },
+
+    batchRenameNodes: (ids, options) => {
+      const state = get()
+      if (!state.scene) return
+      const set = new Set(ids)
+      const targets = state.scene.nodes.filter((node) => set.has(node.id))
+      if (targets.length === 0) return
+      const renamed = new Map(batchRename(targets, options).map((item) => [item.id, item.name]))
+      commit(
+        touch({
+          ...state.scene,
+          nodes: state.scene.nodes.map((node) =>
+            renamed.has(node.id) ? { ...node, name: renamed.get(node.id)! } : node,
+          ),
+        }),
+        { label: 'historyBatchRename' },
+      )
     },
 
     upsertMaterial: (id, material, options) => {

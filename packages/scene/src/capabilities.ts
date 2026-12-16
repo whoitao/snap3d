@@ -21,6 +21,8 @@ export const SCENE_CAPABILITIES = [
   'uvProjection',
   'materialSlots',
   'meshEdit',
+  'physicalMaterial',
+  'lighting',
   'animation',
   'collections',
 ] as const
@@ -33,18 +35,53 @@ export const CLIENT_CAPABILITIES_HEADER = 'x-snap3d-capabilities'
 /**
  * 当前 Web/桌面客户端真正能读写的场景能力。
  *
- * M2 落地修改器、UV 投影与材质槽后，客户端可以渲染并重新保存这些字段；
- * 未实现的能力（meshEdit / animation / collections）仍不声明，旧客户端
- * 保存含这些字段的场景时服务端继续返回 409。
+ * M2 落地修改器、UV 投影与材质槽；M3 落地自定义网格；M4 落地 physical 材质、
+ * 进阶灯光与集合。未实现的能力（animation）仍不声明，旧客户端保存含该字段的
+ * 场景时服务端继续返回 409。
  */
 export const CURRENT_CLIENT_SCENE_CAPABILITIES: readonly SceneCapability[] = [
   'modifiers',
   'uvProjection',
   'materialSlots',
   'meshEdit',
+  'physicalMaterial',
+  'lighting',
+  'collections',
 ]
 
 const CAPABILITY_SET = new Set<string>(SCENE_CAPABILITIES)
+
+/** M4：physical 材质物性键；只认实际写了非零值的字段。 */
+const PHYSICAL_KEYS = [
+  'clearcoat',
+  'clearcoatRoughness',
+  'transmission',
+  'thickness',
+  'ior',
+  'sheen',
+  'sheenRoughness',
+  'sheenColor',
+  'iridescence',
+  'iridescenceIOR',
+  'anisotropy',
+  'anisotropyRotation',
+] as const
+
+function usesPhysicalMaterial(material: Record<string, unknown>): boolean {
+  return PHYSICAL_KEYS.some((key) => {
+    const value = material[key]
+    if (typeof value === 'number') return Number.isFinite(value) && value !== 0
+    return value !== undefined && value !== null
+  })
+}
+
+function usesAdvancedLighting(light: Record<string, unknown>): boolean {
+  if (light.kind === 'rectArea') return true
+  if (typeof light.colorTemperature === 'number') return true
+  if (typeof light.ies === 'string' && light.ies !== 'off') return true
+  if (hasEntries(light.linkNodeIds) || hasEntries(light.linkCollectionIds)) return true
+  return false
+}
 
 export function isSceneCapability(value: unknown): value is SceneCapability {
   return typeof value === 'string' && CAPABILITY_SET.has(value)
@@ -83,6 +120,8 @@ export function requiredCapabilities(scene: unknown): SceneCapability[] {
       required.add('materialSlots')
     }
 
+    if (isRecord(node.light) && usesAdvancedLighting(node.light)) required.add('lighting')
+
     const geometry = isRecord(node.geometry) ? node.geometry : null
     if (geometry?.kind === 'custom') required.add('meshEdit')
   }
@@ -91,6 +130,7 @@ export function requiredCapabilities(scene: unknown): SceneCapability[] {
   for (const material of materials) {
     if (!isRecord(material)) continue
     if (typeof material.projection === 'string') required.add('uvProjection')
+    if (usesPhysicalMaterial(material)) required.add('physicalMaterial')
   }
 
   return SCENE_CAPABILITIES.filter((capability) => required.has(capability))

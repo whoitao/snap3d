@@ -104,6 +104,12 @@
 
 <div class="callout warn"><p><strong>M3 範圍：</strong>僅支援單一物件、≤20,000 三角面；恰好 20k 面時增面操作會被明確拒絕。不做 UV 接縫、重拓撲、頂點組/形態鍵；新面以平面/盒式 UV 兜底，操作後統一重算法線。Subdivision 為簡單細分 + 拉普拉斯平滑（非 Catmull-Clark），邊環/環切為近似實作。19k 面單邊倒角約 2.5–3 幀，其餘編輯操作在 2 幀內；尚未導入 Worker。12 個非中英文介面文案暫用英文兜底。</p></div>
 
+### 3.8 品質、視口與集合
+
+<ol class="steps"><li><strong>視口工具列</strong>：畫布左上依序是視角選單、樞軸、渲染品質（Auto / Low / Medium / High）、投影（自動 / 透視 / 正交）、顯示模式（實體 / 線框 / X-Ray）、剖面裁切、漫遊/飛行、自動實例化與效能面板。</li><li><strong>品質檔</strong>：Low 關閉 SSAO 與軟陰影（1024 陰影貼圖）、透射材質降級為透明度近似；Medium 開啟 SSAO（16 取樣）+ VSM 2048 軟陰影 + 輕微泛光；High 使用 SSAO 32 取樣、更柔陰影、環境 GI-lite 增強與真實透射。Auto 依裝置能力建議檔位，手動選擇會覆蓋建議值，全部只存在本機瀏覽器。</li><li><strong>集合</strong>：層級標頭「新建集合」建立；把節點列拖到集合上即可加入；集合列的的眼睛/鎖控制顯示與鎖定（寫入場景），點擊集合名可依集合過濾層級，再點一次取消。刪除集合會遞迴刪除子集合並清空節點歸屬。</li><li><strong>批次改名</strong>：層級標頭標籤按鈕，對選取節點（未選取時對目前過濾結果）套用前綴、後綴與起始序號；結果為「前綴+序號+後綴」，一次一步撤銷。</li><li><strong>進階燈光</strong>：屬性面板「燈光」可切換類型（含面光）、設定色溫（0 表示關閉）、IES 預設與面光寬高；燈光連結勾選集合或節點後只照亮這些物件。</li><li><strong>Physical 材質</strong>：材質類型選 physical 後可用玻璃/清漆/織物/拉絲預設，或展開「進階參數」調 clearcoat、transmission、thickness、ior、sheen、iridescence、anisotropy。</li><li><strong>效能面板</strong>：顯示節點/三角面、實例化前後 draw call、LOD 候選與紋理記憶體估算；超過預算會提示降級。</li></ol>
+
+<div class="callout warn"><p><strong>M4 範圍：</strong>SSAO、GI-lite 與泛光均為即時近似，不做路徑追蹤；品質檔只影響視口，不改場景資料。匯出 GLB 時面光降級為點光、IES 只保留近似強度、燈光連結不匯出、physical 不支援的特性會提示近似。四視圖、KTX2 壓縮、三平面烘焙與遮蔽剔除尚未上線。</p></div>
+
 ## 4 外觀
 
 ### 4.1 材質與貼圖

@@ -87,6 +87,30 @@ export type UpdateProjectBody = z.infer<typeof updateProjectBodySchema>
 /** 空项目场景占位；首次进入编辑器后由客户端写入完整 Scene v2 结构。 */
 export const EMPTY_PROJECT_SCENE: Record<string, unknown> = { schemaVersion: 2, nodes: [] }
 
+/**
+ * M4-4：项目复制。
+ * 只复制可编辑内容（名称/类型/描述/场景）；发布状态、分享链接、封面上传结果
+ * 一律不继承，避免复制品意外公开。名称超出上限时截断，保留后缀。
+ */
+export function projectCopyName(name: string, suffix = ' copy'): string {
+  const trimmed = name.trim() || 'Untitled'
+  const max = 120
+  const room = Math.max(1, max - suffix.length)
+  return `${trimmed.slice(0, room)}${suffix}`.slice(0, max)
+}
+
+export function buildProjectCopyBody(
+  detail: Pick<ProjectDetail, 'name' | 'projectTypeId' | 'description' | 'scene'>,
+  options: { suffix?: string } = {},
+): CreateProjectBody {
+  return {
+    name: projectCopyName(detail.name, options.suffix),
+    projectTypeId: detail.projectTypeId,
+    description: detail.description,
+    scene: JSON.parse(JSON.stringify(detail.scene)) as Record<string, unknown>,
+  }
+}
+
 // —— M7 发布与分享 ——
 
 export const publishProjectBodySchema = z.strictObject({

@@ -972,6 +972,36 @@ export type TextureTransforms = z.infer<typeof textureTransformsSchema>
 export const MATERIAL_SIDES = ['front', 'back', 'double'] as const
 export type MaterialSide = (typeof MATERIAL_SIDES)[number]
 
+/**
+ * M4：MeshPhysicalMaterial 参数白名单（全部可选）。
+ *
+ * 只允许这些字段提升为 physical 材质，禁止任意 shader 注入：
+ * - 未写入的字段不会出现在 JSON 中，旧场景逐字节稳定；
+ * - 渲染端按 `hasPhysicalMaterialParams` 决定是否创建 MeshPhysicalMaterial；
+ * - GLB 导出映射到 KHR_materials_*，不支持的组合在导出预检中提示。
+ */
+export const materialPhysicalParamsShape = {
+  /** 清漆层强度 0–1。 */
+  clearcoat: z.number().min(0).max(1).optional(),
+  clearcoatRoughness: z.number().min(0).max(1).optional(),
+  /** 透射强度 0–1；high 质量档才真实启用，低档用不透明度近似。 */
+  transmission: z.number().min(0).max(1).optional(),
+  /** 透射厚度（米）。 */
+  thickness: z.number().min(0).max(10).optional(),
+  /** 折射率。 */
+  ior: z.number().min(1).max(2.333).optional(),
+  /** 织物 sheen 强度与颜色。 */
+  sheen: z.number().min(0).max(1).optional(),
+  sheenRoughness: z.number().min(0).max(1).optional(),
+  sheenColor: hexColorSchema.optional(),
+  /** 虹彩薄膜。 */
+  iridescence: z.number().min(0).max(1).optional(),
+  iridescenceIOR: z.number().min(1).max(2.333).optional(),
+  /** 拉丝金属各向异性。 */
+  anisotropy: z.number().min(0).max(1).optional(),
+  anisotropyRotation: z.number().min(-180).max(180).optional(),
+}
+
 export const materialParamsSchema = z.strictObject({
   baseColor: hexColorSchema.default('#c9ced6'),
   metalness: z.number().min(0).max(1).default(0.1),
@@ -996,6 +1026,7 @@ export const materialParamsSchema = z.strictObject({
   side: z.enum(MATERIAL_SIDES).default('double'),
   alphaTest: z.number().min(0).max(1).default(0),
   textureTransforms: textureTransformsSchema.optional(),
+  ...materialPhysicalParamsShape,
 })
 
 export type MaterialParams = z.infer<typeof materialParamsSchema>

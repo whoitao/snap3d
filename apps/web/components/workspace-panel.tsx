@@ -10,7 +10,7 @@ import {
   type PublicSceneTemplate,
 } from '@snap3d/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Eye, ImageOff, Pencil, Trash2, Type } from 'lucide-react'
+import { Copy, Eye, ImageOff, Pencil, Trash2, Type } from 'lucide-react'
 import Link from 'next/link'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
@@ -103,6 +103,9 @@ export function WorkspacePanel() {
   const [savingEdit, setSavingEdit] = useState(false)
   const [editError, setEditError] = useState('')
   const [deletingProject, setDeletingProject] = useState<ProjectSummary | null>(null)
+  const [copyingProjectId, setCopyingProjectId] = useState('')
+  const [templates, setTemplates] = useState<PublicSceneTemplate[]>([])
+  const [templateId, setTemplateId] = useState('')
   const [actionError, setActionError] = useState('')
   const [claiming, setClaiming] = useState(false)
   const claimStartedRef = useRef(false)
@@ -243,6 +246,33 @@ export function WorkspacePanel() {
     setCreateOpen(true)
   }
 
+  // C1.5：优先用后台模板；接口失败回退代码模板。
+  useEffect(() => {
+    if (!createOpen || !projectTypeId) {
+      setTemplates([])
+      setTemplateId('')
+      return
+    }
+    let cancelled = false
+    void apiFetch<{ items: PublicSceneTemplate[] }>(
+      `/v1/templates?projectTypeId=${encodeURIComponent(projectTypeId)}`,
+    )
+      .then((result) => {
+        if (cancelled) return
+        setTemplates(result.items)
+        setTemplateId(result.items[0]?.id ?? '')
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setTemplates([])
+          setTemplateId('')
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [createOpen, projectTypeId])
+
   const handleCreate = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (creating) return
@@ -252,27 +282,23 @@ export function WorkspacePanel() {
 
     try {
       const selectedType = types.find((item) => item.id === projectTypeId)
-      const [assets, templates] = selectedType
-        ? await Promise.all([
-            apiFetch<{ items: PublicAssetPreset[] }>(
-              `/v1/library/assets?projectTypeId=${encodeURIComponent(selectedType.id)}&limit=200`,
-            )
-              .then((result) => result.items)
-              .catch(() => []),
-            // C1.5：优先用后台模板；接口失败回退代码模板。
-            apiFetch<{ items: PublicSceneTemplate[] }>(
-              `/v1/templates?projectTypeId=${encodeURIComponent(selectedType.id)}`,
-            )
-              .then((result) => result.items)
-              .catch(() => []),
-          ])
-        : [[], []]
+      const assets = selectedType
+        ? await apiFetch<{ items: PublicAssetPreset[] }>(
+            `/v1/library/assets?projectTypeId=${encodeURIComponent(selectedType.id)}&limit=200`,
+          )
+            .then((result) => result.items)
+            .catch(() => [])
+        : []
+      const templateScene =
+        templates.find((template) => template.id === templateId)?.scene ??
+        templates[0]?.scene ??
+        null
       const scene = selectedType
         ? buildStarterScene(selectedType.code, {
             camera: selectedType.config.defaultCamera,
             unitScale: selectedType.config.exportDefaults.unitScale,
             assets,
-            templateScene: templates[0]?.scene ?? null,
+            templateScene,
           })
         : undefined
 
@@ -300,6 +326,22 @@ export function WorkspacePanel() {
       )
     } finally {
       setCreating(false)
+    }
+  }
+
+  const copyProject = async (project: ProjectSummary) => {
+    if (copyingProjectId) return
+    setActionError('')
+    setNotice('')
+    setCopyingProjectId(project.id)
+    try {
+      await apiFetch<ProjectSummary>(`/v1/projects/${project.id}/copy`, { method: 'POST' })
+      setNotice(messages.copyProjectSuccess)
+      await loadProjects()
+    } catch (caught) {
+      setActionError(caught instanceof ApiError ? caught.message : messages.requestFailed)
+    } finally {
+      setCopyingProjectId('')
     }
   }
 
@@ -510,6 +552,17 @@ export function WorkspacePanel() {
                       </button>
                       <button
                         type="button"
+                        className="link-button"
+                        onClick={() => void copyProject(project)}
+                        disabled={copyingProjectId === project.id}
+                        title={messages.copyProject}
+                        aria-label={messages.copyProject}
+                      >
+                        <Copy className="action-icon" size={15} aria-hidden="true" />
+                        <span className="action-label">{messages.copyProject}</span>
+                      </button>
+                      <button
+                        type="button"
                         className="link-button danger"
                         onClick={() => setDeletingProject(project)}
                         title={messages.deleteProject}
@@ -631,6 +684,21 @@ export function WorkspacePanel() {
                   ]}
                 />
               </div>
+
+              {templates.length > 0 && (
+                <div className="field">
+                  <span>{messages.projectTemplateLabel}</span>
+                  <SelectField
+                    ariaLabel={messages.projectTemplateLabel}
+                    value={templateId}
+                    onChange={setTemplateId}
+                    options={templates.map((template) => ({
+                      value: template.id,
+                      label: template.name,
+                    }))}
+                  />
+                </div>
+              )}
 
               <label className="field">
                 <span>{messages.projectDescriptionLabel}</span>

@@ -21,6 +21,8 @@ import {
   WALL_OPENING_MIN_GAP,
   WALL_OPENING_MIN_SIZE,
   resolveTextureTransform,
+  applyMaterialSurfacePreset,
+  hasPhysicalMaterialParams,
   formatWebMessage,
   fitWallOpenings,
   visibleFastenerParamKeys,
@@ -637,6 +639,13 @@ function MaterialFields({
   const activeChannels = TEXTURE_CHANNELS.filter((channel) =>
     materials.some((item) => item[channel]),
   )
+  const surfacePresets = [
+    { key: 'glass', label: messages.editorMaterialSurfaceGlass },
+    { key: 'clearcoat', label: messages.editorMaterialSurfaceClearcoat },
+    { key: 'fabric', label: messages.editorMaterialSurfaceFabric },
+    { key: 'brushed', label: messages.editorMaterialSurfaceBrushed },
+  ] as const
+  const physicalActive = materials.some(hasPhysicalMaterialParams)
 
   return (
     <>
@@ -912,6 +921,134 @@ function MaterialFields({
           />
         </div>
         <small className="field-hint">{messages.editorMaterialProjectionHint}</small>
+
+        {/* M4-1：表面预设 + MeshPhysicalMaterial 白名单参数。 */}
+        <div className="material-subhead">{messages.editorMaterialSurface}</div>
+        <div className="material-surface-presets">
+          {surfacePresets.map((preset) => (
+            <button
+              key={preset.key}
+              type="button"
+              className="editor-axis-button"
+              title={preset.label}
+              onClick={() =>
+                onPatch(
+                  (target) =>
+                    applyMaterialSurfacePreset(target, preset.key) as Partial<SceneMaterial>,
+                  true,
+                )
+              }
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+
+        <details className="texture-transform" open={physicalActive}>
+          <summary>
+            <span>{messages.editorMaterialPhysical}</span>
+          </summary>
+          <div className="param-grid equal-3">
+            <NumberField
+              label={messages.editorMaterialClearcoat}
+              value={aggregateNumber(materials.map((item) => item.clearcoat ?? 0)).value}
+              step={0.02}
+              min={0}
+              max={1}
+              onChange={(value) => onPatch(() => ({ clearcoat: value }), false)}
+            />
+            <NumberField
+              label={messages.editorMaterialClearcoatRoughness}
+              value={aggregateNumber(materials.map((item) => item.clearcoatRoughness ?? 0)).value}
+              step={0.02}
+              min={0}
+              max={1}
+              onChange={(value) => onPatch(() => ({ clearcoatRoughness: value }), false)}
+            />
+            <NumberField
+              label={messages.editorMaterialTransmission}
+              value={aggregateNumber(materials.map((item) => item.transmission ?? 0)).value}
+              step={0.02}
+              min={0}
+              max={1}
+              onChange={(value) => onPatch(() => ({ transmission: value }), false)}
+            />
+          </div>
+          <div className="param-grid equal-3">
+            <NumberField
+              label={messages.editorMaterialThickness}
+              value={aggregateNumber(materials.map((item) => item.thickness ?? 0)).value}
+              step={0.05}
+              min={0}
+              max={10}
+              onChange={(value) => onPatch(() => ({ thickness: value }), false)}
+            />
+            <NumberField
+              label={messages.editorMaterialIor}
+              value={aggregateNumber(materials.map((item) => item.ior ?? 1.5)).value}
+              step={0.01}
+              min={1}
+              max={2.333}
+              onChange={(value) => onPatch(() => ({ ior: value }), false)}
+            />
+            <label className="field">
+              <TruncatedText text={messages.editorMaterialSheenColor} />
+              <input
+                type="color"
+                value={
+                  aggregateString(materials.map((item) => item.sheenColor ?? '#ffffff')).value ??
+                  '#ffffff'
+                }
+                onChange={(event) => onPatch(() => ({ sheenColor: event.target.value }), true)}
+              />
+            </label>
+          </div>
+          <div className="param-grid equal-3">
+            <NumberField
+              label={messages.editorMaterialSheen}
+              value={aggregateNumber(materials.map((item) => item.sheen ?? 0)).value}
+              step={0.02}
+              min={0}
+              max={1}
+              onChange={(value) => onPatch(() => ({ sheen: value }), false)}
+            />
+            <NumberField
+              label={messages.editorMaterialSheenRoughness}
+              value={aggregateNumber(materials.map((item) => item.sheenRoughness ?? 0.5)).value}
+              step={0.02}
+              min={0}
+              max={1}
+              onChange={(value) => onPatch(() => ({ sheenRoughness: value }), false)}
+            />
+            <NumberField
+              label={messages.editorMaterialIridescence}
+              value={aggregateNumber(materials.map((item) => item.iridescence ?? 0)).value}
+              step={0.02}
+              min={0}
+              max={1}
+              onChange={(value) => onPatch(() => ({ iridescence: value }), false)}
+            />
+          </div>
+          <div className="param-grid equal-3">
+            <NumberField
+              label={messages.editorMaterialAnisotropy}
+              value={aggregateNumber(materials.map((item) => item.anisotropy ?? 0)).value}
+              step={0.02}
+              min={0}
+              max={1}
+              onChange={(value) => onPatch(() => ({ anisotropy: value }), false)}
+            />
+            <NumberField
+              label={messages.editorMaterialAnisotropyRotation}
+              value={aggregateNumber(materials.map((item) => item.anisotropyRotation ?? 0)).value}
+              step={5}
+              min={-180}
+              max={180}
+              onChange={(value) => onPatch(() => ({ anisotropyRotation: value }), false)}
+            />
+          </div>
+          <small className="field-hint">{messages.editorMaterialPhysicalHint}</small>
+        </details>
       </div>
     </>
   )
@@ -4665,6 +4802,15 @@ function MultiNodeInspector({
   )
 }
 
+const LIGHT_KIND_OPTIONS = [
+  'ambient',
+  'hemisphere',
+  'directional',
+  'point',
+  'spot',
+  'rectArea',
+] as const
+
 function aggregateBoolean(values: boolean[]): { value: boolean; mixed: boolean } {
   const first = values[0] ?? false
   return { value: first, mixed: values.some((value) => value !== first) }
@@ -6155,6 +6301,133 @@ export function InspectorPanel({
               checked={node.light.castShadow}
               onChange={(next) => setLight(node.id, { castShadow: next }, { record: true })}
             />
+
+            {/* M4-2：进阶灯光（面光/色温/IES 预设/灯光链接）。 */}
+            <div className="param-grid equal-3">
+              <label className="field">
+                <TruncatedText text={messages.editorLightKind} />
+                <SelectField
+                  ariaLabel={messages.editorLightKind}
+                  value={node.light.kind}
+                  options={LIGHT_KIND_OPTIONS.map((option) => ({
+                    value: option,
+                    label: option === 'rectArea' ? messages.editorLightRectArea : option,
+                  }))}
+                  onChange={(value) =>
+                    setLight(
+                      node.id,
+                      {
+                        kind: value as typeof node.light.kind,
+                        ...(value === 'rectArea'
+                          ? {
+                              width: node.light.width ?? 1,
+                              height: node.light.height ?? 1,
+                              castShadow: false,
+                            }
+                          : {}),
+                      },
+                      { record: true },
+                    )
+                  }
+                />
+              </label>
+              <NumberField
+                label={messages.editorLightTemperature}
+                value={node.light.colorTemperature ?? 0}
+                step={100}
+                min={0}
+                max={20000}
+                onChange={(value) =>
+                  setLight(
+                    node.id,
+                    value >= 1000
+                      ? { colorTemperature: Math.round(value) }
+                      : { colorTemperature: undefined },
+                    { record: false },
+                  )
+                }
+              />
+              <label className="field">
+                <TruncatedText text={messages.editorLightIes} />
+                <SelectField
+                  ariaLabel={messages.editorLightIes}
+                  value={node.light.ies ?? 'off'}
+                  options={(['off', 'downlight', 'wallwash', 'spot'] as const).map((value) => ({
+                    value,
+                    label:
+                      value === 'off'
+                        ? messages.editorLightIesOff
+                        : value === 'downlight'
+                          ? messages.editorLightIesDownlight
+                          : value === 'wallwash'
+                            ? messages.editorLightIesWallwash
+                            : messages.editorLightIesSpot,
+                  }))}
+                  onChange={(value) =>
+                    setLight(
+                      node.id,
+                      { ies: value as 'off' | 'downlight' | 'wallwash' | 'spot' },
+                      { record: true },
+                    )
+                  }
+                />
+              </label>
+            </div>
+            {node.light.kind === 'rectArea' && (
+              <div className="param-grid equal-3">
+                <NumberField
+                  label={messages.editorLightRectAreaWidth}
+                  value={node.light.width ?? 1}
+                  step={0.1}
+                  min={0.05}
+                  max={20}
+                  onChange={(value) => setLight(node.id, { width: value }, { record: false })}
+                />
+                <NumberField
+                  label={messages.editorLightRectAreaHeight}
+                  value={node.light.height ?? 1}
+                  step={0.1}
+                  min={0.05}
+                  max={20}
+                  onChange={(value) => setLight(node.id, { height: value }, { record: false })}
+                />
+              </div>
+            )}
+            <small className="field-hint">
+              {node.light.kind === 'rectArea'
+                ? messages.editorLightRectAreaNoShadow
+                : messages.editorLightTemperatureHint}
+            </small>
+            <div className="material-subhead">{messages.editorLightLink}</div>
+            {(scene.collections ?? []).length === 0 ? (
+              <small className="field-hint">{messages.editorLightLinkHint}</small>
+            ) : (
+              <div className="editor-light-links">
+                {(scene.collections ?? []).map((collection) => {
+                  const linked = node.light.linkCollectionIds ?? []
+                  return (
+                    <label key={collection.id} className="editor-view-row">
+                      <input
+                        type="checkbox"
+                        checked={linked.includes(collection.id)}
+                        onChange={(event) =>
+                          setLight(
+                            node.id,
+                            {
+                              linkCollectionIds: event.target.checked
+                                ? [...linked, collection.id]
+                                : linked.filter((id) => id !== collection.id),
+                            },
+                            { record: true },
+                          )
+                        }
+                      />
+                      <TruncatedText text={collection.name} />
+                    </label>
+                  )
+                })}
+              </div>
+            )}
           </InspectorBlock>
         )}
 
