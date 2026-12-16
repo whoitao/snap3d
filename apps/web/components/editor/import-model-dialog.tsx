@@ -2,8 +2,8 @@
 
 import type { ModelManifest } from '@snap3d/shared'
 import { MODEL_UPLOAD_MAX_BYTES, ModelValidationError } from '@snap3d/shared'
-import type { ImportedModelTemplate } from '@snap3d/scene'
-import { ModelImportError } from '@snap3d/scene'
+import type { ImportedFbxTemplate, ImportedModelTemplate } from '@snap3d/scene'
+import { ModelImportError, parseFbxFile } from '@snap3d/scene'
 import { FileUp, Upload, X } from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 
@@ -26,12 +26,18 @@ interface ImportModelDialogProps {
     name: string
     materialStrategy: ImportedMaterialStrategy
   }) => void
+  /** M5-5：FBX 在浏览器内解析成自定义几何，不进模型文件存储。 */
+  onLocalImported: (payload: {
+    template: ImportedModelTemplate | ImportedFbxTemplate
+    name: string
+    materialStrategy: ImportedMaterialStrategy
+  }) => void
   onClose: () => void
 }
 
 type Status = 'idle' | 'parsing' | 'ready' | 'uploading'
 
-function disposeTemplate(template: ImportedModelTemplate | null): void {
+function disposeTemplate(template: Pick<ImportedModelTemplate, 'meshes'> | null): void {
   for (const mesh of template?.meshes ?? []) mesh.geometry.dispose()
 }
 
@@ -39,11 +45,19 @@ function fileBaseName(fileName: string): string {
   return fileName.replace(/\.[^.]+$/, '').trim() || 'model'
 }
 
-export function ImportModelDialog({ projectId, onImported, onClose }: ImportModelDialogProps) {
+export function ImportModelDialog({
+  projectId,
+  onImported,
+  onLocalImported,
+  onClose,
+}: ImportModelDialogProps) {
   const { messages } = useWebPreferences()
   const inputRef = useRef<HTMLInputElement>(null)
   const parsedRef = useRef<ParsedUploadModel | null>(null)
   const [parsed, setParsed] = useState<ParsedUploadModel | null>(null)
+  const [localTemplate, setLocalTemplate] = useState<
+    ImportedModelTemplate | ImportedFbxTemplate | null
+  >(null)
   const [status, setStatus] = useState<Status>('idle')
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState('')
@@ -55,13 +69,23 @@ export function ImportModelDialog({ projectId, onImported, onClose }: ImportMode
   const handleFile = async (file: File) => {
     if (!projectId) return
     disposeTemplate(parsedRef.current?.template ?? null)
+    disposeTemplate(localTemplate)
     parsedRef.current = null
     setParsed(null)
+    setLocalTemplate(null)
     setFileName(file.name)
     setError('')
     setStatus('parsing')
     setProgress(15)
     try {
+      if (file.name.toLowerCase().endsWith('.fbx')) {
+        // M5-5：FBX 走浏览器内解析 → 自定义几何，不写模型文件/数据库。
+        const template = await parseFbxFile(new Uint8Array(await file.arrayBuffer()))
+        setLocalTemplate(template)
+        setProgress(100)
+        setStatus('ready')
+        return
+      }
       const value = await parseModelUpload(file)
       parsedRef.current = value
       setParsed(value)
@@ -91,7 +115,20 @@ export function ImportModelDialog({ projectId, onImported, onClose }: ImportMode
   }
 
   const handleImport = async () => {
-    if (!projectId || !parsed || status !== 'ready') return
+    if (!parsed && !localTemplate) return
+    if (status !== 'ready') return
+    // FBX 已在本地解析成几何：直接进场景，跳过上传。
+    if (localTemplate) {
+      onLocalImported({
+        template: localTemplate,
+        name: fileBaseName(fileName),
+        materialStrategy: strategy,
+      })
+      setLocalTemplate(null)
+      onClose()
+      return
+    }
+    if (!projectId || !parsed) return
     setStatus('uploading')
     setProgress(35)
     setError('')
@@ -117,7 +154,7 @@ export function ImportModelDialog({ projectId, onImported, onClose }: ImportMode
   }
 
   const busy = status === 'parsing' || status === 'uploading'
-  const template = parsed?.template ?? null
+  const template = localTemplate ?? parsed?.template ?? null
 
   return (
     <div
@@ -161,7 +198,7 @@ export function ImportModelDialog({ projectId, onImported, onClose }: ImportMode
             <input
               ref={inputRef}
               type="file"
-              accept=".glb,.gltf,.obj,.stl,model/gltf-binary,model/gltf+json,model/stl,text/plain"
+              accept=".glb,.gltf,.obj,.stl,.fbx,model/gltf-binary,model/gltf+json,model/stl,text/plain"
               hidden
               onChange={(event) => {
                 const file = event.target.files?.[0]
@@ -231,6 +268,9 @@ export function ImportModelDialog({ projectId, onImported, onClose }: ImportMode
                 {template.format === 'obj' && (
                   <p className="muted small">{messages.editorImportObjHint}</p>
                 )}
+                {template.format === 'fbx' && (
+                  <p className="muted small">{messages.editorImportFbxHint}</p>
+                )}
               </div>
             )}
 
@@ -249,7 +289,7 @@ export function ImportModelDialog({ projectId, onImported, onClose }: ImportMode
                 type="button"
                 className="button button-primary button-sm"
                 onClick={() => void handleImport()}
-                disabled={!parsed || status !== 'ready'}
+                disabled={(!parsed && !localTemplate) || status !== 'ready'}
               >
                 <Upload size={14} aria-hidden="true" />
                 <span className="button-label">{messages.editorImportAction}</span>

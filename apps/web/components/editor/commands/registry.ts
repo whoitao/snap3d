@@ -1,6 +1,7 @@
 'use client'
 
 import type { WebMessages } from '@snap3d/shared'
+import { animationValueFromNode, getNode } from '@snap3d/scene'
 import type { MeshSceneNodeV3, Modifier, Scene } from '@snap3d/scene'
 
 import {
@@ -448,6 +449,50 @@ export function createEditorCommands(deps: CommandDeps): EditorCommand[] {
       category: 'edit',
       shortcuts: [],
       run: deps.openHistory,
+    },
+    {
+      id: 'animation.toggleTimeline',
+      label: messages.editorTimeline,
+      category: 'view',
+      shortcuts: [],
+      run: () => store().toggleTimeline(),
+    },
+    {
+      id: 'animation.playPause',
+      label: messages.editorTimelinePlay,
+      category: 'view',
+      shortcuts: ['Space'],
+      // 没有动画数据时不抢占空格（避免与未来的漫游/预览快捷键冲突）。
+      when: () => store().scene?.animation !== undefined,
+      run: () => {
+        const state = store()
+        if (!state.timelineOpen) state.toggleTimeline()
+        state.setAnimationPlaying(!state.animationPlaying)
+      },
+    },
+    {
+      id: 'animation.addKeyframe',
+      label: messages.editorTimelineAddKeyframe,
+      category: 'object',
+      shortcuts: ['K'],
+      when: (ctx) => ctx.hasSelection && !ctx.editing,
+      run: () => {
+        const state = store()
+        const scene = state.scene
+        if (!scene || !state.selectedId) return
+        const node = getNode(scene, state.selectedId)
+        if (!node) return
+        if (!state.timelineOpen) state.toggleTimeline()
+        // 三个变换通道一次写入，只留一条历史。
+        state.beginInteraction('editorAnimationKeyframeAdded')
+        for (const property of ['position', 'rotation', 'scale'] as const) {
+          const value = animationValueFromNode(node, property)
+          if (value) {
+            state.addKeyframe(node.id, property, state.animationTime, value, { record: false })
+          }
+        }
+        state.endInteraction()
+      },
     },
     {
       id: 'modifier.boolean.difference',

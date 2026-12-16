@@ -8,15 +8,19 @@ import {
   batchRename,
   collectionNameConflict,
   createCollection,
+  createDefaultSceneAnimation,
   createIdentityTransform,
   createSceneId,
   getNode,
   getNodeMap,
   removeCollectionCascade,
+  snapAnimationTime,
+  type AnimationProperty,
   type BatchRenameOptions,
   type CameraNodeConfig,
   type LightNodeConfig,
   type Scene,
+  type SceneAnimation,
   type SceneEnvironment,
   type SceneMaterial,
   type SceneNode,
@@ -184,6 +188,13 @@ export interface EditorState {
   snapIndicator: SnapIndicatorState | null
   measureMode: boolean
   measurements: Measurement[]
+  /** M5-2：底部时间轴是否展开；属于编辑器偏好吗？否，跟随项目会话即可。 */
+  timelineOpen: boolean
+  /** M5-2：播放状态是瞬态，不进历史、不写入 Scene。 */
+  animationPlaying: boolean
+  animationTime: number
+  /** M5-2：播放头/关键帧吸附到 1/30 秒。 */
+  animationSnap: boolean
   past: HistorySnapshot[]
   future: HistorySnapshot[]
   interactionStart: Scene | null
@@ -288,6 +299,33 @@ export interface EditorState {
   assignNodesToCollection: (ids: readonly string[], collectionId: string | null) => void
   /** M4-4：批量改名（前缀/后缀/序号），单条历史。 */
   batchRenameNodes: (ids: readonly string[], options: BatchRenameOptions) => void
+
+  /** M5-2：时间轴开关与播放控制（瞬态，不进历史）。 */
+  toggleTimeline: () => void
+  setAnimationPlaying: (playing: boolean) => void
+  setAnimationTime: (time: number) => void
+  toggleAnimationSnap: () => void
+  /** M5-2：动画数据本身的编辑都进历史，可撤销。 */
+  setSceneAnimation: (animation: SceneAnimation | undefined, options?: PatchOptions) => void
+  setAnimationDuration: (duration: number) => void
+  toggleAnimationLoop: () => void
+  addKeyframe: (
+    nodeId: string,
+    property: AnimationProperty,
+    time: number,
+    value: readonly number[],
+    options?: PatchOptions,
+  ) => void
+  removeKeyframe: (trackIndex: number, keyframeIndex: number) => void
+  /** 拖动关键帧：时间被夹在相邻关键帧之间，保证严格递增。 */
+  moveKeyframe: (
+    trackIndex: number,
+    keyframeIndex: number,
+    time: number,
+    options?: PatchOptions,
+  ) => void
+  addCameraCut: (time: number, cameraId: string) => void
+  removeCameraCut: (index: number) => void
 
   upsertMaterial: (id: string, material: SceneMaterial, options?: PatchOptions) => void
   patchMaterial: (id: string, patch: Partial<SceneMaterial>, options?: PatchOptions) => void
@@ -456,6 +494,10 @@ export const useEditorStore = create<EditorState>((set, get) => {
     snapIndicator: null,
     measureMode: false,
     measurements: [],
+    timelineOpen: false,
+    animationPlaying: false,
+    animationTime: 0,
+    animationSnap: true,
     past: [],
     future: [],
     interactionStart: null,
@@ -487,6 +529,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
         snapIndicator: null,
         measureMode: false,
         measurements: [],
+        timelineOpen: false,
+        animationPlaying: false,
+        animationTime: 0,
         past: [],
         future: [],
         interactionStart: null,
@@ -819,6 +864,175 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const state = get()
       if (!state.scene) return
       commit(touch({ ...state.scene, rendering }), { label: 'editorTransform', ...options })
+    },
+
+    toggleTimeline: () =>
+      set((state) => ({
+        timelineOpen: !state.timelineOpen,
+        animationPlaying: state.timelineOpen ? false : state.animationPlaying,
+      })),
+
+    setAnimationPlaying: (playing) => set({ animationPlaying: playing }),
+
+    setAnimationTime: (time) => set({ animationTime: Math.max(0, time) }),
+
+    toggleAnimationSnap: () => set((state) => ({ animationSnap: !state.animationSnap })),
+
+    setSceneAnimation: (animation, options) => {
+      const state = get()
+      if (!state.scene) return
+      commit(touch({ ...state.scene, animation }), { label: 'editorAnimation', ...options })
+    },
+
+    setAnimationDuration: (duration) => {
+      const state = get()
+      if (!state.scene) return
+      const animation = state.scene.animation
+      if (!animation) return
+      const nextDuration = Math.min(600, Math.max(0.1, duration))
+      // 缩短时长时截断超出的关键帧与相机切换，避免保存时被 Schema 拒绝。
+      const tracks = animation.tracks
+        .map((track) => ({
+          ...track,
+          keyframes: track.keyframes.filter((keyframe) => keyframe.time <= nextDuration),
+        }))
+        .filter((track) => track.keyframes.length > 0)
+      const cameraCuts = animation.cameraCuts?.filter((cut) => cut.time <= nextDuration)
+      commit(
+        touch({
+          ...state.scene,
+          animation: {
+            ...animation,
+            duration: nextDuration,
+            tracks,
+            ...(cameraCuts && cameraCuts.length > 0 ? { cameraCuts } : { cameraCuts: undefined }),
+          },
+        }),
+        { label: 'editorAnimationDuration' },
+      )
+      set({ animationTime: Math.min(get().animationTime, nextDuration) })
+    },
+
+    toggleAnimationLoop: () => {
+      const state = get()
+      if (!state.scene?.animation) return
+      commit(
+        touch({
+          ...state.scene,
+          animation: { ...state.scene.animation, loop: !state.scene.animation.loop },
+        }),
+        { label: 'editorAnimationLoop' },
+      )
+    },
+
+    addKeyframe: (nodeId, property, time, value, options) => {
+      const state = get()
+      if (!state.scene) return
+      const animation = state.scene.animation ?? createDefaultSceneAnimation()
+      const clamped = Math.min(animation.duration, Math.max(0, snapAnimationTime(time, true)))
+      const tracks = animation.tracks.map((track) => ({
+        ...track,
+        keyframes: [...track.keyframes],
+      }))
+      const index = tracks.findIndex(
+        (track) => track.nodeId === nodeId && track.property === property,
+      )
+      const values = [...value]
+      if (index < 0) {
+        if (tracks.length >= 200) return
+        tracks.push({ nodeId, property, keyframes: [{ time: clamped, value: values }] })
+      } else {
+        const track = tracks[index]!
+        const keyframes = track.keyframes.filter(
+          (keyframe) => Math.abs(keyframe.time - clamped) > 1e-6,
+        )
+        keyframes.push({ time: clamped, value: values })
+        keyframes.sort((a, b) => a.time - b.time)
+        tracks[index] = { ...track, keyframes }
+      }
+      commit(touch({ ...state.scene, animation: { ...animation, tracks } }), {
+        label: 'editorAnimationKeyframeAdded',
+        ...options,
+      })
+    },
+
+    removeKeyframe: (trackIndex, keyframeIndex) => {
+      const state = get()
+      const animation = state.scene?.animation
+      if (!state.scene || !animation) return
+      const track = animation.tracks[trackIndex]
+      if (!track || !track.keyframes[keyframeIndex]) return
+      const keyframes = track.keyframes.filter((_, index) => index !== keyframeIndex)
+      const tracks =
+        keyframes.length === 0
+          ? animation.tracks.filter((_, index) => index !== trackIndex)
+          : animation.tracks.map((item, index) =>
+              index === trackIndex ? { ...item, keyframes } : item,
+            )
+      commit(touch({ ...state.scene, animation: { ...animation, tracks } }), {
+        label: 'editorAnimationKeyframeRemoved',
+      })
+    },
+
+    moveKeyframe: (trackIndex, keyframeIndex, time, options) => {
+      const state = get()
+      const animation = state.scene?.animation
+      if (!state.scene || !animation) return
+      const track = animation.tracks[trackIndex]
+      const current = track?.keyframes[keyframeIndex]
+      if (!track || !current) return
+      const previous = track.keyframes[keyframeIndex - 1]
+      const next = track.keyframes[keyframeIndex + 1]
+      const min = previous ? previous.time + 0.001 : 0
+      const max = Math.max(
+        min,
+        Math.min(next ? next.time - 0.001 : animation.duration, animation.duration),
+      )
+      const target = Math.min(max, Math.max(min, snapAnimationTime(time, state.animationSnap)))
+      if (Math.abs(target - current.time) < 1e-6) return
+      const keyframes = track.keyframes.map((keyframe, index) =>
+        index === keyframeIndex ? { ...keyframe, time: target } : keyframe,
+      )
+      const tracks = animation.tracks.map((item, index) =>
+        index === trackIndex ? { ...item, keyframes } : item,
+      )
+      commit(touch({ ...state.scene, animation: { ...animation, tracks } }), {
+        label: 'editorAnimationKeyframeMoved',
+        ...options,
+      })
+    },
+
+    addCameraCut: (time, cameraId) => {
+      const state = get()
+      if (!state.scene) return
+      const node = getNode(state.scene, cameraId)
+      if (!node || node.type !== 'camera') return
+      const animation = state.scene.animation ?? createDefaultSceneAnimation()
+      const clamped = Math.min(animation.duration, Math.max(0, snapAnimationTime(time, true)))
+      const cuts = (animation.cameraCuts ?? []).filter((cut) => Math.abs(cut.time - clamped) > 1e-6)
+      cuts.push({ time: clamped, cameraId })
+      cuts.sort((a, b) => a.time - b.time)
+      if (cuts.length > 100) return
+      commit(touch({ ...state.scene, animation: { ...animation, cameraCuts: cuts } }), {
+        label: 'editorAnimationCameraCutAdded',
+      })
+    },
+
+    removeCameraCut: (index) => {
+      const state = get()
+      const animation = state.scene?.animation
+      if (!state.scene || !animation?.cameraCuts?.[index]) return
+      const cameraCuts = animation.cameraCuts.filter((_, itemIndex) => itemIndex !== index)
+      commit(
+        touch({
+          ...state.scene,
+          animation: {
+            ...animation,
+            ...(cameraCuts.length > 0 ? { cameraCuts } : { cameraCuts: undefined }),
+          },
+        }),
+        { label: 'editorAnimationCameraCutRemoved' },
+      )
     },
 
     setLookThrough: (id) => set({ lookThroughId: id, viewPinned: false }),

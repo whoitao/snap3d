@@ -12,6 +12,8 @@ import {
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import {
   applyRenderQuality,
+  collectAnimatedMeshIds,
+  collectAnimatedNodeIds,
   collectBooleanOperandIds,
   getNode,
   isLodEligible,
@@ -36,6 +38,7 @@ import { getGeometryDefinition, isWallGeometry, type EditableGeometry } from '@s
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 
+import { AnimationDriver } from '../scene/animation-driver'
 import { LightLinkLayers } from '../scene/light-link-layers'
 import { MeshMaterialView } from '../scene/mesh-material'
 import { MotionNode } from '../scene/motion-node'
@@ -70,6 +73,9 @@ const IsolationVisibilityContext = createContext<Set<string> | null>(null)
 
 /** M4-6：被实例化层接管的节点；普通 Mesh 路径必须跳过，避免重复绘制。 */
 const InstancedNodeIdsContext = createContext<Set<string> | null>(null)
+
+/** M5-3：被关键帧驱动的节点；这些节点不再套用 motion 预设，避免双重驱动。 */
+const AnimatedNodeIdsContext = createContext<Set<string> | null>(null)
 
 interface ObjectRegistry {
   get: (id: string) => THREE.Object3D | undefined
@@ -184,19 +190,38 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
   // M4-6：自动实例化只接管安全集合；选中/编辑节点自动回到普通 Mesh。
   const selectedIds = useEditorStore((state) => state.selectedIds)
   const editingNodeId = useMeshEditStore((state) => state.nodeId)
+  const animationPlaying = useEditorStore((state) => state.animationPlaying)
+  const animationTime = useEditorStore((state) => state.animationTime)
+  const animation = scene.animation
+  // M5-3：关键帧节点与其子树必须退出自动实例化，否则动画会被合批吞掉。
+  const animatedMeshIds = useMemo(
+    () => collectAnimatedMeshIds(scene.nodes, animation),
+    [scene.nodes, animation],
+  )
+  const animatedNodeIds = useMemo(() => collectAnimatedNodeIds(animation), [animation])
   const instancingPlan = useMemo(() => {
     if (!autoInstancing) return null
     const plan = planEditorInstancing(scene, { selectedIds, editingNodeId })
-    const groups = isolationVisible
-      ? plan.groups
-          .map((group) => ({
-            ...group,
-            nodeIds: group.nodeIds.filter((id) => isolationVisible.has(id)),
-          }))
-          .filter((group) => group.nodeIds.length >= 2)
-      : plan.groups
+    const groups = plan.groups
+      .map((group) => ({
+        ...group,
+        nodeIds:
+          animatedMeshIds.size > 0
+            ? group.nodeIds.filter((id) => !animatedMeshIds.has(id))
+            : group.nodeIds,
+      }))
+      .filter((group) => group.nodeIds.length >= 2)
+      .map((group) =>
+        isolationVisible
+          ? {
+              ...group,
+              nodeIds: group.nodeIds.filter((id) => isolationVisible.has(id)),
+            }
+          : group,
+      )
+      .filter((group) => group.nodeIds.length >= 2)
     return { groups, ids: new Set(groups.flatMap((group) => group.nodeIds)) }
-  }, [autoInstancing, scene, selectedIds, editingNodeId, isolationVisible])
+  }, [autoInstancing, scene, selectedIds, editingNodeId, isolationVisible, animatedMeshIds])
   const instancedIds = instancingPlan?.ids ?? null
   const instancingGroups = instancingPlan?.groups ?? []
 
@@ -226,7 +251,9 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
       <Canvas
         shadows={profile.shadows.enabled}
         dpr={[1, 1.75]}
-        frameloop={hasMotion && motionActive && pageVisible ? 'always' : 'demand'}
+        frameloop={
+          animationPlaying || (hasMotion && motionActive && pageVisible) ? 'always' : 'demand'
+        }
         camera={{
           position: cameraPosition,
           fov: cameraConfig?.fov ?? 35,
@@ -267,30 +294,41 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
 
         <IsolationVisibilityContext.Provider value={isolationVisible}>
           <InstancedNodeIdsContext.Provider value={instancedIds}>
-            <group>
-              {scene.nodes
-                .filter((node) => node.parentId === null)
-                .map((node) => (
-                  <SceneNodeView
-                    key={node.id}
-                    node={node}
-                    scene={scene}
-                    shadows={profile.shadows}
-                    motionPlaying={motionActive}
-                  />
-                ))}
-            </group>
-            {instancingGroups.length > 0 && (
-              <EditorInstancedMeshes
-                scene={scene}
-                groups={instancingGroups}
-                transmission={qualityPreset.transmission}
-                wireframe={shading === 'wireframe'}
-                xray={shading === 'xray'}
-              />
-            )}
+            <AnimatedNodeIdsContext.Provider value={animatedNodeIds}>
+              <group>
+                {scene.nodes
+                  .filter((node) => node.parentId === null)
+                  .map((node) => (
+                    <SceneNodeView
+                      key={node.id}
+                      node={node}
+                      scene={scene}
+                      shadows={profile.shadows}
+                      motionPlaying={motionActive}
+                    />
+                  ))}
+              </group>
+              {instancingGroups.length > 0 && (
+                <EditorInstancedMeshes
+                  scene={scene}
+                  groups={instancingGroups}
+                  transmission={qualityPreset.transmission}
+                  wireframe={shading === 'wireframe'}
+                  xray={shading === 'xray'}
+                />
+              )}
+            </AnimatedNodeIdsContext.Provider>
           </InstancedNodeIdsContext.Provider>
         </IsolationVisibilityContext.Provider>
+
+        {animation && (
+          <AnimationDriver
+            animation={animation}
+            sceneNodes={scene.nodes}
+            playing={animationPlaying && pageVisible}
+            time={animationTime}
+          />
+        )}
 
         {gridVisible && (
           <gridHelper
@@ -522,8 +560,10 @@ function SceneNodeView({
   const selected = useEditorStore((state) => state.selectedIds.has(node.id))
   const isolationVisible = useContext(IsolationVisibilityContext)
   const instancedIds = useContext(InstancedNodeIdsContext)
+  // M5-3：关键帧优先于 motion 预设，避免同一节点被两套运行时同时驱动。
+  const animated = useContext(AnimatedNodeIdsContext)?.has(node.id) ?? false
   const ref = useRef<THREE.Group>(null)
-  const motion = useMemo(() => readMotionConfig(node), [node])
+  const motion = useMemo(() => (animated ? null : readMotionConfig(node)), [node, animated])
 
   useEffect(() => {
     if (ref.current) registry.setObject(node.id, ref.current)

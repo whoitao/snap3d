@@ -9,7 +9,7 @@ import {
 } from '@snap3d/shared'
 import { z } from 'zod'
 
-import type { ModelGeometry } from './schema-v3'
+import type { ModelGeometry, SceneAnimation } from './schema-v3'
 
 /**
  * Scene Schema v2：A1 起为当前版本。v2 相对 v1 只做加法——
@@ -565,7 +565,14 @@ export const sceneLegacySchema = createLegacySceneSchema()
 type ParsedScene = z.infer<typeof sceneSchema>
 type ParsedLegacyScene = z.infer<typeof sceneLegacySchema>
 
-export type Scene = Omit<ParsedScene, 'nodes'> & { nodes: SceneNode[] }
+/**
+ * 编辑器底稿仍是 v2 形状，但 M5 的动画是场景级可选字段：
+ * 它不参与 v2 Zod 校验，只在保存/发布时由 `parseSceneV3` 校验。
+ */
+export type Scene = Omit<ParsedScene, 'nodes'> & {
+  nodes: SceneNode[]
+  animation?: SceneAnimation
+}
 export type LegacyScene = Omit<ParsedLegacyScene, 'nodes'> & { nodes: SceneNode[] }
 
 const utf8Encoder = new TextEncoder()

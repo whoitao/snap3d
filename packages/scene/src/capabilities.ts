@@ -36,8 +36,8 @@ export const CLIENT_CAPABILITIES_HEADER = 'x-snap3d-capabilities'
  * 当前 Web/桌面客户端真正能读写的场景能力。
  *
  * M2 落地修改器、UV 投影与材质槽；M3 落地自定义网格；M4 落地 physical 材质、
- * 进阶灯光与集合。未实现的能力（animation）仍不声明，旧客户端保存含该字段的
- * 场景时服务端继续返回 409。
+ * 进阶灯光与集合；M5 落地关键帧动画。旧客户端保存含 animation 字段的场景时
+ * 服务端继续返回 409。
  */
 export const CURRENT_CLIENT_SCENE_CAPABILITIES: readonly SceneCapability[] = [
   'modifiers',
@@ -47,6 +47,7 @@ export const CURRENT_CLIENT_SCENE_CAPABILITIES: readonly SceneCapability[] = [
   'physicalMaterial',
   'lighting',
   'collections',
+  'animation',
 ]
 
 const CAPABILITY_SET = new Set<string>(SCENE_CAPABILITIES)

@@ -43,6 +43,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Film,
   Focus,
   Globe,
   Grid3x3,
@@ -103,6 +104,7 @@ import { CommandPalette, ShortcutHelp } from './commands/command-palette'
 import { createEditorCommands } from './commands/registry'
 import { executeCommand, useCommandKeyboard } from './commands/use-command-keyboard'
 import { HistoryPanel } from './history-panel'
+import { TimelinePanel } from './timeline-panel'
 import { MarqueeOverlay } from './marquee-overlay'
 import { SelectionFilterMenu } from './selection-filter-menu'
 import { TransformHud } from './transform-hud'
@@ -118,6 +120,7 @@ import { ImportModelDialog } from './import-model-dialog'
 import {
   createImportedModelNodes,
   createLightNode,
+  createLocalTemplateNodes,
   createPrimitiveNode,
   createProceduralNode,
   createSweepNode,
@@ -202,6 +205,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const marqueeMode = useEditorStore((state) => state.marqueeMode)
   const measureMode = useEditorStore((state) => state.measureMode)
   const sweepDrawActive = useEditorStore((state) => state.sweepDrawActive)
+  const timelineOpen = useEditorStore((state) => state.timelineOpen)
   const saveStatus = useEditorStore((state) => state.saveStatus)
   const dirty = useEditorStore((state) => state.dirty)
   const pastLength = useEditorStore((state) => state.past.length)
@@ -948,6 +952,33 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     [messages.editorImportDone],
   )
 
+  const handleLocalImportedModel = useCallback(
+    (payload: {
+      template: Parameters<typeof createLocalTemplateNodes>[0]['template']
+      name: string
+      materialStrategy: Parameters<typeof createLocalTemplateNodes>[0]['materialStrategy']
+    }) => {
+      const current = useEditorStore.getState().scene
+      if (!current) return
+      const fallbackMaterialId = Object.entries(current.materials).find(
+        ([, material]) => material.sourceMaterialId === null,
+      )?.[0]
+      const instantiation = createLocalTemplateNodes({
+        template: payload.template,
+        name: payload.name,
+        drop: [0, 0, 0],
+        materialStrategy: payload.materialStrategy,
+        fallbackMaterialId,
+      })
+      useEditorStore
+        .getState()
+        .insertNodes(instantiation.nodes, instantiation.materials, [instantiation.rootId])
+      setNotice(messages.editorImportDone.replace('{name}', payload.name))
+      setImportOpen(false)
+    },
+    [messages.editorImportDone],
+  )
+
   const handleGuestSave = useCallback(async () => {
     if (!isGuest || !scene || guestSavingRef.current) return
 
@@ -1615,6 +1646,16 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
             >
               <Spline size={15} aria-hidden="true" />
             </button>
+            <button
+              type="button"
+              className={timelineOpen ? 'tool-button is-icon is-active' : 'tool-button is-icon'}
+              onClick={() => useEditorStore.getState().toggleTimeline()}
+              title={messages.editorTimeline}
+              aria-label={messages.editorTimeline}
+              aria-pressed={timelineOpen}
+            >
+              <Film size={15} aria-hidden="true" />
+            </button>
           </div>
 
           <button
@@ -2048,6 +2089,10 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         </aside>
       </div>
 
+      {timelineOpen && scene && (
+        <TimelinePanel scene={scene} onClose={() => useEditorStore.getState().toggleTimeline()} />
+      )}
+
       <footer className="editor-footer">
         <TruncatedText
           className="editor-footer-user"
@@ -2122,6 +2167,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         <ImportModelDialog
           projectId={isGuest ? null : project.id}
           onImported={handleImportedModel}
+          onLocalImported={handleLocalImportedModel}
           onClose={() => setImportOpen(false)}
         />
       )}
