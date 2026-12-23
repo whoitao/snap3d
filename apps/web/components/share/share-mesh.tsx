@@ -33,7 +33,11 @@ export function ViewerMesh({
 
   if (modelGeometry && modelMesh.status === 'missing') {
     return (
-      <mesh castShadow={node.castShadow} receiveShadow={node.receiveShadow}>
+      <mesh
+        castShadow={node.castShadow}
+        receiveShadow={node.receiveShadow}
+        userData={{ nodeId: node.id }}
+      >
         <boxGeometry args={[0.4, 0.4, 0.4]} />
         <meshBasicMaterial color="#ef4444" wireframe />
       </mesh>
@@ -42,7 +46,12 @@ export function ViewerMesh({
   if (!geometry) return null
 
   return (
-    <mesh ref={meshRef} castShadow={node.castShadow} receiveShadow={node.receiveShadow}>
+    <mesh
+      ref={meshRef}
+      castShadow={node.castShadow}
+      receiveShadow={node.receiveShadow}
+      userData={{ nodeId: node.id }}
+    >
       <primitive object={geometry} attach="geometry" />
       <MeshMaterialView material={material} envMapIntensity={envMapIntensity} />
     </mesh>

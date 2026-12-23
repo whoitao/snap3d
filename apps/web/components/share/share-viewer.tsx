@@ -10,6 +10,7 @@ import {
   detectSceneVersionGate,
   getNode,
   normalizeSceneForRuntime,
+  readExplodeConfig,
   readMotionConfig,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
   resolveRenderProfile,
@@ -20,11 +21,12 @@ import {
   type Scene,
   type SceneNode,
 } from '@snap3d/scene'
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 
 import { useWebPreferences } from '@/components/preferences-provider'
 import { AnimationDriver } from '@/components/scene/animation-driver'
+import { ExplodeScope, useExplodeOffsetLocal } from '@/components/scene/explode-node'
 import { MotionNode } from '@/components/scene/motion-node'
 import { PathMotionNode } from '@/components/scene/path-motion-node'
 import { RenderProfileStage } from '@/components/scene/render-profile-stage'
@@ -110,10 +112,27 @@ function ShareSceneViewer({
       scene.nodes.some((node) => readMotionConfig(node) !== null && !animatedNodeIds.has(node.id)),
     [scene.nodes, animatedNodeIds],
   )
+  const explodeConfigs = useMemo(() => {
+    const configs = []
+    for (const node of scene.nodes) {
+      const config = readExplodeConfig(node)
+      if (config) configs.push(config)
+    }
+    return configs
+  }, [scene.nodes])
+  const hasExplode = explodeConfigs.length > 0
+  const explodeAutoPlay = explodeConfigs.some((config) => config.autoPlay)
+  const explodeDuration =
+    explodeConfigs.length > 0 ? Math.max(...explodeConfigs.map((config) => config.duration)) : 1.2
+  const explodePlayback = useMemo(() => {
+    const preferred = explodeConfigs.find((config) => config.autoPlay) ?? explodeConfigs[0]
+    return preferred?.playback ?? 'once'
+  }, [explodeConfigs])
   // 漫游世界只构建一次：既是 WalkRig 的碰撞来源，也用来判断场景有没有可站立地面。
+  // 拆解在漫游时固定为 0，因此碰撞排除集合不包含仅由拆解带动的网格。
   const walkWorld = useMemo(
-    () => buildWalkWorld(scene, modelBoxes, motion.renderMeshIds),
-    [scene, modelBoxes, motion.renderMeshIds],
+    () => buildWalkWorld(scene, modelBoxes, motion.walkExcludeMeshIds),
+    [scene, modelBoxes, motion.walkExcludeMeshIds],
   )
   const walkAvailable = useMemo(() => hasWalkGround(walkWorld), [walkWorld])
   const excludedMeshIds = useMemo(() => {
@@ -147,6 +166,111 @@ function ShareSceneViewer({
   }, [reducedMotion])
   const animationDurationSeconds = animation ? animationDuration(animation) : 0
   const animationActive = animationPlaying && pageVisible
+  // 拆解展示状态：所有 explode 容器共享同一个全局进度，不写入场景。
+  const [explodeProgress, setExplodeProgress] = useState(0)
+  const [explodePlaying, setExplodePlaying] = useState(false)
+  const explodeProgressRef = useRef(0)
+  const explodeLegRef = useRef<{ from: number; to: number; startedAt: number } | null>(null)
+  const explodeTouched = useRef(false)
+  const explodeAutoStarted = useRef(false)
+  const explodeStorageKey = `snap3d:explode:${showcase.shareToken}`
+  const applyExplodeProgress = useCallback((value: number) => {
+    const next = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0
+    explodeProgressRef.current = next
+    setExplodeProgress(next)
+  }, [])
+  // 本次会话内恢复拆解进度（不落库）；已有进度时不再自动播放覆盖用户状态。
+  useEffect(() => {
+    if (!hasExplode) return
+    try {
+      const raw = window.sessionStorage.getItem(explodeStorageKey)
+      if (!raw) return
+      const stored = Number(raw)
+      if (!Number.isFinite(stored) || stored <= 0) return
+      const next = Math.min(1, Math.max(0, stored))
+      explodeProgressRef.current = next
+      setExplodeProgress(next)
+      explodeAutoStarted.current = true
+    } catch {
+      // sessionStorage 不可用时只保留内存进度。
+    }
+  }, [explodeStorageKey, hasExplode])
+  useEffect(() => {
+    if (!hasExplode) return
+    const timer = window.setTimeout(() => {
+      try {
+        window.sessionStorage.setItem(explodeStorageKey, String(explodeProgress))
+      } catch {
+        // ignore
+      }
+    }, 120)
+    return () => window.clearTimeout(timer)
+  }, [explodeProgress, explodeStorageKey, hasExplode])
+  useEffect(() => {
+    if (!hasExplode || explodeAutoStarted.current) return
+    explodeAutoStarted.current = true
+    if (reducedMotion || !explodeAutoPlay || explodeTouched.current) return
+    applyExplodeProgress(0)
+    explodeLegRef.current = { from: 0, to: 1, startedAt: performance.now() }
+    setExplodePlaying(true)
+  }, [applyExplodeProgress, explodeAutoPlay, hasExplode, reducedMotion])
+  useEffect(() => {
+    if (mode !== 'orbit') {
+      setExplodePlaying(false)
+      explodeLegRef.current = null
+    }
+  }, [mode])
+  useEffect(() => {
+    if (!explodePlaying || !pageVisible || mode !== 'orbit') return
+    let frame = 0
+    const tick = (now: number) => {
+      let leg = explodeLegRef.current
+      if (!leg) {
+        leg = {
+          from: Math.min(1, Math.max(0, explodeProgressRef.current)),
+          to: 1,
+          startedAt: now,
+        }
+        explodeLegRef.current = leg
+      }
+      if (leg.startedAt <= 0) leg.startedAt = now
+      const distance = Math.abs(leg.to - leg.from)
+      const total = Math.max(0.2, explodeDuration * Math.max(0.05, distance))
+      const elapsed = Math.max(0, (now - leg.startedAt) / 1000)
+      const t = Math.min(1, elapsed / total)
+      const eased = t * t * (3 - 2 * t)
+      applyExplodeProgress(leg.from + (leg.to - leg.from) * eased)
+      if (t >= 1) {
+        applyExplodeProgress(leg.to)
+        if (explodePlayback === 'once') {
+          explodeLegRef.current = null
+          setExplodePlaying(false)
+          return
+        }
+        if (explodePlayback === 'loop') {
+          applyExplodeProgress(0)
+          explodeLegRef.current = { from: 0, to: 1, startedAt: now }
+        } else {
+          explodeLegRef.current = { from: leg.to, to: leg.to >= 0.5 ? 0 : 1, startedAt: now }
+        }
+      }
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => {
+      cancelAnimationFrame(frame)
+      const leg = explodeLegRef.current
+      if (leg) {
+        // 暂停或页面不可见时保留方向和当前进度，恢复后从当前位置继续。
+        explodeLegRef.current = {
+          from: Math.min(1, Math.max(0, explodeProgressRef.current)),
+          to: leg.to,
+          startedAt: 0,
+        }
+      }
+    }
+  }, [applyExplodeProgress, explodeDuration, explodePlayback, explodePlaying, mode, pageVisible])
+  const explodeActiveProgress = mode === 'orbit' ? explodeProgress : 0
   const moveRef = useRef<MoveState>({ forward: 0, right: 0 })
   const hasProcedural = useMemo(
     () => scene.nodes.some((node) => node.type === 'mesh' && node.geometry.kind === 'procedural'),
@@ -231,6 +355,7 @@ function ShareSceneViewer({
                   motionMeshIds={motion.renderMeshIds}
                   motionActive={motionActive}
                   animatedNodeIds={animatedNodeIds}
+                  explodeProgress={explodeActiveProgress}
                 />
               ))}
             <OptimizedMeshLayer
@@ -370,6 +495,64 @@ function ShareSceneViewer({
           </button>
         )}
 
+        {hasExplode && mode === 'orbit' && (
+          <div className="share-animation share-explode">
+            <span className="share-explode-label">{messages.shareExplode}</span>
+            <button
+              type="button"
+              className="button button-ghost button-sm"
+              aria-pressed={explodePlaying}
+              aria-label={explodePlaying ? messages.shareExplodePause : messages.shareExplodePlay}
+              title={explodePlaying ? messages.shareExplodePause : messages.shareExplodePlay}
+              onClick={() => {
+                explodeTouched.current = true
+                if (explodePlaying) {
+                  setExplodePlaying(false)
+                  return
+                }
+                const current = Math.min(1, Math.max(0, explodeProgressRef.current))
+                if (explodePlayback === 'pingpong') {
+                  const headingBackward = explodeLegRef.current?.to === 0 && current > 0
+                  explodeLegRef.current = {
+                    from: current,
+                    to: current >= 0.999 || headingBackward ? 0 : 1,
+                    startedAt: performance.now(),
+                  }
+                } else if (current >= 0.999) {
+                  applyExplodeProgress(0)
+                  explodeLegRef.current = { from: 0, to: 1, startedAt: performance.now() }
+                } else {
+                  explodeLegRef.current = { from: current, to: 1, startedAt: performance.now() }
+                }
+                setExplodePlaying(true)
+              }}
+            >
+              {explodePlaying ? messages.shareExplodePause : messages.shareExplodePlay}
+            </button>
+            <input
+              type="range"
+              className="share-animation-progress"
+              min={0}
+              max={100}
+              step={1}
+              value={Math.round(explodeProgress * 100)}
+              aria-label={messages.shareExplodeProgress}
+              title={messages.shareExplodeProgress}
+              onChange={(event) => {
+                explodeTouched.current = true
+                explodeLegRef.current = null
+                setExplodePlaying(false)
+                applyExplodeProgress(Number(event.target.value) / 100)
+              }}
+            />
+            {reducedMotion && (
+              <span className="share-animation-hint muted small">
+                {messages.shareAnimationReducedMotion}
+              </span>
+            )}
+          </div>
+        )}
+
         {hasAnimation && (
           <div className="share-animation">
             <button
@@ -491,6 +674,7 @@ function ViewerNode({
   motionMeshIds,
   motionActive,
   animatedNodeIds,
+  explodeProgress,
 }: {
   node: SceneNode
   scene: Scene
@@ -503,11 +687,30 @@ function ViewerNode({
   motionActive: boolean
   /** 关键帧驱动的节点：不再套用 motion 预设。 */
   animatedNodeIds: ReadonlySet<string>
+  /** 全局拆解进度（漫游/导览模式固定为 0）。 */
+  explodeProgress: number
 }) {
   const children = scene.nodes.filter((child) => child.parentId === node.id)
   const animated = animatedNodeIds.has(node.id)
   const motion = useMemo(() => (animated ? null : readMotionConfig(node)), [node, animated])
+  const explode = useMemo(() => readExplodeConfig(node), [node])
+  const explodeOffset = useExplodeOffsetLocal(node)
   const renderMesh = node.type === 'mesh' && (!skipMeshes || motionMeshIds.has(node.id))
+  const childViews = children.map((child) => (
+    <ViewerNode
+      key={child.id}
+      node={child}
+      scene={scene}
+      shadows={shadows}
+      materialEnvMapIntensity={materialEnvMapIntensity}
+      hemisphereGroundColors={hemisphereGroundColors}
+      skipMeshes={skipMeshes}
+      motionMeshIds={motionMeshIds}
+      motionActive={motionActive}
+      animatedNodeIds={animatedNodeIds}
+      explodeProgress={explodeProgress}
+    />
+  ))
 
   const contents = (
     <>
@@ -522,21 +725,32 @@ function ViewerNode({
       {node.type === 'light' && (
         <ViewerLight node={node} shadows={shadows} groundColor={hemisphereGroundColors[node.id]} />
       )}
-      {children.map((child) => (
-        <ViewerNode
-          key={child.id}
-          node={child}
+      {explode ? (
+        <ExplodeScope
+          containerId={node.id}
+          config={explode}
           scene={scene}
-          shadows={shadows}
-          materialEnvMapIntensity={materialEnvMapIntensity}
-          hemisphereGroundColors={hemisphereGroundColors}
-          skipMeshes={skipMeshes}
-          motionMeshIds={motionMeshIds}
-          motionActive={motionActive}
-          animatedNodeIds={animatedNodeIds}
-        />
-      ))}
+          progress={explodeProgress}
+        >
+          {childViews}
+        </ExplodeScope>
+      ) : (
+        childViews
+      )}
     </>
+  )
+  const body = motion ? (
+    motion.type === 'path' ? (
+      <PathMotionNode config={motion} playing={motionActive} resetOnStop={false}>
+        {contents}
+      </PathMotionNode>
+    ) : (
+      <MotionNode config={motion} playing={motionActive} resetOnStop={false}>
+        {contents}
+      </MotionNode>
+    )
+  ) : (
+    contents
   )
 
   return (
@@ -548,19 +762,7 @@ function ViewerNode({
       scale={node.transform.scale}
       visible={node.visible}
     >
-      {motion ? (
-        motion.type === 'path' ? (
-          <PathMotionNode config={motion} playing={motionActive} resetOnStop={false}>
-            {contents}
-          </PathMotionNode>
-        ) : (
-          <MotionNode config={motion} playing={motionActive} resetOnStop={false}>
-            {contents}
-          </MotionNode>
-        )
-      ) : (
-        contents
-      )}
+      {explodeOffset ? <group position={explodeOffset}>{body}</group> : body}
     </group>
   )
 }

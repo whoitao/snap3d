@@ -5,9 +5,12 @@ import {
   animationDuration,
   exportSceneFile,
   ModifierEvaluationError,
+  readExplodeConfig,
   resolveRenderProfile,
   sceneExportWarnings,
+  sceneHasExplode,
   sceneV3RenderOverrides,
+  type ExplodeExportMode,
   type Scene,
   type SceneExportFormat,
   type SceneExportWarning,
@@ -77,7 +80,25 @@ export function ExportDialog({
 
   const animation = scene.animation
   const hasAnimation = (animation?.tracks.length ?? 0) > 0
-  const animationSeconds = animation ? animationDuration(animation) : 5
+  const hasExplode = useMemo(() => sceneHasExplode(scene), [scene])
+  const explodeSeconds = useMemo(() => {
+    let max = 0
+    for (const node of scene.nodes) {
+      const config = readExplodeConfig(node)
+      if (config) max = Math.max(max, config.duration)
+    }
+    return max
+  }, [scene.nodes])
+  const [explodeMode, setExplodeMode] = useState<ExplodeExportMode>(
+    hasExplode && (defaults.format === 'glb' || defaults.format === 'gltf')
+      ? 'animation'
+      : 'assembly',
+  )
+  const animationSeconds = animation
+    ? animationDuration(animation)
+    : explodeSeconds > 0
+      ? explodeSeconds
+      : 5
   const supportsAnimation = format === 'glb' || format === 'gltf'
 
   // M5-4：视频导出（独立按钮，不影响 3D 文件导出流程）。
@@ -122,7 +143,13 @@ export function ExportDialog({
       ),
     [scene.nodes],
   )
-  const exportWarnings = useMemo(() => sceneExportWarnings(scene, format), [scene, format])
+  const exportWarnings = useMemo(
+    () =>
+      sceneExportWarnings(scene, format, {
+        explodeMode: hasExplode ? explodeMode : undefined,
+      }),
+    [scene, format, explodeMode, hasExplode],
+  )
   const warningText: Partial<Record<SceneExportWarning, string>> = useMemo(
     () => ({
       triplanar_downgraded_to_box: messages.editorExportLossTriplanar,
@@ -134,6 +161,8 @@ export function ExportDialog({
       camera_cuts_baked: messages.editorExportWarningCameraCuts,
       motion_not_exported: messages.editorExportWarningMotion,
       usdz_animation_not_supported: messages.editorExportWarningUsdzAnimation,
+      explode_animation_limits_exceeded: messages.editorExportWarningExplodeLimits,
+      explode_animation_not_supported: messages.editorExportWarningExplodeUnsupported,
       modifier_geometry_fallback: messages.editorExportModifierError,
       obj_mtl_textures_missing: messages.editorExportLossObjPbr,
       obj_pbr_approximated: messages.editorExportLossObjPbr,
@@ -149,6 +178,8 @@ export function ExportDialog({
       messages.editorExportLossTriplanar,
       messages.editorExportModifierError,
       messages.editorExportWarningCameraCuts,
+      messages.editorExportWarningExplodeLimits,
+      messages.editorExportWarningExplodeUnsupported,
       messages.editorExportWarningMaterialAnimation,
       messages.editorExportWarningMotion,
       messages.editorExportWarningUsdzAnimation,
@@ -210,6 +241,7 @@ export function ExportDialog({
         // M2：带错误修改器时禁止静默导出回退几何。
         failOnModifierIssue: true,
         includeAnimation: supportsAnimation ? includeAnimation : false,
+        explodeMode: hasExplode ? explodeMode : 'assembly',
       })
 
       let data = result.data
@@ -273,6 +305,7 @@ export function ExportDialog({
         height,
         bitrate: videoBitrate,
         materialEnvMapIntensity: currentPresentation.materialEnvMapIntensity,
+        explodeMode: hasExplode ? explodeMode : 'assembly',
         resolveModel: resolveModelGeometry,
         onProgress: ({ ratio }) => setVideoProgress(Math.round(ratio * 100)),
         signal: controller.signal,
@@ -399,6 +432,20 @@ export function ExportDialog({
               onChange={(event) => setFilename(event.target.value)}
             />
           </label>
+
+          {hasExplode && (
+            <label className="export-field-wide">
+              <span>{messages.editorExportExplodeMode}</span>
+              <select
+                value={explodeMode}
+                onChange={(event) => setExplodeMode(event.target.value as ExplodeExportMode)}
+              >
+                <option value="assembly">{messages.editorExportExplodeAssembly}</option>
+                <option value="exploded">{messages.editorExportExplodeExploded}</option>
+                <option value="animation">{messages.editorExportExplodeAnimation}</option>
+              </select>
+            </label>
+          )}
         </div>
 
         <div className="export-options">

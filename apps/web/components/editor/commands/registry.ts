@@ -144,6 +144,13 @@ export function createEditorCommands(deps: CommandDeps): EditorCommand[] {
     store().groupNodes([...store().selectedIds], messages.editorNewGroup)
   }
 
+  const explodeGroupSelection = () => {
+    store().groupNodes([...store().selectedIds], messages.editorNewGroup, {
+      origin: 'center',
+      explode: true,
+    })
+  }
+
   const ungroupSelection = () => {
     const state = store()
     if (!state.selectedId) return
@@ -360,6 +367,14 @@ export function createEditorCommands(deps: CommandDeps): EditorCommand[] {
       shortcuts: ['Ctrl+G'],
       when: (ctx) => ctx.selectionCount >= 2,
       run: groupSelection,
+    },
+    {
+      id: 'object.explodeGroup',
+      label: messages.editorExplodeGroupSelection,
+      category: 'object',
+      shortcuts: [],
+      when: (ctx) => ctx.selectionCount >= 2,
+      run: explodeGroupSelection,
     },
     {
       id: 'object.ungroup',

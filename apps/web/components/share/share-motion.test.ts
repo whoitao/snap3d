@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest'
 
 import { planShareMotion } from './share-motion'
 
-function groupNode(id: string, parentId: string | null, motion = false): SceneNode {
+function groupNode(
+  id: string,
+  parentId: string | null,
+  motion = false,
+  explode = false,
+): SceneNode {
   return {
     id,
     type: 'group',
@@ -13,10 +18,11 @@ function groupNode(id: string, parentId: string | null, motion = false): SceneNo
     visible: true,
     locked: false,
     ...(motion ? { motion: { type: 'spin' as const, axis: 'y' as const, rpm: 30 } } : {}),
+    ...(explode ? { explode: { mode: 'radial' as const } } : {}),
   } as SceneNode
 }
 
-function meshNode(id: string, parentId: string | null, motion = false): SceneNode {
+function meshNode(id: string, parentId: string | null, motion = false, explode = false): SceneNode {
   return {
     id,
     type: 'mesh',
@@ -30,6 +36,7 @@ function meshNode(id: string, parentId: string | null, motion = false): SceneNod
     visible: true,
     locked: false,
     ...(motion ? { motion: { type: 'spin' as const, axis: 'y' as const, rpm: 30 } } : {}),
+    ...(explode ? { explode: { mode: 'radial' as const } } : {}),
   } as SceneNode
 }
 
@@ -47,6 +54,7 @@ describe('planShareMotion', () => {
     expect([...plan.rootIds]).toEqual(['n_root'])
     expect([...plan.excludedMeshIds].sort()).toEqual(['n_a', 'n_b'])
     expect([...plan.renderMeshIds].sort()).toEqual(['n_a', 'n_b'])
+    expect([...plan.walkExcludeMeshIds].sort()).toEqual(['n_a', 'n_b'])
   })
 
   it('子节点动效只标记自己这一支', () => {
@@ -69,6 +77,36 @@ describe('planShareMotion', () => {
     )
     expect([...plan.renderMeshIds]).toEqual(['n_gear'])
     expect([...plan.excludedMeshIds].sort()).toEqual(['n_door', 'n_gear'])
+  })
+
+  it('拆解子树退出静态合批，但不从漫游碰撞中排除', () => {
+    const plan = planShareMotion(
+      [
+        groupNode('n_root', null, false, true),
+        meshNode('n_a', 'n_root'),
+        groupNode('n_sub', 'n_root'),
+        meshNode('n_b', 'n_sub'),
+        meshNode('n_static', null),
+      ],
+      new Set(),
+    )
+    expect([...plan.renderMeshIds].sort()).toEqual(['n_a', 'n_b'])
+    expect([...plan.excludedMeshIds].sort()).toEqual(['n_a', 'n_b'])
+    expect(plan.walkExcludeMeshIds.size).toBe(0)
+  })
+
+  it('自动门在拆解子树中仍优先，且不参与漫游碰撞排除', () => {
+    const plan = planShareMotion(
+      [
+        groupNode('n_root', null, false, true),
+        meshNode('n_door', 'n_root'),
+        meshNode('n_gear', 'n_root'),
+      ],
+      new Set(['n_door']),
+    )
+    expect([...plan.renderMeshIds]).toEqual(['n_gear'])
+    expect([...plan.excludedMeshIds].sort()).toEqual(['n_door', 'n_gear'])
+    expect(plan.walkExcludeMeshIds.size).toBe(0)
   })
 
   it('无动效场景返回空集合', () => {
@@ -101,6 +139,7 @@ describe('planShareMotion', () => {
     expect([...plan.animatedMeshIds].sort()).toEqual(['n_door', 'n_static'])
     expect([...plan.excludedMeshIds].sort()).toEqual(['n_door', 'n_static'])
     expect([...plan.renderMeshIds].sort()).toEqual(['n_door', 'n_static'])
+    expect([...plan.walkExcludeMeshIds].sort()).toEqual(['n_door', 'n_static'])
     expect(plan.rootIds.size).toBe(0)
   })
 })

@@ -9408,6 +9408,12 @@ html[data-theme='dark'] .download-badge {
   white-space: nowrap;
 }
 
+.share-explode-label {
+  white-space: nowrap;
+  font-size: var(--s3d-font-xs);
+  color: var(--s3d-text-muted);
+}
+
 /* M5-4/5：导出预设、视频区与进度。 */
 .export-presets {
   display: flex;

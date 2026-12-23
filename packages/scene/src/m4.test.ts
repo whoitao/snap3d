@@ -478,6 +478,35 @@ describe('M4-6 · 编辑器性能规划', () => {
     expect(withSelection.instancedNodeIds).not.toContain(plan.instancedNodeIds[0])
   })
 
+  it('拆解容器本身与其子树退出实例化', () => {
+    const raw = createLargeSceneFixture(5)
+    const nodes = raw.nodes as Record<string, unknown>[]
+    const containerId = 'n_explodegrp1'
+    nodes.push({
+      id: containerId,
+      type: 'group',
+      name: '拆解组',
+      parentId: null,
+      transform: { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
+      visible: true,
+      locked: false,
+      explode: { mode: 'radial' },
+    })
+    for (const id of ['n_fx000003', 'n_fx000004']) {
+      const mesh = nodes.find((item) => item.id === id)!
+      mesh.parentId = containerId
+    }
+    const directExplode = nodes.find((item) => item.id === 'n_fx000002')!
+    directExplode.explode = { mode: 'axis' }
+
+    const scene = sceneV3Schema.parse(raw) as SceneV3
+    const plan = planEditorInstancing(scene as unknown as Scene)
+    expect([...plan.instancedNodeIds].sort()).toEqual(['n_fx000000', 'n_fx000001'])
+    expect(plan.instancedNodeIds).not.toContain('n_fx000002')
+    expect(plan.instancedNodeIds).not.toContain('n_fx000003')
+    expect(plan.instancedNodeIds).not.toContain('n_fx000004')
+  })
+
   it('编辑中的网格不实例化；LOD 仅覆盖程序化曲面', () => {
     const scene = sceneV3Schema.parse(createLargeSceneFixture(3)) as SceneV3
     const first = scene.nodes.find((node) => node.type === 'mesh')!

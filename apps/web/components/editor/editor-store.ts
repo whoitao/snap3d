@@ -8,6 +8,7 @@ import {
   batchRename,
   collectionNameConflict,
   createCollection,
+  createDefaultExplodeConfig,
   createDefaultSceneAnimation,
   createIdentityTransform,
   createSceneId,
@@ -32,6 +33,7 @@ import {
   buildWorldMatrices,
   composeTransformMatrix,
   decomposeWorldTransform,
+  selectionBoxes,
   topLevelSelectionIds,
 } from './align-distribute'
 import type { EditorViewSnapshot } from './editor-view'
@@ -277,8 +279,15 @@ export interface EditorState {
   setParent: (id: string, parentId: string | null) => void
   removeNode: (id: string) => void
   removeNodes: (ids: readonly string[]) => void
-  /** 把选中节点收进一个新组，保留各自世界位置；成功返回组 id。 */
-  groupNodes: (ids: readonly string[], name: string) => string | null
+  /**
+   * 把选中节点收进一个新组，保留各自世界位置；成功返回组 id。
+   * `origin: 'center'` 把组原点放到选区包围盒中心；`explode` 同时启用拆解。
+   */
+  groupNodes: (
+    ids: readonly string[],
+    name: string,
+    options?: { origin?: 'world' | 'center'; explode?: boolean },
+  ) => string | null
   /** 解组：按世界矩阵把子节点重新挂到组的父级，返回子节点 id。 */
   ungroupNode: (id: string) => string[] | null
   /** 粘贴/导入用：一次写入节点与材质并切换选中，只提交一条历史。 */
@@ -1120,32 +1129,57 @@ export const useEditorStore = create<EditorState>((set, get) => {
       })
     },
 
-    groupNodes: (ids, name) => {
+    groupNodes: (ids, name, options) => {
       const state = get()
       if (!state.scene) return null
       const rootIds = topLevelSelectionIds(state.scene, ids)
       if (rootIds.length < 2) return null
 
+      const origin = options?.origin ?? 'world'
+      const transform = createIdentityTransform()
+      if (origin === 'center') {
+        const boxes = selectionBoxes(state.scene, rootIds)
+        if (boxes.length > 0) {
+          const min = [Infinity, Infinity, Infinity]
+          const max = [-Infinity, -Infinity, -Infinity]
+          for (const box of boxes) {
+            for (let axis = 0; axis < 3; axis += 1) {
+              min[axis] = Math.min(min[axis]!, box.min[axis]!)
+              max[axis] = Math.max(max[axis]!, box.max[axis]!)
+            }
+          }
+          transform.position = [0, 1, 2].map((axis) => {
+            const value = (min[axis]! + max[axis]!) / 2
+            return Math.round(value * 1e6) / 1e6
+          }) as [number, number, number]
+        }
+      }
+
       const groupId = createSceneId('n')
-      const group: SceneNode = {
+      const group = {
         id: groupId,
         type: 'group',
         name: name.trim() || 'Group',
         parentId: null,
-        transform: createIdentityTransform(),
+        transform,
         visible: true,
         locked: false,
-      }
+        ...(options?.explode ? { explode: createDefaultExplodeConfig() } : {}),
+      } as SceneNode
 
       const roots = new Set(rootIds)
       const worldMatrices = buildWorldMatrices(state.scene)
+      const groupWorld = composeTransformMatrix(group.transform)
+      const inverseGroupWorld = groupWorld.clone().invert()
       const nodes = state.scene.nodes.map((node) => {
         if (!roots.has(node.id)) return node
         const world = worldMatrices.get(node.id)
         return {
           ...node,
           parentId: groupId,
-          transform: world ? decomposeWorldTransform(world) : node.transform,
+          transform: world
+            ? decomposeWorldTransform(inverseGroupWorld.clone().multiply(world))
+            : node.transform,
         } as SceneNode
       })
 

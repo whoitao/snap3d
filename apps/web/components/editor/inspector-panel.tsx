@@ -53,6 +53,7 @@ import {
   bevelEditableEdges,
   canReparent,
   changeMotionType,
+  createDefaultExplodeConfig,
   createDefaultMotion,
   createSceneId,
   createThreeGeometry,
@@ -67,6 +68,7 @@ import {
   transformEditableVertices,
   MODIFIER_LIMITS,
   readAutoDoorConfig,
+  readExplodeConfig,
   readMotionConfig,
   RENDER_POST_EFFECT_ORDER,
   type AutoDoorConfig,
@@ -4995,8 +4997,14 @@ export function InspectorPanel({
   const endInteraction = useEditorStore((state) => state.endInteraction)
   const motionPreview = useEditorPreviewStore((state) => state.motionPreview)
   const setMotionPreview = useEditorPreviewStore((state) => state.setMotionPreview)
+  const explodeProgress = useEditorPreviewStore((state) => state.explodeProgress)
+  const setExplodeProgress = useEditorPreviewStore((state) => state.setExplodeProgress)
 
   const [name, setNameValue] = useState(node?.name ?? '')
+  // 切换选中对象时归零拆解预览，避免把上一个节点的进度带到新节点；预览不写场景。
+  useEffect(() => {
+    setExplodeProgress(0)
+  }, [node?.id, setExplodeProgress])
   const [pendingMaterialDelete, setPendingMaterialDelete] = useState('')
   const [pendingDeleteId, setPendingDeleteId] = useState('')
   const [copiedCompositeId, setCopiedCompositeId] = useState('')
@@ -5074,6 +5082,15 @@ export function InspectorPanel({
   const autoDoor = readAutoDoorConfig(node)
   const motion = readMotionConfig(node)
   const motionNodeCount = scene.nodes.filter((item) => readMotionConfig(item) !== null).length
+  const explode = readExplodeConfig(node)
+  const explodeChildren = scene.nodes.filter(
+    (item) => item.parentId === node.id && (item.type === 'group' || item.type === 'mesh'),
+  )
+  const explodeReady = explodeChildren.length >= 2
+  const explodeChildIds = new Set(explodeChildren.map((item) => item.id))
+  const explodeKeyframeConflict = (scene.animation?.tracks ?? []).some(
+    (track) => track.property === 'position' && explodeChildIds.has(track.nodeId),
+  )
 
   // 素材库中所有可用贴图（七个通道去重），供 Inspector 贴图槽选择。
   const textureOptions: TextureOption[] = []
@@ -5835,6 +5852,202 @@ export function InspectorPanel({
               <small className="field-hint">
                 {messages.editorMotionLimitHint} ({motionNodeCount})
               </small>
+            )}
+          </InspectorBlock>
+        )}
+
+        {(node.type === 'group' || node.type === 'mesh') && (
+          <InspectorBlock
+            title={messages.editorExplode}
+            action={
+              <button
+                type="button"
+                role="switch"
+                aria-checked={explode !== null}
+                aria-label={messages.editorExplodeEnable}
+                title={messages.editorExplodeEnable}
+                className="snap-switch"
+                disabled={!explodeReady && explode === null}
+                onClick={() => {
+                  if (explode) {
+                    patchNode(node.id, { explode: undefined })
+                    setExplodeProgress(0)
+                  } else if (explodeReady) {
+                    patchNode(node.id, { explode: createDefaultExplodeConfig() })
+                    setExplodeProgress(0)
+                  }
+                }}
+              >
+                <span className="snap-switch-knob" aria-hidden="true" />
+              </button>
+            }
+          >
+            {explode ? (
+              <>
+                <div className="param-grid">
+                  <label className="field">
+                    <TruncatedText text={messages.editorExplodeMode} />
+                    <SelectField
+                      ariaLabel={messages.editorExplodeMode}
+                      value={explode.mode}
+                      onChange={(next) =>
+                        patchNode(node.id, {
+                          explode: { ...explode, mode: next === 'axis' ? 'axis' : 'radial' },
+                        })
+                      }
+                      options={[
+                        { value: 'radial', label: messages.editorExplodeRadial },
+                        { value: 'axis', label: messages.editorExplodeAxial },
+                      ]}
+                    />
+                  </label>
+                  {explode.mode === 'axis' && (
+                    <label className="field">
+                      <TruncatedText text={messages.editorExplodeAxis} />
+                      <SelectField
+                        ariaLabel={messages.editorExplodeAxis}
+                        value={explode.axis}
+                        onChange={(next) =>
+                          patchNode(
+                            node.id,
+                            {
+                              explode: {
+                                ...explode,
+                                axis: next === 'x' || next === 'z' ? next : 'y',
+                              },
+                            },
+                            { record: false },
+                          )
+                        }
+                        options={[
+                          { value: 'x', label: 'X' },
+                          { value: 'y', label: 'Y' },
+                          { value: 'z', label: 'Z' },
+                        ]}
+                      />
+                    </label>
+                  )}
+                </div>
+
+                <div className="param-grid">
+                  <NumberField
+                    label={`${messages.editorExplodeDistance} (%)`}
+                    value={Number((explode.spread * 100).toFixed(2))}
+                    step={5}
+                    min={0}
+                    max={200}
+                    onChange={(value) =>
+                      patchNode(
+                        node.id,
+                        {
+                          explode: {
+                            ...explode,
+                            spread: Math.min(2, Math.max(0, value / 100)),
+                          },
+                        },
+                        { record: false },
+                      )
+                    }
+                  />
+                </div>
+
+                <div className="param-grid">
+                  <NumberField
+                    label={`${messages.editorExplodeStagger} (%)`}
+                    value={Math.round(explode.stagger * 100)}
+                    step={5}
+                    min={0}
+                    max={100}
+                    onChange={(value) =>
+                      patchNode(
+                        node.id,
+                        {
+                          explode: {
+                            ...explode,
+                            stagger: Math.min(1, Math.max(0, value / 100)),
+                          },
+                        },
+                        { record: false },
+                      )
+                    }
+                  />
+                  <NumberField
+                    label={`${messages.editorExplodeDuration} (s)`}
+                    value={Number(explode.duration.toFixed(2))}
+                    step={0.1}
+                    min={0.2}
+                    max={10}
+                    onChange={(value) =>
+                      patchNode(
+                        node.id,
+                        {
+                          explode: {
+                            ...explode,
+                            duration: Math.min(10, Math.max(0.2, value)),
+                          },
+                        },
+                        { record: false },
+                      )
+                    }
+                  />
+                </div>
+
+                <div className="param-grid">
+                  <label className="field">
+                    <TruncatedText text={messages.editorExplodePlayback} />
+                    <SelectField
+                      ariaLabel={messages.editorExplodePlayback}
+                      value={explode.playback}
+                      onChange={(next) =>
+                        patchNode(node.id, {
+                          explode: {
+                            ...explode,
+                            playback: next === 'loop' || next === 'pingpong' ? next : 'once',
+                          },
+                        })
+                      }
+                      options={[
+                        { value: 'once', label: messages.editorExplodeOnce },
+                        { value: 'loop', label: messages.editorExplodeLoop },
+                        { value: 'pingpong', label: messages.editorExplodePingpong },
+                      ]}
+                    />
+                  </label>
+                  <TriStateCheck
+                    label={messages.editorExplodeAutoPlay}
+                    checked={explode.autoPlay}
+                    onChange={(checked) =>
+                      patchNode(node.id, { explode: { ...explode, autoPlay: checked } })
+                    }
+                  />
+                </div>
+
+                <div className="param-grid">
+                  <NumberField
+                    label={`${messages.editorExplodeProgress} (%)`}
+                    value={Math.round(explodeProgress * 100)}
+                    step={1}
+                    min={0}
+                    max={100}
+                    slider
+                    onChange={(value) => setExplodeProgress(Math.min(1, Math.max(0, value / 100)))}
+                  />
+                </div>
+
+                {explodeChildren.length > 100 && (
+                  <small className="field-hint">
+                    {messages.editorExplodeLargeHint} ({explodeChildren.length})
+                  </small>
+                )}
+                {explodeKeyframeConflict && (
+                  <small className="field-hint">{messages.editorExplodeKeyframeConflict}</small>
+                )}
+                <small className="field-hint">{messages.editorExplodeHint}</small>
+              </>
+            ) : (
+              !explodeReady && (
+                <small className="field-hint">{messages.editorExplodeNeedsChildren}</small>
+              )
             )}
           </InspectorBlock>
         )}

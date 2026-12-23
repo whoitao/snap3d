@@ -25,9 +25,15 @@ import {
 } from './material'
 import { resolveIesLighting, resolveLightColor } from './lighting'
 import { mapRenderProfileToGltf, type GltfLightExport, type RenderProfile } from './render-profile'
-import type { ModelGeometry } from './schema-v3'
+import { ANIMATION_LIMITS, type ModelGeometry } from './schema-v3'
 import type { Scene, SceneMaterial, SceneNode } from './schema'
 import { createAnimationClip, createCameraCutClip, summarizeAnimationExport } from './animation'
+import { sceneHasExplode, type ExplodeExportMode } from './explode'
+import {
+  applyExplodePose,
+  createExplodeAnimationClip,
+  summarizeExplodeExport,
+} from './explode-export'
 
 export interface BuildSceneOptions {
   includeLights?: boolean
@@ -394,6 +400,14 @@ export interface ExportSceneOptions extends BuildSceneOptions {
   profile?: RenderProfile
   /** M5：是否把关键帧动画写入 GLB/glTF（默认 true）。 */
   includeAnimation?: boolean
+  /**
+   * M3：拆解导出姿态。
+   * - assembly：导出装配态（进度 0）；
+   * - exploded：导出拆解态（进度 1，静态）；
+   * - animation：导出拆解动画（仅 GLB/glTF；视频导出逐帧播放）。
+   * 未指定时 GLB/glTF 默认 animation，其余格式默认 assembly。
+   */
+  explodeMode?: ExplodeExportMode
 }
 
 export type SceneExportFormat = 'glb' | 'gltf' | 'obj' | 'stl' | 'usdz'
@@ -420,6 +434,10 @@ export type SceneExportWarning =
   | 'motion_not_exported'
   /** M5：USDZ 只承诺静态几何 + 材质。 */
   | 'usdz_animation_not_supported'
+  /** M3：拆解动画轨道/关键帧超出 ANIMATION_LIMITS，将回退为静态装配姿态。 */
+  | 'explode_animation_limits_exceeded'
+  /** M3：当前格式不支持拆解动画。 */
+  | 'explode_animation_not_supported'
 
 export interface SceneExportOptions extends ExportSceneOptions {
   format: SceneExportFormat
@@ -470,7 +488,11 @@ function selectedNodeIds(
  * 导出根 group：与 GLB 共用灯光合并规则与单位缩放。
  * 调用方负责 dispose。
  */
-async function createExportGroup(scene: Scene, options: ExportSceneOptions): Promise<BuiltScene> {
+async function createExportGroup(
+  scene: Scene,
+  options: ExportSceneOptions,
+  staticExplodeProgress: number | null = null,
+): Promise<BuiltScene> {
   const includeLights = options.includeLights ?? true
   const profile = options.profile
   const useProfileLights = profile !== undefined && includeLights
@@ -513,8 +535,28 @@ async function createExportGroup(scene: Scene, options: ExportSceneOptions): Pro
     }
   }
 
+  if (staticExplodeProgress !== null) {
+    applyExplodePose(scene, built.objects, staticExplodeProgress)
+  }
   built.group.updateMatrixWorld(true)
   return built
+}
+
+/** GLB/glTF 默认导出拆解动画，其它格式默认装配态。 */
+function resolveExplodeExportMode(
+  options: ExportSceneOptions,
+  supportsAnimation: boolean,
+): ExplodeExportMode {
+  return options.explodeMode ?? (supportsAnimation ? 'animation' : 'assembly')
+}
+
+/** 静态导出需要写入的拆解进度；动画模式或装配态返回 null。 */
+function resolveStaticExplodeProgress(
+  options: ExportSceneOptions,
+  supportsAnimation: boolean,
+): number | null {
+  const mode = resolveExplodeExportMode(options, supportsAnimation)
+  return mode === 'exploded' ? 1 : null
 }
 
 /** M5-4：导出用的动画结果；GLB/glTF 共用。 */
@@ -524,46 +566,71 @@ export interface ExportAnimationBundle {
   materialTracks: number
   missingObjectIds: string[]
   missingCameraIds: string[]
+  explodeTrackCount: number
+  explodeKeyframeCount: number
+  explodeExceeded: boolean
 }
 
 /**
  * 构建 GLB/glTF 的 AnimationClip 列表。
  * - 节点变换轨道按 `${uuid}.position|quaternion|scale` 绑定；
- * - cameraCuts 烘焙成挂在导出根下的专用相机轨迹（glTF 没有切换活动相机）。
+ * - cameraCuts 烘焙成挂在导出根下的专用相机轨迹（glTF 没有切换活动相机）；
+ * - M3：拆解动画作为独立 clip（`Snap3D Explode`）写入，超限时回退静态姿态。
  */
 export function collectExportAnimationClips(
   scene: Scene,
   built: BuiltScene,
-  options: { includeAnimation?: boolean } = {},
+  options: { includeAnimation?: boolean; explodeMode?: ExplodeExportMode } = {},
 ): ExportAnimationBundle {
-  const empty: ExportAnimationBundle = {
-    clips: [],
-    materialTracks: 0,
-    missingObjectIds: [],
-    missingCameraIds: [],
-  }
-  const animation = scene.animation
-  if (!animation || options.includeAnimation === false) return empty
+  const includeSceneAnimation = options.includeAnimation !== false
+  const clips: THREE.AnimationClip[] = []
+  let materialTracks = 0
+  let missingObjectIds: string[] = []
+  let missingCameraIds: string[] = []
 
-  const transform = createAnimationClip(animation, built.objects)
-  const clips = transform.clip ? [transform.clip] : []
+  const animation = includeSceneAnimation ? scene.animation : undefined
+  if (animation) {
+    const transform = createAnimationClip(animation, built.objects)
+    if (transform.clip) clips.push(transform.clip)
+    materialTracks = transform.materialTrackCount
+    missingObjectIds = [...missingObjectIds, ...transform.missingObjectIds]
 
-  const cameraNodes = new Map<string, Extract<SceneNode, { type: 'camera' }>>()
-  for (const node of scene.nodes) {
-    if (node.type === 'camera') cameraNodes.set(node.id, node)
+    const cameraNodes = new Map<string, Extract<SceneNode, { type: 'camera' }>>()
+    for (const node of scene.nodes) {
+      if (node.type === 'camera') cameraNodes.set(node.id, node)
+    }
+    const cuts = createCameraCutClip(animation, built.objects, cameraNodes, { root: built.group })
+    if (cuts.clip && cuts.camera) {
+      built.group.add(cuts.camera)
+      built.group.updateMatrixWorld(true)
+      clips.push(cuts.clip)
+    }
+    missingCameraIds = cuts.missingCameraIds
   }
-  const cuts = createCameraCutClip(animation, built.objects, cameraNodes, { root: built.group })
-  if (cuts.clip && cuts.camera) {
-    built.group.add(cuts.camera)
-    built.group.updateMatrixWorld(true)
-    clips.push(cuts.clip)
+
+  let explodeTrackCount = 0
+  let explodeKeyframeCount = 0
+  let explodeExceeded = false
+  const explodeMode = options.explodeMode ?? 'animation'
+  if (explodeMode === 'animation' && sceneHasExplode(scene)) {
+    const explode = createExplodeAnimationClip(scene, built.objects, {
+      existingAnimation: animation,
+    })
+    explodeTrackCount = explode.trackCount
+    explodeKeyframeCount = explode.keyframeCount
+    explodeExceeded = explode.exceeded
+    if (explode.clip) clips.push(explode.clip)
+    missingObjectIds = [...missingObjectIds, ...explode.missingObjectIds]
   }
 
   return {
     clips,
-    materialTracks: transform.materialTrackCount,
-    missingObjectIds: transform.missingObjectIds,
-    missingCameraIds: cuts.missingCameraIds,
+    materialTracks,
+    missingObjectIds,
+    missingCameraIds,
+    explodeTrackCount,
+    explodeKeyframeCount,
+    explodeExceeded,
   }
 }
 
@@ -572,9 +639,10 @@ export async function exportSceneToGlb(
   scene: Scene,
   options: ExportSceneOptions = {},
 ): Promise<Uint8Array> {
-  const built = await createExportGroup(scene, options)
+  const built = await createExportGroup(scene, options, resolveStaticExplodeProgress(options, true))
   const bundle = collectExportAnimationClips(scene, built, {
     includeAnimation: options.includeAnimation,
+    explodeMode: resolveExplodeExportMode(options, true),
   })
   const exporter = new GLTFExporter()
 
@@ -606,9 +674,10 @@ export async function exportSceneToGlb(
 }
 
 async function exportSceneToGltf(scene: Scene, options: ExportSceneOptions): Promise<Uint8Array> {
-  const built = await createExportGroup(scene, options)
+  const built = await createExportGroup(scene, options, resolveStaticExplodeProgress(options, true))
   const bundle = collectExportAnimationClips(scene, built, {
     includeAnimation: options.includeAnimation,
+    explodeMode: resolveExplodeExportMode(options, true),
   })
   const exporter = new GLTFExporter()
   try {
@@ -764,7 +833,11 @@ async function exportSceneToObjZip(
   scene: Scene,
   options: ExportSceneOptions,
 ): Promise<{ data: Uint8Array; warnings: SceneExportWarning[] }> {
-  const built = await createExportGroup(scene, options)
+  const built = await createExportGroup(
+    scene,
+    options,
+    resolveStaticExplodeProgress(options, false),
+  )
   try {
     const bundle = await buildObjBundle(built.group)
     const entries: Record<string, Uint8Array> = {
@@ -783,7 +856,11 @@ async function exportSceneToStl(
   options: ExportSceneOptions,
   binary: boolean,
 ): Promise<Uint8Array> {
-  const built = await createExportGroup(scene, options)
+  const built = await createExportGroup(
+    scene,
+    options,
+    resolveStaticExplodeProgress(options, false),
+  )
   try {
     const output = binary
       ? new STLExporter().parse(built.group, { binary: true })
@@ -796,7 +873,11 @@ async function exportSceneToStl(
 }
 
 async function exportSceneToUsdz(scene: Scene, options: ExportSceneOptions): Promise<Uint8Array> {
-  const built = await createExportGroup(scene, options)
+  const built = await createExportGroup(
+    scene,
+    options,
+    resolveStaticExplodeProgress(options, false),
+  )
   try {
     // USDZ 只承诺静态几何 + 材质；灯光/动画/相机不保证，预检里提示。
     return await new USDZExporter().parse(built.group)
@@ -812,9 +893,14 @@ async function exportSceneToUsdz(scene: Scene, options: ExportSceneOptions): Pro
  * - OBJ/STL 无法表达 physical 物性；
  * - 动画：材质轨道不写 glTF、相机切换被烘焙、动效预设不导出、USDZ 不支持动画。
  */
+export interface SceneExportWarningOptions {
+  explodeMode?: ExplodeExportMode
+}
+
 export function sceneExportWarnings(
   scene: Scene,
   format: SceneExportFormat = 'glb',
+  options: SceneExportWarningOptions = {},
 ): SceneExportWarning[] {
   const warnings = new Set<SceneExportWarning>()
   for (const material of Object.values(scene.materials)) {
@@ -851,6 +937,27 @@ export function sceneExportWarnings(
     if (summary.cameraCuts > 0) warnings.add('camera_cuts_baked')
   }
 
+  if (sceneHasExplode(scene)) {
+    const animatedFormat = format === 'glb' || format === 'gltf'
+    const explodeMode = options.explodeMode ?? (animatedFormat ? 'animation' : 'assembly')
+    if (explodeMode === 'animation') {
+      if (!animatedFormat) {
+        warnings.add('explode_animation_not_supported')
+      } else {
+        const summary = summarizeExplodeExport(scene)
+        const existingTracks = animation?.tracks.length ?? 0
+        const existingKeyframes =
+          animation?.tracks.reduce((total, track) => total + track.keyframes.length, 0) ?? 0
+        if (
+          existingTracks + summary.tracks > ANIMATION_LIMITS.maxTracks ||
+          existingKeyframes + summary.keyframes > ANIMATION_LIMITS.maxKeyframesTotal
+        ) {
+          warnings.add('explode_animation_limits_exceeded')
+        }
+      }
+    }
+  }
+
   return [...warnings]
 }
 
@@ -859,7 +966,9 @@ export async function exportSceneFile(
   scene: Scene,
   options: SceneExportOptions,
 ): Promise<SceneExportResult> {
-  const baseWarnings = sceneExportWarnings(scene, options.format)
+  const baseWarnings = sceneExportWarnings(scene, options.format, {
+    explodeMode: options.explodeMode,
+  })
   if (options.format === 'glb') {
     return {
       data: await exportSceneToGlb(scene, options),

@@ -446,6 +446,7 @@ export function downgradeSceneV3(value: unknown): SceneV3DowngradeResult {
     let dropped = false
     let droppedAutoDoor = false
     let droppedMotion = false
+    let droppedExplode = false
     for (const node of scene.nodes) {
       if (!isRecord(node)) continue
       if (node.autoDoor !== undefined) {
@@ -455,6 +456,10 @@ export function downgradeSceneV3(value: unknown): SceneV3DowngradeResult {
       if (node.motion !== undefined) {
         delete node.motion
         droppedMotion = true
+      }
+      if (node.explode !== undefined) {
+        delete node.explode
+        droppedExplode = true
       }
       if (node.type === 'light' && isRecord(node.light)) {
         if (node.light.groundColor !== undefined) {
@@ -471,6 +476,9 @@ export function downgradeSceneV3(value: unknown): SceneV3DowngradeResult {
     }
     if (droppedMotion) {
       pushDropped('nodes[].motion', '节点动效无法在 v2 表达，已丢弃')
+    }
+    if (droppedExplode) {
+      pushDropped('nodes[].explode', '节点拆解无法在 v2 表达，已丢弃')
     }
   }
 

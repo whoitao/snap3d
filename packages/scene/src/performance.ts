@@ -4,7 +4,12 @@ import { collectModifierOperandIds } from './budget'
 import { isNodeVisibleWithCollections } from './collections'
 import { geometryCacheKey } from './geometry-cache'
 import { isLodEligible } from './lod'
-import { readAutoDoorConfig, readMotionConfig, type MeshSceneNodeV3 } from './schema-v3'
+import {
+  readAutoDoorConfig,
+  readExplodeConfig,
+  readMotionConfig,
+  type MeshSceneNodeV3,
+} from './schema-v3'
 import type { Scene, SceneNode } from './schema'
 
 /**
@@ -55,7 +60,8 @@ function hasAncestorMotion(scene: Scene, node: SceneNode): boolean {
   while (cursor && guard < 256) {
     const parent = byId.get(cursor)
     if (!parent) break
-    if (readMotionConfig(parent) || readAutoDoorConfig(parent)) return true
+    if (readMotionConfig(parent) || readAutoDoorConfig(parent) || readExplodeConfig(parent))
+      return true
     cursor = parent.parentId
     guard += 1
   }
@@ -116,6 +122,7 @@ export function planEditorInstancing(
       (mesh.modifiers?.length ?? 0) > 0 ||
       readMotionConfig(node) !== null ||
       readAutoDoorConfig(node) !== null ||
+      readExplodeConfig(node) !== null ||
       hasAncestorMotion(scene, node) ||
       isMirrored(scene, node) ||
       materialBlocksInstancing(scene, node.materialId)

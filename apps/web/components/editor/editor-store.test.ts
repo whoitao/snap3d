@@ -4,6 +4,7 @@ import {
   createIdentityTransform,
   createSceneId,
   getNode,
+  readExplodeConfig,
   readMotionConfig,
   type Scene,
   type SceneNode,
@@ -122,6 +123,43 @@ describe('editor store 组/解组', () => {
     expect(getNode(current, a)?.parentId).toBeNull()
     expect(getNode(current, b)?.parentId).toBeNull()
     expect(current.nodes).toHaveLength(scene.nodes.length)
+  })
+
+  it('作为整体拆解：原点取选区中心、启用拆解，嵌套选区只改顶层且一条历史', () => {
+    const { scene, a, b } = makeScene()
+    const child = createSceneId('n')
+    const nested: SceneNode = {
+      ...meshAt(child, Object.keys(scene.materials)[0]!, 0),
+      parentId: a,
+      transform: createIdentityTransform(),
+    }
+    useEditorStore.getState().init({ ...scene, nodes: [...scene.nodes, nested] })
+
+    const before = useEditorStore.getState().past.length
+    const groupId = useEditorStore.getState().groupNodes([a, child, b], 'G', {
+      origin: 'center',
+      explode: true,
+    })
+    expect(groupId).toBeTruthy()
+    expect(useEditorStore.getState().past.length).toBe(before + 1)
+
+    const current = useEditorStore.getState().scene!
+    const group = getNode(current, groupId!)!
+    expect(group.transform.position).toEqual([1, 0, 0])
+    expect(readExplodeConfig(group)).toMatchObject({ mode: 'radial', playback: 'once' })
+    expect(getNode(current, a)?.parentId).toBe(groupId)
+    expect(getNode(current, b)?.parentId).toBe(groupId)
+    expect(getNode(current, child)?.parentId).toBe(a)
+    expect(getNode(current, a)?.transform.position).toEqual([-1, 0, 0])
+    expect(getNode(current, b)?.transform.position).toEqual([1, 0, 0])
+    expect(useEditorStore.getState().selectedId).toBe(groupId)
+
+    useEditorStore.getState().undo()
+    const undone = useEditorStore.getState().scene!
+    expect(getNode(undone, groupId!)).toBeNull()
+    expect(getNode(undone, a)?.parentId).toBeNull()
+    expect(getNode(undone, b)?.parentId).toBeNull()
+    expect(getNode(undone, child)?.parentId).toBe(a)
   })
 })
 

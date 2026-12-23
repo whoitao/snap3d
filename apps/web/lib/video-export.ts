@@ -5,8 +5,12 @@ import {
   applyColorToMaterial,
   buildSceneGroup,
   cameraCutAt,
+  createExplodePoseRuntime,
+  explodeVideoProgress,
   getNode,
   sampleSceneAnimation,
+  type ExplodeExportMode,
+  type ExplodePoseRuntime,
   type ModelGeometry,
   type RenderProfile,
   type RenderProfileLight,
@@ -57,6 +61,8 @@ export interface VideoExportOptions {
   height: number
   bitrate: number
   materialEnvMapIntensity?: Record<string, number>
+  /** M3：拆解导出姿态；animation 随视频时间 0→1 播放，默认 assembly。 */
+  explodeMode?: ExplodeExportMode
   resolveModel?: (geometry: ModelGeometry) => Promise<THREE.BufferGeometry | null>
   onProgress?: (progress: VideoExportProgress) => void
   signal?: AbortSignal
@@ -133,6 +139,7 @@ interface OffscreenScene {
   camera: THREE.Camera
   group: THREE.Group
   objects: Map<string, THREE.Object3D>
+  explode: ExplodePoseRuntime
   dispose: () => void
 }
 
@@ -171,6 +178,7 @@ async function createOffscreenScene(
     camera,
     group: built.group,
     objects: built.objects,
+    explode: createExplodePoseRuntime(options.scene, built.objects),
     dispose: () => {
       built.dispose()
       for (const child of [...scene.children]) {
@@ -271,7 +279,15 @@ export async function exportSceneVideo(options: VideoExportOptions): Promise<Vid
 
   const renderFrame = (frame: number) => {
     const time = frame / fps
+    const explodeMode = options.explodeMode ?? 'assembly'
+    const explodeActive = explodeMode !== 'assembly' && runtime.explode.active
+    // 先恢复基础位置，再叠加关键帧与拆解偏移，避免逐帧累计漂移。
+    if (explodeActive) runtime.explode.reset()
     applyAnimation(runtime, options, options.scene, time)
+    if (explodeActive) {
+      if (explodeMode === 'exploded') runtime.explode.apply(1)
+      else runtime.explode.apply((config) => explodeVideoProgress(config, time))
+    }
     renderer.render(runtime.scene, runtime.camera)
     options.onProgress?.({ frame, total: totalFrames, ratio: (frame + 1) / totalFrames })
   }

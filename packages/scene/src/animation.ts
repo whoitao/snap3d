@@ -277,9 +277,14 @@ function flattenKeyframes(track: SceneAnimationTrack): number[] {
  * 生成 three 的 AnimationClip（按对象 uuid 绑定），供 GLTFExporter 或 AnimationMixer 使用。
  * 材质通道不在 glTF 核心支持范围内，计数后由导出预检提示。
  */
+export interface CreateAnimationClipOptions {
+  name?: string
+}
+
 export function createAnimationClip(
   animation: SceneAnimation,
   objects: ReadonlyMap<string, THREE.Object3D>,
+  options: CreateAnimationClipOptions = {},
 ): AnimationClipBuildResult {
   const tracks: THREE.KeyframeTrack[] = []
   const missingObjectIds: string[] = []
@@ -311,7 +316,7 @@ export function createAnimationClip(
   }
 
   return {
-    clip: new THREE.AnimationClip('Snap3D', animationDuration(animation), tracks),
+    clip: new THREE.AnimationClip(options.name ?? 'Snap3D', animationDuration(animation), tracks),
     materialTrackCount,
     missingObjectIds,
   }

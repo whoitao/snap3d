@@ -20,6 +20,7 @@ import {
   isModelGeometry,
   isNodeVisibleWithCollections,
   planEditorInstancing,
+  readExplodeConfig,
   readMotionConfig,
   resolveIesLighting,
   resolveLightColor,
@@ -39,6 +40,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import * as THREE from 'three'
 
 import { AnimationDriver } from '../scene/animation-driver'
+import { ExplodeScope, useExplodeOffsetLocal } from '../scene/explode-node'
 import { LightLinkLayers } from '../scene/light-link-layers'
 import { MeshMaterialView } from '../scene/mesh-material'
 import { MotionNode } from '../scene/motion-node'
@@ -142,6 +144,7 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
     [isolatedIds, scene],
   )
   const motionPreview = useEditorPreviewStore((state) => state.motionPreview)
+  const explodeProgress = useEditorPreviewStore((state) => state.explodeProgress)
   const pageVisible = usePageVisible()
   const prefersReducedMotion = usePrefersReducedMotion()
   const motionActive = motionPreview && !prefersReducedMotion
@@ -305,6 +308,7 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
                       scene={scene}
                       shadows={profile.shadows}
                       motionPlaying={motionActive}
+                      explodeProgress={explodeProgress}
                     />
                   ))}
               </group>
@@ -509,7 +513,8 @@ function DemandInvalidator() {
   const selectedIds = useEditorStore((state) => state.selectedIds)
   const lookThroughId = useEditorStore((state) => state.lookThroughId)
   const previewSignature = useEditorPreviewStore(
-    (state) => `${state.fullPrecision}:${state.lodEnabled}:${state.motionPreview}`,
+    (state) =>
+      `${state.fullPrecision}:${state.lodEnabled}:${state.motionPreview}:${state.explodeProgress}`,
   )
   const renderSettings = useEditorRenderSettings()
   const viewportSignature = useViewportStore(
@@ -550,11 +555,13 @@ function SceneNodeView({
   scene,
   shadows,
   motionPlaying,
+  explodeProgress,
 }: {
   node: SceneNode
   scene: Scene
   shadows: RenderProfileShadows
   motionPlaying: boolean
+  explodeProgress: number
 }) {
   const registry = useObjectRegistry()
   const selected = useEditorStore((state) => state.selectedIds.has(node.id))
@@ -564,6 +571,8 @@ function SceneNodeView({
   const animated = useContext(AnimatedNodeIdsContext)?.has(node.id) ?? false
   const ref = useRef<THREE.Group>(null)
   const motion = useMemo(() => (animated ? null : readMotionConfig(node)), [node, animated])
+  const explode = useMemo(() => readExplodeConfig(node), [node])
+  const explodeOffset = useExplodeOffsetLocal(node)
 
   useEffect(() => {
     if (ref.current) registry.setObject(node.id, ref.current)
@@ -572,6 +581,16 @@ function SceneNodeView({
 
   const children = scene.nodes.filter((child) => child.parentId === node.id)
   const instanced = instancedIds?.has(node.id) ?? false
+  const childViews = children.map((child) => (
+    <SceneNodeView
+      key={child.id}
+      node={child}
+      scene={scene}
+      shadows={shadows}
+      motionPlaying={motionPlaying}
+      explodeProgress={explodeProgress}
+    />
+  ))
   const content = (
     <>
       {node.type === 'mesh' && !instanced && (
@@ -579,16 +598,32 @@ function SceneNodeView({
       )}
       {node.type === 'light' && <LightNode node={node} selected={selected} shadows={shadows} />}
 
-      {children.map((child) => (
-        <SceneNodeView
-          key={child.id}
-          node={child}
+      {explode ? (
+        <ExplodeScope
+          containerId={node.id}
+          config={explode}
           scene={scene}
-          shadows={shadows}
-          motionPlaying={motionPlaying}
-        />
-      ))}
+          progress={explodeProgress}
+        >
+          {childViews}
+        </ExplodeScope>
+      ) : (
+        childViews
+      )}
     </>
+  )
+  const body = motion ? (
+    motion.type === 'path' ? (
+      <PathMotionNode config={motion} playing={motionPlaying} resetOnStop>
+        {content}
+      </PathMotionNode>
+    ) : (
+      <MotionNode config={motion} playing={motionPlaying} resetOnStop>
+        {content}
+      </MotionNode>
+    )
+  ) : (
+    content
   )
 
   return (
@@ -605,19 +640,7 @@ function SceneNodeView({
         (isolationVisible === null || isolationVisible.has(node.id))
       }
     >
-      {motion ? (
-        motion.type === 'path' ? (
-          <PathMotionNode config={motion} playing={motionPlaying} resetOnStop>
-            {content}
-          </PathMotionNode>
-        ) : (
-          <MotionNode config={motion} playing={motionPlaying} resetOnStop>
-            {content}
-          </MotionNode>
-        )
-      ) : (
-        content
-      )}
+      {explodeOffset ? <group position={explodeOffset}>{body}</group> : body}
     </group>
   )
 }

@@ -12,16 +12,22 @@ interface EditorPreviewState {
   lodEnabled: boolean
   /** 动效预览；默认开，关闭后回到基础姿态并按需渲染。 */
   motionPreview: boolean
+  /** 拆解预览进度（0–1）；只影响画布展示，不写入场景或撤销栈。 */
+  explodeProgress: number
   setFullPrecision: (value: boolean) => void
   setLodEnabled: (value: boolean) => void
   setMotionPreview: (value: boolean) => void
+  setExplodeProgress: (value: number) => void
 }
 
 export const useEditorPreviewStore = create<EditorPreviewState>((set) => ({
   fullPrecision: false,
   lodEnabled: false,
   motionPreview: true,
+  explodeProgress: 0,
   setFullPrecision: (value) => set({ fullPrecision: value }),
   setLodEnabled: (value) => set({ lodEnabled: value }),
   setMotionPreview: (value) => set({ motionPreview: value }),
+  setExplodeProgress: (value) =>
+    set({ explodeProgress: Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0 }),
 }))

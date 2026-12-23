@@ -377,6 +377,45 @@ export function readMotionConfig(node: unknown): MotionConfig | null {
 }
 
 /**
+ * 爆炸 / 拆解（V2.3 · explode）
+ * =============================
+ *
+ * 挂在容器节点（group / mesh）上的可选展示行为：按进度把直接子对象
+ * 沿径向或某一轴移开。只描述配置，不保存展示进度；运行时由编辑器和
+ * 分享页共用 `evaluateExplodeOffsets` 求值。
+ */
+export const EXPLODE_MODES = ['radial', 'axis'] as const
+export type ExplodeMode = (typeof EXPLODE_MODES)[number]
+
+export const EXPLODE_PLAYBACKS = ['once', 'loop', 'pingpong'] as const
+export type ExplodePlayback = (typeof EXPLODE_PLAYBACKS)[number]
+
+export const explodeSchema = z.strictObject({
+  mode: z.enum(EXPLODE_MODES).default('radial'),
+  /** 仅 mode === 'axis' 时使用。 */
+  axis: z.enum(MOTION_AXES).default('y'),
+  /** 相对装配最大包围盒边长的比例（0.5 = 50%）。 */
+  spread: z.number().finite().min(0).max(2).default(0.5),
+  /** 子件依次启动的重叠比例；0 为同时启动，1 为完全错开。 */
+  stagger: z.number().finite().min(0).max(1).default(0),
+  /** 分享页进入后自动播放一次（循环/往复模式继续循环直到暂停）。 */
+  autoPlay: z.boolean().default(false),
+  /** 播放一次拆解动画的时长（秒）。 */
+  duration: z.number().finite().min(0.2).max(10).default(1.2),
+  /** 分享页自动播放的循环方式。 */
+  playback: z.enum(EXPLODE_PLAYBACKS).default('once'),
+})
+
+export type ExplodeConfig = z.infer<typeof explodeSchema>
+
+/** 读取节点上的拆解配置；未启用或数据非法时返回 null。 */
+export function readExplodeConfig(node: unknown): ExplodeConfig | null {
+  if (node === null || typeof node !== 'object' || Array.isArray(node)) return null
+  const parsed = explodeSchema.safeParse((node as { explode?: unknown }).explode)
+  return parsed.success ? parsed.data : null
+}
+
+/**
  * M5-1：场景级关键帧动画
  * =====================
  *
@@ -539,6 +578,7 @@ export const groupNodeV3Schema = z.strictObject({
   ...nodeBaseShape,
   autoDoor: autoDoorSchema.optional(),
   motion: motionSchema.optional(),
+  explode: explodeSchema.optional(),
 })
 
 /** M2 修改器/材质槽上限；Schema 与 UI 共用，避免两处写死不同数字。 */
@@ -668,6 +708,7 @@ export const meshNodeV3Schema = z.strictObject({
   receiveShadow: z.boolean(),
   autoDoor: autoDoorSchema.optional(),
   motion: motionSchema.optional(),
+  explode: explodeSchema.optional(),
 })
 
 export const lightNodeV3Schema = z.strictObject({

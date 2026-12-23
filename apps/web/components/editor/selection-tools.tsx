@@ -9,6 +9,7 @@ import {
   ArrowLeftToLine,
   ArrowRightToLine,
   ArrowUpToLine,
+  Boxes,
   BringToFront,
   Group,
   SendToBack,
@@ -41,6 +42,7 @@ export function SelectionTools({ scene }: { scene: Scene }) {
   const canAlign = alignIds.length >= 2
   const canDistribute = alignIds.length >= 3
   const canGroup = getSelectedNodes(scene, selectedIds).length >= 2
+  const canExplodeGroup = topLevelSelectionIds(scene, selectedIds).length >= 2
   const primary = getNode(scene, selectedId)
   const canUngroup = primary?.type === 'group' && !primary.locked
 
@@ -123,6 +125,17 @@ export function SelectionTools({ scene }: { scene: Scene }) {
       Icon: Group,
       disabled: !canGroup,
       run: () => groupNodes([...selectedIds], messages.editorNewGroup),
+    },
+    {
+      key: 'explode-group',
+      label: messages.editorExplodeGroupSelection,
+      Icon: Boxes,
+      disabled: !canExplodeGroup,
+      run: () =>
+        groupNodes([...selectedIds], messages.editorNewGroup, {
+          origin: 'center',
+          explode: true,
+        }),
     },
     {
       key: 'ungroup',
