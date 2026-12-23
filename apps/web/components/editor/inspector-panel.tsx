@@ -4361,15 +4361,6 @@ function MultiNodeInspector({
             }
           />
         </InspectorBlock>
-
-        <SnapSettings />
-
-        {allSweeps && (
-          <InspectorBlock title={messages.editorSweep} defaultOpen={false}>
-            <small className="field-hint">{messages.editorSweepMultiHint}</small>
-          </InspectorBlock>
-        )}
-
         {shape && geometryFields.length > 0 && (
           <InspectorBlock
             title={
@@ -4626,6 +4617,14 @@ function MultiNodeInspector({
                 </>
               )}
             </div>
+          </InspectorBlock>
+        )}
+
+        <SnapSettings />
+
+        {allSweeps && (
+          <InspectorBlock title={messages.editorSweep} defaultOpen={false}>
+            <small className="field-hint">{messages.editorSweepMultiHint}</small>
           </InspectorBlock>
         )}
 
@@ -5350,6 +5349,459 @@ export function InspectorPanel({
             }
           />
         </InspectorBlock>
+        {node.type === 'mesh' && (
+          <>
+            <InspectorBlock
+              title={
+                isModelGeometry(node.geometry) ? (
+                  <>
+                    {messages.editorModel} (
+                    <span className="block-title-code">{node.geometry.meshKey}</span>)
+                  </>
+                ) : isSweepGeometry(node.geometry) ? (
+                  <>
+                    {messages.editorSweep} (<span className="block-title-code">sweep</span>)
+                  </>
+                ) : isCustomGeometry(node.geometry as unknown) ? (
+                  <>
+                    {messages.editorCustomGeometry} (
+                    <span className="block-title-code">custom</span>)
+                  </>
+                ) : (
+                  <>
+                    {messages.editorGeometry} (
+                    <span className="block-title-code">{node.geometry.shape}</span>)
+                  </>
+                )
+              }
+              action={
+                isModelGeometry(node.geometry) ||
+                isSweepGeometry(node.geometry) ||
+                isCustomGeometry(node.geometry as unknown) ? undefined : (
+                  <button
+                    type="button"
+                    className="icon-button tiny"
+                    title={messages.editorRestoreDefaults}
+                    aria-label={messages.editorRestoreDefaults}
+                    disabled={!isGeometryResettable(node.geometry)}
+                    onClick={() => {
+                      if (!isModelGeometry(node.geometry)) {
+                        setGeometry(node.id, resetGeometryToDefaults(node.geometry))
+                      }
+                    }}
+                  >
+                    <RotateCcw size={12} aria-hidden="true" />
+                  </button>
+                )
+              }
+            >
+              {isCustomGeometry(node.geometry as unknown) ? (
+                <CustomGeometryInfo geometry={node.geometry as unknown as CustomGeometry} />
+              ) : isModelGeometry(node.geometry) ? (
+                <ModelGeometryInfo geometry={node.geometry} />
+              ) : isSweepGeometry(node.geometry) ? (
+                <SweepGeometryEditor node={node} displayFactor={displayFactor} />
+              ) : (
+                <>
+                  <div className="param-grid">
+                    {(() => {
+                      const definition = getGeometryDefinition(node.geometry.shape)
+                      const params = node.geometry.params as Record<string, number>
+                      const fastenerKeys =
+                        node.geometry.kind === 'procedural' &&
+                        node.geometry.shape === 'threadedFastener'
+                          ? visibleFastenerParamKeys(node.geometry.partType, node.geometry.headType)
+                          : null
+
+                      const fields = definition
+                        ? definition.params
+                            .filter(
+                              (param) =>
+                                !param.hidden && (!fastenerKeys || fastenerKeys.has(param.key)),
+                            )
+                            .map((param) => ({
+                              key: param.key,
+                              label: param.label,
+                              value:
+                                params[param.key] !== undefined
+                                  ? params[param.key]!
+                                  : fastenerParamFallback(node.geometry, param.key, param.default),
+                              step: param.step,
+                              min: param.min,
+                              max: param.max,
+                              integer: param.integer,
+                              slider: SLIDER_PARAM_KEYS.has(param.key),
+                            }))
+                        : Object.entries(params).map(([key, value]) => ({
+                            key,
+                            label: key,
+                            value,
+                            step: key.includes('Segments') ? 1 : 0.01,
+                            min: key.includes('Segments') ? 1 : 0.001,
+                            max: undefined,
+                            integer: key.includes('Segments'),
+                            slider: false,
+                          }))
+
+                      return fields.map((field) => {
+                        // 楔形纹理角度作为派生控件单独展示（与高度/顶点角联动）。
+                        if (field.key === 'uvRotation') return null
+                        const lengthField = DISPLAY_LENGTH_PARAM_KEYS.has(field.key)
+                        const factor = lengthField ? displayFactor : 1
+                        return (
+                          <NumberField
+                            key={field.key}
+                            label={messages[PARAM_LABEL_KEYS[field.label]] ?? field.label}
+                            value={roundLength(field.value * factor)}
+                            step={field.step * factor}
+                            min={field.min === undefined ? undefined : field.min * factor}
+                            max={field.max === undefined ? undefined : field.max * factor}
+                            integer={field.integer}
+                            slider={field.slider}
+                            onChange={(next) => {
+                              const stored = lengthField ? roundLength(next / factor) : next
+                              const nextParams = { ...params, [field.key]: stored }
+                              setGeometry(
+                                node.id,
+                                {
+                                  ...(node.geometry as EditableGeometry),
+                                  params: nextParams,
+                                } as EditableGeometry,
+                                { record: false },
+                              )
+                            }}
+                          />
+                        )
+                      })
+                    })()}
+                    {wedgeParams && (
+                      <NumberField
+                        label={messages.editorParamApexAngle}
+                        value={Number(
+                          (
+                            2 *
+                            Math.atan(wedgeParams.width / 2 / wedgeParams.height) *
+                            (180 / Math.PI)
+                          ).toFixed(1),
+                        )}
+                        step={1}
+                        min={5}
+                        max={175}
+                        onChange={(next) => {
+                          const height = wedgeParams.width / 2 / Math.tan((next * Math.PI) / 360)
+                          setGeometry(
+                            node.id,
+                            {
+                              ...(node.geometry as EditableGeometry),
+                              params: { ...wedgeParams, height },
+                            } as EditableGeometry,
+                            { record: false },
+                          )
+                        }}
+                      />
+                    )}
+                    {wedgeParams && (
+                      <NumberField
+                        label={messages.editorParamTextureAngle}
+                        value={wedgeParams.uvRotation ?? 0}
+                        step={1}
+                        min={-180}
+                        max={180}
+                        onChange={(next) => {
+                          setGeometry(
+                            node.id,
+                            {
+                              ...(node.geometry as EditableGeometry),
+                              params: { ...wedgeParams, uvRotation: next },
+                            } as EditableGeometry,
+                            { record: false },
+                          )
+                        }}
+                      />
+                    )}
+                    {node.geometry.shape === 'surfaceOfRevolution' && (
+                      <label className="field geometry-profile-field">
+                        <TruncatedText text={messages.editorParamProfile} />
+                        <SelectField
+                          value={node.geometry.profile}
+                          ariaLabel={messages.editorParamProfile}
+                          options={REVOLUTION_PROFILES.map((profile) => ({
+                            value: profile,
+                            label:
+                              messages[PROFILE_LABEL_KEYS[profile]] ?? messages.editorParamProfile,
+                          }))}
+                          onChange={(value) => {
+                            if (
+                              isModelGeometry(node.geometry) ||
+                              node.geometry.shape !== 'surfaceOfRevolution'
+                            ) {
+                              return
+                            }
+                            setGeometry(node.id, {
+                              ...node.geometry,
+                              profile: value as RevolutionProfile,
+                            })
+                          }}
+                        />
+                      </label>
+                    )}
+                    {node.geometry.shape === 'extrusionProfile' && (
+                      <label className="field geometry-profile-field">
+                        <TruncatedText text={messages.editorParamSeries} />
+                        <SelectField
+                          value={node.geometry.series}
+                          ariaLabel={messages.editorParamSeries}
+                          options={EXTRUSION_SERIES.map((series) => ({
+                            value: series,
+                            label: series,
+                          }))}
+                          onChange={(value) => {
+                            if (
+                              isModelGeometry(node.geometry) ||
+                              node.geometry.shape !== 'extrusionProfile'
+                            ) {
+                              return
+                            }
+                            setGeometry(node.id, {
+                              ...node.geometry,
+                              series: value as ExtrusionSeries,
+                              params: {
+                                ...node.geometry.params,
+                                size:
+                                  EXTRUSION_SERIES_SPECS[value as ExtrusionSeries].size *
+                                  UNIT_TO_METERS[projectType?.displayUnit ?? 'm'],
+                              },
+                            })
+                          }}
+                        />
+                      </label>
+                    )}
+                    {node.geometry.kind === 'procedural' &&
+                      node.geometry.shape === 'involuteGear' &&
+                      node.geometry.params.teeth < 17 && (
+                        <p className="muted small">{messages.editorGearUndercutHint}</p>
+                      )}
+                    {node.geometry.shape === 'threadedFastener' && (
+                      <>
+                        <label className="field geometry-profile-field">
+                          <TruncatedText text={messages.editorParamPartType} />
+                          <SelectField
+                            value={node.geometry.partType}
+                            ariaLabel={messages.editorParamPartType}
+                            options={FASTENER_PART_TYPES.map((partType) => ({
+                              value: partType,
+                              label:
+                                messages[PART_TYPE_LABEL_KEYS[partType]] ??
+                                messages.editorParamPartType,
+                            }))}
+                            onChange={(value) => {
+                              if (
+                                isModelGeometry(node.geometry) ||
+                                node.geometry.shape !== 'threadedFastener'
+                              ) {
+                                return
+                              }
+                              setGeometry(node.id, {
+                                ...node.geometry,
+                                partType: value as FastenerPartType,
+                                headType:
+                                  value === 'setScrew'
+                                    ? 'set'
+                                    : node.geometry.partType === 'setScrew' &&
+                                        node.geometry.headType === 'set'
+                                      ? 'hex'
+                                      : node.geometry.headType,
+                              })
+                            }}
+                          />
+                        </label>
+                        {(node.geometry.partType === 'bolt' ||
+                          node.geometry.partType === 'screw') && (
+                          <label className="field geometry-profile-field">
+                            <TruncatedText text={messages.editorParamHeadType} />
+                            <SelectField
+                              value={node.geometry.headType}
+                              ariaLabel={messages.editorParamHeadType}
+                              options={FASTENER_HEAD_TYPES.map((headType) => ({
+                                value: headType,
+                                label:
+                                  messages[HEAD_TYPE_LABEL_KEYS[headType]] ??
+                                  messages.editorParamHeadType,
+                              }))}
+                              onChange={(value) => {
+                                if (
+                                  isModelGeometry(node.geometry) ||
+                                  node.geometry.shape !== 'threadedFastener'
+                                ) {
+                                  return
+                                }
+                                setGeometry(node.id, {
+                                  ...node.geometry,
+                                  headType: value as FastenerHeadType,
+                                })
+                              }}
+                            />
+                          </label>
+                        )}
+                        {node.geometry.partType !== 'nut' &&
+                          node.geometry.partType !== 'washer' && (
+                            <label className="field geometry-profile-field">
+                              <TruncatedText text={messages.editorParamThreadGrade} />
+                              <SelectField
+                                value={node.geometry.threadGrade}
+                                ariaLabel={messages.editorParamThreadGrade}
+                                options={FASTENER_THREAD_GRADES.map((grade) => ({
+                                  value: grade,
+                                  label:
+                                    messages[THREAD_GRADE_LABEL_KEYS[grade]] ??
+                                    messages.editorParamThreadGrade,
+                                }))}
+                                onChange={(value) => {
+                                  if (
+                                    isModelGeometry(node.geometry) ||
+                                    node.geometry.shape !== 'threadedFastener'
+                                  ) {
+                                    return
+                                  }
+                                  setGeometry(node.id, {
+                                    ...node.geometry,
+                                    threadGrade: value as FastenerThreadGrade,
+                                  })
+                                }}
+                              />
+                            </label>
+                          )}
+                      </>
+                    )}
+                  </div>
+                  {isWallGeometry(node.geometry) && (
+                    <WallOpeningsEditor
+                      geometry={node.geometry}
+                      displayFactor={displayFactor}
+                      onChange={(next, options) => setGeometry(node.id, next, options)}
+                    />
+                  )}
+                </>
+              )}
+            </InspectorBlock>
+
+            <RadialArrayForm node={node} />
+
+            <MeshEditPanel
+              node={node as unknown as MeshSceneNodeV3}
+              scene={scene}
+              displayFactor={displayFactor}
+              materialOptions={singleMaterialOptions}
+            />
+
+            <ModifierPanel
+              node={node as unknown as MeshSceneNodeV3}
+              scene={scene}
+              displayFactor={displayFactor}
+              displayUnit={displayUnitOf(projectType)}
+            />
+
+            <MaterialSlotsPanel
+              node={node as unknown as MeshSceneNodeV3}
+              materialOptions={singleMaterialOptions}
+              defaultMaterialId={defaultMaterialId}
+            />
+
+            <InspectorBlock title={messages.editorMaterial}>
+              <MaterialFieldRow
+                label={messages.editorMaterialCurrent}
+                action={
+                  currentMaterial ? (
+                    <button
+                      type="button"
+                      className="icon-button tiny danger"
+                      title={messages.editorMaterialDelete}
+                      aria-label={messages.editorMaterialDelete}
+                      onClick={() => setPendingMaterialDelete(materialId ?? '')}
+                    >
+                      <Trash2 size={12} aria-hidden="true" />
+                    </button>
+                  ) : undefined
+                }
+              >
+                <SelectField
+                  ariaLabel={messages.editorMaterialCurrent}
+                  value={node.materialId ?? ''}
+                  onChange={(next) => setMaterialRef(node.id, next || defaultMaterialId || null)}
+                  options={singleMaterialOptions}
+                />
+              </MaterialFieldRow>
+
+              {currentMaterial && (
+                <>
+                  <MaterialCreatePicker
+                    templates={materials}
+                    onDuplicate={duplicateMaterial}
+                    onCreate={createMaterialFromTemplate}
+                  />
+                  <MaterialFields
+                    materials={[currentMaterial]}
+                    textureOptions={textureOptions}
+                    onUpload={uploadTexture}
+                    onPatch={(patch, record) =>
+                      patchNodeMaterial(
+                        node.id,
+                        patch(currentMaterial),
+                        record === undefined ? undefined : { record },
+                      )
+                    }
+                  />
+                </>
+              )}
+              <div className="inspector-row is-flags">
+                <TriStateCheck
+                  label={messages.editorCastShadow}
+                  checked={node.castShadow}
+                  onChange={(next) => patchNode(node.id, { castShadow: next })}
+                />
+                <TriStateCheck
+                  label={messages.editorReceiveShadow}
+                  checked={node.receiveShadow}
+                  onChange={(next) => patchNode(node.id, { receiveShadow: next })}
+                />
+                {currentMaterial && (
+                  <FlatShadingField
+                    materials={[currentMaterial]}
+                    onPatch={(patch, record) =>
+                      patchNodeMaterial(
+                        node.id,
+                        patch(currentMaterial),
+                        record === undefined ? undefined : { record },
+                      )
+                    }
+                  />
+                )}
+              </div>
+              {currentMaterial && (
+                <MaterialSideField
+                  materials={[currentMaterial]}
+                  envIntensity={
+                    <NumberField
+                      label={messages.editorMaterialEnvIntensity}
+                      value={materialEnvMapIntensity[materialId!] ?? 1}
+                      step={0.05}
+                      min={0}
+                      max={2}
+                      onChange={(value) => setMaterialEnvMapIntensity(materialId!, value)}
+                    />
+                  }
+                  onPatch={(patch, record) =>
+                    patchNodeMaterial(
+                      node.id,
+                      patch(currentMaterial),
+                      record === undefined ? undefined : { record },
+                    )
+                  }
+                />
+              )}
+            </InspectorBlock>
+          </>
+        )}
 
         {(node.type === 'group' || node.type === 'mesh') && (
           <InspectorBlock
@@ -6053,460 +6505,6 @@ export function InspectorPanel({
         )}
 
         <SnapSettings />
-
-        {node.type === 'mesh' && (
-          <>
-            <InspectorBlock
-              title={
-                isModelGeometry(node.geometry) ? (
-                  <>
-                    {messages.editorModel} (
-                    <span className="block-title-code">{node.geometry.meshKey}</span>)
-                  </>
-                ) : isSweepGeometry(node.geometry) ? (
-                  <>
-                    {messages.editorSweep} (<span className="block-title-code">sweep</span>)
-                  </>
-                ) : isCustomGeometry(node.geometry as unknown) ? (
-                  <>
-                    {messages.editorCustomGeometry} (
-                    <span className="block-title-code">custom</span>)
-                  </>
-                ) : (
-                  <>
-                    {messages.editorGeometry} (
-                    <span className="block-title-code">{node.geometry.shape}</span>)
-                  </>
-                )
-              }
-              action={
-                isModelGeometry(node.geometry) ||
-                isSweepGeometry(node.geometry) ||
-                isCustomGeometry(node.geometry as unknown) ? undefined : (
-                  <button
-                    type="button"
-                    className="icon-button tiny"
-                    title={messages.editorRestoreDefaults}
-                    aria-label={messages.editorRestoreDefaults}
-                    disabled={!isGeometryResettable(node.geometry)}
-                    onClick={() => {
-                      if (!isModelGeometry(node.geometry)) {
-                        setGeometry(node.id, resetGeometryToDefaults(node.geometry))
-                      }
-                    }}
-                  >
-                    <RotateCcw size={12} aria-hidden="true" />
-                  </button>
-                )
-              }
-            >
-              {isCustomGeometry(node.geometry as unknown) ? (
-                <CustomGeometryInfo geometry={node.geometry as unknown as CustomGeometry} />
-              ) : isModelGeometry(node.geometry) ? (
-                <ModelGeometryInfo geometry={node.geometry} />
-              ) : isSweepGeometry(node.geometry) ? (
-                <SweepGeometryEditor node={node} displayFactor={displayFactor} />
-              ) : (
-                <>
-                  <div className="param-grid">
-                    {(() => {
-                      const definition = getGeometryDefinition(node.geometry.shape)
-                      const params = node.geometry.params as Record<string, number>
-                      const fastenerKeys =
-                        node.geometry.kind === 'procedural' &&
-                        node.geometry.shape === 'threadedFastener'
-                          ? visibleFastenerParamKeys(node.geometry.partType, node.geometry.headType)
-                          : null
-
-                      const fields = definition
-                        ? definition.params
-                            .filter(
-                              (param) =>
-                                !param.hidden && (!fastenerKeys || fastenerKeys.has(param.key)),
-                            )
-                            .map((param) => ({
-                              key: param.key,
-                              label: param.label,
-                              value:
-                                params[param.key] !== undefined
-                                  ? params[param.key]!
-                                  : fastenerParamFallback(node.geometry, param.key, param.default),
-                              step: param.step,
-                              min: param.min,
-                              max: param.max,
-                              integer: param.integer,
-                              slider: SLIDER_PARAM_KEYS.has(param.key),
-                            }))
-                        : Object.entries(params).map(([key, value]) => ({
-                            key,
-                            label: key,
-                            value,
-                            step: key.includes('Segments') ? 1 : 0.01,
-                            min: key.includes('Segments') ? 1 : 0.001,
-                            max: undefined,
-                            integer: key.includes('Segments'),
-                            slider: false,
-                          }))
-
-                      return fields.map((field) => {
-                        // 楔形纹理角度作为派生控件单独展示（与高度/顶点角联动）。
-                        if (field.key === 'uvRotation') return null
-                        const lengthField = DISPLAY_LENGTH_PARAM_KEYS.has(field.key)
-                        const factor = lengthField ? displayFactor : 1
-                        return (
-                          <NumberField
-                            key={field.key}
-                            label={messages[PARAM_LABEL_KEYS[field.label]] ?? field.label}
-                            value={roundLength(field.value * factor)}
-                            step={field.step * factor}
-                            min={field.min === undefined ? undefined : field.min * factor}
-                            max={field.max === undefined ? undefined : field.max * factor}
-                            integer={field.integer}
-                            slider={field.slider}
-                            onChange={(next) => {
-                              const stored = lengthField ? roundLength(next / factor) : next
-                              const nextParams = { ...params, [field.key]: stored }
-                              setGeometry(
-                                node.id,
-                                {
-                                  ...(node.geometry as EditableGeometry),
-                                  params: nextParams,
-                                } as EditableGeometry,
-                                { record: false },
-                              )
-                            }}
-                          />
-                        )
-                      })
-                    })()}
-                    {wedgeParams && (
-                      <NumberField
-                        label={messages.editorParamApexAngle}
-                        value={Number(
-                          (
-                            2 *
-                            Math.atan(wedgeParams.width / 2 / wedgeParams.height) *
-                            (180 / Math.PI)
-                          ).toFixed(1),
-                        )}
-                        step={1}
-                        min={5}
-                        max={175}
-                        onChange={(next) => {
-                          const height = wedgeParams.width / 2 / Math.tan((next * Math.PI) / 360)
-                          setGeometry(
-                            node.id,
-                            {
-                              ...(node.geometry as EditableGeometry),
-                              params: { ...wedgeParams, height },
-                            } as EditableGeometry,
-                            { record: false },
-                          )
-                        }}
-                      />
-                    )}
-                    {wedgeParams && (
-                      <NumberField
-                        label={messages.editorParamTextureAngle}
-                        value={wedgeParams.uvRotation ?? 0}
-                        step={1}
-                        min={-180}
-                        max={180}
-                        onChange={(next) => {
-                          setGeometry(
-                            node.id,
-                            {
-                              ...(node.geometry as EditableGeometry),
-                              params: { ...wedgeParams, uvRotation: next },
-                            } as EditableGeometry,
-                            { record: false },
-                          )
-                        }}
-                      />
-                    )}
-                    {node.geometry.shape === 'surfaceOfRevolution' && (
-                      <label className="field geometry-profile-field">
-                        <TruncatedText text={messages.editorParamProfile} />
-                        <SelectField
-                          value={node.geometry.profile}
-                          ariaLabel={messages.editorParamProfile}
-                          options={REVOLUTION_PROFILES.map((profile) => ({
-                            value: profile,
-                            label:
-                              messages[PROFILE_LABEL_KEYS[profile]] ?? messages.editorParamProfile,
-                          }))}
-                          onChange={(value) => {
-                            if (
-                              isModelGeometry(node.geometry) ||
-                              node.geometry.shape !== 'surfaceOfRevolution'
-                            ) {
-                              return
-                            }
-                            setGeometry(node.id, {
-                              ...node.geometry,
-                              profile: value as RevolutionProfile,
-                            })
-                          }}
-                        />
-                      </label>
-                    )}
-                    {node.geometry.shape === 'extrusionProfile' && (
-                      <label className="field geometry-profile-field">
-                        <TruncatedText text={messages.editorParamSeries} />
-                        <SelectField
-                          value={node.geometry.series}
-                          ariaLabel={messages.editorParamSeries}
-                          options={EXTRUSION_SERIES.map((series) => ({
-                            value: series,
-                            label: series,
-                          }))}
-                          onChange={(value) => {
-                            if (
-                              isModelGeometry(node.geometry) ||
-                              node.geometry.shape !== 'extrusionProfile'
-                            ) {
-                              return
-                            }
-                            setGeometry(node.id, {
-                              ...node.geometry,
-                              series: value as ExtrusionSeries,
-                              params: {
-                                ...node.geometry.params,
-                                size:
-                                  EXTRUSION_SERIES_SPECS[value as ExtrusionSeries].size *
-                                  UNIT_TO_METERS[projectType?.displayUnit ?? 'm'],
-                              },
-                            })
-                          }}
-                        />
-                      </label>
-                    )}
-                    {node.geometry.kind === 'procedural' &&
-                      node.geometry.shape === 'involuteGear' &&
-                      node.geometry.params.teeth < 17 && (
-                        <p className="muted small">{messages.editorGearUndercutHint}</p>
-                      )}
-                    {node.geometry.shape === 'threadedFastener' && (
-                      <>
-                        <label className="field geometry-profile-field">
-                          <TruncatedText text={messages.editorParamPartType} />
-                          <SelectField
-                            value={node.geometry.partType}
-                            ariaLabel={messages.editorParamPartType}
-                            options={FASTENER_PART_TYPES.map((partType) => ({
-                              value: partType,
-                              label:
-                                messages[PART_TYPE_LABEL_KEYS[partType]] ??
-                                messages.editorParamPartType,
-                            }))}
-                            onChange={(value) => {
-                              if (
-                                isModelGeometry(node.geometry) ||
-                                node.geometry.shape !== 'threadedFastener'
-                              ) {
-                                return
-                              }
-                              setGeometry(node.id, {
-                                ...node.geometry,
-                                partType: value as FastenerPartType,
-                                headType:
-                                  value === 'setScrew'
-                                    ? 'set'
-                                    : node.geometry.partType === 'setScrew' &&
-                                        node.geometry.headType === 'set'
-                                      ? 'hex'
-                                      : node.geometry.headType,
-                              })
-                            }}
-                          />
-                        </label>
-                        {(node.geometry.partType === 'bolt' ||
-                          node.geometry.partType === 'screw') && (
-                          <label className="field geometry-profile-field">
-                            <TruncatedText text={messages.editorParamHeadType} />
-                            <SelectField
-                              value={node.geometry.headType}
-                              ariaLabel={messages.editorParamHeadType}
-                              options={FASTENER_HEAD_TYPES.map((headType) => ({
-                                value: headType,
-                                label:
-                                  messages[HEAD_TYPE_LABEL_KEYS[headType]] ??
-                                  messages.editorParamHeadType,
-                              }))}
-                              onChange={(value) => {
-                                if (
-                                  isModelGeometry(node.geometry) ||
-                                  node.geometry.shape !== 'threadedFastener'
-                                ) {
-                                  return
-                                }
-                                setGeometry(node.id, {
-                                  ...node.geometry,
-                                  headType: value as FastenerHeadType,
-                                })
-                              }}
-                            />
-                          </label>
-                        )}
-                        {node.geometry.partType !== 'nut' &&
-                          node.geometry.partType !== 'washer' && (
-                            <label className="field geometry-profile-field">
-                              <TruncatedText text={messages.editorParamThreadGrade} />
-                              <SelectField
-                                value={node.geometry.threadGrade}
-                                ariaLabel={messages.editorParamThreadGrade}
-                                options={FASTENER_THREAD_GRADES.map((grade) => ({
-                                  value: grade,
-                                  label:
-                                    messages[THREAD_GRADE_LABEL_KEYS[grade]] ??
-                                    messages.editorParamThreadGrade,
-                                }))}
-                                onChange={(value) => {
-                                  if (
-                                    isModelGeometry(node.geometry) ||
-                                    node.geometry.shape !== 'threadedFastener'
-                                  ) {
-                                    return
-                                  }
-                                  setGeometry(node.id, {
-                                    ...node.geometry,
-                                    threadGrade: value as FastenerThreadGrade,
-                                  })
-                                }}
-                              />
-                            </label>
-                          )}
-                      </>
-                    )}
-                  </div>
-                  {isWallGeometry(node.geometry) && (
-                    <WallOpeningsEditor
-                      geometry={node.geometry}
-                      displayFactor={displayFactor}
-                      onChange={(next, options) => setGeometry(node.id, next, options)}
-                    />
-                  )}
-                </>
-              )}
-            </InspectorBlock>
-
-            <RadialArrayForm node={node} />
-
-            <MeshEditPanel
-              node={node as unknown as MeshSceneNodeV3}
-              scene={scene}
-              displayFactor={displayFactor}
-              materialOptions={singleMaterialOptions}
-            />
-
-            <ModifierPanel
-              node={node as unknown as MeshSceneNodeV3}
-              scene={scene}
-              displayFactor={displayFactor}
-              displayUnit={displayUnitOf(projectType)}
-            />
-
-            <MaterialSlotsPanel
-              node={node as unknown as MeshSceneNodeV3}
-              materialOptions={singleMaterialOptions}
-              defaultMaterialId={defaultMaterialId}
-            />
-
-            <InspectorBlock title={messages.editorMaterial}>
-              <MaterialFieldRow
-                label={messages.editorMaterialCurrent}
-                action={
-                  currentMaterial ? (
-                    <button
-                      type="button"
-                      className="icon-button tiny danger"
-                      title={messages.editorMaterialDelete}
-                      aria-label={messages.editorMaterialDelete}
-                      onClick={() => setPendingMaterialDelete(materialId ?? '')}
-                    >
-                      <Trash2 size={12} aria-hidden="true" />
-                    </button>
-                  ) : undefined
-                }
-              >
-                <SelectField
-                  ariaLabel={messages.editorMaterialCurrent}
-                  value={node.materialId ?? ''}
-                  onChange={(next) => setMaterialRef(node.id, next || defaultMaterialId || null)}
-                  options={singleMaterialOptions}
-                />
-              </MaterialFieldRow>
-
-              {currentMaterial && (
-                <>
-                  <MaterialCreatePicker
-                    templates={materials}
-                    onDuplicate={duplicateMaterial}
-                    onCreate={createMaterialFromTemplate}
-                  />
-                  <MaterialFields
-                    materials={[currentMaterial]}
-                    textureOptions={textureOptions}
-                    onUpload={uploadTexture}
-                    onPatch={(patch, record) =>
-                      patchNodeMaterial(
-                        node.id,
-                        patch(currentMaterial),
-                        record === undefined ? undefined : { record },
-                      )
-                    }
-                  />
-                </>
-              )}
-              <div className="inspector-row is-flags">
-                <TriStateCheck
-                  label={messages.editorCastShadow}
-                  checked={node.castShadow}
-                  onChange={(next) => patchNode(node.id, { castShadow: next })}
-                />
-                <TriStateCheck
-                  label={messages.editorReceiveShadow}
-                  checked={node.receiveShadow}
-                  onChange={(next) => patchNode(node.id, { receiveShadow: next })}
-                />
-                {currentMaterial && (
-                  <FlatShadingField
-                    materials={[currentMaterial]}
-                    onPatch={(patch, record) =>
-                      patchNodeMaterial(
-                        node.id,
-                        patch(currentMaterial),
-                        record === undefined ? undefined : { record },
-                      )
-                    }
-                  />
-                )}
-              </div>
-              {currentMaterial && (
-                <MaterialSideField
-                  materials={[currentMaterial]}
-                  envIntensity={
-                    <NumberField
-                      label={messages.editorMaterialEnvIntensity}
-                      value={materialEnvMapIntensity[materialId!] ?? 1}
-                      step={0.05}
-                      min={0}
-                      max={2}
-                      onChange={(value) => setMaterialEnvMapIntensity(materialId!, value)}
-                    />
-                  }
-                  onPatch={(patch, record) =>
-                    patchNodeMaterial(
-                      node.id,
-                      patch(currentMaterial),
-                      record === undefined ? undefined : { record },
-                    )
-                  }
-                />
-              )}
-            </InspectorBlock>
-          </>
-        )}
 
         {node.type === 'light' && (
           <InspectorBlock
