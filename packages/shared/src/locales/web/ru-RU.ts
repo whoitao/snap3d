@@ -718,6 +718,10 @@ const ruRU: WebMessages = {
   editorVersionDiffNodes: 'Узлы: {from} → {to}',
   editorVersionDiffTriangles: 'Треугольники: {from} → {to}',
   editorVersionDiffMaterials: 'Материалы: {from} → {to}',
+  editorVersionDeleteTitle: 'Удалить версию v{version}?',
+  editorVersionDeleteWarning:
+    'Этот снимок будет удалён без возможности восстановления. Продолжить?',
+  editorVersionDeleteFailed: 'Не удалось удалить версию. Повторите попытку.',
   editorGuestBadge: 'Гостевой режим · сохранено локально',
   editorGuestSave: 'Войти и сохранить',
   editorGuestSaving: 'Создание проекта…',

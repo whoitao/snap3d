@@ -123,6 +123,8 @@ export interface ProjectStore {
   findVersion(id: string, versionId: string): Promise<ProjectVersionDetail | null>
   /** 判断封面路径是否仍被任一项目或版本引用；发布失败补偿前必须确认。 */
   isThumbnailReferenced(path: string): Promise<boolean>
+  /** 删除指定历史版本快照；仅项目所有者可删，返回是否命中了该版本。 */
+  deleteVersion(id: string, ownerId: string, versionId: string): Promise<boolean>
   restoreVersion(
     id: string,
     ownerId: string,
@@ -765,6 +767,24 @@ export function createDrizzleProjectStore(getDb: () => Database): ProjectStore {
       ])
 
       return version.length > 0 || project.length > 0
+    },
+
+    async deleteVersion(id, ownerId, versionId) {
+      const db = getDb()
+      const [owned] = await db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(eq(projects.id, id), eq(projects.ownerId, ownerId), isNull(projects.deletedAt)))
+        .limit(1)
+
+      if (!owned) return false
+
+      const removed = await db
+        .delete(projectVersions)
+        .where(and(eq(projectVersions.id, versionId), eq(projectVersions.projectId, id)))
+        .returning({ id: projectVersions.id })
+
+      return removed.length > 0
     },
 
     async restoreVersion(id, ownerId, versionId, input) {

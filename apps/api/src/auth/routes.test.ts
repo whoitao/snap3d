@@ -906,6 +906,15 @@ class MemoryProjectStore implements ProjectStore {
     )
   }
 
+  async deleteVersion(id: string, ownerId: string, versionId: string) {
+    const project = await this.findProjectForOwner(id, ownerId)
+    if (!project) return false
+    const version = this.versions.get(versionId)
+    if (!version || version.projectId !== id) return false
+    this.versions.delete(versionId)
+    return true
+  }
+
   async restoreVersion(
     id: string,
     ownerId: string,
@@ -2164,6 +2173,17 @@ describe('A6 版本列表与恢复', () => {
       },
     })
 
+  const deleteVersion = (
+    app: TestApp,
+    auth: { cookie: string; csrf: string },
+    projectId: string,
+    versionId: string,
+  ) =>
+    app.request(`/v1/projects/${projectId}/versions/${versionId}`, {
+      method: 'DELETE',
+      headers: { cookie: auth.cookie, 'x-csrf-token': auth.csrf },
+    })
+
   function sceneWithSpheres(count: number) {
     const scene = createDefaultScene({ projectType: PROJECT_TYPE.code })
     const materialId = Object.keys(scene.materials)[0] ?? ''
@@ -2249,6 +2269,35 @@ describe('A6 版本列表与恢复', () => {
     const missingVersion = await restore(app, owner, project.id, randomUUID(), '1')
     expect(missingVersion.status).toBe(404)
     expect((await readBody(missingVersion)).code).toBe(ERROR_CODES.NOT_FOUND)
+  })
+
+  it('删除历史版本：本人可删并同步列表，他人 403，未知版本 404', async () => {
+    const { app } = buildVersionApp()
+    const owner = await registerUser(app, 'versions-delete@snap3d.local')
+    const intruder = await registerUser(app, 'versions-delete-intruder@snap3d.local')
+    const project = await createProject(app, owner)
+    expect((await publish(app, owner, project.id)).status).toBe(200)
+    expect((await publish(app, owner, project.id)).status).toBe(200)
+
+    const items = (
+      (await readBody(await listVersions(app, owner, project.id))).data as {
+        items: ProjectVersionSummary[]
+      }
+    ).items
+    expect(items).toHaveLength(2)
+    const target = items[0]!
+
+    expect((await deleteVersion(app, intruder, project.id, target.id)).status).toBe(403)
+    expect((await deleteVersion(app, owner, project.id, randomUUID())).status).toBe(404)
+
+    expect((await deleteVersion(app, owner, project.id, target.id)).status).toBe(200)
+
+    const remaining = (
+      (await readBody(await listVersions(app, owner, project.id))).data as {
+        items: ProjectVersionSummary[]
+      }
+    ).items
+    expect(remaining.map((item) => item.version)).toEqual([1])
   })
 
   it('恢复到指定版本：revision+1、新增“恢复自 vN”记录且历史保留', async () => {

@@ -2920,6 +2920,54 @@ html[data-theme='dark'] .download-badge {
   background: var(--s3d-elevated);
 }
 
+/* 版本行：删除按钮悬浮在右上，主按钮让出右侧空间避免与时间重叠 */
+.version-row {
+  position: relative;
+}
+
+.version-row .version-item {
+  padding-inline-end: 30px;
+}
+
+.version-delete {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--s3d-radius-xs);
+  background: transparent;
+  color: var(--s3d-text-muted);
+  opacity: 0;
+  cursor: pointer;
+  transition:
+    opacity 0.15s ease,
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.version-row:hover .version-delete,
+.version-row:focus-within .version-delete {
+  opacity: 1;
+}
+
+.version-delete:hover {
+  background: color-mix(in srgb, var(--s3d-danger) 12%, transparent);
+  color: var(--s3d-danger);
+}
+
+/* 触屏没有 hover，删除入口常显 */
+@media (hover: none) {
+  .version-delete {
+    opacity: 1;
+  }
+}
+
 .version-thumb {
   display: flex;
   flex-direction: column;

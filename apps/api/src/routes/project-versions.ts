@@ -37,7 +37,7 @@ function readVersionId(c: AppContext): string | null {
   return UUID_PATTERN.test(id) ? id : null
 }
 
-/** A6：版本列表 / 详情 / 恢复到指定版本（只做历史，不删除）。 */
+/** A6：版本列表 / 详情 / 恢复 / 删除历史快照。 */
 export function createProjectVersionRouter(options: ProjectVersionRouteOptions): Hono<AppEnv> {
   const { store, contentStore } = options
   const router = new Hono<AppEnv>()
@@ -165,6 +165,23 @@ export function createProjectVersionRouter(options: ProjectVersionRouteOptions):
     }
 
     return c.json(successResponse({ project: restored.project, version: restored.version }))
+  })
+
+  router.delete('/projects/:id/versions/:versionId', ...guard, async (c) => {
+    const access = await resolveProject(c)
+    if (access.ok === false) {
+      return access.status === 403
+        ? fail(c, ERROR_CODES.FORBIDDEN, 403, '无权删除该项目版本')
+        : fail(c, ERROR_CODES.NOT_FOUND, 404)
+    }
+
+    const versionId = readVersionId(c)
+    if (!versionId) return fail(c, ERROR_CODES.NOT_FOUND, 404)
+
+    const removed = await store.deleteVersion(access.id, c.get('user').id, versionId)
+    if (!removed) return fail(c, ERROR_CODES.NOT_FOUND, 404, '版本不存在')
+
+    return c.json(successResponse({ id: versionId }))
   })
 
   return router
