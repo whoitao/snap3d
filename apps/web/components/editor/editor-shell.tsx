@@ -118,7 +118,7 @@ import {
   presentationFromEditorRenderSettings,
   useEditorRenderSettings,
 } from './render-settings'
-import { useEditorPreviewStore } from './preview-settings'
+import { loadExplodeProgress, saveExplodeProgress, useEditorPreviewStore } from './preview-settings'
 import { ExportDialog } from './export-dialog'
 import { ImportModelDialog } from './import-model-dialog'
 import {
@@ -357,6 +357,15 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       // 隐私模式写入失败不影响编辑。
     }
   }, [hierarchyWidth, dockOpen, libraryOpen, hierarchyOpen, inspectorOpen, xray, snapEnabled])
+
+  // 拆解预览进度按项目记在本机：刷新后恢复上次位置，不写入场景、不进撤销栈。
+  useEffect(() => {
+    useEditorPreviewStore.getState().setExplodeProgress(loadExplodeProgress(project.id))
+    return useEditorPreviewStore.subscribe((state, previous) => {
+      if (state.explodeProgress === previous.explodeProgress) return
+      saveExplodeProgress(project.id, state.explodeProgress)
+    })
+  }, [project.id])
 
   useEffect(() => {
     let cancelled = false

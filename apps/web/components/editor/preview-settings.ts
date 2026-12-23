@@ -20,6 +20,28 @@ interface EditorPreviewState {
   setExplodeProgress: (value: number) => void
 }
 
+const EXPLODE_PROGRESS_PREFIX = 's3d.editor.explode'
+
+/** 拆解预览进度只记在本机：刷新后回到上次位置，仍然不写入 Scene。 */
+export function loadExplodeProgress(projectId: string): number {
+  try {
+    const raw = window.localStorage.getItem(`${EXPLODE_PROGRESS_PREFIX}.${projectId}`)
+    if (!raw) return 0
+    const value = Number(raw)
+    return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0
+  } catch {
+    return 0
+  }
+}
+
+export function saveExplodeProgress(projectId: string, value: number): void {
+  try {
+    window.localStorage.setItem(`${EXPLODE_PROGRESS_PREFIX}.${projectId}`, String(value))
+  } catch {
+    // 隐私模式写入失败只影响记忆，不影响编辑。
+  }
+}
+
 export const useEditorPreviewStore = create<EditorPreviewState>((set) => ({
   fullPrecision: false,
   lodEnabled: false,
