@@ -1728,7 +1728,7 @@ flowchart LR
       <tbody>
         <tr><td><code>DATABASE_URL</code></td><td>Supabase Postgres 连接串（优先 pooler）</td><td>—</td></tr>
         <tr><td><code>SESSION_SECRET</code></td><td>会话 HMAC 密钥，≥ 16 字符</td><td>—</td></tr>
-        <tr><td><code>ADMIN_ORIGIN</code></td><td>后台来源，用于 CORS 与 Origin 校验</td><td><code>http://localhost:3000</code></td></tr>
+        <tr><td><code>ADMIN_ORIGIN</code></td><td>后台来源，用于 CORS 与 Origin 校验</td><td><code>http://localhost:6033</code></td></tr>
         <tr><td><code>WEB_ORIGIN</code></td><td>Web 来源</td><td><code>http://localhost:3002</code></td></tr>
         <tr><td><code>COOKIE_DOMAIN</code></td><td>跨子域部署时的 Cookie 父域</td><td>空</td></tr>
         <tr><td><code>SUPABASE_URL</code></td><td>对象存储地址</td><td>空</td></tr>
@@ -1740,7 +1740,7 @@ flowchart LR
     </table>
   </div>
   <ul>
-    <li>开发端口：admin <code>3000</code>、api <code>3001</code>、web <code>3002</code>；<code>pnpm dev</code> 由 Turbo 并行启动。</li>
+    <li>开发端口：admin <code>6033</code>、api <code>3001</code>、web <code>3002</code>；<code>pnpm dev</code> 由 Turbo 并行启动。</li>
     <li>数据库迁移沿用 <code>pnpm db:generate</code> / <code>db:migrate</code>；种子脚本写入 3 个项目类型、16 个材质、环境与示例素材。</li>
     <li>API 保留 <code>/healthz</code> 与 <code>/readyz</code>；就绪检查包含数据库连通性，供监控使用。</li>
     <li>桌面端构建产物发布到 GitHub Releases；发布前完成 macOS 公证与 Windows 签名。</li>

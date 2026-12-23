@@ -101,7 +101,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
   const adminOrigin = (
     options.adminOrigin ??
     process.env.ADMIN_ORIGIN ??
-    'http://localhost:3000'
+    'http://localhost:6033'
   ).replace(/\/+$/, '')
 
   const webOrigin = (

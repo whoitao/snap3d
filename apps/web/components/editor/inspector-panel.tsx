@@ -4231,6 +4231,23 @@ function MultiNodeInspector({
       ? revolutionProfiles[0]
       : null
 
+  // 批量设置父级：候选组必须对所有选中节点都可挂载，避免只改成功一部分。
+  const selectedIdSet = new Set(ids)
+  const parentCandidates = scene.nodes.filter(
+    (item) =>
+      item.type === 'group' &&
+      !selectedIdSet.has(item.id) &&
+      ids.every((id) => canReparent(scene, id, item.id)),
+  )
+  const commonParentId = nodes.every((node) => node.parentId === (nodes[0].parentId ?? null))
+    ? (nodes[0].parentId ?? '')
+    : '__mixed__'
+  const setParentForSelection = (parentId: string | null) => {
+    patchNodes(ids, (node) =>
+      !node.locked && canReparent(scene, node.id, parentId) ? { ...node, parentId } : node,
+    )
+  }
+
   const collapseButton = onCollapse ? (
     <button
       type="button"
@@ -4295,6 +4312,20 @@ function MultiNodeInspector({
               }}
             />
           </label>
+
+          <div className="field inline">
+            <TruncatedText text={messages.editorParent} />
+            <SelectField
+              ariaLabel={messages.editorParent}
+              value={commonParentId}
+              placeholder={commonParentId === '__mixed__' ? messages.editorMixedValue : undefined}
+              onChange={(next) => setParentForSelection(next === '' ? null : next)}
+              options={[
+                { value: '', label: '—' },
+                ...parentCandidates.map((item) => ({ value: item.id, label: item.name })),
+              ]}
+            />
+          </div>
         </div>
 
         <div className="inspector-row">
