@@ -790,9 +790,8 @@ const zhCN = {
   shareTourPause: '暂停',
   shareMotionPlay: '播放动效',
   shareMotionPause: '暂停动效',
-  shareExplode: '拆解',
-  shareExplodePlay: '播放拆解',
-  shareExplodePause: '暂停拆解',
+  shareExplodePlay: '拆解',
+  shareExplodePause: '暂停',
   shareExplodeProgress: '拆解进度',
   shareNoEditHint: '只读展示页，不提供编辑入口',
 
@@ -1968,9 +1967,8 @@ const enUS: WebMessages = {
   shareTourPause: 'Pause',
   shareMotionPlay: 'Play motion',
   shareMotionPause: 'Pause motion',
-  shareExplode: 'Explode',
-  shareExplodePlay: 'Play explode',
-  shareExplodePause: 'Pause explode',
+  shareExplodePlay: 'Explode',
+  shareExplodePause: 'Pause',
   shareExplodeProgress: 'Explode progress',
   shareNoEditHint: 'Read-only showcase, no editing controls',
 

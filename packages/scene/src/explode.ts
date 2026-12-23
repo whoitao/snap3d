@@ -13,6 +13,11 @@ import { readExplodeConfig } from './schema-v3'
 
 const EPSILON = 1e-6
 const ZERO: ExplodeOffset = [0, 0, 0]
+/**
+ * 位移幅度基准：spread 相对装配最大包围盒边长的 1/6 计算。
+ * 默认 spread 0.5 时，完全拆解仅把整体尺寸拉开约 16.7%，避免零件被推远出视野。
+ */
+const EXPLODE_DISTANCE_SCALE = 1 / 6
 
 export type ExplodeOffset = [number, number, number]
 
@@ -169,7 +174,11 @@ export function evaluateExplodeOffsets(
         zeroIndices.push(index)
         continue
       }
-      const amp = config.spread * extent * localProgress(config, index, children.length, p)
+      const amp =
+        config.spread *
+        extent *
+        EXPLODE_DISTANCE_SCALE *
+        localProgress(config, index, children.length, p)
       offsets.set(
         child.id,
         offsetVector((dx / length) * amp, (dy / length) * amp, (dz / length) * amp),
@@ -179,7 +188,11 @@ export function evaluateExplodeOffsets(
     for (let order = 0; order < zeroIndices.length; order += 1) {
       const index = zeroIndices[order]!
       const child = children[index]!
-      const amp = config.spread * extent * localProgress(config, index, children.length, p)
+      const amp =
+        config.spread *
+        extent *
+        EXPLODE_DISTANCE_SCALE *
+        localProgress(config, index, children.length, p)
       // 按场景顺序沿轴均匀错开；只有一个同心件时沿 +axis 移动半个 spread。
       const t = zeroIndices.length === 1 ? 0.5 : ((order + 1) / (zeroIndices.length + 1) - 0.5) * 2
       offsets.set(child.id, offsetVector(axis[0] * amp * t, axis[1] * amp * t, axis[2] * amp * t))
@@ -197,14 +210,23 @@ export function evaluateExplodeOffsets(
       continue
     }
     const sign = projection > 0 ? 1 : -1
-    const amp = config.spread * extent * localProgress(config, index, children.length, p) * sign
+    const amp =
+      config.spread *
+      extent *
+      EXPLODE_DISTANCE_SCALE *
+      localProgress(config, index, children.length, p) *
+      sign
     offsets.set(child.id, offsetVector(axis[0] * amp, axis[1] * amp, axis[2] * amp))
   }
 
   for (let order = 0; order < zeroIndices.length; order += 1) {
     const index = zeroIndices[order]!
     const child = children[index]!
-    const amp = config.spread * extent * localProgress(config, index, children.length, p)
+    const amp =
+      config.spread *
+      extent *
+      EXPLODE_DISTANCE_SCALE *
+      localProgress(config, index, children.length, p)
     const sign = order % 2 === 0 ? 1 : -1
     offsets.set(
       child.id,

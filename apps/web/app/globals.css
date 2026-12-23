@@ -5839,6 +5839,7 @@ html[data-theme='dark'] .download-badge {
   order: 2;
   flex: none;
   font-weight: 700;
+  color: var(--axis-color);
 }
 
 .number-field.is-axis input {
@@ -7537,11 +7538,18 @@ html[data-theme='dark'] .download-badge {
 .share-controls {
   inset-inline-start: 24px;
   bottom: 22px;
+  margin-bottom: 50px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
   pointer-events: auto;
+}
+
+.share-mode-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .share-modes {
@@ -7578,18 +7586,21 @@ html[data-theme='dark'] .download-badge {
 .share-lod-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
+  align-self: stretch;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 14px;
   border: 1px solid var(--share-line);
   border-radius: 999px;
   background: var(--share-panel);
   color: var(--share-muted);
-  font-size: var(--s3d-font-xs);
+  font-size: var(--s3d-font-sm);
   cursor: pointer;
   backdrop-filter: blur(10px);
 }
 
 .share-lod-toggle input {
+  margin: 0;
   accent-color: var(--s3d-brand);
 }
 
@@ -9408,10 +9419,8 @@ html[data-theme='dark'] .download-badge {
   white-space: nowrap;
 }
 
-.share-explode-label {
-  white-space: nowrap;
-  font-size: var(--s3d-font-xs);
-  color: var(--s3d-text-muted);
+.share-explode .share-animation-progress {
+  width: 120px;
 }
 
 /* M5-4/5：导出预设、视频区与进度。 */

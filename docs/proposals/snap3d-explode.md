@@ -56,7 +56,7 @@
 const explodeSchema = z.strictObject({
   mode: z.enum(['radial', 'axis']).default('radial'),
   axis: z.enum(['x', 'y', 'z']).default('y'), // 仅 mode=axis 使用
-  spread: z.number().min(0).max(2).default(0.5), // 相对装配最大包围盒边长的比例
+  spread: z.number().min(0).max(2).default(0.5), // 相对装配最大包围盒边长 1/6 的比例
   stagger: z.number().min(0).max(1).default(0), // 0 = 同时，1 = 每个子件依次启动
   autoPlay: z.boolean().default(false), // 分享页进入后自动播放一次
   duration: z.number().min(0.2).max(10).default(1.2), // 播放一次用时（秒）
@@ -65,7 +65,7 @@ const explodeSchema = z.strictObject({
 
 - 存盘时只写必要字段（或按现有 motion 习惯写完整对象，读取时由 Zod 补默认值），场景读取/保存/分享页统一通过 `readExplodeConfig(node)` 读取并校验。
 - 不做“每子件自定义偏移”首期字段；同心/同轴等特殊情况用确定性 fallback 处理，之后可扩展 `childOverrides`。
-- `spread` 用比例而不是米：场景内部单位是米、项目有机械 mm/cm 显示单位，比例不会因为单位切换/模型等比缩放而失真；UI 显示为百分比（默认 50%）。
+- `spread` 用比例而不是米：场景内部单位是米、项目有机械 mm/cm 显示单位，比例不会因为单位切换/模型等比缩放而失真；位移基准为装配最大包围盒边长的 1/6，UI 显示为百分比（默认 50%，约等于 8.3% 边长），避免默认强度直接把零件推出视野。
 - 节点可同时有 `motion` / 关键帧和 `explode`。拆解偏移叠加在节点基础变换之上；不修改基础 transform 和节点注册结构。若同一子节点已有 `position` 关键帧，位置关键帧与拆解偏移会叠加，Inspector 给出提示即可，不阻止保存。
 
 场景示例：
@@ -95,7 +95,7 @@ const explodeSchema = z.strictObject({
 ```text
 rank_i = 场景顺序归一化（0 … 1）
 q_i    = clamp(p * (1 + stagger) - rank_i * stagger, 0, 1)
-amp_i  = spread * S * q_i
+amp_i  = spread * S * (1/6) * q_i
 ```
 
 偏移 `offset_i` 表示在**容器局部空间**的平移：
@@ -106,6 +106,7 @@ amp_i  = spread * S * q_i
   - radial 中 `|center_i - C0| < eps` 的子件（同心零件、同轴垫片、中心螺栓等）组成一组，按场景顺序沿配置的 `axis` 均匀错开，归一化位置 `(index + 1) / (n + 1) - 0.5`，位移量按 `2 * spread * S * offset` 映射；单件时给 `+axis` 方向一个小偏移或保持 0（推荐单件也沿 `+axis` 移动半个 `spread * S`，与相邻拆解视觉一致）。
   - axis 中 `|d_i| < eps` 的子件按场景顺序交替分到 `+a / -a`（奇数索引取 `+a`），避免全部堆在原平面。
 - 播放动画时把时间线映射为 `p = smoothstep(t / duration)`，算法本身对 `progress` 保持线性；手动滑块拖到 0.5 就得到公式上的 0.5。
+- 位移基准固定为 `S / 6`：默认 `spread = 0.5` 时完全拆解仅把整体尺寸拉开约 16.7%（径向/轴向一致），预览、分享与导出共用同一系数。
 
 ### 5.3 应用到子节点局部坐标
 
@@ -206,6 +207,7 @@ M1 实现记录（2026-12-23）：
 
 - Schema/算法：`explodeSchema`、`readExplodeConfig`、`evaluateExplodeOffsets`、`collectExplodeNodeIds` 已落地；`stagger`/`autoPlay`/`duration` 已进 schema 与分享页运行时，Inspector 暂不暴露（归 M2）。
 - 运行时：新增 `apps/web/components/scene/explode-node.tsx`（`ExplodeScope` 测量基础场景几何包围盒、context 下发偏移并换算到子节点局部）；编辑器与分享页共用。
+- 反馈调整（2026-12-23）：预览拆解程度过大，位移幅度基准先降为装配最大边长的 1/4，随后按反馈进一步降为 1/6（默认 50% 约 8.3% 边长）；编辑器、分享页、视频与 GLB/glTF 导出共用同一 `evaluateExplodeOffsets`，同步生效。
 - 编辑器：Inspector 新增拆解区块（开关、方式、轴向、距离、预览进度）；进度存 preview store，不写场景/撤销栈；节点切换或关闭时归零。
 - 分享页：orbit 模式下显示拆解滑块与播放/暂停；`autoPlay` 仅自动播放一次且尊重 `reduced-motion`；切出 orbit、页面不可见时暂停；漫游/导览按进度 0 渲染。
 - 合批/实例化：拆解节点及子树退出编辑器实例化与分享页静态合批；漫游碰撞仅排除动效/关键帧网格，拆解网格保留基础碰撞；自动门仍优先。

@@ -394,7 +394,7 @@ export const explodeSchema = z.strictObject({
   mode: z.enum(EXPLODE_MODES).default('radial'),
   /** 仅 mode === 'axis' 时使用。 */
   axis: z.enum(MOTION_AXES).default('y'),
-  /** 相对装配最大包围盒边长的比例（0.5 = 50%）。 */
+  /** 相对装配最大包围盒边长 1/6 的比例（0.5 = 基准的 50%，约 8.3% 边长）。 */
   spread: z.number().finite().min(0).max(2).default(0.5),
   /** 子件依次启动的重叠比例；0 为同时启动，1 为完全错开。 */
   stagger: z.number().finite().min(0).max(1).default(0),

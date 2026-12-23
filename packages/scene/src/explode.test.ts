@@ -108,19 +108,19 @@ describe('V2.3 · explode evaluator', () => {
     expect(single.get('a')).toEqual([0, 0, 0])
   })
 
-  it('radial：沿装配中心方向外移，位移量 = spread × 最大边 × 进度', () => {
+  it('radial：沿装配中心方向外移，位移量 = spread × 最大边 × 1/6 × 进度', () => {
     const boxes = [box('a', [-3, 0, 0], [1, 0.5, 0.5]), box('b', [3, 0, 0], [1, 0.5, 0.5])]
     const config = explodeSchema.parse({ mode: 'radial', spread: 0.5 })
 
     const full = evaluateExplodeOffsets(config, boxes, 1)
-    // 最大边为 8，spread 0.5 → 位移 4。
-    expect(full.get('a')![0]).toBeCloseTo(-4, 8)
+    // 最大边为 8，spread 0.5 × 基准 1/6 → 位移 2/3。
+    expect(full.get('a')![0]).toBeCloseTo(-(2 / 3), 8)
     expect(full.get('a')![1]).toBeCloseTo(0, 8)
-    expect(full.get('b')![0]).toBeCloseTo(4, 8)
+    expect(full.get('b')![0]).toBeCloseTo(2 / 3, 8)
 
     const half = evaluateExplodeOffsets(config, boxes, 0.5)
-    expect(half.get('a')![0]).toBeCloseTo(-2, 8)
-    expect(half.get('b')![0]).toBeCloseTo(2, 8)
+    expect(half.get('a')![0]).toBeCloseTo(-(1 / 3), 8)
+    expect(half.get('b')![0]).toBeCloseTo(1 / 3, 8)
 
     const zero = evaluateExplodeOffsets(config, boxes, 0)
     expect(zero.get('a')).toEqual([0, 0, 0])
@@ -131,24 +131,24 @@ describe('V2.3 · explode evaluator', () => {
     const boxes = [box('a', [0, -2, 0]), box('b', [0, 2, 0])]
     const config = explodeSchema.parse({ mode: 'axis', axis: 'y', spread: 0.5 })
     const offsets = evaluateExplodeOffsets(config, boxes, 1)
-    // 最大边为 5，spread 0.5 → 位移 2.5。
-    expect(offsets.get('a')).toEqual([0, -2.5, 0])
-    expect(offsets.get('b')).toEqual([0, 2.5, 0])
+    // 最大边为 5，spread 0.5 × 基准 1/6 → 位移 5/12。
+    expect(offsets.get('a')![1]).toBeCloseTo(-(5 / 12), 8)
+    expect(offsets.get('b')![1]).toBeCloseTo(5 / 12, 8)
 
     const xAxis = evaluateExplodeOffsets({ ...config, axis: 'x' }, boxes, 1)
     // 子件在 X 轴投影为 0，退化分支按场景顺序交替 +X / -X。
-    expect(xAxis.get('a')).toEqual([2.5, 0, 0])
-    expect(xAxis.get('b')).toEqual([-2.5, 0, 0])
+    expect(xAxis.get('a')![0]).toBeCloseTo(5 / 12, 8)
+    expect(xAxis.get('b')![0]).toBeCloseTo(-(5 / 12), 8)
   })
 
   it('radial 同心子件按场景顺序沿轴确定性错开，单件取 +axis 半个位移', () => {
     const concentric = [box('a', [0, 0, 0]), box('b', [0, 0, 0])]
     const config = explodeSchema.parse({ mode: 'radial', axis: 'z', spread: 0.5 })
-    // 两个边长 1 的同心盒：union 最大边 1，amp = 0.5。
+    // 两个边长 1 的同心盒：union 最大边 1，amp = 1/12。
     const offsets = evaluateExplodeOffsets(config, concentric, 1)
     // order 0 → t = -1/3；order 1 → t = 1/3。
-    expect(offsets.get('a')![2]).toBeCloseTo(0.5 * (-1 / 3), 8)
-    expect(offsets.get('b')![2]).toBeCloseTo(0.5 * (1 / 3), 8)
+    expect(offsets.get('a')![2]).toBeCloseTo((1 / 12) * (-1 / 3), 8)
+    expect(offsets.get('b')![2]).toBeCloseTo((1 / 12) * (1 / 3), 8)
     expect(offsets.get('a')![0]).toBe(0)
     expect(offsets.get('b')![0]).toBe(0)
 
@@ -159,9 +159,9 @@ describe('V2.3 · explode evaluator', () => {
       1,
     )
     // union 最大边为 5；两侧按 ±X 外移，中心零向量 t = 0.5 沿 +Y。
-    expect(mixedOffsets.get('left')![0]).toBeCloseTo(-2.5, 8)
-    expect(mixedOffsets.get('right')![0]).toBeCloseTo(2.5, 8)
-    expect(mixedOffsets.get('center')![1]).toBeCloseTo(0.5 * 5 * 0.5, 8)
+    expect(mixedOffsets.get('left')![0]).toBeCloseTo(-(5 / 12), 8)
+    expect(mixedOffsets.get('right')![0]).toBeCloseTo(5 / 12, 8)
+    expect(mixedOffsets.get('center')![1]).toBeCloseTo((0.5 * 5 * 0.5) / 6, 8)
   })
 
   it('axis 零投影子件按顺序交替分向', () => {
@@ -169,7 +169,7 @@ describe('V2.3 · explode evaluator', () => {
     // union 中心在 0；a/c 投影非零按符号，b 零投影取 +a。
     const config = explodeSchema.parse({ mode: 'axis', axis: 'y', spread: 0.5 })
     const offsets = evaluateExplodeOffsets(config, boxes, 1)
-    const amp = 0.5 * 5
+    const amp = (0.5 * 5) / 6
     expect(offsets.get('a')![1]).toBeCloseTo(-amp, 8)
     expect(offsets.get('c')![1]).toBeCloseTo(amp, 8)
     // 只有 b 落在零投影组，order 0 → +axis。
@@ -180,12 +180,12 @@ describe('V2.3 · explode evaluator', () => {
     const boxes = [box('a', [-2, 0, 0]), box('b', [2, 0, 0])]
     const config = explodeSchema.parse({ mode: 'radial', stagger: 1, spread: 0.5 })
     const progressHalf = evaluateExplodeOffsets(config, boxes, 0.5)
-    expect(progressHalf.get('a')![0]).toBeCloseTo(-2.5, 8)
+    expect(progressHalf.get('a')![0]).toBeCloseTo(-(5 / 12), 8)
     expect(progressHalf.get('b')![0]).toBeCloseTo(0, 8)
 
     const progressFull = evaluateExplodeOffsets(config, boxes, 1)
-    expect(progressFull.get('a')![0]).toBeCloseTo(-2.5, 8)
-    expect(progressFull.get('b')![0]).toBeCloseTo(2.5, 8)
+    expect(progressFull.get('a')![0]).toBeCloseTo(-(5 / 12), 8)
+    expect(progressFull.get('b')![0]).toBeCloseTo(5 / 12, 8)
   })
 })
 
@@ -370,7 +370,7 @@ describe('M3 · explode export', () => {
     expect(Array.from(trackA.times)[0]).toBe(0)
     expect(Array.from(trackA.times)[1]).toBeCloseTo(1.2, 5)
     expect(Array.from(trackA.values).slice(0, 3)).toEqual([-2, 0, 0])
-    expect(Array.from(trackA.values).slice(3, 6)[0]).toBeCloseTo(-4.5, 6)
+    expect(Array.from(trackA.values).slice(3, 6)[0]).toBeCloseTo(-2 - 5 / 12, 6)
     expect(Array.from(trackA.values).slice(4, 6)).toEqual([0, 0])
     built.dispose()
 
@@ -398,7 +398,7 @@ describe('M3 · explode export', () => {
     // rank 1：1s 才启动，2s 到达。
     expect(Array.from(trackB.times)).toEqual([0, 1, 2])
     expect(Array.from(trackB.values).slice(3, 6)).toEqual([2, 0, 0])
-    expect(Array.from(trackB.values).slice(6, 9)[0]).toBeCloseTo(4.5, 6)
+    expect(Array.from(trackB.values).slice(6, 9)[0]).toBeCloseTo(2 + 5 / 12, 6)
     built.dispose()
   })
 
@@ -408,7 +408,7 @@ describe('M3 · explode export', () => {
     const child = built.objects.get('n_expbox000000')!
     expect(child.position.toArray()).toEqual([-2, 0, 0])
     applyExplodePose(scene, built.objects, 1)
-    expect(child.position.x).toBeCloseTo(-4.5, 6)
+    expect(child.position.x).toBeCloseTo(-2 - 5 / 12, 6)
     built.dispose()
 
     const exploded = await exportSceneFile(scene, { format: 'glb', explodeMode: 'exploded' })
@@ -420,7 +420,10 @@ describe('M3 · explode export', () => {
       matrix?: number[]
     }>
     const explodedChild = explodedNodes.find((node) => node.name === '拆解盒子0')
-    expect(explodedChild?.translation?.[0] ?? explodedChild?.matrix?.[12]).toBeCloseTo(-4.5, 5)
+    expect(explodedChild?.translation?.[0] ?? explodedChild?.matrix?.[12]).toBeCloseTo(
+      -2 - 5 / 12,
+      5,
+    )
 
     const assembled = await exportSceneToGlb(scene, { explodeMode: 'assembly' })
     const assembledJson = readGlbJson(assembled)
@@ -442,7 +445,7 @@ describe('M3 · explode export', () => {
     expect(runtime.active).toBe(true)
     runtime.reset()
     runtime.apply((config) => explodeVideoProgress(config, 0.6))
-    expect(child.position.x).toBeCloseTo(-3.25, 6)
+    expect(child.position.x).toBeCloseTo(-2 - 5 / 24, 6)
     runtime.reset()
     expect(child.position.toArray()).toEqual([-2, 0, 0])
     built.dispose()

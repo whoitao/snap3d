@@ -421,42 +421,44 @@ function ShareSceneViewer({
       </header>
 
       <div className="share-overlay share-controls">
-        <div className="share-modes" role="tablist">
-          {(['orbit', 'walk', 'tour'] as const).map((value) => {
-            const walkDisabled = value === 'walk' && !walkAvailable
-            return (
-              <button
-                type="button"
-                key={value}
-                role="tab"
-                aria-selected={mode === value}
-                aria-disabled={walkDisabled || undefined}
-                disabled={walkDisabled}
-                title={walkDisabled ? messages.shareWalkUnavailable : undefined}
-                className={mode === value ? 'share-mode is-active' : 'share-mode'}
-                onClick={() => {
-                  if (walkDisabled) return
-                  setMove(0, 0)
-                  setMode(value)
-                }}
-              >
-                {modeLabels[value]}
-              </button>
-            )
-          })}
-        </div>
+        <div className="share-mode-group">
+          <div className="share-modes" role="tablist">
+            {(['orbit', 'walk', 'tour'] as const).map((value) => {
+              const walkDisabled = value === 'walk' && !walkAvailable
+              return (
+                <button
+                  type="button"
+                  key={value}
+                  role="tab"
+                  aria-selected={mode === value}
+                  aria-disabled={walkDisabled || undefined}
+                  disabled={walkDisabled}
+                  title={walkDisabled ? messages.shareWalkUnavailable : undefined}
+                  className={mode === value ? 'share-mode is-active' : 'share-mode'}
+                  onClick={() => {
+                    if (walkDisabled) return
+                    setMove(0, 0)
+                    setMode(value)
+                  }}
+                >
+                  {modeLabels[value]}
+                </button>
+              )
+            })}
+          </div>
 
-        {hasProcedural && (
-          <label className="share-lod-toggle">
-            <input
-              type="checkbox"
-              checked={lodEnabled}
-              onChange={(event) => setLodEnabled(event.target.checked)}
-            />
-            <span>{messages.shareExperimentalLod}</span>
-            <span className="share-experimental-tag">{messages.editorExperimentalBadge}</span>
-          </label>
-        )}
+          {hasProcedural && (
+            <label className="share-lod-toggle">
+              <input
+                type="checkbox"
+                checked={lodEnabled}
+                onChange={(event) => setLodEnabled(event.target.checked)}
+              />
+              <span>{messages.shareExperimentalLod}</span>
+              <span className="share-experimental-tag">{messages.editorExperimentalBadge}</span>
+            </label>
+          )}
+        </div>
 
         {cameras.length > 1 && (
           <label className="share-camera-select">
@@ -497,7 +499,6 @@ function ShareSceneViewer({
 
         {hasExplode && mode === 'orbit' && (
           <div className="share-animation share-explode">
-            <span className="share-explode-label">{messages.shareExplode}</span>
             <button
               type="button"
               className="button button-ghost button-sm"
