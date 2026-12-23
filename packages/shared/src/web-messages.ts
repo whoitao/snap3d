@@ -601,6 +601,7 @@ const zhCN = {
   editorPublishModelStats: '模型文件 {files} 个 · {size} · {triangles} 三角面',
   editorFullPrecisionHint: '关闭时曲面按一半分段预览；导出、分享与缩略图始终使用完整精度。',
   editorPreviewSimplified: '简化预览',
+  editorPreviewExit: '退出预览',
 
   editorExportPng: '导出 PNG',
   editorExportJson: '导出场景 JSON',
@@ -1775,6 +1776,7 @@ const enUS: WebMessages = {
   editorFullPrecisionHint:
     'When off, curved surfaces preview at half segments; export, share and thumbnails always use full precision.',
   editorPreviewSimplified: 'Simplified preview',
+  editorPreviewExit: 'Exit preview',
 
   editorExportPng: 'Export PNG',
   editorExportJson: 'Export scene JSON',

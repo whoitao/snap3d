@@ -609,6 +609,7 @@ const ruRU: WebMessages = {
   editorFullPrecisionHint:
     'Если выключено, поверхности отображаются с половинным числом сегментов; экспорт, публикация и миниатюры всегда используют полную точность.',
   editorPreviewSimplified: 'Упрощённый предпросмотр',
+  editorPreviewExit: 'Выйти из просмотра',
   editorExportPng: 'Экспорт PNG',
   editorExportJson: 'Экспорт JSON сцены',
   editorExportPngFailed: 'Не удалось экспортировать PNG',

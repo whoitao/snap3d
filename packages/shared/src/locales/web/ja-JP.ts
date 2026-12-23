@@ -603,6 +603,7 @@ const jaJP: WebMessages = {
   editorFullPrecisionHint:
     'オフのとき曲面は半分の分割でプレビューされます。書き出し、共有、サムネイルは常にフル精度を使用します。',
   editorPreviewSimplified: '簡易プレビュー',
+  editorPreviewExit: 'プレビューを終了',
   editorExportPng: 'PNG を書き出し',
   editorExportJson: 'シーン JSON を書き出し',
   editorExportPngFailed: 'PNG の書き出しに失敗しました',

@@ -601,6 +601,7 @@ const arSA: WebMessages = {
   editorFullPrecisionHint:
     'عند الإيقاف تُعاين الأسطح بنصف المقاطع؛ التصدير والمشاركة والصور المصغرة تستخدم الدقة الكاملة دائمًا.',
   editorPreviewSimplified: 'معاينة مبسطة',
+  editorPreviewExit: 'إنهاء المعاينة',
 
   editorExportPng: 'تصدير PNG',
   editorExportJson: 'تصدير JSON المشهد',

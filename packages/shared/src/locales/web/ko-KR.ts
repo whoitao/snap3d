@@ -600,6 +600,7 @@ const koKR: WebMessages = {
   editorFullPrecisionHint:
     '끄면 곡면이 절반 분할로 미리보기됩니다. 내보내기, 공유, 썸네일은 항상 전체 정밀도를 사용합니다.',
   editorPreviewSimplified: '간략 미리보기',
+  editorPreviewExit: '미리보기 종료',
   editorExportPng: 'PNG 내보내기',
   editorExportJson: '장면 JSON 내보내기',
   editorExportPngFailed: 'PNG 내보내기에 실패했습니다',

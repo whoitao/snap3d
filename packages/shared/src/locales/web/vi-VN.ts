@@ -603,6 +603,7 @@ const viVN: WebMessages = {
   editorFullPrecisionHint:
     'Khi tắt, mặt cong xem trước với một nửa số phân đoạn; xuất, chia sẻ và ảnh thu nhỏ luôn dùng độ chính xác đầy đủ.',
   editorPreviewSimplified: 'Xem trước rút gọn',
+  editorPreviewExit: 'Thoát xem trước',
   editorExportPng: 'Xuất PNG',
   editorExportJson: 'Xuất JSON cảnh',
   editorExportPngFailed: 'Xuất PNG thất bại',

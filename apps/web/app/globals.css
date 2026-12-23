@@ -2931,7 +2931,7 @@ html[data-theme='dark'] .download-badge {
 
 .version-delete {
   position: absolute;
-  top: 8px;
+  bottom: 8px;
   inset-inline-end: 8px;
   display: inline-flex;
   align-items: center;
@@ -4931,7 +4931,7 @@ html[data-theme='dark'] .download-badge {
   background: var(--s3d-surface);
   color: var(--s3d-text);
   font: inherit;
-  font-size: var(--s3d-font-xs);
+  font-size: var(--s3d-font-sm);
 }
 
 .hierarchy-collections {
@@ -5875,7 +5875,7 @@ html[data-theme='dark'] .download-badge {
   gap: 4px;
 }
 
-/* 坐标轴输入：X/Y/Z 同行；轴色与 TransformControls 的 RGB 轴一致。 */
+/* 坐标轴输入：X/Y/Z 同行；轴色用柔和的 RGB，避免纯色在深底上过于刺眼。 */
 .number-field.is-axis {
   --axis-color: var(--s3d-border);
   flex-direction: row;
@@ -5896,15 +5896,15 @@ html[data-theme='dark'] .download-badge {
 }
 
 .number-field.is-axis.is-x {
-  --axis-color: #ff0000;
+  --axis-color: #f87171;
 }
 
 .number-field.is-axis.is-y {
-  --axis-color: #00ff00;
+  --axis-color: #4ade80;
 }
 
 .number-field.is-axis.is-z {
-  --axis-color: #0000ff;
+  --axis-color: #60a5fa;
 }
 
 .editor-shell .editor-inspector .inspector-body .number-field.is-axis input {
@@ -6842,6 +6842,52 @@ html[data-theme='dark'] .download-badge {
   color: var(--s3d-text-muted);
   font-size: var(--s3d-font-xs);
   font-variant-numeric: tabular-nums;
+}
+
+/* —— 预览模式：隐藏全部编辑面板与浮层，只保留画布，用于未发布前的成品检查 —— */
+.editor-shell.is-previewing .editor-topbar,
+.editor-shell.is-previewing .editor-library,
+.editor-shell.is-previewing .editor-library-toggle,
+.editor-shell.is-previewing .editor-dock,
+.editor-shell.is-previewing .editor-dock-toggle,
+.editor-shell.is-previewing .editor-footer,
+.editor-shell.is-previewing .timeline-panel,
+.editor-shell.is-previewing .transform-hud,
+.editor-shell.is-previewing .marquee-overlay,
+.editor-shell.is-previewing .measure-hint,
+.editor-shell.is-previewing .editor-guest-badge,
+.editor-shell.is-previewing .editor-guest-hint,
+.editor-shell.is-previewing .editor-view-overlay,
+.editor-shell.is-previewing .editor-axis-menu {
+  display: none;
+}
+
+/* 预览退出按钮：右上角浮动，不遮挡画面中心 */
+.editor-preview-exit {
+  position: absolute;
+  top: 12px;
+  inset-inline-end: 12px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--s3d-control-md);
+  padding: 0 10px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-control);
+  background: color-mix(in srgb, var(--s3d-surface) 88%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-sm);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.editor-preview-exit:hover {
+  border-color: var(--s3d-brand);
+  color: var(--s3d-brand-strong);
 }
 
 .editor-footer-copy {

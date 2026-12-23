@@ -600,6 +600,7 @@ const hiIN: WebMessages = {
   editorFullPrecisionHint:
     'बंद होने पर सतहें आधे खंडों में दिखती हैं; निर्यात, साझा करना और थंबनेल हमेशा पूर्ण सटीकता उपयोग करते हैं।',
   editorPreviewSimplified: 'सरलीकृत पूर्वावलोकन',
+  editorPreviewExit: 'पूर्वावलोकन से बाहर निकलें',
 
   editorExportPng: 'PNG एक्सपोर्ट करें',
   editorExportJson: 'दृश्य JSON एक्सपोर्ट करें',

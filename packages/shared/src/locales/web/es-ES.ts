@@ -612,6 +612,7 @@ const esES: WebMessages = {
   editorFullPrecisionHint:
     'Al desactivarlo, las superficies se previsualizan con la mitad de segmentos; la exportación, la publicación y las miniaturas usan siempre la resolución completa.',
   editorPreviewSimplified: 'Vista previa simplificada',
+  editorPreviewExit: 'Salir de la vista previa',
   editorExportPng: 'Exportar PNG',
   editorExportJson: 'Exportar JSON de escena',
   editorExportPngFailed: 'Error al exportar PNG',

@@ -609,6 +609,7 @@ const ptBR: WebMessages = {
   editorFullPrecisionHint:
     'Desativado, as superfícies são pré-visualizadas com metade dos segmentos; exportação, compartilhamento e miniaturas sempre usam precisão total.',
   editorPreviewSimplified: 'Pré-visualização simplificada',
+  editorPreviewExit: 'Sair da pré-visualização',
   editorExportPng: 'Exportar PNG',
   editorExportJson: 'Exportar JSON da cena',
   editorExportPngFailed: 'Falha na exportação PNG',

@@ -581,6 +581,7 @@ const zhTW: WebMessages = {
   editorPublishModelStats: '模型檔案 {files} 個 · {size} · {triangles} 三角面',
   editorFullPrecisionHint: '關閉時曲面以一半分段預覽，匯出、分享與縮圖始終使用完整精度。',
   editorPreviewSimplified: '簡化預覽',
+  editorPreviewExit: '退出預覽',
   editorExportPng: '匯出 PNG',
   editorExportJson: '匯出場景 JSON',
   editorExportPngFailed: 'PNG 匯出失敗',

@@ -613,6 +613,7 @@ const deDE: WebMessages = {
   editorFullPrecisionHint:
     'Ist dies aus, werden Flächen mit halber Segmentzahl angezeigt; Export, Freigabe und Vorschaubilder nutzen immer die volle Auflösung.',
   editorPreviewSimplified: 'Vereinfachte Vorschau',
+  editorPreviewExit: 'Vorschau beenden',
   editorExportPng: 'PNG exportieren',
   editorExportJson: 'Szenen-JSON exportieren',
   editorExportPngFailed: 'PNG-Export fehlgeschlagen',

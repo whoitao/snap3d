@@ -43,6 +43,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
   Film,
   Focus,
   Globe,
@@ -61,6 +62,7 @@ import {
   Share2,
   Spline,
   Undo2,
+  X,
 } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -252,6 +254,8 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [adjustOpen, setAdjustOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
+  /** 预览模式：隐藏全部编辑面板与浮层，只留画布；未发布也能检查成品效果。 */
+  const [previewMode, setPreviewMode] = useState(false)
 
   const exportMenuRef = useRef<HTMLDetailsElement>(null)
   const cameraMenuRef = useRef<HTMLDetailsElement>(null)
@@ -302,6 +306,16 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const setSaveStatus = useEditorStore((state) => state.setSaveStatus)
   const selectNode = useEditorStore((state) => state.select)
   const xray = useEditorStore((state) => state.xray)
+
+  // 预览模式下 Esc 直接退出，避免误以为页面卡住。
+  useEffect(() => {
+    if (!previewMode) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPreviewMode(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [previewMode])
 
   // M1-8：面板宽度与编辑器偏好存 localStorage；场景级状态写回 scene.editor。
   useEffect(() => {
@@ -1517,7 +1531,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   }
 
   return (
-    <div className="editor-shell">
+    <div className={previewMode ? 'editor-shell is-previewing' : 'editor-shell'}>
       <header className="editor-topbar">
         <div className="editor-doc">
           <input
@@ -1778,6 +1792,20 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
             <ListOrdered size={14} aria-hidden="true" />
           </button>
 
+          <button
+            type="button"
+            className="button button-ghost button-sm button--icon"
+            title={messages.previewProject}
+            aria-label={messages.previewProject}
+            onClick={() => {
+              // 进入预览前清空选中，避免画布上残留变换手柄。
+              useEditorStore.getState().clearSelection()
+              setPreviewMode(true)
+            }}
+          >
+            <Eye size={14} aria-hidden="true" />
+          </button>
+
           {isGuest ? (
             <button
               type="button"
@@ -2018,6 +2046,17 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
               <ChevronLeft size={14} aria-hidden="true" />
             )}
           </button>
+
+          {previewMode && (
+            <button
+              type="button"
+              className="editor-preview-exit"
+              onClick={() => setPreviewMode(false)}
+            >
+              <X size={14} aria-hidden="true" />
+              <span>{messages.editorPreviewExit}</span>
+            </button>
+          )}
         </section>
 
         <aside

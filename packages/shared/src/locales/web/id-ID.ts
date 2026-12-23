@@ -608,6 +608,7 @@ const idID: WebMessages = {
   editorFullPrecisionHint:
     'Saat nonaktif, permukaan dipratinjau dengan separuh segmen; ekspor, bagikan, dan thumbnail selalu memakai presisi penuh.',
   editorPreviewSimplified: 'Pratinjau disederhanakan',
+  editorPreviewExit: 'Keluar dari pratinjau',
   editorExportPng: 'Ekspor PNG',
   editorExportJson: 'Ekspor JSON adegan',
   editorExportPngFailed: 'Ekspor PNG gagal',

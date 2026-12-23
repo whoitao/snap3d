@@ -617,6 +617,7 @@ const frFR: WebMessages = {
   editorFullPrecisionHint:
     "Désactivé, les surfaces s'affichent avec moitié moins de segments ; l'export, le partage et les vignettes utilisent toujours la pleine précision.",
   editorPreviewSimplified: 'Aperçu simplifié',
+  editorPreviewExit: 'Quitter l’aperçu',
   editorExportPng: 'Exporter en PNG',
   editorExportJson: 'Exporter le JSON de scène',
   editorExportPngFailed: 'Échec de l’export PNG',
