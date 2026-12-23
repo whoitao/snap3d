@@ -565,7 +565,7 @@ function ShareSceneViewer({
                 setAnimationPlaying((value) => !value)
               }}
             >
-              {animationPlaying ? messages.shareAnimationPause : messages.shareAnimationPlay}
+              {messages.shareAnimationLabel}
             </button>
             <input
               type="range"

@@ -1155,6 +1155,7 @@ const deDE: WebMessages = {
   editorAnimationKeyframeMoved: 'Keyframe verschieben',
   editorAnimationCameraCutAdded: 'Kamerawechsel hinzufügen',
   editorAnimationCameraCutRemoved: 'Kamerawechsel löschen',
+  shareAnimationLabel: 'Animation',
   shareAnimationPlay: 'Animation abspielen',
   shareAnimationPause: 'Animation pausieren',
   shareAnimationProgress: 'Animationsfortschritt',

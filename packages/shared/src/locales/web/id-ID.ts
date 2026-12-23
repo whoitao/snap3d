@@ -1141,6 +1141,7 @@ const idID: WebMessages = {
   editorAnimationKeyframeMoved: 'Pindahkan keyframe',
   editorAnimationCameraCutAdded: 'Tambah potongan kamera',
   editorAnimationCameraCutRemoved: 'Hapus potongan kamera',
+  shareAnimationLabel: 'Animasi',
   shareAnimationPlay: 'Putar animasi',
   shareAnimationPause: 'Jeda animasi',
   shareAnimationProgress: 'Progres animasi',

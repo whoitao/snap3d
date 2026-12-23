@@ -1157,6 +1157,7 @@ const frFR: WebMessages = {
   editorAnimationKeyframeMoved: 'Déplacer l’image clé',
   editorAnimationCameraCutAdded: 'Ajouter un changement de caméra',
   editorAnimationCameraCutRemoved: 'Supprimer le changement de caméra',
+  shareAnimationLabel: 'Animation',
   shareAnimationPlay: 'Lire l’animation',
   shareAnimationPause: 'Mettre l’animation en pause',
   shareAnimationProgress: 'Progression de l’animation',

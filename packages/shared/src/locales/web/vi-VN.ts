@@ -1135,6 +1135,7 @@ const viVN: WebMessages = {
   editorAnimationKeyframeMoved: 'Di chuyển khung hình chính',
   editorAnimationCameraCutAdded: 'Thêm điểm cắt camera',
   editorAnimationCameraCutRemoved: 'Xóa điểm cắt camera',
+  shareAnimationLabel: 'Hoạt ảnh',
   shareAnimationPlay: 'Phát hoạt ảnh',
   shareAnimationPause: 'Tạm dừng hoạt ảnh',
   shareAnimationProgress: 'Tiến trình hoạt ảnh',

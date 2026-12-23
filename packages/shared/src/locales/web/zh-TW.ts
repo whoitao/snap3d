@@ -1103,6 +1103,7 @@ const zhTW: WebMessages = {
   editorAnimationKeyframeMoved: '移動關鍵影格',
   editorAnimationCameraCutAdded: '新增攝影機切換',
   editorAnimationCameraCutRemoved: '刪除攝影機切換',
+  shareAnimationLabel: '動畫',
   shareAnimationPlay: '播放動畫',
   shareAnimationPause: '暫停動畫',
   shareAnimationProgress: '動畫進度',

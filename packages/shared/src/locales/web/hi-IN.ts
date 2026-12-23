@@ -1129,6 +1129,7 @@ const hiIN: WebMessages = {
   editorAnimationKeyframeMoved: 'कीफ़्रेम ले जाएँ',
   editorAnimationCameraCutAdded: 'कैमरा कट जोड़ें',
   editorAnimationCameraCutRemoved: 'कैमरा कट हटाएँ',
+  shareAnimationLabel: 'एनिमेशन',
   shareAnimationPlay: 'एनिमेशन चलाएँ',
   shareAnimationPause: 'एनिमेशन रोकें',
   shareAnimationProgress: 'एनिमेशन प्रगति',

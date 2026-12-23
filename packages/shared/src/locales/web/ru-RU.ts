@@ -1143,6 +1143,7 @@ const ruRU: WebMessages = {
   editorAnimationKeyframeMoved: 'Переместить ключевой кадр',
   editorAnimationCameraCutAdded: 'Добавить переключение камеры',
   editorAnimationCameraCutRemoved: 'Удалить переключение камеры',
+  shareAnimationLabel: 'Анимация',
   shareAnimationPlay: 'Воспроизвести анимацию',
   shareAnimationPause: 'Приостановить анимацию',
   shareAnimationProgress: 'Прогресс анимации',

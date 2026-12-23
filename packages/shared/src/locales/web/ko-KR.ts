@@ -1129,6 +1129,7 @@ const koKR: WebMessages = {
   editorAnimationKeyframeMoved: '키프레임 이동',
   editorAnimationCameraCutAdded: '카메라 컷 추가',
   editorAnimationCameraCutRemoved: '카메라 컷 삭제',
+  shareAnimationLabel: '애니메이션',
   shareAnimationPlay: '애니메이션 재생',
   shareAnimationPause: '애니메이션 일시정지',
   shareAnimationProgress: '애니메이션 진행률',

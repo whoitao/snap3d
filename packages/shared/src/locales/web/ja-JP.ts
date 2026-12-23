@@ -1137,6 +1137,7 @@ const jaJP: WebMessages = {
   editorAnimationKeyframeMoved: 'キーフレームを移動',
   editorAnimationCameraCutAdded: 'カメラカットを追加',
   editorAnimationCameraCutRemoved: 'カメラカットを削除',
+  shareAnimationLabel: 'アニメーション',
   shareAnimationPlay: 'アニメーションを再生',
   shareAnimationPause: 'アニメーションを一時停止',
   shareAnimationProgress: 'アニメーションの進行状況',

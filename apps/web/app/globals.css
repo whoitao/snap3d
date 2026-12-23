@@ -9505,16 +9505,13 @@ html[data-theme='dark'] .download-badge {
   gap: 8px;
 }
 
+/* 拆解/动画两行共用同一滑块宽度，按钮等宽时滑块两端对齐。 */
 .share-animation-progress {
-  width: 140px;
+  width: 120px;
 }
 
 .share-animation-hint {
   white-space: nowrap;
-}
-
-.share-explode .share-animation-progress {
-  width: 120px;
 }
 
 /* M5-4/5：导出预设、视频区与进度。 */

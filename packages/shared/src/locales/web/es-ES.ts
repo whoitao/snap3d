@@ -1149,6 +1149,7 @@ const esES: WebMessages = {
   editorAnimationKeyframeMoved: 'Mover fotograma clave',
   editorAnimationCameraCutAdded: 'Añadir corte de cámara',
   editorAnimationCameraCutRemoved: 'Eliminar corte de cámara',
+  shareAnimationLabel: 'Animación',
   shareAnimationPlay: 'Reproducir animación',
   shareAnimationPause: 'Pausar animación',
   shareAnimationProgress: 'Progreso de la animación',

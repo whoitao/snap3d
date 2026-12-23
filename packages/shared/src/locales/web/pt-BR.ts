@@ -1145,6 +1145,7 @@ const ptBR: WebMessages = {
   editorAnimationKeyframeMoved: 'Mover quadro-chave',
   editorAnimationCameraCutAdded: 'Adicionar corte de câmera',
   editorAnimationCameraCutRemoved: 'Excluir corte de câmera',
+  shareAnimationLabel: 'Animação',
   shareAnimationPlay: 'Reproduzir animação',
   shareAnimationPause: 'Pausar animação',
   shareAnimationProgress: 'Progresso da animação',

@@ -1134,6 +1134,7 @@ const arSA: WebMessages = {
   editorAnimationKeyframeMoved: 'نقل إطار مفتاحي',
   editorAnimationCameraCutAdded: 'إضافة انتقال كاميرا',
   editorAnimationCameraCutRemoved: 'حذف انتقال كاميرا',
+  shareAnimationLabel: 'حركة',
   shareAnimationPlay: 'تشغيل الحركة',
   shareAnimationPause: 'إيقاف الحركة مؤقتًا',
   shareAnimationProgress: 'تقدم الحركة',
