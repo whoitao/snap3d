@@ -1,7 +1,7 @@
 'use client'
 
 import type { WebMessages } from '@snap3d/shared'
-import { animationValueFromNode, getNode } from '@snap3d/scene'
+import { animationValueFromNode, canLinkSource, getNode, isLinkedGroup } from '@snap3d/scene'
 import type { MeshSceneNodeV3, Modifier, Scene } from '@snap3d/scene'
 
 import {
@@ -162,6 +162,20 @@ export function createEditorCommands(deps: CommandDeps): EditorCommand[] {
     const state = store()
     if (!state.selectedId) return
     state.duplicateNode(state.selectedId)
+  }
+
+  const duplicateLinkedSelection = () => {
+    const state = store()
+    if (!state.scene || !state.selectedId || state.selectedIds.size !== 1) return
+    state.createLinkedInstance(state.selectedId)
+  }
+
+  const canDuplicateLinked = () => {
+    const state = store()
+    if (!state.scene || !state.selectedId || state.selectedIds.size !== 1) return false
+    const node = getNode(state.scene, state.selectedId)
+    if (!node || node.type !== 'group' || node.locked || isLinkedGroup(node)) return false
+    return canLinkSource(state.scene, node.id)
   }
 
   const groupSelection = () => {
@@ -383,6 +397,14 @@ export function createEditorCommands(deps: CommandDeps): EditorCommand[] {
       shortcuts: ['Ctrl+D'],
       when: (ctx) => ctx.selectionCount === 1,
       run: duplicateSelection,
+    },
+    {
+      id: 'object.duplicateLinked',
+      label: messages.editorLinkInstance,
+      category: 'object',
+      shortcuts: ['Ctrl+Shift+D'],
+      when: canDuplicateLinked,
+      run: duplicateLinkedSelection,
     },
     {
       id: 'object.group',

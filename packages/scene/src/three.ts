@@ -10,6 +10,7 @@ import {
 } from '@snap3d/shared'
 
 import { createDefaultMaterial } from './defaults'
+import { expandLinkedInstances } from './linked-instances'
 import { createGeometryObject } from './geometry'
 import {
   collectBooleanOperandIds,
@@ -230,9 +231,10 @@ function createCamera(node: Extract<SceneNode, { type: 'camera' }>): THREE.Camer
  * 渲染层使用 R3F 声明式节点，避免把 gizmo / 网格等编辑器辅助对象带入导出。
  */
 export async function buildSceneGroup(
-  scene: Scene,
+  sourceScene: Scene,
   options: BuildSceneOptions = {},
 ): Promise<BuiltScene> {
+  const scene = expandLinkedInstances(sourceScene).scene
   const includeLights = options.includeLights ?? true
   const includeCameras = options.includeCameras ?? true
 
@@ -636,9 +638,10 @@ export function collectExportAnimationClips(
 
 /** 浏览器与 Node 均可运行的最小 GLB 导出。 */
 export async function exportSceneToGlb(
-  scene: Scene,
+  sourceScene: Scene,
   options: ExportSceneOptions = {},
 ): Promise<Uint8Array> {
+  const scene = expandLinkedInstances(sourceScene).scene
   const built = await createExportGroup(scene, options, resolveStaticExplodeProgress(options, true))
   const bundle = collectExportAnimationClips(scene, built, {
     includeAnimation: options.includeAnimation,
@@ -673,7 +676,11 @@ export async function exportSceneToGlb(
   }
 }
 
-async function exportSceneToGltf(scene: Scene, options: ExportSceneOptions): Promise<Uint8Array> {
+async function exportSceneToGltf(
+  sourceScene: Scene,
+  options: ExportSceneOptions,
+): Promise<Uint8Array> {
+  const scene = expandLinkedInstances(sourceScene).scene
   const built = await createExportGroup(scene, options, resolveStaticExplodeProgress(options, true))
   const bundle = collectExportAnimationClips(scene, built, {
     includeAnimation: options.includeAnimation,
@@ -830,9 +837,10 @@ async function buildObjBundle(group: THREE.Group): Promise<{
 }
 
 async function exportSceneToObjZip(
-  scene: Scene,
+  sourceScene: Scene,
   options: ExportSceneOptions,
 ): Promise<{ data: Uint8Array; warnings: SceneExportWarning[] }> {
+  const scene = expandLinkedInstances(sourceScene).scene
   const built = await createExportGroup(
     scene,
     options,
@@ -852,10 +860,11 @@ async function exportSceneToObjZip(
 }
 
 async function exportSceneToStl(
-  scene: Scene,
+  sourceScene: Scene,
   options: ExportSceneOptions,
   binary: boolean,
 ): Promise<Uint8Array> {
+  const scene = expandLinkedInstances(sourceScene).scene
   const built = await createExportGroup(
     scene,
     options,
@@ -872,7 +881,11 @@ async function exportSceneToStl(
   }
 }
 
-async function exportSceneToUsdz(scene: Scene, options: ExportSceneOptions): Promise<Uint8Array> {
+async function exportSceneToUsdz(
+  sourceScene: Scene,
+  options: ExportSceneOptions,
+): Promise<Uint8Array> {
+  const scene = expandLinkedInstances(sourceScene).scene
   const built = await createExportGroup(
     scene,
     options,
@@ -898,10 +911,11 @@ export interface SceneExportWarningOptions {
 }
 
 export function sceneExportWarnings(
-  scene: Scene,
+  sourceScene: Scene,
   format: SceneExportFormat = 'glb',
   options: SceneExportWarningOptions = {},
 ): SceneExportWarning[] {
+  const scene = expandLinkedInstances(sourceScene).scene
   const warnings = new Set<SceneExportWarning>()
   for (const material of Object.values(scene.materials)) {
     if (material.projection === 'triplanar') warnings.add('triplanar_downgraded_to_box')

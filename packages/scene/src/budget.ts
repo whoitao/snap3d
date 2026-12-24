@@ -12,7 +12,8 @@ import {
   type SceneBudgetViolation,
 } from '@snap3d/shared'
 
-import { sceneByteLength, type SceneMaterial, type SceneNode } from './schema'
+import { expandLinkedInstances } from './linked-instances'
+import { sceneByteLength, type Scene, type SceneMaterial, type SceneNode } from './schema'
 
 /**
  * 场景预算体检（纯函数，不依赖 three / React）。
@@ -270,6 +271,8 @@ export function computeSceneBudget(
   const { limits = {}, measureBytes = true, collectBreakdown = true, catalogs } = options
   const materialMap = scene.materials ?? {}
   const modelInfos = options.modelCatalog?.models ?? {}
+  // 链接实例按展开后的有效节点统计几何/灯光；存储节点数仍按原始 scene.nodes。
+  const effectiveNodes = expandLinkedInstances(scene as unknown as Scene).scene.nodes
 
   let meshes = 0
   let triangles = 0
@@ -283,9 +286,10 @@ export function computeSceneBudget(
   const shadowLightIds: string[] = []
   const countedModels = new Set<string>()
   const referencedModels = new Set<string>()
-  const hiddenNodeIds = new Set(
-    options.evaluation?.hiddenNodeIds ?? collectModifierOperandIds(scene.nodes),
-  )
+  const hiddenNodeIds = new Set([
+    ...(options.evaluation?.hiddenNodeIds ?? []),
+    ...collectModifierOperandIds(effectiveNodes),
+  ])
   const evaluatedTriangles = options.evaluation?.triangles ?? null
   const baseStats = new Map<
     string,
@@ -298,7 +302,7 @@ export function computeSceneBudget(
   >()
 
   // 第一遍：统计基础几何与节点/灯光；布尔操作数跳过，避免和结果重复计数。
-  for (const node of scene.nodes) {
+  for (const node of effectiveNodes) {
     if (!node || typeof node !== 'object') continue
 
     if (node.type === 'light') {
@@ -397,7 +401,7 @@ export function computeSceneBudget(
   }
 
   // 第二遍：套用求值后三角面（或修改器估算），再汇总明细。
-  for (const node of scene.nodes) {
+  for (const node of effectiveNodes) {
     if (node.type !== 'mesh' || hiddenNodeIds.has(node.id)) continue
     const base = baseStats.get(node.id)
     if (!base) continue

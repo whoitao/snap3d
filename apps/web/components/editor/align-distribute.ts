@@ -1,6 +1,7 @@
 import {
   createThreeGeometry,
   getNode,
+  isLinkedGroup,
   isModelGeometry,
   type Scene,
   type SceneNode,
@@ -167,6 +168,29 @@ function ownLocalBox(node: SceneNode): THREE.Box3 {
 export function localBoxOf(scene: Scene, nodeId: string): THREE.Box3 {
   const node = getNode(scene, nodeId)
   if (!node) return new THREE.Box3()
+  // 链接实例：使用源组件子树在源根空间内的本地包围盒；不复制源根变换，
+  // 实例自身变换由调用方（selectionBoxes / 父级递归）乘一次。
+  if (isLinkedGroup(node)) {
+    const source = getNode(scene, node.linkedSourceId)
+    if (!source || source.id === nodeId || source.type !== 'group') {
+      return new THREE.Box3().setFromCenterAndSize(
+        new THREE.Vector3(),
+        new THREE.Vector3(0.01, 0.01, 0.01),
+      )
+    }
+    // 跳过源根自身 transform，直接并集其规范子节点。
+    const sourceBox = new THREE.Box3()
+    for (const child of scene.nodes.filter((item) => item.parentId === source.id)) {
+      const childBox = localBoxOf(scene, child.id)
+      if (childBox.isEmpty()) continue
+      childBox.applyMatrix4(composeTransformMatrix(child.transform))
+      sourceBox.union(childBox)
+    }
+    if (sourceBox.isEmpty()) {
+      sourceBox.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(0.01, 0.01, 0.01))
+    }
+    return sourceBox
+  }
   const children = scene.nodes.filter((child) => child.parentId === nodeId)
   const box = node.type === 'group' ? new THREE.Box3() : ownLocalBox(node)
   for (const child of children) {

@@ -20,12 +20,14 @@ import { useEditorStore } from './editor-store'
 export function EditorInstancedMeshes({
   scene,
   groups,
+  owners,
   transmission,
   wireframe,
   xray,
 }: {
   scene: Scene
   groups: readonly EditorInstanceGroup[]
+  owners?: ReadonlyMap<string, string>
   transmission: boolean
   wireframe: boolean
   xray: boolean
@@ -40,6 +42,7 @@ export function EditorInstancedMeshes({
           scene={scene}
           group={group}
           nodeById={nodeById}
+          owners={owners}
           transmission={transmission}
           wireframe={wireframe}
           xray={xray}
@@ -75,6 +78,7 @@ function InstancedGroup({
   scene,
   group,
   nodeById,
+  owners,
   transmission,
   wireframe,
   xray,
@@ -82,6 +86,7 @@ function InstancedGroup({
   scene: Scene
   group: EditorInstanceGroup
   nodeById: ReadonlyMap<string, SceneNode>
+  owners?: ReadonlyMap<string, string>
   transmission: boolean
   wireframe: boolean
   xray: boolean
@@ -130,9 +135,10 @@ function InstancedGroup({
         const nodeId = group.nodeIds[instanceId]
         if (!nodeId) return
         event.stopPropagation()
+        const targetId = owners?.get(nodeId) ?? nodeId
         const state = useEditorStore.getState()
-        if (event.nativeEvent.metaKey || event.nativeEvent.ctrlKey) state.toggleSelected(nodeId)
-        else state.select(nodeId)
+        if (event.nativeEvent.metaKey || event.nativeEvent.ctrlKey) state.toggleSelected(targetId)
+        else state.select(targetId)
       }}
     >
       <MeshMaterialView

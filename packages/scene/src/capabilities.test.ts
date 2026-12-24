@@ -106,6 +106,7 @@ describe('M0-3 · 场景能力协商', () => {
       'lighting',
       'collections',
       'animation',
+      'linkedInstances',
     ])
     expect(SCENE_CAPABILITIES).toContain('modifiers')
 

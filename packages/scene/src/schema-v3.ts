@@ -576,6 +576,8 @@ export const groupNodeV3Schema = z.strictObject({
   id: nodeIdSchema,
   type: z.literal('group'),
   ...nodeBaseShape,
+  /** 链接实例：只保存引用与自身变换；源组件子树在运行时展开。 */
+  linkedSourceId: nodeIdSchema.optional(),
   autoDoor: autoDoorSchema.optional(),
   motion: motionSchema.optional(),
   explode: explodeSchema.optional(),

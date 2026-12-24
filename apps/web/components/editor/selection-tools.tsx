@@ -1,7 +1,7 @@
 'use client'
 
 import type { Scene } from '@snap3d/scene'
-import { getNode } from '@snap3d/scene'
+import { canLinkSource, getNode, isLinkedGroup } from '@snap3d/scene'
 import {
   AlignHorizontalDistributeCenter,
   AlignVerticalDistributeCenter,
@@ -12,6 +12,7 @@ import {
   Boxes,
   BringToFront,
   Group,
+  Link2,
   SendToBack,
   Ungroup,
 } from 'lucide-react'
@@ -34,6 +35,7 @@ export function SelectionTools({ scene }: { scene: Scene }) {
   const setTransforms = useEditorStore((state) => state.setTransforms)
   const groupNodes = useEditorStore((state) => state.groupNodes)
   const ungroupNode = useEditorStore((state) => state.ungroupNode)
+  const createLinkedInstance = useEditorStore((state) => state.createLinkedInstance)
 
   const unlockedIds = getSelectedNodes(scene, selectedIds)
     .filter((node) => !node.locked)
@@ -44,7 +46,18 @@ export function SelectionTools({ scene }: { scene: Scene }) {
   const canGroup = getSelectedNodes(scene, selectedIds).length >= 2
   const canExplodeGroup = topLevelSelectionIds(scene, selectedIds).length >= 2
   const primary = getNode(scene, selectedId)
-  const canUngroup = primary?.type === 'group' && !primary.locked
+  const primaryLinked = isLinkedGroup(primary)
+  const primaryReferenced =
+    primary?.type === 'group' &&
+    scene.nodes.some((node) => isLinkedGroup(node) && node.linkedSourceId === primary.id)
+  const canUngroup =
+    primary?.type === 'group' && !primary.locked && !primaryLinked && !primaryReferenced
+  const canLink =
+    primary?.type === 'group' &&
+    !primary.locked &&
+    !primaryLinked &&
+    selectedIds.size === 1 &&
+    canLinkSource(scene, primary.id)
 
   const applyAlign = (axis: AlignAxis, edge: AlignEdge) => {
     const transforms = alignSelectionTransforms(scene, alignIds, axis, edge)
@@ -136,6 +149,15 @@ export function SelectionTools({ scene }: { scene: Scene }) {
           origin: 'center',
           explode: true,
         }),
+    },
+    {
+      key: 'link',
+      label: messages.editorLinkInstance,
+      Icon: Link2,
+      disabled: !canLink,
+      run: () => {
+        if (selectedId) createLinkedInstance(selectedId)
+      },
     },
     {
       key: 'ungroup',

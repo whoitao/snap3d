@@ -6,6 +6,7 @@ import {
 } from '@snap3d/shared'
 
 import { createSceneId } from './defaults'
+import { isLinkedGroup } from './linked-instances'
 import type { Scene, SceneNode } from './schema'
 import { isCustomGeometry, isModelGeometry } from './schema-v3'
 
@@ -75,8 +76,18 @@ export function canReparent(scene: Scene, nodeId: string, parentId: string | nul
 
   const parent = getNode(scene, parentId)
   if (!parent || parent.type !== 'group') return false
-
-  return !isDescendant(scene, nodeId, parentId)
+  // 链接实例没有规范子节点，不允许把节点挂到实例下。
+  if (isLinkedGroup(parent)) return false
+  if (isDescendant(scene, nodeId, parentId)) return false
+  // 源组件不得成为其链接实例的后代（否则形成环/悬空引用）。
+  let cursor: SceneNode | null = parent
+  let guard = 0
+  while (cursor && guard < 256) {
+    if (isLinkedGroup(cursor) && cursor.linkedSourceId === nodeId) return false
+    cursor = cursor.parentId ? getNode(scene, cursor.parentId) : null
+    guard += 1
+  }
+  return true
 }
 
 export function collectSubtreeIds(scene: Scene, rootId: string): string[] {

@@ -25,6 +25,7 @@ export const SCENE_CAPABILITIES = [
   'lighting',
   'animation',
   'collections',
+  'linkedInstances',
 ] as const
 
 export type SceneCapability = (typeof SCENE_CAPABILITIES)[number]
@@ -48,6 +49,7 @@ export const CURRENT_CLIENT_SCENE_CAPABILITIES: readonly SceneCapability[] = [
   'lighting',
   'collections',
   'animation',
+  'linkedInstances',
 ]
 
 const CAPABILITY_SET = new Set<string>(SCENE_CAPABILITIES)
@@ -111,6 +113,10 @@ export function requiredCapabilities(scene: unknown): SceneCapability[] {
   const nodes = Array.isArray(scene.nodes) ? scene.nodes : []
   for (const node of nodes) {
     if (!isRecord(node)) continue
+
+    if (node.type === 'group' && typeof node.linkedSourceId === 'string') {
+      required.add('linkedInstances')
+    }
 
     if (hasEntries(node.modifiers)) required.add('modifiers')
     if (

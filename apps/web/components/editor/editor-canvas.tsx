@@ -15,6 +15,7 @@ import {
   collectAnimatedMeshIds,
   collectAnimatedNodeIds,
   collectBooleanOperandIds,
+  expandLinkedInstances,
   getNode,
   isLodEligible,
   isModelGeometry,
@@ -79,6 +80,9 @@ const InstancedNodeIdsContext = createContext<Set<string> | null>(null)
 /** M5-3：被关键帧驱动的节点；这些节点不再套用 motion 预设，避免双重驱动。 */
 const AnimatedNodeIdsContext = createContext<Set<string> | null>(null)
 
+/** 链接实例虚拟节点 -> 实例根；虚拟节点只用于渲染与求值，不注册对象、不直接选中。 */
+const LinkedOwnersContext = createContext<ReadonlyMap<string, string> | null>(null)
+
 interface ObjectRegistry {
   get: (id: string) => THREE.Object3D | undefined
   setObject: (id: string, object: THREE.Object3D) => void
@@ -137,11 +141,14 @@ export interface EditorCanvasProps {
 export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCanvasProps) {
   const objectsRef = useRef(new Map<string, THREE.Object3D>())
   const [objectsVersion, setObjectsVersion] = useState(0)
+  const expanded = useMemo(() => expandLinkedInstances(scene), [scene])
+  const renderScene = expanded.scene
+  const owners = expanded.owners
   const gridVisible = useEditorStore((state) => state.gridVisible)
   const isolatedIds = useEditorStore((state) => state.isolatedIds)
   const isolationVisible = useMemo(
-    () => isolationVisibleIds(scene, isolatedIds),
-    [isolatedIds, scene],
+    () => isolationVisibleIds(renderScene, isolatedIds),
+    [isolatedIds, renderScene],
   )
   const motionPreview = useEditorPreviewStore((state) => state.motionPreview)
   const explodeProgress = useEditorPreviewStore((state) => state.explodeProgress)
@@ -149,8 +156,8 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
   const prefersReducedMotion = usePrefersReducedMotion()
   const motionActive = motionPreview && !prefersReducedMotion
   const hasMotion = useMemo(
-    () => scene.nodes.some((node) => readMotionConfig(node) !== null),
-    [scene.nodes],
+    () => renderScene.nodes.some((node) => readMotionConfig(node) !== null),
+    [renderScene.nodes],
   )
   const renderSettings = useEditorRenderSettings()
   const quality = useViewportStore((state) => state.quality)
@@ -164,7 +171,7 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
     () =>
       applyRenderQuality(
         resolveRenderProfile(
-          scene,
+          renderScene,
           { environments },
           {
             postProcessing: renderSettings.postProcessing,
@@ -180,7 +187,7 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
         qualityTier,
       ),
     [
-      scene,
+      renderScene,
       environments,
       renderSettings.postProcessing,
       renderSettings.shadowType,
@@ -195,16 +202,28 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
   const editingNodeId = useMeshEditStore((state) => state.nodeId)
   const animationPlaying = useEditorStore((state) => state.animationPlaying)
   const animationTime = useEditorStore((state) => state.animationTime)
-  const animation = scene.animation
+  const animation = renderScene.animation
   // M5-3：关键帧节点与其子树必须退出自动实例化，否则动画会被合批吞掉。
   const animatedMeshIds = useMemo(
-    () => collectAnimatedMeshIds(scene.nodes, animation),
-    [scene.nodes, animation],
+    () => collectAnimatedMeshIds(renderScene.nodes, animation),
+    [renderScene.nodes, animation],
   )
   const animatedNodeIds = useMemo(() => collectAnimatedNodeIds(animation), [animation])
+  // 链接实例展开后，选中实例根等价于选中它的全部虚拟网格（退出实例化以保留轮廓/手柄）。
+  const instancingSelectedIds = useMemo(() => {
+    if (owners.size === 0) return selectedIds
+    const next = new Set(selectedIds)
+    for (const [virtualId, ownerId] of owners) {
+      if (selectedIds.has(ownerId)) next.add(virtualId)
+    }
+    return next
+  }, [owners, selectedIds])
   const instancingPlan = useMemo(() => {
     if (!autoInstancing) return null
-    const plan = planEditorInstancing(scene, { selectedIds, editingNodeId })
+    const plan = planEditorInstancing(renderScene, {
+      selectedIds: instancingSelectedIds,
+      editingNodeId,
+    })
     const groups = plan.groups
       .map((group) => ({
         ...group,
@@ -224,7 +243,14 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
       )
       .filter((group) => group.nodeIds.length >= 2)
     return { groups, ids: new Set(groups.flatMap((group) => group.nodeIds)) }
-  }, [autoInstancing, scene, selectedIds, editingNodeId, isolationVisible, animatedMeshIds])
+  }, [
+    autoInstancing,
+    renderScene,
+    instancingSelectedIds,
+    editingNodeId,
+    isolationVisible,
+    animatedMeshIds,
+  ])
   const instancedIds = instancingPlan?.ids ?? null
   const instancingGroups = instancingPlan?.groups ?? []
 
@@ -298,29 +324,32 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
         <IsolationVisibilityContext.Provider value={isolationVisible}>
           <InstancedNodeIdsContext.Provider value={instancedIds}>
             <AnimatedNodeIdsContext.Provider value={animatedNodeIds}>
-              <group>
-                {scene.nodes
-                  .filter((node) => node.parentId === null)
-                  .map((node) => (
-                    <SceneNodeView
-                      key={node.id}
-                      node={node}
-                      scene={scene}
-                      shadows={profile.shadows}
-                      motionPlaying={motionActive}
-                      explodeProgress={explodeProgress}
-                    />
-                  ))}
-              </group>
-              {instancingGroups.length > 0 && (
-                <EditorInstancedMeshes
-                  scene={scene}
-                  groups={instancingGroups}
-                  transmission={qualityPreset.transmission}
-                  wireframe={shading === 'wireframe'}
-                  xray={shading === 'xray'}
-                />
-              )}
+              <LinkedOwnersContext.Provider value={owners}>
+                <group>
+                  {renderScene.nodes
+                    .filter((node) => node.parentId === null)
+                    .map((node) => (
+                      <SceneNodeView
+                        key={node.id}
+                        node={node}
+                        scene={renderScene}
+                        shadows={profile.shadows}
+                        motionPlaying={motionActive}
+                        explodeProgress={explodeProgress}
+                      />
+                    ))}
+                </group>
+                {instancingGroups.length > 0 && (
+                  <EditorInstancedMeshes
+                    scene={renderScene}
+                    groups={instancingGroups}
+                    owners={owners}
+                    transmission={qualityPreset.transmission}
+                    wireframe={shading === 'wireframe'}
+                    xray={shading === 'xray'}
+                  />
+                )}
+              </LinkedOwnersContext.Provider>
             </AnimatedNodeIdsContext.Provider>
           </InstancedNodeIdsContext.Provider>
         </IsolationVisibilityContext.Provider>
@@ -328,7 +357,7 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
         {animation && (
           <AnimationDriver
             animation={animation}
-            sceneNodes={scene.nodes}
+            sceneNodes={renderScene.nodes}
             playing={animationPlaying && pageVisible}
             time={animationTime}
           />
@@ -564,7 +593,9 @@ function SceneNodeView({
   explodeProgress: number
 }) {
   const registry = useObjectRegistry()
-  const selected = useEditorStore((state) => state.selectedIds.has(node.id))
+  const owners = useContext(LinkedOwnersContext)
+  const selectionTargetId = owners?.get(node.id) ?? node.id
+  const selected = useEditorStore((state) => state.selectedIds.has(selectionTargetId))
   const isolationVisible = useContext(IsolationVisibilityContext)
   const instancedIds = useContext(InstancedNodeIdsContext)
   // M5-3：关键帧优先于 motion 预设，避免同一节点被两套运行时同时驱动。
@@ -575,9 +606,11 @@ function SceneNodeView({
   const explodeOffset = useExplodeOffsetLocal(node)
 
   useEffect(() => {
+    // 虚拟节点不进入对象注册表，避免 TransformControls 绑定到会重建的运行时对象。
+    if (owners?.has(node.id)) return
     if (ref.current) registry.setObject(node.id, ref.current)
     return () => registry.removeObject(node.id)
-  }, [node.id, registry])
+  }, [node.id, owners, registry])
 
   const children = scene.nodes.filter((child) => child.parentId === node.id)
   const instanced = instancedIds?.has(node.id) ?? false
@@ -594,7 +627,12 @@ function SceneNodeView({
   const content = (
     <>
       {node.type === 'mesh' && !instanced && (
-        <MeshNode node={node} scene={scene} selected={selected} />
+        <MeshNode
+          node={node}
+          scene={scene}
+          selected={selected}
+          selectionTargetId={selectionTargetId}
+        />
       )}
       {node.type === 'light' && <LightNode node={node} selected={selected} shadows={shadows} />}
 
@@ -719,10 +757,12 @@ function MeshNode({
   node,
   scene,
   selected,
+  selectionTargetId,
 }: {
   node: Extract<SceneNode, { type: 'mesh' }>
   scene: Scene
   selected: boolean
+  selectionTargetId: string
 }) {
   const fullPrecision = useEditorPreviewStore((state) => state.fullPrecision)
   const lodEnabled = useEditorPreviewStore((state) => state.lodEnabled)
@@ -840,9 +880,9 @@ function MeshNode({
           }
           const state = useEditorStore.getState()
           if (event.nativeEvent.metaKey || event.nativeEvent.ctrlKey) {
-            state.toggleSelected(node.id)
+            state.toggleSelected(selectionTargetId)
           } else {
-            state.select(node.id)
+            state.select(selectionTargetId)
           }
         }}
       >

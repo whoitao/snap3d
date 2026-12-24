@@ -9,6 +9,7 @@ import {
   collectBooleanOperandIds,
   detectSceneCapabilityGate,
   detectSceneVersionGate,
+  expandLinkedInstances,
   getNode,
   normalizeSceneForRuntime,
   readExplodeConfig,
@@ -90,7 +91,11 @@ function ShareSceneViewer({
   const { messages } = useWebPreferences()
   // 发布快照可能仍是 v1/v2；v3 读取为“v2 底稿 + 展示字段”，三端共用同一份效果。
   const runtime = useMemo(() => normalizeSceneForRuntime(showcase.scene), [showcase.scene])
-  const { scene, presentation } = runtime
+  const { presentation } = runtime
+  const canonicalScene = runtime.scene
+  // 链接实例统一在这里展开一次；后续渲染、合批、碰撞、自动门、动效与相机全部消费有效场景。
+  const expanded = useMemo(() => expandLinkedInstances(canonicalScene), [canonicalScene])
+  const scene = expanded.scene
   // 与编辑器/GLB 导出共用同一份 RenderProfile：预设灯、背景、曝光、地面、阴影、雾。
   const profile = useMemo(
     () => resolveRenderProfile(scene, { environments }, sceneV3RenderOverrides(presentation)),
@@ -282,15 +287,19 @@ function ShareSceneViewer({
     [scene.nodes],
   )
 
-  const cameras = useMemo(() => scene.nodes.filter((node) => node.type === 'camera'), [scene.nodes])
+  // 相机列表只取规范相机，避免源组件内相机被展开成重复虚拟相机。
+  const cameras = useMemo(
+    () => canonicalScene.nodes.filter((node) => node.type === 'camera'),
+    [canonicalScene.nodes],
+  )
   const [cameraId, setCameraId] = useState<string | null>(
-    scene.editor.activeCameraId ?? cameras[0]?.id ?? null,
+    canonicalScene.editor.activeCameraId ?? cameras[0]?.id ?? null,
   )
   useEffect(() => {
-    setCameraId(scene.editor.activeCameraId ?? cameras[0]?.id ?? null)
-  }, [scene, cameras])
+    setCameraId(canonicalScene.editor.activeCameraId ?? cameras[0]?.id ?? null)
+  }, [canonicalScene, cameras])
 
-  const cameraNode = getNode(scene, cameraId)
+  const cameraNode = getNode(canonicalScene, cameraId)
   const selectedCamera = cameraNode?.type === 'camera' ? cameraNode : null
   const startPosition: [number, number, number] = selectedCamera
     ? selectedCamera.transform.position

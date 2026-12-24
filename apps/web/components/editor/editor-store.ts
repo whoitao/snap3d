@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import type { EditableGeometry } from '@snap3d/shared'
 import {
   batchRename,
+  canLinkSource,
   collectionNameConflict,
   createCollection,
   createDefaultExplodeConfig,
@@ -14,6 +15,8 @@ import {
   createSceneId,
   getNode,
   getNodeMap,
+  isLinkedGroup,
+  materializeLinkedInstance,
   removeCollectionCascade,
   snapAnimationTime,
   type AnimationProperty,
@@ -298,6 +301,10 @@ export interface EditorState {
     selectIds?: readonly string[],
   ) => void
   duplicateNode: (id: string) => string | null
+  /** 从普通 group 创建链接实例（只保存实例自身变换，源组件更新自动同步）。 */
+  createLinkedInstance: (sourceId: string) => string | null
+  /** 把链接实例独立化为普通子树（保留实例根 id/变换，源与其它实例不受影响）。 */
+  unlinkInstance: (instanceId: string) => string | null
   moveNode: (id: string, direction: -1 | 1) => void
 
   /** M4-4：集合（组织/显隐/锁定），全部可撤销。返回新集合 id。 */
@@ -1118,6 +1125,18 @@ export const useEditorStore = create<EditorState>((set, get) => {
       if (!state.scene) return
       const node = getNode(state.scene, id)
       if (!node || node.locked) return
+      if (parentId !== null) {
+        const parent = getNode(state.scene, parentId)
+        // 链接实例没有规范子节点；同时源组件不得成为其链接实例的后代。
+        if (!parent || parent.type !== 'group' || isLinkedGroup(parent)) return
+        let cursor: SceneNode | null = parent
+        let guard = 0
+        while (cursor && guard < 256) {
+          if (isLinkedGroup(cursor) && cursor.linkedSourceId === id) return
+          cursor = cursor.parentId ? getNode(state.scene, cursor.parentId) : null
+          guard += 1
+        }
+      }
 
       commit(
         replaceNode(state.scene, id, (current) => ({ ...current, parentId })),
@@ -1145,7 +1164,12 @@ export const useEditorStore = create<EditorState>((set, get) => {
       while (changed) {
         changed = false
         for (const node of state.scene.nodes) {
-          if (node.parentId && removed.has(node.parentId) && !removed.has(node.id)) {
+          if (removed.has(node.id)) continue
+          // 规范后代级联 + 删除源组件时级联删除引用它的链接实例。
+          if (
+            (node.parentId && removed.has(node.parentId)) ||
+            (isLinkedGroup(node) && removed.has(node.linkedSourceId))
+          ) {
             removed.add(node.id)
             changed = true
           }
@@ -1246,6 +1270,11 @@ export const useEditorStore = create<EditorState>((set, get) => {
       if (!state.scene) return null
       const group = getNode(state.scene, id)
       if (!group || group.type !== 'group' || group.locked) return null
+      // 链接实例用「独立化」代替普通解组；被引用的源组件禁止解组。
+      if (isLinkedGroup(group)) return null
+      if (state.scene.nodes.some((node) => isLinkedGroup(node) && node.linkedSourceId === id)) {
+        return null
+      }
 
       const children = state.scene.nodes.filter((node) => node.parentId === id)
       if (children.length === 0) return null
@@ -1368,6 +1397,56 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const rootId = map.get(id) ?? null
       if (rootId) get().select(rootId)
       return rootId
+    },
+
+    createLinkedInstance: (sourceId) => {
+      const state = get()
+      if (!state.scene) return null
+      const source = getNode(state.scene, sourceId)
+      if (!source || source.locked || !canLinkSource(state.scene, sourceId)) return null
+
+      const usedNames = new Set(
+        state.scene.nodes
+          .filter((item) => item.parentId === source.parentId)
+          .map((item) => item.name),
+      )
+      const instanceId = createSceneId('n')
+      const instance = {
+        id: instanceId,
+        type: 'group',
+        name: nextCopyName(source.name, usedNames),
+        parentId: source.parentId,
+        transform: {
+          ...createIdentityTransform(),
+          position: [
+            source.transform.position[0] + 0.1,
+            source.transform.position[1],
+            source.transform.position[2] + 0.1,
+          ],
+        },
+        visible: true,
+        locked: false,
+        linkedSourceId: sourceId,
+        collectionId: source.collectionId,
+      } as SceneNode
+
+      commit(touch({ ...state.scene, nodes: [...state.scene.nodes, instance] }), {
+        label: 'editorLinkInstance',
+      })
+      get().select(instanceId)
+      return instanceId
+    },
+
+    unlinkInstance: (instanceId) => {
+      const state = get()
+      if (!state.scene) return null
+      const instance = getNode(state.scene, instanceId)
+      if (!instance || instance.locked || !isLinkedGroup(instance)) return null
+      const next = materializeLinkedInstance(state.scene, instanceId)
+      if (next === state.scene) return null
+      commit(touch(next), { label: 'editorUnlinkInstance' })
+      get().select(instanceId)
+      return instanceId
     },
 
     moveNode: (id, direction) => {

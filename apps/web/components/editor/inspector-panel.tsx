@@ -51,6 +51,7 @@ import {
 } from '@snap3d/shared'
 import {
   bevelEditableEdges,
+  canLinkSource,
   canReparent,
   changeMotionType,
   createDefaultExplodeConfig,
@@ -58,6 +59,8 @@ import {
   createSceneId,
   createThreeGeometry,
   editableMeshTriangleCount,
+  getNode,
+  isLinkedGroup,
   extrudeEditableFaces,
   insetEditableFaces,
   isCustomGeometry,
@@ -97,12 +100,14 @@ import {
   Copy,
   Eye,
   EyeOff,
+  Link2,
   Lock,
   Minus,
   Plus,
   RotateCcw,
   Trash2,
   Ungroup,
+  Unlink,
   Unlock,
   Upload,
 } from 'lucide-react'
@@ -5170,6 +5175,9 @@ export function InspectorPanel({
   const removeNode = useEditorStore((state) => state.removeNode)
   const duplicateNode = useEditorStore((state) => state.duplicateNode)
   const ungroupNode = useEditorStore((state) => state.ungroupNode)
+  const createLinkedInstance = useEditorStore((state) => state.createLinkedInstance)
+  const unlinkInstance = useEditorStore((state) => state.unlinkInstance)
+  const selectNode = useEditorStore((state) => state.select)
   const patchNodeMaterial = useEditorStore((state) => state.patchNodeMaterial)
   const upsertMaterial = useEditorStore((state) => state.upsertMaterial)
   const removeMaterial = useEditorStore((state) => state.removeMaterial)
@@ -5347,6 +5355,14 @@ export function InspectorPanel({
     patchNode(node.id, { motion: { ...motion, points } })
   }
 
+  const linked = isLinkedGroup(node)
+  const linkedSource = linked ? getNode(scene, node.linkedSourceId) : null
+  const linkedInstanceCount = scene.nodes.filter(
+    (item) => isLinkedGroup(item) && item.linkedSourceId === node.id,
+  ).length
+  const canCreateLinkedCopy =
+    node.type === 'group' && !linked && !node.locked && canLinkSource(scene, node.id)
+
   return (
     <section className="editor-inspector">
       <header className="editor-panel-head">
@@ -5384,12 +5400,41 @@ export function InspectorPanel({
               onCreated={onAssetCreated}
             />
           )}
-          {node.type === 'group' && (
+          {node.type === 'group' && !linked && (
             <button
               type="button"
               className="icon-button tiny"
-              title={messages.editorUngroupSelection}
+              title={messages.editorLinkInstance}
+              aria-label={messages.editorLinkInstance}
+              disabled={!canCreateLinkedCopy}
+              onClick={() => createLinkedInstance(node.id)}
+            >
+              <Link2 size={14} aria-hidden="true" />
+            </button>
+          )}
+          {linked && (
+            <button
+              type="button"
+              className="icon-button tiny"
+              title={messages.editorUnlinkInstance}
+              aria-label={messages.editorUnlinkInstance}
+              disabled={node.locked}
+              onClick={() => unlinkInstance(node.id)}
+            >
+              <Unlink size={14} aria-hidden="true" />
+            </button>
+          )}
+          {node.type === 'group' && !linked && (
+            <button
+              type="button"
+              className="icon-button tiny"
+              title={
+                linkedInstanceCount > 0
+                  ? messages.editorLinkedUngroupBlocked
+                  : messages.editorUngroupSelection
+              }
               aria-label={messages.editorUngroupSelection}
+              disabled={linkedInstanceCount > 0}
               onClick={() => ungroupNode(node.id)}
             >
               <Ungroup size={14} aria-hidden="true" />
@@ -5448,6 +5493,34 @@ export function InspectorPanel({
       </header>
 
       {node.locked && <div className="alert alert-info">{messages.editorLockedHint}</div>}
+      {linked && (
+        <div className="alert alert-info linked-source-bar">
+          <span>{messages.editorLinkedFrom.replace('{name}', linkedSource?.name ?? '')}</span>
+          <span className="linked-source-actions">
+            <button
+              type="button"
+              className="button button-ghost button-sm"
+              disabled={!linkedSource}
+              onClick={() => linkedSource && selectNode(linkedSource.id)}
+            >
+              {messages.editorEditLinkedSource}
+            </button>
+            <button
+              type="button"
+              className="button button-ghost button-sm"
+              disabled={node.locked}
+              onClick={() => unlinkInstance(node.id)}
+            >
+              {messages.editorUnlinkInstance}
+            </button>
+          </span>
+        </div>
+      )}
+      {!linked && linkedInstanceCount > 0 && (
+        <div className="alert alert-info">
+          {messages.editorLinkedInstancesCount.replace('{count}', String(linkedInstanceCount))}
+        </div>
+      )}
 
       <div className="inspector-body">
         <div className="inspector-name-row">

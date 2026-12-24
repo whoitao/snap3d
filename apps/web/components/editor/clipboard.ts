@@ -1,6 +1,8 @@
 import {
   SCENE_SCHEMA_VERSION,
   createSceneId,
+  isLinkedGroup,
+  materializeLinkedInstance,
   parseScene,
   type Scene,
   type SceneMaterial,
@@ -48,14 +50,35 @@ function worldTransformOf(matrix: THREE.Matrix4): SceneTransform {
 
 /** 生成带版本号、可直接交给 parseScene 校验的剪贴板文本。 */
 export function serializeSelection(scene: Scene, ids: Iterable<string>): string | null {
-  const rootIds = topLevelSelectionIds(scene, ids)
-  if (rootIds.length === 0) return null
+  const initialRootIds = topLevelSelectionIds(scene, ids)
+  if (initialRootIds.length === 0) return null
 
+  const initialSelected = new Set<string>(initialRootIds)
+  let initialGrew = true
+  while (initialGrew) {
+    initialGrew = false
+    for (const node of scene.nodes) {
+      if (node.parentId && initialSelected.has(node.parentId) && !initialSelected.has(node.id)) {
+        initialSelected.add(node.id)
+        initialGrew = true
+      }
+    }
+  }
+
+  // 剪贴板必须跨场景/跨项目自包含：选中范围内的链接实例先独立化为普通子树。
+  let clipScene = scene
+  if (scene.nodes.some((node) => isLinkedGroup(node) && initialSelected.has(node.id))) {
+    for (const node of scene.nodes) {
+      if (isLinkedGroup(node)) clipScene = materializeLinkedInstance(clipScene, node.id)
+    }
+  }
+
+  const rootIds = topLevelSelectionIds(clipScene, initialRootIds)
   const selected = new Set<string>(rootIds)
   let grew = true
   while (grew) {
     grew = false
-    for (const node of scene.nodes) {
+    for (const node of clipScene.nodes) {
       if (node.parentId && selected.has(node.parentId) && !selected.has(node.id)) {
         selected.add(node.id)
         grew = true
@@ -63,9 +86,9 @@ export function serializeSelection(scene: Scene, ids: Iterable<string>): string 
     }
   }
 
-  const worldMatrices = buildWorldMatrices(scene)
+  const worldMatrices = buildWorldMatrices(clipScene)
   const rootSet = new Set(rootIds)
-  const nodes = scene.nodes
+  const nodes = clipScene.nodes
     .filter((node) => selected.has(node.id))
     .map((node) => {
       if (!rootSet.has(node.id)) return structuredClone(node) as SceneNode
@@ -84,18 +107,18 @@ export function serializeSelection(scene: Scene, ids: Iterable<string>): string 
   }
   const materials: Record<string, SceneMaterial> = {}
   for (const id of materialIds) {
-    const material = scene.materials[id]
+    const material = clipScene.materials[id]
     if (material) materials[id] = structuredClone(material)
   }
 
   const payload: ClipboardPayload = {
     version: CLIPBOARD_VERSION,
     scene: {
-      ...structuredClone(scene),
+      ...structuredClone(clipScene),
       schemaVersion: SCENE_SCHEMA_VERSION,
       nodes,
       materials,
-      editor: { ...scene.editor, activeCameraId: null },
+      editor: { ...clipScene.editor, activeCameraId: null },
     },
   }
   return JSON.stringify(payload)

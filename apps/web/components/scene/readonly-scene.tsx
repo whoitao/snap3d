@@ -2,6 +2,7 @@
 
 import {
   collectBooleanOperandIds,
+  expandLinkedInstances,
   isModelGeometry,
   isNodeVisibleWithCollections,
   RENDER_PROFILE_HEMISPHERE_GROUND_COLOR,
@@ -46,21 +47,23 @@ export function ReadonlyScene({
   /** 编辑器本地覆盖的半球地色（v3 字段未持久化）。 */
   hemisphereGroundColors?: Record<string, string>
 }) {
+  // 只读入口也统一展开一次链接实例；对已展开场景幂等。
+  const effectiveScene = useMemo(() => expandLinkedInstances(scene).scene, [scene])
   const booleanOperandIds = useMemo(
-    () => collectBooleanOperandIds(scene as unknown as SceneV3),
-    [scene],
+    () => collectBooleanOperandIds(effectiveScene as unknown as SceneV3),
+    [effectiveScene],
   )
 
   return (
     <group>
-      <LightLinkLayers scene={scene} />
-      {scene.nodes
+      <LightLinkLayers scene={effectiveScene} />
+      {effectiveScene.nodes
         .filter((node) => node.parentId === null && !booleanOperandIds.has(node.id))
         .map((node) => (
           <ReadonlyNode
             key={node.id}
             node={node}
-            scene={scene}
+            scene={effectiveScene}
             shadows={shadows}
             materialEnvMapIntensity={materialEnvMapIntensity}
             hemisphereGroundColors={hemisphereGroundColors}

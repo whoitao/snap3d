@@ -9,7 +9,9 @@ import {
   createIdentityTransform,
   createSceneId,
   filterNodeIds,
+  getNode,
   isCollectionVisible,
+  isLinkedGroup,
   type Scene,
   type SceneNode,
 } from '@snap3d/scene'
@@ -25,6 +27,7 @@ import {
   FolderPlus,
   FolderTree,
   Globe,
+  Link2,
   Lock,
   LockOpen,
   Search,
@@ -70,7 +73,8 @@ function flatten(scene: Scene, collapsed: ReadonlySet<string>): HierarchyRow[] {
   return rows
 }
 
-function NodeIcon({ type }: { type: SceneNode['type'] }) {
+function NodeIcon({ type, linked }: { type: SceneNode['type']; linked?: boolean }) {
+  if (linked) return <Link2 size={13} aria-hidden="true" />
   if (type === 'group') return <Boxes size={13} aria-hidden="true" />
   if (type === 'light') return <Sun size={13} aria-hidden="true" />
   if (type === 'camera') return <Video size={13} aria-hidden="true" />
@@ -131,6 +135,14 @@ export function HierarchyPanel({
       flatten(scene, collapsedGroups).filter((row) => !isFiltering || filteredIds.has(row.node.id)),
     [scene, collapsedGroups, isFiltering, filteredIds],
   )
+  const linkCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const node of scene.nodes) {
+      if (!isLinkedGroup(node)) continue
+      counts.set(node.linkedSourceId, (counts.get(node.linkedSourceId) ?? 0) + 1)
+    }
+    return counts
+  }, [scene])
 
   /** 集合按父子顺序扁平展示，深度来自父链。 */
   const collectionRows = useMemo(() => {
@@ -497,129 +509,151 @@ export function HierarchyPanel({
           />
         </li>
 
-        {rows.map(({ node, depth, index, count }) => (
-          <li
-            key={node.id}
-            className={selectedIds.has(node.id) ? 'hierarchy-row is-selected' : 'hierarchy-row'}
-            style={{ paddingInlineStart: `${12 + depth * 12}px` }}
-            tabIndex={0}
-            role="option"
-            aria-selected={selectedIds.has(node.id)}
-            data-node-id={node.id}
-            draggable={node.type !== 'camera'}
-            onDragStart={(event) => {
-              event.dataTransfer.setData('text/x-snap3d-node', node.id)
-              event.dataTransfer.effectAllowed = 'move'
-            }}
-            onDragOver={(event) => {
-              if (node.type === 'group') event.preventDefault()
-            }}
-            onDrop={(event) => {
-              const dragged = event.dataTransfer.getData('text/x-snap3d-node')
-              if (!dragged || dragged === node.id) return
-              event.preventDefault()
-              if (node.type === 'group' && canReparent(scene, dragged, node.id)) {
-                setParent(dragged, node.id)
-              }
-            }}
-            onClick={(event) => {
-              handleNodeClick(node.id, event)
-              event.currentTarget.focus({ preventScroll: true })
-            }}
-            onDoubleClick={() => {
-              if (node.type === 'group') toggleCollapse(node.id)
-            }}
-            onKeyDown={(event) => {
-              if (event.target !== event.currentTarget) return
-              if (event.key === 'Enter' || event.key === ' ') {
+        {rows.map(({ node, depth, index, count }) => {
+          const linked = isLinkedGroup(node)
+          const linkedSourceName = linked ? (getNode(scene, node.linkedSourceId)?.name ?? '') : ''
+          const linkedCount = linkCounts.get(node.id) ?? 0
+          return (
+            <li
+              key={node.id}
+              className={selectedIds.has(node.id) ? 'hierarchy-row is-selected' : 'hierarchy-row'}
+              style={{ paddingInlineStart: `${12 + depth * 12}px` }}
+              tabIndex={0}
+              role="option"
+              aria-selected={selectedIds.has(node.id)}
+              data-node-id={node.id}
+              draggable={node.type !== 'camera'}
+              onDragStart={(event) => {
+                event.dataTransfer.setData('text/x-snap3d-node', node.id)
+                event.dataTransfer.effectAllowed = 'move'
+              }}
+              onDragOver={(event) => {
+                if (node.type === 'group') event.preventDefault()
+              }}
+              onDrop={(event) => {
+                const dragged = event.dataTransfer.getData('text/x-snap3d-node')
+                if (!dragged || dragged === node.id) return
                 event.preventDefault()
-                if (event.metaKey || event.ctrlKey) toggleSelected(node.id)
-                else if (event.shiftKey) {
-                  const visibleIds = rows.map((row) => row.node.id)
-                  const anchor =
-                    selectionAnchorId && visibleIds.includes(selectionAnchorId)
-                      ? selectionAnchorId
-                      : (selectedId ?? node.id)
-                  const from = visibleIds.indexOf(anchor)
-                  const to = visibleIds.indexOf(node.id)
-                  if (from >= 0 && to >= 0) {
-                    selectRange(
-                      visibleIds.slice(Math.min(from, to), Math.max(from, to) + 1),
-                      node.id,
-                    )
+                if (node.type === 'group' && canReparent(scene, dragged, node.id)) {
+                  setParent(dragged, node.id)
+                }
+              }}
+              onClick={(event) => {
+                handleNodeClick(node.id, event)
+                event.currentTarget.focus({ preventScroll: true })
+              }}
+              onDoubleClick={() => {
+                if (node.type === 'group') toggleCollapse(node.id)
+              }}
+              onKeyDown={(event) => {
+                if (event.target !== event.currentTarget) return
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  if (event.metaKey || event.ctrlKey) toggleSelected(node.id)
+                  else if (event.shiftKey) {
+                    const visibleIds = rows.map((row) => row.node.id)
+                    const anchor =
+                      selectionAnchorId && visibleIds.includes(selectionAnchorId)
+                        ? selectionAnchorId
+                        : (selectedId ?? node.id)
+                    const from = visibleIds.indexOf(anchor)
+                    const to = visibleIds.indexOf(node.id)
+                    if (from >= 0 && to >= 0) {
+                      selectRange(
+                        visibleIds.slice(Math.min(from, to), Math.max(from, to) + 1),
+                        node.id,
+                      )
+                    } else {
+                      select(node.id)
+                    }
                   } else {
                     select(node.id)
                   }
-                } else {
-                  select(node.id)
                 }
-              }
-            }}
-          >
-            <span className="hierarchy-icon">
-              <NodeIcon type={node.type} />
-            </span>
-
-            <TruncatedText className="hierarchy-name" text={node.name} />
-
-            {node.collectionId && (
-              <span className="hierarchy-badge">
-                {collectionChain(scene.collections, node.collectionId).at(-1)?.name ?? ''}
+              }}
+            >
+              <span
+                className="hierarchy-icon"
+                title={
+                  linked ? messages.editorLinkedFrom.replace('{name}', linkedSourceName) : undefined
+                }
+              >
+                <NodeIcon type={node.type} linked={linked} />
               </span>
-            )}
 
-            {(!node.visible || node.locked || node.id === scene.editor.activeCameraId) && (
-              <span className="hierarchy-tags">
-                {!node.visible && (
-                  <span className="hierarchy-flag">{messages.editorFlagHidden}</span>
-                )}
-                {node.locked && (
-                  <span
-                    className="hierarchy-flag is-icon"
-                    title={messages.editorFlagLocked}
-                    aria-label={messages.editorFlagLocked}
+              <TruncatedText className="hierarchy-name" text={node.name} />
+
+              {linkedCount > 0 && (
+                <span
+                  className="hierarchy-badge"
+                  title={messages.editorLinkedInstancesCount.replace(
+                    '{count}',
+                    String(linkedCount),
+                  )}
+                >
+                  {messages.editorLinkedInstancesCount.replace('{count}', String(linkedCount))}
+                </span>
+              )}
+
+              {node.collectionId && (
+                <span className="hierarchy-badge">
+                  {collectionChain(scene.collections, node.collectionId).at(-1)?.name ?? ''}
+                </span>
+              )}
+
+              {(!node.visible || node.locked || node.id === scene.editor.activeCameraId) && (
+                <span className="hierarchy-tags">
+                  {!node.visible && (
+                    <span className="hierarchy-flag">{messages.editorFlagHidden}</span>
+                  )}
+                  {node.locked && (
+                    <span
+                      className="hierarchy-flag is-icon"
+                      title={messages.editorFlagLocked}
+                      aria-label={messages.editorFlagLocked}
+                    >
+                      <Lock size={10} aria-hidden="true" />
+                    </span>
+                  )}
+                  {node.id === scene.editor.activeCameraId && (
+                    <span className="hierarchy-badge">{messages.editorCamera}</span>
+                  )}
+                </span>
+              )}
+
+              {node.type !== 'camera' && (
+                <span className="hierarchy-move">
+                  <button
+                    type="button"
+                    className="icon-button tiny"
+                    title={messages.editorMoveUp}
+                    aria-label={messages.editorMoveUp}
+                    disabled={index === 0}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      moveNode(node.id, -1)
+                    }}
                   >
-                    <Lock size={10} aria-hidden="true" />
-                  </span>
-                )}
-                {node.id === scene.editor.activeCameraId && (
-                  <span className="hierarchy-badge">{messages.editorCamera}</span>
-                )}
-              </span>
-            )}
-
-            {node.type !== 'camera' && (
-              <span className="hierarchy-move">
-                <button
-                  type="button"
-                  className="icon-button tiny"
-                  title={messages.editorMoveUp}
-                  aria-label={messages.editorMoveUp}
-                  disabled={index === 0}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    moveNode(node.id, -1)
-                  }}
-                >
-                  <ChevronUp size={10} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className="icon-button tiny"
-                  title={messages.editorMoveDown}
-                  aria-label={messages.editorMoveDown}
-                  disabled={index === count - 1}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    moveNode(node.id, 1)
-                  }}
-                >
-                  <ChevronDown size={10} aria-hidden="true" />
-                </button>
-              </span>
-            )}
-          </li>
-        ))}
+                    <ChevronUp size={10} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button tiny"
+                    title={messages.editorMoveDown}
+                    aria-label={messages.editorMoveDown}
+                    disabled={index === count - 1}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      moveNode(node.id, 1)
+                    }}
+                  >
+                    <ChevronDown size={10} aria-hidden="true" />
+                  </button>
+                </span>
+              )}
+            </li>
+          )
+        })}
       </ul>
       {rows.length === 0 && <p className="editor-empty">{messages.editorNoNodes}</p>}
 

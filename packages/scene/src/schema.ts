@@ -30,6 +30,9 @@ export const DEFAULT_SCENE_LIMITS = {
   maxCollections: 100,
 } as const
 
+/** 链接实例展开后的有效节点上限（防运行时膨胀；存储节点仍按 maxNodes）。 */
+export const MAX_LINKED_EXPANSION_NODES = 10_000
+
 export interface SceneLimits {
   maxNodes: number
   maxTriangles: number
@@ -237,6 +240,8 @@ export const groupNodeSchema = z.strictObject({
   id: nodeIdSchema,
   type: z.literal('group'),
   ...nodeBaseShape,
+  /** 链接实例：只保存引用与自身变换；源组件子树在运行时展开。 */
+  linkedSourceId: nodeIdSchema.optional(),
 })
 
 export const meshNodeSchema = z.strictObject({
@@ -341,6 +346,10 @@ export interface SceneRefinementNode {
   light?: { castShadow: boolean }
   /** M4：所属集合；用于集合引用与可见性校验。 */
   collectionId?: string | null
+  /** 链接实例的源组件 id（仅 group 使用）。 */
+  linkedSourceId?: string | null
+  /** 仅用于校验链接源子树的修改器操作数闭合。 */
+  modifiers?: readonly object[]
 }
 
 export interface SceneRefinementCollection {
@@ -467,6 +476,129 @@ export function refineSceneStructure(limits: ResolvedSceneLimits) {
     }
 
     refineCollections(scene, ctx)
+    refineLinkedInstances(scene, nodeIds, ctx)
+  }
+}
+
+/**
+ * 链接实例结构校验：
+ * - 源必须存在、是 group、不是链接实例、不是自身/后代；
+ * - 实例没有规范子节点；源子树不能再包含链接实例；
+ * - 源子树内修改器操作数必须留在子树内（否则各实例世界矩阵不一致）；
+ * - 展开后的有效节点总数不超过 MAX_LINKED_EXPANSION_NODES。
+ */
+function refineLinkedInstances(
+  scene: SceneRefinementInput,
+  nodeIds: Map<string, SceneRefinementNode>,
+  ctx: z.RefinementCtx,
+): void {
+  const childrenByParent = new Map<string | null, string[]>()
+  const indexById = new Map<string, number>()
+  scene.nodes.forEach((node, index) => {
+    indexById.set(node.id, index)
+    const list = childrenByParent.get(node.parentId) ?? []
+    list.push(node.id)
+    childrenByParent.set(node.parentId, list)
+  })
+
+  const collectSubtree = (rootId: string): string[] => {
+    const result: string[] = []
+    const stack = [rootId]
+    const seen = new Set<string>()
+    while (stack.length > 0) {
+      const current = stack.pop()!
+      if (seen.has(current)) continue
+      seen.add(current)
+      result.push(current)
+      const children = childrenByParent.get(current)
+      if (children) for (const child of children) stack.push(child)
+    }
+    return result
+  }
+
+  let expandedCount = scene.nodes.length
+  scene.nodes.forEach((node, index) => {
+    if (node.type !== 'group' || !node.linkedSourceId) return
+    const sourceId = node.linkedSourceId
+    const source = nodeIds.get(sourceId)
+    const path = ['nodes', index, 'linkedSourceId'] as const
+
+    if (!source) {
+      ctx.addIssue({ code: 'custom', message: '链接源组件不存在', path: [...path] })
+      return
+    }
+    if (source.type !== 'group') {
+      ctx.addIssue({ code: 'custom', message: '链接源必须是 group', path: [...path] })
+      return
+    }
+    if (source.id === node.id) {
+      ctx.addIssue({ code: 'custom', message: '链接实例不能引用自身', path: [...path] })
+      return
+    }
+    if (source.linkedSourceId) {
+      ctx.addIssue({ code: 'custom', message: '链接源不能是另一个链接实例', path: [...path] })
+      return
+    }
+    if ((childrenByParent.get(node.id) ?? []).length > 0) {
+      ctx.addIssue({
+        code: 'custom',
+        message: '链接实例不能有子节点；请编辑源组件',
+        path: ['nodes', index],
+      })
+    }
+
+    // 源不能是实例的后代（防止组树与引用形成环）。
+    const sourceAncestors = new Set<string>()
+    let cursor: string | null = sourceId
+    while (cursor && !sourceAncestors.has(cursor)) {
+      sourceAncestors.add(cursor)
+      cursor = nodeIds.get(cursor)?.parentId ?? null
+    }
+    if (sourceAncestors.has(node.id)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: '链接源不能是链接实例的后代',
+        path: [...path],
+      })
+      return
+    }
+
+    const subtree = collectSubtree(sourceId)
+    const subtreeSet = new Set(subtree)
+    expandedCount += subtree.length - 1
+
+    const nested = subtree.find((id) => id !== sourceId && nodeIds.get(id)?.linkedSourceId)
+    if (nested) {
+      ctx.addIssue({
+        code: 'custom',
+        message: '链接源组件内不能再包含链接实例（暂不支持嵌套引用）',
+        path: ['nodes', indexById.get(nested) ?? index],
+      })
+    }
+
+    for (const sourceNodeId of subtree) {
+      const sourceNode = nodeIds.get(sourceNodeId)
+      if (!sourceNode || sourceNode.type !== 'mesh' || !sourceNode.modifiers) continue
+      const modifiers = sourceNode.modifiers as readonly { operandNodeId?: string }[]
+      const external = modifiers.find(
+        (modifier) => modifier.operandNodeId && !subtreeSet.has(modifier.operandNodeId),
+      )
+      if (external) {
+        ctx.addIssue({
+          code: 'custom',
+          message: '链接源组件内的修改器操作数必须位于同一组件内',
+          path: ['nodes', indexById.get(sourceNodeId) ?? index, 'modifiers'],
+        })
+      }
+    }
+  })
+
+  if (expandedCount > MAX_LINKED_EXPANSION_NODES) {
+    ctx.addIssue({
+      code: 'custom',
+      message: `链接实例展开后的节点数量不能超过 ${MAX_LINKED_EXPANSION_NODES}`,
+      path: ['nodes'],
+    })
   }
 }
 
