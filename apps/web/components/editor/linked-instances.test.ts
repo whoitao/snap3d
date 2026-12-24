@@ -4,7 +4,7 @@ import {
   createIdentityTransform,
   getNode,
   isLinkedGroup,
-  parseScene,
+  parseSceneV3,
   type Scene,
   type SceneNode,
 } from '@snap3d/scene'
@@ -119,7 +119,7 @@ describe('linked instances (editor integration)', () => {
     const text = serializeSelection(current, [instanceId])
     expect(text).not.toBeNull()
     const payload = JSON.parse(text!) as { scene: unknown }
-    const parsed = parseScene(payload.scene)
+    const parsed = parseSceneV3(payload.scene)
     expect(parsed.success).toBe(true)
     if (!parsed.success) return
     expect(

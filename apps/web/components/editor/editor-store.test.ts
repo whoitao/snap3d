@@ -79,6 +79,54 @@ describe('editor store 删除节点同步清理动画引用', () => {
     expect(current.animation?.cameraCuts).toHaveLength(1)
   })
 
+  it('复制带裁剪修改器的组时，副本操作数改为指向副本内的裁剪盒', () => {
+    const base = createDefaultScene({ projectType: 'interior' })
+    const materialId = Object.keys(base.materials)[0]
+    const groupId = 'n_roof'
+    const coneId = 'n_cone'
+    const boxId = 'n_clip'
+    const group: SceneNode = {
+      id: groupId,
+      type: 'group',
+      name: 'Roof',
+      parentId: null,
+      transform: createIdentityTransform([0, 0, 0]),
+      visible: true,
+      locked: false,
+    }
+    const cone = {
+      ...meshAt(coneId, materialId, 0),
+      name: 'Cone',
+      parentId: groupId,
+      modifiers: [
+        { id: 'mod_clip', type: 'clip', enabled: true, keep: 'inside', operandNodeId: boxId },
+      ],
+    } as unknown as SceneNode
+    const clipBox: SceneNode = {
+      ...meshAt(boxId, materialId, 0),
+      name: 'ClipBox',
+      parentId: groupId,
+    }
+    useEditorStore.getState().init({ ...base, nodes: [...base.nodes, group, cone, clipBox] })
+
+    const cloneId = useEditorStore.getState().duplicateNode(groupId)!
+    const current = useEditorStore.getState().scene!
+    const cloneCone = current.nodes.find(
+      (node) => node.parentId === cloneId && node.name === 'Cone',
+    ) as unknown as MeshSceneNodeV3
+    const cloneBox = current.nodes.find(
+      (node) => node.parentId === cloneId && node.name === 'ClipBox',
+    )!
+    const originalCone = current.nodes.find(
+      (node) => node.id === coneId,
+    ) as unknown as MeshSceneNodeV3
+    const cloneClip = cloneCone.modifiers?.find((modifier) => modifier.type === 'clip')
+    const originalClip = originalCone.modifiers?.find((modifier) => modifier.type === 'clip')
+    expect(cloneBox.id).not.toBe(boxId)
+    expect(cloneClip?.type === 'clip' ? cloneClip.operandNodeId : null).toBe(cloneBox.id)
+    expect(originalClip?.type === 'clip' ? originalClip.operandNodeId : null).toBe(boxId)
+  })
+
   it('删除操作数节点后移除对应裁剪修改器，撤销可恢复', () => {
     const { scene, a, b } = makeScene()
     useEditorStore.getState().init(scene)

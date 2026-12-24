@@ -1,9 +1,11 @@
 import {
   SCENE_SCHEMA_VERSION,
+  collectNodeModifierOperandIds,
   createSceneId,
   isLinkedGroup,
   materializeLinkedInstance,
-  parseScene,
+  parseSceneV3,
+  remapModifierOperands,
   type Scene,
   type SceneMaterial,
   type SceneNode,
@@ -73,8 +75,7 @@ export function serializeSelection(scene: Scene, ids: Iterable<string>): string 
     }
   }
 
-  const rootIds = topLevelSelectionIds(clipScene, initialRootIds)
-  const selected = new Set<string>(rootIds)
+  const selected = new Set<string>(initialRootIds)
   let grew = true
   while (grew) {
     grew = false
@@ -85,6 +86,24 @@ export function serializeSelection(scene: Scene, ids: Iterable<string>): string 
       }
     }
   }
+
+  // 选区引用的布尔/裁剪操作数不在选区时一并带入，粘贴后才能保持修改器有效。
+  let grewOperands = true
+  while (grewOperands) {
+    grewOperands = false
+    for (const node of clipScene.nodes) {
+      if (!selected.has(node.id)) continue
+      for (const operandId of collectNodeModifierOperandIds(node)) {
+        if (selected.has(operandId) || !clipScene.nodes.some((item) => item.id === operandId)) {
+          continue
+        }
+        selected.add(operandId)
+        grewOperands = true
+      }
+    }
+  }
+
+  const rootIds = topLevelSelectionIds(clipScene, selected)
 
   const worldMatrices = buildWorldMatrices(clipScene)
   const rootSet = new Set(rootIds)
@@ -119,6 +138,8 @@ export function serializeSelection(scene: Scene, ids: Iterable<string>): string 
       nodes,
       materials,
       editor: { ...clipScene.editor, activeCameraId: null },
+      // 剪贴板只携带选中的节点子树，动画轨道可能引用未选中的节点，不随剪贴板复制。
+      animation: undefined,
     },
   }
   return JSON.stringify(payload)
@@ -150,8 +171,8 @@ export function readClipboardScene(): Scene | null {
   try {
     const parsed = JSON.parse(raw) as Partial<ClipboardPayload>
     if (!parsed || parsed.version !== CLIPBOARD_VERSION || !parsed.scene) return null
-    const result = parseScene(parsed.scene)
-    return result.success ? result.data : null
+    const result = parseSceneV3(parsed.scene)
+    return result.success ? (result.data as unknown as Scene) : null
   } catch {
     return null
   }
@@ -191,7 +212,7 @@ export function buildPaste(clip: Scene, offset = 0.1): PasteResult {
         ],
       }
     }
-    return clone
+    return remapModifierOperands(clone, idMap, { dropUnmapped: true })
   })
 
   return { nodes, materials, rootIds }

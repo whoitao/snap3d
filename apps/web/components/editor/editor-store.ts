@@ -18,6 +18,7 @@ import {
   isLinkedGroup,
   materializeLinkedInstance,
   removeCollectionCascade,
+  remapModifierOperands,
   snapAnimationTime,
   type AnimationProperty,
   type BatchRenameOptions,
@@ -1385,6 +1386,12 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
       collect(id, root.parentId)
       if (subtree.length === 0) return null
+      // 克隆子树内的布尔/裁剪操作数改指向克隆体；子树外的操作数继续引用原节点。
+      for (let index = 0; index < subtree.length; index += 1) {
+        const node = subtree[index]!
+        const remapped = remapModifierOperands(node, map)
+        if (remapped !== node) subtree[index] = remapped
+      }
 
       commit(
         touch({

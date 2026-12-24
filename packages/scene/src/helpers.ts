@@ -94,6 +94,61 @@ export function collectSubtreeIds(scene: Scene, rootId: string): string[] {
   return [rootId, ...getDescendantIds(scene, rootId)]
 }
 
+type ModifierCarrier = {
+  modifiers?: readonly { type?: string; operandNodeId?: string }[]
+}
+
+/** 收集节点的布尔/裁剪操作数节点 ID（其他修改器无操作数）。 */
+export function collectNodeModifierOperandIds(node: SceneNode): string[] {
+  if (node.type !== 'mesh') return []
+  const modifiers = (node as unknown as ModifierCarrier).modifiers
+  if (!modifiers) return []
+  const ids: string[] = []
+  for (const modifier of modifiers) {
+    if ((modifier.type === 'boolean' || modifier.type === 'clip') && modifier.operandNodeId) {
+      ids.push(modifier.operandNodeId)
+    }
+  }
+  return ids
+}
+
+/**
+ * 按 ID 映射重写节点的布尔/裁剪操作数；复制/粘贴子树时必须调用，
+ * 否则克隆体会继续引用原操作数，克隆出的操作数盒会变成可见网格。
+ */
+export function remapModifierOperands<T extends SceneNode>(
+  node: T,
+  idMap: ReadonlyMap<string, string>,
+  options: { dropUnmapped?: boolean } = {},
+): T {
+  if (node.type !== 'mesh') return node
+  const modifiers = (node as unknown as ModifierCarrier).modifiers
+  if (!modifiers || modifiers.length === 0) return node
+  let changed = false
+  const next: Array<{ type?: string; operandNodeId?: string }> = []
+  for (const modifier of modifiers) {
+    if (modifier.type === 'boolean' || modifier.type === 'clip') {
+      const operand = modifier.operandNodeId
+      if (operand && idMap.has(operand)) {
+        const mapped = idMap.get(operand)!
+        if (mapped !== operand) {
+          next.push({ ...modifier, operandNodeId: mapped })
+          changed = true
+          continue
+        }
+      } else if (operand && options.dropUnmapped) {
+        changed = true
+        continue
+      }
+    }
+    next.push(modifier)
+  }
+  if (!changed) return node
+  const copy = { ...node } as T
+  ;(copy as unknown as ModifierCarrier).modifiers = next
+  return copy
+}
+
 export interface CloneSubtreeResult {
   nodes: SceneNode[]
   rootId: string
@@ -128,7 +183,7 @@ export function cloneSubtree(
         node.transform.position[2] + offset,
       ]
     }
-    return clone
+    return remapModifierOperands(clone, idMap)
   })
 
   const clonedRoot = nodes[0]
