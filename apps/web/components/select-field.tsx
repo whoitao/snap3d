@@ -20,6 +20,8 @@ export interface SelectOption {
   depth?: number
   /** 缩略色块背景（CSS background），用于环境等带预览的选项。 */
   preview?: string
+  /** 树状下拉中的分组标题：只用于展示层级，不可选择。 */
+  header?: boolean
 }
 
 interface SelectFieldProps {
@@ -53,14 +55,27 @@ export function SelectField({
   const menuRef = useRef<HTMLUListElement>(null)
   const baseId = useId()
 
-  const selectedIndex = options.findIndex((option) => option.value === value)
+  const selectableIndexes = options.flatMap((option, index) => (option.header ? [] : [index]))
+  const selectedIndex = options.findIndex((option) => !option.header && option.value === value)
   const selected = selectedIndex >= 0 ? options[selectedIndex] : undefined
+
+  const moveActive = (step: 1 | -1) => {
+    if (selectableIndexes.length === 0) return
+    const currentPosition = selectableIndexes.indexOf(activeIndex)
+    const nextPosition =
+      currentPosition < 0
+        ? step > 0
+          ? 0
+          : selectableIndexes.length - 1
+        : (currentPosition + step + selectableIndexes.length) % selectableIndexes.length
+    setActiveIndex(selectableIndexes[nextPosition]!)
+  }
 
   const openMenu = () => {
     const rect = triggerRef.current?.getBoundingClientRect()
     if (!rect) return
     setMenuStyle({ top: rect.bottom + 6, left: rect.left, minWidth: rect.width })
-    setActiveIndex(selectedIndex)
+    setActiveIndex(selectedIndex >= 0 ? selectedIndex : (selectableIndexes[0] ?? -1))
     setOpen(true)
   }
 
@@ -126,7 +141,7 @@ export function SelectField({
   }, [open])
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
-    if (options.length === 0) return
+    if (selectableIndexes.length === 0) return
 
     if (!open) {
       if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
@@ -138,20 +153,20 @@ export function SelectField({
 
     if (event.key === 'ArrowDown') {
       event.preventDefault()
-      setActiveIndex((index) => (index + 1) % options.length)
+      moveActive(1)
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
-      setActiveIndex((index) => (index - 1 + options.length) % options.length)
+      moveActive(-1)
     } else if (event.key === 'Home') {
       event.preventDefault()
-      setActiveIndex(0)
+      setActiveIndex(selectableIndexes[0] ?? -1)
     } else if (event.key === 'End') {
       event.preventDefault()
-      setActiveIndex(options.length - 1)
+      setActiveIndex(selectableIndexes[selectableIndexes.length - 1] ?? -1)
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       const option = options[activeIndex]
-      if (option) choose(option.value)
+      if (option && !option.header) choose(option.value)
     } else if (event.key === 'Tab') {
       setOpen(false)
     }
@@ -171,7 +186,7 @@ export function SelectField({
           open && activeIndex >= 0 ? `${baseId}-option-${activeIndex}` : undefined
         }
         aria-label={ariaLabel}
-        disabled={disabled || options.length === 0}
+        disabled={disabled || selectableIndexes.length === 0}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={handleKeyDown}
       >
@@ -191,40 +206,55 @@ export function SelectField({
           aria-label={ariaLabel}
           style={menuStyle}
         >
-          {options.map((option, index) => (
-            <li
-              key={option.value}
-              id={`${baseId}-option-${index}`}
-              role="option"
-              aria-selected={option.value === value}
-              className={`select-option${option.value === value ? ' is-selected' : ''}${
-                index === activeIndex ? ' is-active' : ''
-              }`}
-              onMouseEnter={() => setActiveIndex(index)}
-              onClick={(event) => {
-                // 下拉可能嵌在 <label> 内，阻止 label 默认激活触发器导致关闭后又被重新打开。
-                event.preventDefault()
-                choose(option.value)
-              }}
-            >
-              {option.preview && (
-                <span
-                  className="select-option-preview"
-                  style={{ background: option.preview }}
-                  aria-hidden="true"
-                />
-              )}
-              <span
-                className="select-option-label"
-                style={option.depth ? { paddingInlineStart: `${option.depth * 12}px` } : undefined}
+          {options.map((option, index) => {
+            const indentStyle = option.depth
+              ? { paddingInlineStart: `${option.depth * 12}px` }
+              : undefined
+            if (option.header) {
+              return (
+                <li
+                  key={`header:${option.value}`}
+                  className="select-option is-header"
+                  role="presentation"
+                >
+                  <span className="select-option-label" style={indentStyle}>
+                    {option.label}
+                  </span>
+                </li>
+              )
+            }
+            return (
+              <li
+                key={option.value}
+                id={`${baseId}-option-${index}`}
+                role="option"
+                aria-selected={option.value === value}
+                className={`select-option${option.value === value ? ' is-selected' : ''}${
+                  index === activeIndex ? ' is-active' : ''
+                }`}
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={(event) => {
+                  // 下拉可能嵌在 <label> 内，阻止 label 默认激活触发器导致关闭后又被重新打开。
+                  event.preventDefault()
+                  choose(option.value)
+                }}
               >
-                {option.label}
-              </span>
-              {option.value === value && (
-                <Check size={14} className="select-option-check" aria-hidden="true" />
-              )}
-            </li>
-          ))}
+                {option.preview && (
+                  <span
+                    className="select-option-preview"
+                    style={{ background: option.preview }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="select-option-label" style={indentStyle}>
+                  {option.label}
+                </span>
+                {option.value === value && (
+                  <Check size={14} className="select-option-check" aria-hidden="true" />
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
     </div>

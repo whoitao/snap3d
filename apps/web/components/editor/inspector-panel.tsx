@@ -228,6 +228,53 @@ function buildParentOptions(
   return options
 }
 
+/**
+ * 操作数下拉：按场景树先序排列，缩进展示层级，并在层级中插入不可选的分组标题行。
+ * 只有传入的候选网格可选，祖先分组仅作上下文提示，便于区分同名节点。
+ */
+function buildOperandOptions(scene: Scene, candidates: readonly SceneNode[]): SelectOption[] {
+  const allowed = new Set(candidates.map((item) => item.id))
+  const byId = new Map(scene.nodes.map((item) => [item.id, item]))
+  const ancestorIds = new Set<string>()
+  for (const candidate of candidates) {
+    let parentId = candidate.parentId
+    while (parentId && !ancestorIds.has(parentId)) {
+      ancestorIds.add(parentId)
+      parentId = byId.get(parentId)?.parentId ?? null
+    }
+  }
+  const childrenByParent = new Map<string, SceneNode[]>()
+  for (const item of scene.nodes) {
+    if (!item.parentId) continue
+    const siblings = childrenByParent.get(item.parentId)
+    if (siblings) siblings.push(item)
+    else childrenByParent.set(item.parentId, [item])
+  }
+
+  const options: SelectOption[] = []
+  const walk = (nodes: readonly SceneNode[], depth: number) => {
+    for (const child of nodes) {
+      if (child.type === 'group' && ancestorIds.has(child.id)) {
+        options.push({
+          value: `group:${child.id}`,
+          label: child.name,
+          depth,
+          header: true,
+        })
+      }
+      if (allowed.has(child.id)) {
+        options.push({ value: child.id, label: child.name, depth })
+      }
+      walk(childrenByParent.get(child.id) ?? [], depth + 1)
+    }
+  }
+  walk(
+    scene.nodes.filter((item) => !item.parentId),
+    0,
+  )
+  return options
+}
+
 function VectorField({
   label,
   value,
@@ -1157,7 +1204,7 @@ function createModifierId(): string {
 }
 
 /**
- * 添加布尔边前检查循环：从候选操作数沿已有布尔边是否能回到目标节点。
+ * 添加布尔/裁剪边前检查循环：从候选操作数沿已有操作数边是否能回到目标节点。
  * Schema 也会拒绝，这里提前过滤，避免用户保存时才看到 400。
  */
 function wouldCreateModifierCycle(scene: Scene, nodeId: string, operandNodeId: string): boolean {
@@ -1402,13 +1449,14 @@ function ModifierPanel({
           modifier.type === 'boolean' || modifier.type === 'clip' ? modifier.operandNodeId : null
         const operandMissing =
           operandNodeId !== null && !meshNodes.some((candidate) => candidate.id === operandNodeId)
-        const operandOptions: SelectOption[] = meshNodes
-          .filter(
+        const operandOptions = buildOperandOptions(
+          scene,
+          meshNodes.filter(
             (candidate) =>
               candidate.id === operandNodeId ||
               !wouldCreateModifierCycle(scene, node.id, candidate.id),
-          )
-          .map((candidate) => ({ value: candidate.id, label: candidate.name }))
+          ),
+        )
         if (operandNodeId !== null && operandMissing) {
           operandOptions.unshift({
             value: operandNodeId,
@@ -1424,21 +1472,24 @@ function ModifierPanel({
         return (
           <div className="modifier-card" key={modifier.id}>
             <div className="modifier-head">
-              <strong>
-                {modifier.type === 'boolean'
-                  ? messages.editorModifierBoolean
-                  : modifier.type === 'clip'
-                    ? messages.editorModifierClip
-                    : modifier.type === 'bevel'
-                      ? messages.editorModifierBevel
-                      : modifier.type === 'mirror'
-                        ? messages.editorModifierMirror
-                        : modifier.type === 'array'
-                          ? messages.editorModifierArray
-                          : modifier.type === 'solidify'
-                            ? messages.editorModifierSolidify
-                            : messages.editorModifierSubdivision}
-              </strong>
+              <div className="modifier-title">
+                <strong>
+                  {modifier.type === 'boolean'
+                    ? messages.editorModifierBoolean
+                    : modifier.type === 'clip'
+                      ? messages.editorModifierClip
+                      : modifier.type === 'bevel'
+                        ? messages.editorModifierBevel
+                        : modifier.type === 'mirror'
+                          ? messages.editorModifierMirror
+                          : modifier.type === 'array'
+                            ? messages.editorModifierArray
+                            : modifier.type === 'solidify'
+                              ? messages.editorModifierSolidify
+                              : messages.editorModifierSubdivision}
+                </strong>
+                {modifier.type === 'clip' && <FieldHelp text={messages.editorModifierClipHint} />}
+              </div>
               <div className="inspector-actions">
                 <button
                   type="button"
@@ -1512,7 +1563,7 @@ function ModifierPanel({
               </>
             ) : modifier.type === 'clip' ? (
               <>
-                <label className="field inline">
+                <label className="field inline modifier-field-row">
                   <TruncatedText text={messages.editorModifierMode} />
                   <SelectField
                     ariaLabel={messages.editorModifierMode}
@@ -1526,7 +1577,7 @@ function ModifierPanel({
                     }
                   />
                 </label>
-                <label className="field inline">
+                <label className="field inline modifier-field-row">
                   <TruncatedText text={messages.editorModifierOperand} />
                   <SelectField
                     ariaLabel={messages.editorModifierOperand}
@@ -1538,7 +1589,6 @@ function ModifierPanel({
                 {operandMissing && (
                   <p className="alert alert-error">{messages.editorModifierOperandMissing}</p>
                 )}
-                <small className="field-hint">{messages.editorModifierClipHint}</small>
               </>
             ) : modifier.type === 'bevel' ? (
               <>
