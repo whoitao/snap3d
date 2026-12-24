@@ -135,6 +135,7 @@ export function ShareDoors({
                         envMapIntensity={
                           node.materialId ? (materialEnvMapIntensity[node.materialId] ?? 1) : 1
                         }
+                        materialEnvMapIntensity={materialEnvMapIntensity}
                         lodEnabled={false}
                       />
                     </group>

@@ -6,6 +6,7 @@ import type { PublicEnvironment, PublicSharedShowcase } from '@snap3d/shared'
 import {
   animationDuration,
   collectAnimatedNodeIds,
+  collectBooleanOperandIds,
   detectSceneCapabilityGate,
   detectSceneVersionGate,
   getNode,
@@ -20,6 +21,7 @@ import {
   type RenderProfileShadows,
   type Scene,
   type SceneNode,
+  type SceneV3,
 } from '@snap3d/scene'
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
@@ -94,6 +96,8 @@ function ShareSceneViewer({
     () => resolveRenderProfile(scene, { environments }, sceneV3RenderOverrides(presentation)),
     [scene, environments, presentation],
   )
+  // 布尔/裁剪操作数只作为求值输入，不参与渲染、碰撞、自动门与静态合批。
+  const operandIds = useMemo(() => collectBooleanOperandIds(scene as unknown as SceneV3), [scene])
   // 碰撞与自动门共用 GLB 包围盒；门扇网格会从静态合批中排除，单独驱动。
   const modelBoxes = useWalkModelBoxes(scene)
   const doors = useMemo(() => collectSceneDoors(scene, modelBoxes), [scene, modelBoxes])
@@ -138,8 +142,9 @@ function ShareSceneViewer({
   const excludedMeshIds = useMemo(() => {
     const ids = new Set(doors.excludedMeshIds)
     for (const id of motion.excludedMeshIds) ids.add(id)
+    for (const id of operandIds) ids.add(id)
     return ids
-  }, [doors.excludedMeshIds, motion.excludedMeshIds])
+  }, [doors.excludedMeshIds, motion.excludedMeshIds, operandIds])
 
   const [mode, setMode] = useState<ShareMode>('orbit')
   // 场景没有可站立地面（悬浮展示模型）时不提供漫游：已进入的也退回轨道。
@@ -342,7 +347,7 @@ function ShareSceneViewer({
 
           <group>
             {scene.nodes
-              .filter((node) => node.parentId === null)
+              .filter((node) => node.parentId === null && !operandIds.has(node.id))
               .map((node) => (
                 <ViewerNode
                   key={node.id}
@@ -356,6 +361,7 @@ function ShareSceneViewer({
                   motionActive={motionActive}
                   animatedNodeIds={animatedNodeIds}
                   explodeProgress={explodeActiveProgress}
+                  operandIds={operandIds}
                 />
               ))}
             <OptimizedMeshLayer
@@ -676,6 +682,7 @@ function ViewerNode({
   motionActive,
   animatedNodeIds,
   explodeProgress,
+  operandIds,
 }: {
   node: SceneNode
   scene: Scene
@@ -690,8 +697,12 @@ function ViewerNode({
   animatedNodeIds: ReadonlySet<string>
   /** 全局拆解进度（漫游/导览模式固定为 0）。 */
   explodeProgress: number
+  /** 布尔/裁剪操作数：只参与求值，不渲染。 */
+  operandIds: ReadonlySet<string>
 }) {
-  const children = scene.nodes.filter((child) => child.parentId === node.id)
+  const children = scene.nodes.filter(
+    (child) => child.parentId === node.id && !operandIds.has(child.id),
+  )
   const animated = animatedNodeIds.has(node.id)
   const motion = useMemo(() => (animated ? null : readMotionConfig(node)), [node, animated])
   const explode = useMemo(() => readExplodeConfig(node), [node])
@@ -710,6 +721,7 @@ function ViewerNode({
       motionActive={motionActive}
       animatedNodeIds={animatedNodeIds}
       explodeProgress={explodeProgress}
+      operandIds={operandIds}
     />
   ))
 
@@ -720,6 +732,7 @@ function ViewerNode({
           node={node}
           scene={scene}
           envMapIntensity={node.materialId ? (materialEnvMapIntensity[node.materialId] ?? 1) : 1}
+          materialEnvMapIntensity={materialEnvMapIntensity}
           lodEnabled={false}
         />
       )}

@@ -1,22 +1,19 @@
 'use client'
 
 import type { MeshSceneNodeV3, ModelGeometry, SceneV3 } from '@snap3d/scene'
-import { cloneTemplateGeometry, evaluateMeshGeometry, type ModifierIssue } from '@snap3d/scene'
+import {
+  cloneTemplateGeometry,
+  evaluateMeshGeometry,
+  readProjection,
+  type ModifierIssue,
+} from '@snap3d/scene'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type * as THREE from 'three'
 
 import { getCachedModel, loadModel } from '@/lib/model-loader'
+import { meshNeedsEvaluation } from './mesh-evaluation'
 
 type MeshNode = MeshSceneNodeV3
-
-function projectionFor(
-  node: MeshNode,
-  scene: Pick<SceneV3, 'materials'>,
-): { projection: 'uv' | 'box' | 'triplanar'; scale: number } {
-  const id = node.materialSlots?.[0] ?? node.materialId
-  const material = id ? scene.materials[id] : undefined
-  return { projection: material?.projection ?? 'uv', scale: material?.projectionScale ?? 1 }
-}
 
 /**
  * 求值器与 useModelMesh 共用 lib/model-loader 缓存：布尔操作数可能是导入模型，
@@ -46,14 +43,8 @@ export function useEvaluatedMeshGeometry(
   node: MeshNode,
   scene: Pick<SceneV3, 'nodes' | 'materials'>,
 ) {
-  const projection = projectionFor(node, scene)
-  const needsEvaluation =
-    node.geometry.kind === 'custom' ||
-    (node.modifiers?.length ?? 0) > 0 ||
-    (node.materialSlots?.length ?? 0) > 0 ||
-    (node.groupSlots?.length ?? 0) > 0 ||
-    (node.faceSlots?.length ?? 0) > 0 ||
-    projection.projection !== 'uv'
+  const projection = readProjection(node, scene.materials)
+  const needsEvaluation = meshNeedsEvaluation(node, scene)
 
   const signature = useMemo(() => {
     // 操作数及其祖先变换都会影响布尔/裁剪结果；把整条依赖链写进签名，

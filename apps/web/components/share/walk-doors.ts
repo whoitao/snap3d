@@ -1,4 +1,11 @@
-import { readAutoDoorConfig, type MeshSceneNode, type Scene, type SceneNode } from '@snap3d/scene'
+import {
+  collectBooleanOperandIds,
+  readAutoDoorConfig,
+  type MeshSceneNode,
+  type Scene,
+  type SceneNode,
+  type SceneV3,
+} from '@snap3d/scene'
 import * as THREE from 'three'
 
 import { meshLocalBox, type WalkModelBoxes } from './walk-collision'
@@ -385,8 +392,10 @@ function buildPairCluster(
  * - 名称约定只识别可见的配对门扇，孤立/隐藏门扇保持原样。
  */
 export function collectSceneDoors(scene: Scene, modelBoxes?: WalkModelBoxes): SceneDoors {
+  const operandIds = collectBooleanOperandIds(scene as unknown as SceneV3)
+  const nodes = scene.nodes.filter((node) => !operandIds.has(node.id))
   const children = new Map<string | null, SceneNode[]>()
-  for (const node of scene.nodes) {
+  for (const node of nodes) {
     const list = children.get(node.parentId) ?? []
     list.push(node)
     children.set(node.parentId, list)

@@ -1,11 +1,13 @@
 import { isWallGeometry, type WallGeometry } from '@snap3d/shared'
 import {
   acquireCachedGeometry,
+  collectBooleanOperandIds,
   geometryCacheKey,
   isModelGeometry,
   releaseCachedGeometry,
   type Scene,
   type SceneNode,
+  type SceneV3,
 } from '@snap3d/scene'
 import * as THREE from 'three'
 
@@ -147,8 +149,10 @@ export function buildWalkWorld(
   modelBoxes?: WalkModelBoxes,
   excludeNodeIds?: ReadonlySet<string>,
 ): WalkWorld {
+  const operandIds = collectBooleanOperandIds(scene as unknown as SceneV3)
+  const nodes = scene.nodes.filter((node) => !operandIds.has(node.id))
   const children = new Map<string | null, SceneNode[]>()
-  for (const node of scene.nodes) {
+  for (const node of nodes) {
     const list = children.get(node.parentId) ?? []
     list.push(node)
     children.set(node.parentId, list)

@@ -186,6 +186,25 @@ describe('buildWalkWorld', () => {
     const world = buildWalkWorld(scene, undefined, new Set(['n_spin']))
     expect(world.boxes.map((entry) => entry.nodeId)).toEqual(['n_wall'])
   })
+
+  it('布尔/裁剪操作数不产生碰撞盒', () => {
+    const scene = sceneWith([
+      meshNode('n_target', null, [1, 0.5, 0], [1, 1, 1]),
+      meshNode('n_operand', null, [4, 0.5, 0], [1, 1, 1]),
+    ])
+    const target = scene.nodes[0] as unknown as Record<string, unknown>
+    target.modifiers = [
+      {
+        id: 'mod_clip',
+        type: 'clip',
+        enabled: true,
+        keep: 'inside',
+        operandNodeId: 'n_operand',
+      },
+    ]
+    const world = buildWalkWorld(scene)
+    expect(world.boxes.map((entry) => entry.nodeId)).toEqual(['n_target'])
+  })
 })
 
 describe('墙体门洞碰撞', () => {

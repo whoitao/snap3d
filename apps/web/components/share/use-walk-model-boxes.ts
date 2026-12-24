@@ -1,6 +1,6 @@
 'use client'
 
-import { isModelGeometry, type Scene } from '@snap3d/scene'
+import { collectBooleanOperandIds, isModelGeometry, type Scene, type SceneV3 } from '@snap3d/scene'
 import { useEffect, useMemo, useState } from 'react'
 import type * as THREE from 'three'
 
@@ -22,13 +22,16 @@ function boxFromTemplate(modelId: string, meshKey: string): THREE.Box3 | null {
  */
 export function useWalkModelBoxes(scene: Scene): WalkModelBoxes {
   const refs = useMemo(() => {
+    const operandIds = collectBooleanOperandIds(scene as unknown as SceneV3)
     const list: Array<{ modelId: string; meshKey: string }> = []
     for (const node of scene.nodes) {
-      if (node.type !== 'mesh' || !isModelGeometry(node.geometry)) continue
+      if (node.type !== 'mesh' || operandIds.has(node.id) || !isModelGeometry(node.geometry)) {
+        continue
+      }
       list.push({ modelId: node.geometry.modelId, meshKey: node.geometry.meshKey })
     }
     return list
-  }, [scene.nodes])
+  }, [scene])
 
   const [version, setVersion] = useState(0)
 
