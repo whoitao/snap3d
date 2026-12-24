@@ -196,6 +196,37 @@ function displayFactorOf(projectType?: PublicProjectType | null): number {
   return 1 / UNIT_TO_METERS[projectType?.displayUnit ?? 'm']
 }
 
+/**
+ * 父级下拉按层级展示：按场景树先序排列，并带上完整树的深度用于缩进。
+ * 只输出候选节点，深度仍按整棵树计算，避免被过滤掉的祖先让层级看起来错乱。
+ */
+function buildParentOptions(
+  scene: Scene,
+  candidates: readonly SceneNode[],
+): Array<{ value: string; label: string; depth: number }> {
+  const allowed = new Set(candidates.map((item) => item.id))
+  const childrenByParent = new Map<string, SceneNode[]>()
+  for (const item of scene.nodes) {
+    if (!item.parentId) continue
+    const siblings = childrenByParent.get(item.parentId)
+    if (siblings) siblings.push(item)
+    else childrenByParent.set(item.parentId, [item])
+  }
+
+  const options: Array<{ value: string; label: string; depth: number }> = []
+  const walk = (nodes: readonly SceneNode[], depth: number) => {
+    for (const child of nodes) {
+      if (allowed.has(child.id)) options.push({ value: child.id, label: child.name, depth })
+      walk(childrenByParent.get(child.id) ?? [], depth + 1)
+    }
+  }
+  walk(
+    scene.nodes.filter((item) => !item.parentId),
+    0,
+  )
+  return options
+}
+
 function VectorField({
   label,
   value,
@@ -4320,10 +4351,7 @@ function MultiNodeInspector({
               value={commonParentId}
               placeholder={commonParentId === '__mixed__' ? messages.editorMixedValue : undefined}
               onChange={(next) => setParentForSelection(next === '' ? null : next)}
-              options={[
-                { value: '', label: '—' },
-                ...parentCandidates.map((item) => ({ value: item.id, label: item.name })),
-              ]}
+              options={[{ value: '', label: '—' }, ...buildParentOptions(scene, parentCandidates)]}
             />
           </div>
         </div>
@@ -5095,8 +5123,9 @@ export function InspectorPanel({
     )
   }
 
-  const parentOptions = scene.nodes.filter(
-    (item) => item.type === 'group' && canReparent(scene, node.id, item.id),
+  const parentOptions = buildParentOptions(
+    scene,
+    scene.nodes.filter((item) => item.type === 'group' && canReparent(scene, node.id, item.id)),
   )
 
   const materialId = node.type === 'mesh' ? node.materialId : null
@@ -5319,10 +5348,7 @@ export function InspectorPanel({
               ariaLabel={messages.editorParent}
               value={node.parentId ?? ''}
               onChange={(next) => setParent(node.id, next || null)}
-              options={[
-                { value: '', label: '—' },
-                ...parentOptions.map((item) => ({ value: item.id, label: item.name })),
-              ]}
+              options={[{ value: '', label: '—' }, ...parentOptions]}
             />
           </div>
         </div>

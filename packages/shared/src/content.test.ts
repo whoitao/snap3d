@@ -21,7 +21,7 @@ describe('M4 内容配置契约', () => {
 
     expect(config).toEqual(DEFAULT_PROJECT_TYPE_CONFIG)
     expect(config.exportDefaults.format).toBe('glb')
-    expect(config.sceneLimits.maxNodes).toBe(500)
+    expect(config.sceneLimits.maxNodes).toBe(2000)
   })
 
   it('非法配置被拒绝并定位到字段', () => {

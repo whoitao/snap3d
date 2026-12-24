@@ -274,4 +274,47 @@ describe('editor store 复制命名', () => {
     const nameOf = (id: string) => getNode(useEditorStore.getState().scene!, id)!.name
     expect([nameOf(first), nameOf(second), nameOf(third)]).toEqual(['桌子1', '桌子2', '桌子3'])
   })
+
+  it('复制件的序号只在同一父级分组内递增', () => {
+    const { scene, a, b } = makeScene()
+    const groupA = createSceneId('n')
+    const groupB = createSceneId('n')
+    const group = (id: string, name: string): SceneNode => ({
+      id,
+      type: 'group',
+      name,
+      parentId: null,
+      transform: createIdentityTransform([0, 0, 0]),
+      visible: true,
+      locked: false,
+    })
+    const source = getNode(scene, a)!
+    const peer = getNode(scene, b)!
+    const siblings = [1, 2].map((index) => ({
+      ...source,
+      id: createSceneId('n'),
+      name: `装饰竖砖${index}`,
+      parentId: groupA,
+    }))
+    // 另一个分组同名节点排到 5，按整场景计数会把复制件顶成「装饰竖砖6」。
+    const others = [1, 2, 3, 4, 5].map((index) => ({
+      ...peer,
+      id: createSceneId('n'),
+      name: `装饰竖砖${index}`,
+      parentId: groupB,
+    }))
+    useEditorStore.getState().init({
+      ...scene,
+      nodes: [
+        ...scene.nodes.filter((node) => node.id !== a && node.id !== b),
+        group(groupA, '南墙'),
+        group(groupB, '北墙'),
+        ...siblings,
+        ...others,
+      ],
+    })
+
+    const copy = useEditorStore.getState().duplicateNode(siblings[1]!.id)!
+    expect(getNode(useEditorStore.getState().scene!, copy)!.name).toBe('装饰竖砖3')
+  })
 })

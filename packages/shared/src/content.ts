@@ -1301,7 +1301,7 @@ export const exportDefaultsSchema = z.strictObject({
 })
 
 export const sceneLimitsSchema = z.strictObject({
-  maxNodes: z.number().int().min(1).max(1000).default(500),
+  maxNodes: z.number().int().min(1).max(2000).default(2000),
   maxTriangles: z.number().int().min(1000).max(300000).default(300000),
   maxShadowLights: z.number().int().min(0).max(8).default(8),
 })
@@ -1322,7 +1322,7 @@ export const projectTypeConfigSchema = z.strictObject({
     unitScale: 1,
   }),
   sceneLimits: sceneLimitsSchema.default({
-    maxNodes: 500,
+    maxNodes: 2000,
     maxTriangles: 300000,
     maxShadowLights: 8,
   }),
@@ -1336,7 +1336,7 @@ export const DEFAULT_PROJECT_TYPE_CONFIG: ProjectTypeConfig = {
   environmentKeys: [],
   defaultCamera: { position: [2.4, 1.6, 3.2], target: [0, 0.9, 0], fov: 35 },
   exportDefaults: { format: 'glb', includeLights: true, includeCameras: true, unitScale: 1 },
-  sceneLimits: { maxNodes: 500, maxTriangles: 300000, maxShadowLights: 8 },
+  sceneLimits: { maxNodes: 2000, maxTriangles: 300000, maxShadowLights: 8 },
 }
 
 /** default_scene 只锁定顶层结构；v1 历史配置与 v2 新配置都允许保存。 */

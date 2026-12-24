@@ -22,7 +22,7 @@ export const SCENE_SCHEMA_VERSION = 2 as const
 export const SCENE_LEGACY_SCHEMA_VERSION = 1 as const
 
 export const DEFAULT_SCENE_LIMITS = {
-  maxNodes: 500,
+  maxNodes: 2000,
   maxTriangles: 300_000,
   maxShadowLights: 8,
   maxBytes: 2_000_000,

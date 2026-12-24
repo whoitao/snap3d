@@ -16,6 +16,8 @@ import { TruncatedText } from '@/components/truncated-text'
 export interface SelectOption {
   value: string
   label: string
+  /** 缩进层级：父级下拉按层级展示时使用。 */
+  depth?: number
   /** 缩略色块背景（CSS background），用于环境等带预览的选项。 */
   preview?: string
 }
@@ -212,7 +214,12 @@ export function SelectField({
                   aria-hidden="true"
                 />
               )}
-              <span className="select-option-label">{option.label}</span>
+              <span
+                className="select-option-label"
+                style={option.depth ? { paddingInlineStart: `${option.depth * 12}px` } : undefined}
+              >
+                {option.label}
+              </span>
               {option.value === value && (
                 <Check size={14} className="select-option-check" aria-hidden="true" />
               )}

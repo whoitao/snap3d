@@ -1249,7 +1249,12 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const root = getNode(state.scene, id)
       if (!root || root.locked) return null
 
-      const usedNames = new Set(state.scene.nodes.map((item) => item.name))
+      // 复制件的编号只在同一父级分组内递增，避免被其他分组里的同名节点顶到更大的序号。
+      const usedNames = new Set(
+        state.scene.nodes
+          .filter((item) => item.parentId === root.parentId)
+          .map((item) => item.name),
+      )
 
       const map = new Map<string, string>()
       const subtree: SceneNode[] = []

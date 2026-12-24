@@ -472,7 +472,12 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         }
 
         const localRuntime = local
-          ? normalizeDraftForRuntime(local.scene, fallback, serverRuntime.presentation)
+          ? normalizeDraftForRuntime(
+              local.scene,
+              fallback,
+              serverRuntime.presentation,
+              writeLimitsFor(type),
+            )
           : null
         let initial = serverRuntime.scene
         let initialSelection: string | null = null

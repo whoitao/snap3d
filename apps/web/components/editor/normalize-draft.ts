@@ -4,6 +4,7 @@ import {
   normalizeSceneForRuntime,
   type Scene,
   type SceneV3Presentation,
+  type SceneValidationLimits,
 } from '@snap3d/scene'
 
 /**
@@ -64,14 +65,15 @@ export function normalizeDraftForRuntime(
   value: Scene,
   fallback: Scene,
   presentation: SceneV3Presentation,
+  limits?: SceneValidationLimits,
 ) {
   if (hasV3Geometry(value)) {
-    const composed = composeSceneV3(value, presentation)
+    const composed = composeSceneV3(value, presentation, limits)
     if (composed.success) return normalizeSceneForRuntime(composed.data, fallback)
 
     const repaired = repairDraftWalls(value)
     if (repaired) {
-      const retry = composeSceneV3(repaired.scene, presentation)
+      const retry = composeSceneV3(repaired.scene, presentation, limits)
       if (retry.success) {
         console.warn('[snap3d-web] local draft wall openings repaired', {
           walls: repaired.repairedWalls,
