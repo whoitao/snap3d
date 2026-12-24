@@ -51,6 +51,47 @@ function repairDraftWalls(value: Scene): {
   return { scene: { ...value, nodes }, repairedWalls, droppedOpenings }
 }
 
+/**
+ * 旧版本删除节点时不会清理动画轨道 / 相机切换，留下悬空引用。
+ * 载入草稿时移除这些引用，避免整份草稿因动画校验失败被丢弃。
+ */
+function pruneDraftAnimation(value: Scene): {
+  scene: Scene
+  droppedTracks: number
+  droppedCameraCuts: number
+} | null {
+  const animation = value.animation
+  if (!animation) return null
+
+  const byId = new Map(value.nodes.map((node) => [node.id, node]))
+  const tracks = animation.tracks.filter((track) => {
+    const node = byId.get(track.nodeId)
+    if (!node) return false
+    if (track.property.startsWith('material.')) {
+      return node.type === 'mesh' && Boolean(node.materialId)
+    }
+    return true
+  })
+  const cameraCuts = animation.cameraCuts?.filter(
+    (cut) => byId.get(cut.cameraId)?.type === 'camera',
+  )
+  const droppedTracks = animation.tracks.length - tracks.length
+  const droppedCameraCuts = (animation.cameraCuts?.length ?? 0) - (cameraCuts?.length ?? 0)
+  if (droppedTracks === 0 && droppedCameraCuts === 0) return null
+
+  const nextAnimation = { ...animation, tracks }
+  if (cameraCuts && cameraCuts.length > 0) {
+    nextAnimation.cameraCuts = cameraCuts
+  } else {
+    delete nextAnimation.cameraCuts
+  }
+  return {
+    scene: { ...value, animation: nextAnimation },
+    droppedTracks,
+    droppedCameraCuts,
+  }
+}
+
 function formatSceneIssues(issues: readonly { path: PropertyKey[]; message: string }[]): string[] {
   return issues
     .slice(0, 5)
@@ -60,6 +101,9 @@ function formatSceneIssues(issues: readonly { path: PropertyKey[]; message: stri
 /**
  * 本地草稿按 v2 底稿存储；含 v3 增量几何时先合成 v3，
  * 否则 normalizeScene 会按 v2 内置几何校验失败并整体回落到默认场景。
+ *
+ * 无法合成 v3 的草稿返回 null，由调用方丢弃草稿并继续使用服务端场景，
+ * 不再落到 v2 normalize（那会再次失败并回退成仅含相机的默认场景）。
  */
 export function normalizeDraftForRuntime(
   value: Scene,
@@ -71,19 +115,30 @@ export function normalizeDraftForRuntime(
     const composed = composeSceneV3(value, presentation, limits)
     if (composed.success) return normalizeSceneForRuntime(composed.data, fallback)
 
-    const repaired = repairDraftWalls(value)
-    if (repaired) {
-      const retry = composeSceneV3(repaired.scene, presentation, limits)
+    const repairedWalls = repairDraftWalls(value)
+    const repairedAnimation = pruneDraftAnimation(repairedWalls?.scene ?? value)
+    if (repairedWalls || repairedAnimation) {
+      const candidate = repairedAnimation?.scene ?? repairedWalls?.scene ?? value
+      const retry = composeSceneV3(candidate, presentation, limits)
       if (retry.success) {
-        console.warn('[snap3d-web] local draft wall openings repaired', {
-          walls: repaired.repairedWalls,
-          droppedOpenings: repaired.droppedOpenings,
-        })
+        if (repairedWalls) {
+          console.warn('[snap3d-web] local draft wall openings repaired', {
+            walls: repairedWalls.repairedWalls,
+            droppedOpenings: repairedWalls.droppedOpenings,
+          })
+        }
+        if (repairedAnimation) {
+          console.warn('[snap3d-web] local draft animation pruned', {
+            tracks: repairedAnimation.droppedTracks,
+            cameraCuts: repairedAnimation.droppedCameraCuts,
+          })
+        }
         return normalizeSceneForRuntime(retry.data, fallback)
       }
     }
 
     console.warn('[snap3d-web] local draft compose failed', formatSceneIssues(composed.issues))
+    return null
   }
   return normalizeSceneForRuntime(value, fallback)
 }

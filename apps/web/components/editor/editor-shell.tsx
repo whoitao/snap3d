@@ -479,6 +479,13 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
               writeLimitsFor(type),
             )
           : null
+        if (local && !localRuntime) {
+          // 结构损坏或旧版遗留的本地草稿：丢弃并回退服务端场景，
+          // 避免反复触发 normalize 修复失败或把默认场景当成草稿载入。
+          console.warn('[snap3d-web] discard invalid local draft', { projectId: project.id })
+          clearLocalDraft(project.id)
+          local = null
+        }
         let initial = serverRuntime.scene
         let initialSelection: string | null = null
         let initialRuntime = serverRuntime

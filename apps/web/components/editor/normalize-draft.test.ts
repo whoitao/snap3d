@@ -46,7 +46,8 @@ describe('本地草稿墙体兜底', () => {
 
     const runtime = normalizeDraftForRuntime(draft, fallback, DEFAULT_SCENE_V3_PRESENTATION)
 
-    const node = wallNode(runtime.scene)
+    expect(runtime).not.toBeNull()
+    const node = wallNode(runtime!.scene)
     expect(node?.type).toBe('mesh')
     if (
       node?.type !== 'mesh' ||
@@ -70,9 +71,65 @@ describe('本地草稿墙体兜底', () => {
     ])
     const fallback = createDefaultScene({ projectType: 'interior' })
 
-    normalizeDraftForRuntime(draft, fallback, DEFAULT_SCENE_V3_PRESENTATION)
+    const runtime = normalizeDraftForRuntime(draft, fallback, DEFAULT_SCENE_V3_PRESENTATION)
 
+    expect(runtime).not.toBeNull()
     expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  it('无法合成 v3 的草稿返回 null，不落入 v2 默认场景', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const draft = draftWithWall([
+      { id: 'a', kind: 'door', shape: 'rect', x: 1, y: 0, width: 1, height: 2.1 },
+    ])
+    // 重复节点 ID 无法通过 v3 结构校验，且墙体洞口修复也无法挽救。
+    draft.nodes.push({ ...draft.nodes[1]! })
+    const fallback = createDefaultScene({ projectType: 'interior' })
+
+    const runtime = normalizeDraftForRuntime(draft, fallback, DEFAULT_SCENE_V3_PRESENTATION)
+
+    expect(runtime).toBeNull()
+    expect(error).not.toHaveBeenCalled()
+    warn.mockRestore()
+    error.mockRestore()
+  })
+
+  it('删除节点遗留的悬空动画轨道与相机切换会被清理', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const draft = draftWithWall([
+      { id: 'a', kind: 'door', shape: 'rect', x: 1, y: 0, width: 1, height: 2.1 },
+    ])
+    draft.animation = {
+      duration: 5,
+      loop: true,
+      tracks: [
+        {
+          nodeId: 'n_wall00000000',
+          property: 'position',
+          keyframes: [{ time: 0, value: [0, 0, 0] }],
+        },
+        {
+          nodeId: 'n_missing00000',
+          property: 'position',
+          keyframes: [{ time: 0, value: [0, 0, 0] }],
+        },
+      ],
+      cameraCuts: [{ time: 0, cameraId: 'cam_missing0000' }],
+    }
+    const fallback = createDefaultScene({ projectType: 'interior' })
+
+    const runtime = normalizeDraftForRuntime(draft, fallback, DEFAULT_SCENE_V3_PRESENTATION)
+
+    expect(runtime).not.toBeNull()
+    expect(runtime!.scene.animation?.tracks).toHaveLength(1)
+    expect(runtime!.scene.animation?.tracks[0]?.nodeId).toBe('n_wall00000000')
+    expect(runtime!.scene.animation?.cameraCuts ?? []).toHaveLength(0)
+    expect(warn).toHaveBeenCalledWith('[snap3d-web] local draft animation pruned', {
+      tracks: 1,
+      cameraCuts: 1,
+    })
     warn.mockRestore()
   })
 })

@@ -237,7 +237,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
         version,
         apps: [
           { name: 'admin', port: 3000 },
-          { name: 'api', port: 3001 },
+          { name: 'api', port: 6037 },
           { name: 'web', port: 3002 },
         ],
         packages: ['config', 'db', 'shared', 'ui'],

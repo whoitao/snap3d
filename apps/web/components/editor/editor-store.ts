@@ -419,6 +419,29 @@ function replaceNode(scene: Scene, id: string, transform: (node: SceneNode) => S
   })
 }
 
+/** 删除节点时同步清理动画轨道与相机切换里的悬空引用。 */
+function pruneAnimationReferences(scene: Scene, removed: ReadonlySet<string>): Scene {
+  const animation = scene.animation
+  if (!animation) return scene
+
+  const tracks = animation.tracks.filter((track) => !removed.has(track.nodeId))
+  const cameraCuts = animation.cameraCuts?.filter((cut) => !removed.has(cut.cameraId))
+  if (
+    tracks.length === animation.tracks.length &&
+    (cameraCuts?.length ?? 0) === (animation.cameraCuts?.length ?? 0)
+  ) {
+    return scene
+  }
+
+  const nextAnimation = { ...animation, tracks }
+  if (cameraCuts && cameraCuts.length > 0) {
+    nextAnimation.cameraCuts = cameraCuts
+  } else {
+    delete nextAnimation.cameraCuts
+  }
+  return { ...scene, animation: nextAnimation }
+}
+
 /**
  * 复制节点时的数字递增命名：`桌子` → `桌子1`、`桌子2`。
  * 源名称已带数字后缀（如 `桌子2`）时，以去掉后缀的基名继续递增，避免出现 `桌子21`。
@@ -1111,7 +1134,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         activeCameraId = nodes.find((node) => node.type === 'camera')?.id ?? null
       }
       const next = touch({
-        ...state.scene,
+        ...pruneAnimationReferences(state.scene, removed),
         nodes,
         editor: { ...state.scene.editor, activeCameraId },
       })
@@ -1220,7 +1243,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
           } as SceneNode
         })
 
-      commit(touch({ ...state.scene, nodes }), { label: 'editorUngroupSelection' })
+      commit(touch(pruneAnimationReferences({ ...state.scene, nodes }, new Set([id]))), {
+        label: 'editorUngroupSelection',
+      })
       get().selectMany(
         children.map((child) => child.id),
         children[0]?.id ?? null,

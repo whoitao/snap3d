@@ -47,7 +47,7 @@ export function SettingsPanel() {
           <Typography.Text type="secondary">{t.settingsSystemHint}</Typography.Text>
           <Space size={8} wrap>
             <Tag color="blue">Admin 3000</Tag>
-            <Tag color="blue">API 3001</Tag>
+            <Tag color="blue">API 6037</Tag>
             <Tag color="blue">Web 3002</Tag>
           </Space>
         </Space>

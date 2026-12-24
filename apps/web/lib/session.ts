@@ -5,7 +5,7 @@ import { cookies } from 'next/headers'
 const SERVER_API_BASE = (
   process.env.S3D_SERVER_API_BASE_URL ||
   process.env.NEXT_PUBLIC_S3D_CLIENT_API_BASE_URL ||
-  'http://localhost:3001'
+  'http://localhost:6037'
 ).replace(/\/+$/, '')
 
 /**

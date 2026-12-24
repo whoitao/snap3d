@@ -7,7 +7,7 @@
  * 2. 交互 5s：CDP 注入左键拖动 OrbitControls，统计 rAF 帧数与 draw calls；
  * 3. 阻尼结束后：再空转 2s，比较两次 canvas 截图（应完全一致，无残留半帧）。
  *
- * 用法（仓库根目录，先启动 Web 3002 与 API 3001）：
+ * 用法（仓库根目录，先启动 Web 3002 与 API 6037）：
  *   node apps/web/scripts/perf/editor-demand.mjs
  *   node apps/web/scripts/perf/editor-demand.mjs --idle=30 --interaction=5 \
  *     --out=docs/perf/v2.1.4-editor-demand.json

@@ -46,6 +46,39 @@ function makeScene(): { scene: Scene; a: string; b: string } {
   }
 }
 
+describe('editor store 删除节点同步清理动画引用', () => {
+  it('删除节点后移除对应动画轨道与相机切换', () => {
+    const { scene, a } = makeScene()
+    const cameraId = scene.editor.activeCameraId!
+    scene.animation = {
+      duration: 5,
+      loop: true,
+      tracks: [
+        {
+          nodeId: a,
+          property: 'position',
+          keyframes: [{ time: 0, value: [0, 0, 0] }],
+        },
+      ],
+      cameraCuts: [{ time: 0, cameraId }],
+    }
+    useEditorStore.getState().init(scene)
+
+    useEditorStore.getState().removeNodes([a])
+    let current = useEditorStore.getState().scene!
+    expect(current.animation?.tracks).toHaveLength(0)
+    expect(current.animation?.cameraCuts).toHaveLength(1)
+
+    useEditorStore.getState().removeNodes([cameraId])
+    current = useEditorStore.getState().scene!
+    expect(current.animation?.cameraCuts ?? []).toHaveLength(0)
+
+    useEditorStore.getState().undo()
+    current = useEditorStore.getState().scene!
+    expect(current.animation?.cameraCuts).toHaveLength(1)
+  })
+})
+
 describe('editor store 相机活动态', () => {
   it('新增并设为活动相机、删除后回落默认，均可撤销', () => {
     const { scene } = makeScene()

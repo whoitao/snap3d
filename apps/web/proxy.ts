@@ -12,7 +12,7 @@ import { LOCALE_COOKIE, PREFERENCE_COOKIE_MAX_AGE, parseLocale } from './lib/pre
 const API_BASE = (
   process.env.S3D_SERVER_API_BASE_URL ||
   process.env.NEXT_PUBLIC_S3D_CLIENT_API_BASE_URL ||
-  'http://localhost:3001'
+  'http://localhost:6037'
 ).replace(/\/+$/, '')
 
 function localeCookieOptions() {

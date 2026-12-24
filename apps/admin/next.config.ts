@@ -36,7 +36,7 @@ const nextConfig: NextConfig = {
     if (hasPublicApiUrl) {
       return [{ source: '/favicon.ico', destination: '/favicon.svg' }]
     }
-    const apiBaseUrl = process.env.S3D_SERVER_API_BASE_URL ?? 'http://localhost:3001'
+    const apiBaseUrl = process.env.S3D_SERVER_API_BASE_URL ?? 'http://localhost:6037'
     return [
       { source: '/v1/:path*', destination: `${apiBaseUrl}/v1/:path*` },
       { source: '/favicon.ico', destination: '/favicon.svg' },

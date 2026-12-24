@@ -13,7 +13,7 @@ const optionalString = z.preprocess(
 /** 环境变量在启动时用 Zod 校验。 */
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+  PORT: z.coerce.number().int().min(1).max(65535).default(6037),
   ADMIN_ORIGIN: z.string().url().default('http://localhost:6033'),
   WEB_ORIGIN: z.string().url().default('http://localhost:3002'),
   DATABASE_URL: optionalString,
