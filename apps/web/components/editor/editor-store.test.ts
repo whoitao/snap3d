@@ -8,6 +8,7 @@ import {
   readMotionConfig,
   type Scene,
   type SceneNode,
+  type MeshSceneNodeV3,
 } from '@snap3d/scene'
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -76,6 +77,33 @@ describe('editor store 删除节点同步清理动画引用', () => {
     useEditorStore.getState().undo()
     current = useEditorStore.getState().scene!
     expect(current.animation?.cameraCuts).toHaveLength(1)
+  })
+
+  it('删除操作数节点后移除对应裁剪修改器，撤销可恢复', () => {
+    const { scene, a, b } = makeScene()
+    useEditorStore.getState().init(scene)
+    useEditorStore.getState().patchNode(a, {
+      modifiers: [
+        {
+          id: 'mod_clip',
+          type: 'clip',
+          enabled: true,
+          keep: 'inside',
+          operandNodeId: b,
+        },
+      ],
+    } as never)
+
+    useEditorStore.getState().removeNodes([b])
+    let current = useEditorStore.getState().scene!
+    let target = getNode(current, a) as unknown as MeshSceneNodeV3
+    expect(target.modifiers ?? []).toHaveLength(0)
+
+    useEditorStore.getState().undo()
+    current = useEditorStore.getState().scene!
+    target = getNode(current, a) as unknown as MeshSceneNodeV3
+    expect(target.modifiers).toHaveLength(1)
+    expect(target.modifiers?.[0]?.type).toBe('clip')
   })
 })
 

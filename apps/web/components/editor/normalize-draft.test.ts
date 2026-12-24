@@ -132,4 +132,34 @@ describe('本地草稿墙体兜底', () => {
     })
     warn.mockRestore()
   })
+
+  it('删除节点遗留的悬空修改器操作数会被清理', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const draft = draftWithWall([
+      { id: 'a', kind: 'door', shape: 'rect', x: 1, y: 0, width: 1, height: 2.1 },
+    ])
+    const wall = wallNode(draft) as unknown as {
+      modifiers?: unknown[]
+    }
+    wall.modifiers = [
+      {
+        id: 'mod_clip',
+        type: 'clip',
+        enabled: true,
+        keep: 'inside',
+        operandNodeId: 'n_missing00000',
+      },
+    ]
+    const fallback = createDefaultScene({ projectType: 'interior' })
+
+    const runtime = normalizeDraftForRuntime(draft, fallback, DEFAULT_SCENE_V3_PRESENTATION)
+
+    expect(runtime).not.toBeNull()
+    const loaded = wallNode(runtime!.scene) as unknown as { modifiers?: unknown[] } | undefined
+    expect(loaded?.modifiers ?? []).toHaveLength(0)
+    expect(warn).toHaveBeenCalledWith('[snap3d-web] local draft modifiers pruned', {
+      modifiers: 1,
+    })
+    warn.mockRestore()
+  })
 })

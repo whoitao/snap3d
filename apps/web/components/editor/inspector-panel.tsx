@@ -73,6 +73,7 @@ import {
   RENDER_POST_EFFECT_ORDER,
   type AutoDoorConfig,
   type BooleanModifier,
+  type ClipModifier,
   type CustomGeometry,
   type MeshSceneNodeV3,
   type ModelGeometry,
@@ -1172,7 +1173,9 @@ function wouldCreateModifierCycle(scene: Scene, nodeId: string, operandNodeId: s
     const node = byId.get(current)
     if (!node || node.type !== 'mesh') continue
     for (const modifier of (node as unknown as MeshSceneNodeV3).modifiers ?? []) {
-      if (modifier.type === 'boolean') stack.push(modifier.operandNodeId)
+      if (modifier.type === 'boolean' || modifier.type === 'clip') {
+        stack.push(modifier.operandNodeId)
+      }
     }
   }
   return false
@@ -1249,6 +1252,28 @@ function ModifierPanel({
       } satisfies BooleanModifier,
     ])
   }
+  const addClip = () => {
+    const operand = meshNodes.find(
+      (candidate) => !wouldCreateModifierCycle(scene, node.id, candidate.id),
+    )
+    if (
+      !operand ||
+      modifiers.length >= MODIFIER_LIMITS.perMesh ||
+      modifiers.filter((modifier) => modifier.type === 'clip').length >= MODIFIER_LIMITS.clipPerMesh
+    ) {
+      return
+    }
+    update([
+      ...modifiers,
+      {
+        id: createModifierId(),
+        type: 'clip',
+        enabled: true,
+        keep: 'inside',
+        operandNodeId: operand.id,
+      } satisfies ClipModifier,
+    ])
+  }
   const addBevel = () => {
     if (modifiers.length >= MODIFIER_LIMITS.perMesh) return
     update([
@@ -1286,6 +1311,7 @@ function ModifierPanel({
   }
 
   const booleanCount = modifiers.filter((modifier) => modifier.type === 'boolean').length
+  const clipCount = modifiers.filter((modifier) => modifier.type === 'clip').length
 
   return (
     <InspectorBlock title={messages.editorModifiers} hint={messages.editorModifierBakedHint}>
@@ -1302,6 +1328,19 @@ function ModifierPanel({
         >
           <Plus size={12} aria-hidden="true" />
           {messages.editorModifierAddBoolean}
+        </button>
+        <button
+          type="button"
+          className="button button-ghost button-sm"
+          disabled={
+            meshNodes.length === 0 ||
+            modifiers.length >= MODIFIER_LIMITS.perMesh ||
+            clipCount >= MODIFIER_LIMITS.clipPerMesh
+          }
+          onClick={addClip}
+        >
+          <Plus size={12} aria-hidden="true" />
+          {messages.editorModifierAddClip}
         </button>
         <button
           type="button"
@@ -1359,7 +1398,8 @@ function ModifierPanel({
       )}
 
       {modifiers.map((modifier, index) => {
-        const operandNodeId = modifier.type === 'boolean' ? modifier.operandNodeId : null
+        const operandNodeId =
+          modifier.type === 'boolean' || modifier.type === 'clip' ? modifier.operandNodeId : null
         const operandMissing =
           operandNodeId !== null && !meshNodes.some((candidate) => candidate.id === operandNodeId)
         const operandOptions: SelectOption[] = meshNodes
@@ -1375,11 +1415,11 @@ function ModifierPanel({
             label: messages.editorModifierOperandMissing,
           })
         }
-        const priorBoolean = modifiers
+        const priorTopology = modifiers
           .slice(0, index)
-          .some((item) => item.type === 'boolean' && item.enabled)
+          .some((item) => (item.type === 'boolean' || item.type === 'clip') && item.enabled)
         const bevelSupported =
-          node.geometry.kind === 'primitive' && node.geometry.shape === 'box' && !priorBoolean
+          node.geometry.kind === 'primitive' && node.geometry.shape === 'box' && !priorTopology
 
         return (
           <div className="modifier-card" key={modifier.id}>
@@ -1387,15 +1427,17 @@ function ModifierPanel({
               <strong>
                 {modifier.type === 'boolean'
                   ? messages.editorModifierBoolean
-                  : modifier.type === 'bevel'
-                    ? messages.editorModifierBevel
-                    : modifier.type === 'mirror'
-                      ? messages.editorModifierMirror
-                      : modifier.type === 'array'
-                        ? messages.editorModifierArray
-                        : modifier.type === 'solidify'
-                          ? messages.editorModifierSolidify
-                          : messages.editorModifierSubdivision}
+                  : modifier.type === 'clip'
+                    ? messages.editorModifierClip
+                    : modifier.type === 'bevel'
+                      ? messages.editorModifierBevel
+                      : modifier.type === 'mirror'
+                        ? messages.editorModifierMirror
+                        : modifier.type === 'array'
+                          ? messages.editorModifierArray
+                          : modifier.type === 'solidify'
+                            ? messages.editorModifierSolidify
+                            : messages.editorModifierSubdivision}
               </strong>
               <div className="inspector-actions">
                 <button
@@ -1467,6 +1509,36 @@ function ModifierPanel({
                 {operandMissing && (
                   <p className="alert alert-error">{messages.editorModifierOperandMissing}</p>
                 )}
+              </>
+            ) : modifier.type === 'clip' ? (
+              <>
+                <label className="field inline">
+                  <TruncatedText text={messages.editorModifierMode} />
+                  <SelectField
+                    ariaLabel={messages.editorModifierMode}
+                    value={modifier.keep}
+                    options={[
+                      { value: 'inside', label: messages.editorModifierClipKeepInside },
+                      { value: 'outside', label: messages.editorModifierClipKeepOutside },
+                    ]}
+                    onChange={(value) =>
+                      updateModifier(modifier.id, { keep: value as ClipModifier['keep'] })
+                    }
+                  />
+                </label>
+                <label className="field inline">
+                  <TruncatedText text={messages.editorModifierOperand} />
+                  <SelectField
+                    ariaLabel={messages.editorModifierOperand}
+                    value={modifier.operandNodeId}
+                    options={operandOptions}
+                    onChange={(value) => updateModifier(modifier.id, { operandNodeId: value })}
+                  />
+                </label>
+                {operandMissing && (
+                  <p className="alert alert-error">{messages.editorModifierOperandMissing}</p>
+                )}
+                <small className="field-hint">{messages.editorModifierClipHint}</small>
               </>
             ) : modifier.type === 'bevel' ? (
               <>

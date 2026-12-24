@@ -985,9 +985,15 @@ const jaJP: WebMessages = {
 
   editorModifiers: 'モディファイア',
   editorModifierAddBoolean: 'ブールを追加',
+  editorModifierAddClip: 'クリップを追加',
   editorModifierAddBevel: 'ベベルを追加',
   editorModifierEmpty: 'モディファイアはありません。ブール穴あけかベベルを追加してください。',
   editorModifierBoolean: 'ブール',
+  editorModifierClip: 'クリップ',
+  editorModifierClipKeepInside: 'ボックス内を保持',
+  editorModifierClipKeepOutside: 'ボックス外を保持',
+  editorModifierClipHint:
+    'オペランドメッシュのバウンディングボックスをクリップ範囲に使用します。オペランドは評価時のみ使用され、レンダリングとエクスポートでは非表示になります。',
   editorModifierBevel: 'ベベル',
   editorModifierEnabled: '有効',
   editorModifierOperation: '演算',

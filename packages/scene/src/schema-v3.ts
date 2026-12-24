@@ -585,6 +585,7 @@ export const groupNodeV3Schema = z.strictObject({
 export const MODIFIER_LIMITS = Object.freeze({
   perMesh: 8,
   booleanPerMesh: 4,
+  clipPerMesh: 4,
   materialSlots: 8,
   geometryGroups: 64,
   /** M3：面级材质索引与 EditableMesh 的三角面上限一致。 */
@@ -604,6 +605,16 @@ export const booleanModifierSchema = z.strictObject({
   enabled: z.boolean().default(true),
   operation: z.enum(['difference', 'union', 'intersect']).default('difference'),
   /** 操作数必须是同场景 mesh；渲染时隐藏，但仍保留在层级中。 */
+  operandNodeId: nodeIdSchema,
+})
+
+export const clipModifierSchema = z.strictObject({
+  id: modifierIdSchema,
+  type: z.literal('clip'),
+  enabled: z.boolean().default(true),
+  /** inside 保留操作数包围盒内的几何；outside 保留盒外几何。 */
+  keep: z.enum(['inside', 'outside']).default('inside'),
+  /** 用操作数网格的局部包围盒 + 世界变换定义裁剪盒；渲染时隐藏。 */
   operandNodeId: nodeIdSchema,
 })
 
@@ -658,6 +669,7 @@ export const subdivisionModifierSchema = z.strictObject({
 
 export const modifierSchema = z.discriminatedUnion('type', [
   booleanModifierSchema,
+  clipModifierSchema,
   bevelModifierSchema,
   mirrorModifierSchema,
   arrayModifierSchema,
@@ -666,6 +678,7 @@ export const modifierSchema = z.discriminatedUnion('type', [
 ])
 
 export type BooleanModifier = z.infer<typeof booleanModifierSchema>
+export type ClipModifier = z.infer<typeof clipModifierSchema>
 export type BevelModifier = z.infer<typeof bevelModifierSchema>
 export type MirrorModifier = z.infer<typeof mirrorModifierSchema>
 export type ArrayModifier = z.infer<typeof arrayModifierSchema>
@@ -844,6 +857,7 @@ function refineModifierGraph(
     if (node.modifiers) {
       const ids = new Set<string>()
       let booleanCount = 0
+      let clipCount = 0
       node.modifiers.forEach((modifier, modifierIndex) => {
         if (ids.has(modifier.id)) {
           ctx.addIssue({
@@ -854,20 +868,32 @@ function refineModifierGraph(
         }
         ids.add(modifier.id)
 
-        if (modifier.type !== 'boolean') return
-        booleanCount += 1
-        if (booleanCount > MODIFIER_LIMITS.booleanPerMesh) {
-          ctx.addIssue({
-            code: 'custom',
-            path: ['nodes', nodeIndex, 'modifiers', modifierIndex],
-            message: `每个网格最多 ${MODIFIER_LIMITS.booleanPerMesh} 个布尔修改器`,
-          })
+        if (modifier.type !== 'boolean' && modifier.type !== 'clip') return
+        const modifierLabel = modifier.type === 'boolean' ? '布尔' : '裁剪'
+        if (modifier.type === 'boolean') {
+          booleanCount += 1
+          if (booleanCount > MODIFIER_LIMITS.booleanPerMesh) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['nodes', nodeIndex, 'modifiers', modifierIndex],
+              message: `每个网格最多 ${MODIFIER_LIMITS.booleanPerMesh} 个布尔修改器`,
+            })
+          }
+        } else {
+          clipCount += 1
+          if (clipCount > MODIFIER_LIMITS.clipPerMesh) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['nodes', nodeIndex, 'modifiers', modifierIndex],
+              message: `每个网格最多 ${MODIFIER_LIMITS.clipPerMesh} 个裁剪修改器`,
+            })
+          }
         }
         if (modifier.operandNodeId === node.id) {
           ctx.addIssue({
             code: 'custom',
             path: ['nodes', nodeIndex, 'modifiers', modifierIndex, 'operandNodeId'],
-            message: '布尔操作数不能是自身',
+            message: `${modifierLabel}操作数不能是自身`,
           })
           return
         }
@@ -876,7 +902,7 @@ function refineModifierGraph(
           ctx.addIssue({
             code: 'custom',
             path: ['nodes', nodeIndex, 'modifiers', modifierIndex, 'operandNodeId'],
-            message: `布尔操作数不存在或不是网格：${modifier.operandNodeId}`,
+            message: `${modifierLabel}操作数不存在或不是网格：${modifier.operandNodeId}`,
           })
           return
         }
@@ -941,7 +967,7 @@ function refineModifierGraph(
       ctx.addIssue({
         code: 'custom',
         path: ['nodes', path[0] ?? 0, 'modifiers'],
-        message: `布尔修改器存在循环引用：${id}`,
+        message: `修改器存在循环引用：${id}`,
       })
       return
     }

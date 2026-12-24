@@ -66,11 +66,11 @@ export interface SceneBudgetOptions {
 export interface SceneBudgetEvaluation {
   /** nodeId → 求值后三角面。 */
   triangles?: Readonly<Record<string, number>>
-  /** 布尔操作数节点：只参与求值，不进入渲染/导出，不重复计入三角面。 */
+  /** 布尔/裁剪操作数节点：只参与求值，不进入渲染/导出，不重复计入三角面。 */
   hiddenNodeIds?: readonly string[]
 }
 
-/** 布尔操作数不进入渲染；没有求值结果时也要从预算里排除。 */
+/** 布尔/裁剪操作数不进入渲染；没有求值结果时也要从预算里排除。 */
 export function collectModifierOperandIds(
   nodes: readonly Pick<SceneNode, 'id' | 'type'>[],
 ): Set<string> {
@@ -81,7 +81,10 @@ export function collectModifierOperandIds(
       .modifiers
     if (!modifiers) continue
     for (const modifier of modifiers) {
-      if (modifier.type === 'boolean' && typeof modifier.operandNodeId === 'string') {
+      if (
+        (modifier.type === 'boolean' || modifier.type === 'clip') &&
+        typeof modifier.operandNodeId === 'string'
+      ) {
         ids.add(modifier.operandNodeId)
       }
     }
@@ -143,6 +146,12 @@ function estimateWithModifiers(
       else if (modifier.operation === 'intersect')
         triangles = Math.max(1, Math.min(triangles, operand))
       else triangles = triangles + Math.round(operand * 0.15)
+      continue
+    }
+    if (modifier.type === 'clip') {
+      // 裁剪只切分原三角面，不生成封盖；保守按最多翻倍估算。
+      triangles = Math.ceil(triangles * 1.5)
+      modified = true
       continue
     }
     if (modifier.type === 'bevel' && !hasBoolean && geometry.shape === 'box') {

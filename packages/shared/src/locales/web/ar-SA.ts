@@ -983,9 +983,15 @@ const arSA: WebMessages = {
 
   editorModifiers: 'المعدلات',
   editorModifierAddBoolean: 'إضافة عملية منطقية',
+  editorModifierAddClip: 'إضافة قص',
   editorModifierAddBevel: 'إضافة شطب',
   editorModifierEmpty: 'لا توجد معدلات بعد. أضف فتحة منطقية أو شطبًا.',
   editorModifierBoolean: 'منطقي',
+  editorModifierClip: 'قص',
+  editorModifierClipKeepInside: 'الإبقاء داخل الصندوق',
+  editorModifierClipKeepOutside: 'الإبقاء خارج الصندوق',
+  editorModifierClipHint:
+    'يستخدم الصندوق المحيط لشبكة المعامل كحجم قص؛ يشارك المعامل في التقييم فقط ويُخفى عند العرض والتصدير.',
   editorModifierBevel: 'شطب',
   editorModifierEnabled: 'ممكّن',
   editorModifierOperation: 'العملية',

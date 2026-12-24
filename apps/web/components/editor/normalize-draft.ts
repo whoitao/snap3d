@@ -2,7 +2,9 @@ import { fitWallOpenings, isWallGeometry, type WallOpening } from '@snap3d/share
 import {
   composeSceneV3,
   normalizeSceneForRuntime,
+  type MeshSceneNodeV3,
   type Scene,
+  type SceneNode,
   type SceneV3Presentation,
   type SceneValidationLimits,
 } from '@snap3d/scene'
@@ -92,6 +94,35 @@ function pruneDraftAnimation(value: Scene): {
   }
 }
 
+/**
+ * 旧版本删除节点时不会清理布尔/裁剪修改器的操作数引用；载入草稿时移除
+ * 指向不存在节点的修改器，避免整份草稿因修改器校验失败被丢弃。
+ */
+function pruneDraftModifiers(value: Scene): { scene: Scene; droppedModifiers: number } | null {
+  const byId = new Map(value.nodes.map((node) => [node.id, node]))
+  let droppedModifiers = 0
+  const nodes = value.nodes.map((node) => {
+    if (node.type !== 'mesh') return node
+    const modifiers = (node as unknown as MeshSceneNodeV3).modifiers
+    if (!modifiers || modifiers.length === 0) return node
+    const next = modifiers.filter(
+      (modifier) =>
+        (modifier.type !== 'boolean' && modifier.type !== 'clip') ||
+        byId.get(modifier.operandNodeId)?.type === 'mesh',
+    )
+    if (next.length === modifiers.length) return node
+    droppedModifiers += modifiers.length - next.length
+    if (next.length === 0) {
+      const copy = { ...node }
+      delete (copy as { modifiers?: unknown }).modifiers
+      return copy
+    }
+    return { ...node, modifiers: next } as unknown as SceneNode
+  })
+  if (droppedModifiers === 0) return null
+  return { scene: { ...value, nodes }, droppedModifiers }
+}
+
 function formatSceneIssues(issues: readonly { path: PropertyKey[]; message: string }[]): string[] {
   return issues
     .slice(0, 5)
@@ -116,15 +147,24 @@ export function normalizeDraftForRuntime(
     if (composed.success) return normalizeSceneForRuntime(composed.data, fallback)
 
     const repairedWalls = repairDraftWalls(value)
-    const repairedAnimation = pruneDraftAnimation(repairedWalls?.scene ?? value)
-    if (repairedWalls || repairedAnimation) {
-      const candidate = repairedAnimation?.scene ?? repairedWalls?.scene ?? value
+    const repairedModifiers = pruneDraftModifiers(repairedWalls?.scene ?? value)
+    const repairedAnimation = pruneDraftAnimation(
+      repairedModifiers?.scene ?? repairedWalls?.scene ?? value,
+    )
+    if (repairedWalls || repairedModifiers || repairedAnimation) {
+      const candidate =
+        repairedAnimation?.scene ?? repairedModifiers?.scene ?? repairedWalls?.scene ?? value
       const retry = composeSceneV3(candidate, presentation, limits)
       if (retry.success) {
         if (repairedWalls) {
           console.warn('[snap3d-web] local draft wall openings repaired', {
             walls: repairedWalls.repairedWalls,
             droppedOpenings: repairedWalls.droppedOpenings,
+          })
+        }
+        if (repairedModifiers) {
+          console.warn('[snap3d-web] local draft modifiers pruned', {
+            modifiers: repairedModifiers.droppedModifiers,
           })
         }
         if (repairedAnimation) {

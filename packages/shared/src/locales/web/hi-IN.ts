@@ -981,9 +981,15 @@ const hiIN: WebMessages = {
 
   editorModifiers: 'मॉडिफायर',
   editorModifierAddBoolean: 'बूलियन जोड़ें',
+  editorModifierAddClip: 'क्लिप जोड़ें',
   editorModifierAddBevel: 'बेवल जोड़ें',
   editorModifierEmpty: 'अभी कोई मॉडिफायर नहीं। बूलियन कट या बेवल जोड़ें।',
   editorModifierBoolean: 'बूलियन',
+  editorModifierClip: 'क्लिप',
+  editorModifierClipKeepInside: 'बॉक्स के अंदर रखें',
+  editorModifierClipKeepOutside: 'बॉक्स के बाहर रखें',
+  editorModifierClipHint:
+    'ऑपरेंड मेश के बाउंडिंग बॉक्स को क्लिप वॉल्यूम के रूप में उपयोग करता है; ऑपरेंड केवल मूल्यांकन में भाग लेता है और रेंडरिंग व निर्यात में छिपा रहता है।',
   editorModifierBevel: 'बेवल',
   editorModifierEnabled: 'सक्षम',
   editorModifierOperation: 'ऑपरेशन',

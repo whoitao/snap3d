@@ -956,9 +956,15 @@ const zhTW: WebMessages = {
 
   editorModifiers: '修改器',
   editorModifierAddBoolean: '新增布林',
+  editorModifierAddClip: '新增裁剪',
   editorModifierAddBevel: '新增倒角',
   editorModifierEmpty: '尚無修改器。可新增布林開孔或倒角。',
   editorModifierBoolean: '布林',
+  editorModifierClip: '裁剪',
+  editorModifierClipKeepInside: '保留盒內',
+  editorModifierClipKeepOutside: '保留盒外',
+  editorModifierClipHint:
+    '使用運算元網格的包圍盒作為裁剪範圍；運算元只在求值時參與，渲染與匯出時隱藏。',
   editorModifierBevel: '倒角',
   editorModifierEnabled: '啟用',
   editorModifierOperation: '運算',

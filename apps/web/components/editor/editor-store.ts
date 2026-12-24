@@ -20,6 +20,7 @@ import {
   type BatchRenameOptions,
   type CameraNodeConfig,
   type LightNodeConfig,
+  type MeshSceneNodeV3,
   type Scene,
   type SceneAnimation,
   type SceneEnvironment,
@@ -440,6 +441,30 @@ function pruneAnimationReferences(scene: Scene, removed: ReadonlySet<string>): S
     delete nextAnimation.cameraCuts
   }
   return { ...scene, animation: nextAnimation }
+}
+
+/** 删除节点时清理布尔/裁剪修改器里指向已删除节点的操作数引用。 */
+function pruneModifierReferences(scene: Scene, removed: ReadonlySet<string>): Scene {
+  let changed = false
+  const nodes = scene.nodes.map((node) => {
+    if (node.type !== 'mesh') return node
+    const modifiers = (node as unknown as MeshSceneNodeV3).modifiers
+    if (!modifiers || modifiers.length === 0) return node
+    const nextModifiers = modifiers.filter(
+      (modifier) =>
+        (modifier.type !== 'boolean' && modifier.type !== 'clip') ||
+        !removed.has(modifier.operandNodeId),
+    )
+    if (nextModifiers.length === modifiers.length) return node
+    changed = true
+    if (nextModifiers.length === 0) {
+      const copy = { ...node }
+      delete (copy as { modifiers?: unknown }).modifiers
+      return copy
+    }
+    return { ...node, modifiers: nextModifiers } as unknown as SceneNode
+  })
+  return changed ? { ...scene, nodes } : scene
 }
 
 /**
@@ -1133,9 +1158,12 @@ export const useEditorStore = create<EditorState>((set, get) => {
       if (activeCameraId && removed.has(activeCameraId)) {
         activeCameraId = nodes.find((node) => node.type === 'camera')?.id ?? null
       }
+      const prunedScene = pruneModifierReferences(
+        { ...pruneAnimationReferences(state.scene, removed), nodes },
+        removed,
+      )
       const next = touch({
-        ...pruneAnimationReferences(state.scene, removed),
-        nodes,
+        ...prunedScene,
         editor: { ...state.scene.editor, activeCameraId },
       })
       commit(next, { label: 'editorDeleteNode' })

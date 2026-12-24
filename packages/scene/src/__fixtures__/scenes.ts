@@ -150,6 +150,53 @@ export function createBooleanSceneFixture(): Record<string, unknown> {
 }
 
 /**
+ * 裁剪夹具：4 m 立方体按 2×6×2 操作数盒保留盒内部分。
+ * 操作数只参与求值、渲染时隐藏；结果盒应裁成 2×4×2。
+ */
+export function createClipSceneFixture(): Record<string, unknown> {
+  const base = createSceneV3Fixture()
+  const nodes = Array.isArray(base.nodes) ? [...(base.nodes as Record<string, unknown>[])] : []
+  const targetId = 'n_clip_target'
+  const operandId = 'n_clip_operand'
+  nodes.push(
+    fixtureMesh(
+      targetId,
+      '裁剪目标',
+      { kind: 'primitive', shape: 'box', params: { width: 4, height: 4, depth: 4 } },
+      {
+        transform: {
+          position: [0, 2, 0],
+          rotation: [0, 0, 0, 1],
+          scale: [1, 1, 1],
+        },
+        modifiers: [
+          {
+            id: 'mod_clip',
+            type: 'clip',
+            enabled: true,
+            keep: 'inside',
+            operandNodeId: operandId,
+          },
+        ],
+      },
+    ),
+    fixtureMesh(
+      operandId,
+      '裁剪操作数',
+      { kind: 'primitive', shape: 'box', params: { width: 2, height: 6, depth: 2 } },
+      {
+        transform: {
+          position: [0, 2, 0],
+          rotation: [0, 0, 0, 1],
+          scale: [1, 1, 1],
+        },
+      },
+    ),
+  )
+  return sceneV3Schema.parse({ ...base, nodes }) as unknown as Record<string, unknown>
+}
+
+/**
  * M2 材质槽夹具：盒子顶面木纹、其余面金属。
  * BoxGeometry 的 group 顺序为 +X、−X、+Y、−Y、+Z、−Z。
  */

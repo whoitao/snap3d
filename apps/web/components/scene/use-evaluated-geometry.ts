@@ -56,19 +56,47 @@ export function useEvaluatedMeshGeometry(
     projection.projection !== 'uv'
 
   const signature = useMemo(() => {
-    const operandGeometry = (node.modifiers ?? [])
-      .filter((modifier) => modifier.type === 'boolean')
-      .map((modifier) => {
-        const operand = scene.nodes.find((item) => item.id === modifier.operandNodeId)
-        return operand && operand.type === 'mesh'
-          ? {
-              id: operand.id,
-              geometry: operand.geometry,
-              modifiers: operand.modifiers ?? [],
-              transform: operand.transform,
-            }
-          : { id: modifier.operandNodeId }
-      })
+    // 操作数及其祖先变换都会影响布尔/裁剪结果；把整条依赖链写进签名，
+    // 否则移动父级分组或修改操作数参数后不会触发表格重新求值。
+    const byId = new Map(scene.nodes.map((item) => [item.id, item]))
+    const dependencyIds = new Set<string>()
+    const addAncestors = (id: string) => {
+      let cursor = byId.get(id)
+      let guard = 0
+      while (cursor && guard < 64) {
+        dependencyIds.add(cursor.id)
+        cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined
+        guard += 1
+      }
+    }
+    const visited = new Set<string>()
+    const visitOperand = (id: string) => {
+      if (visited.has(id)) return
+      visited.add(id)
+      addAncestors(id)
+      const operand = byId.get(id)
+      if (!operand || operand.type !== 'mesh') return
+      for (const modifier of (operand as MeshSceneNodeV3).modifiers ?? []) {
+        if (modifier.type === 'boolean' || modifier.type === 'clip') {
+          visitOperand(modifier.operandNodeId)
+        }
+      }
+    }
+    for (const modifier of node.modifiers ?? []) {
+      if (modifier.type === 'boolean' || modifier.type === 'clip') {
+        visitOperand(modifier.operandNodeId)
+      }
+    }
+    const operandGeometry = scene.nodes
+      .filter((item) => dependencyIds.has(item.id))
+      .map((item) => ({
+        id: item.id,
+        parentId: item.parentId,
+        type: item.type,
+        geometry: item.type === 'mesh' ? item.geometry : null,
+        modifiers: item.type === 'mesh' ? (item.modifiers ?? []) : null,
+        transform: item.transform,
+      }))
     return JSON.stringify({
       geometry: node.geometry,
       modifiers: node.modifiers ?? [],

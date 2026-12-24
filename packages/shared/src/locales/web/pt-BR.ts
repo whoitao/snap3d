@@ -992,9 +992,15 @@ const ptBR: WebMessages = {
 
   editorModifiers: 'Modificadores',
   editorModifierAddBoolean: 'Adicionar booleano',
+  editorModifierAddClip: 'Adicionar recorte',
   editorModifierAddBevel: 'Adicionar chanfro',
   editorModifierEmpty: 'Nenhum modificador. Adicione um corte booleano ou chanfro.',
   editorModifierBoolean: 'Booleano',
+  editorModifierClip: 'Recorte',
+  editorModifierClipKeepInside: 'Manter dentro',
+  editorModifierClipKeepOutside: 'Manter fora',
+  editorModifierClipHint:
+    'Usa a caixa delimitadora da malha operando como volume de recorte; o operando só participa na avaliação e fica oculto na renderização e exportação.',
   editorModifierBevel: 'Chanfro',
   editorModifierEnabled: 'Ativado',
   editorModifierOperation: 'Operação',

@@ -996,9 +996,15 @@ const esES: WebMessages = {
 
   editorModifiers: 'Modificadores',
   editorModifierAddBoolean: 'Añadir booleano',
+  editorModifierAddClip: 'Añadir recorte',
   editorModifierAddBevel: 'Añadir bisel',
   editorModifierEmpty: 'Aún no hay modificadores. Añade un corte booleano o un bisel.',
   editorModifierBoolean: 'Booleano',
+  editorModifierClip: 'Recorte',
+  editorModifierClipKeepInside: 'Conservar interior',
+  editorModifierClipKeepOutside: 'Conservar exterior',
+  editorModifierClipHint:
+    'Usa la caja envolvente de la malla operando como volumen de recorte; el operando solo participa en la evaluación y se oculta en renderizado y exportación.',
   editorModifierBevel: 'Bisel',
   editorModifierEnabled: 'Activado',
   editorModifierOperation: 'Operación',

@@ -11,7 +11,14 @@ import {
 } from '../schema-v3'
 import { createGeometryObject } from '../geometry'
 import type { ProceduralGeometryOptions } from '../procedural'
-import { arrayGeometry, mirrorGeometry, solidifyGeometry, subdivideGeometry } from './geometry-ops'
+import {
+  arrayGeometry,
+  clipGeometry,
+  mirrorGeometry,
+  solidifyGeometry,
+  subdivideGeometry,
+  type ClipBounds,
+} from './geometry-ops'
 
 /**
  * M2：UV 投影。
@@ -155,7 +162,7 @@ export interface EvaluatedMesh {
   nodeId: string
   geometry: THREE.BufferGeometry
   issues: ModifierIssue[]
-  /** 被布尔引用、应在渲染/导出中隐藏的操作数节点。 */
+  /** 被布尔/裁剪引用、应在渲染/导出中隐藏的操作数节点。 */
   operandIds: string[]
   /** 是否经过至少一次布尔；倒角据此判断能否走盒子快速路径。 */
   hasBoolean: boolean
@@ -166,6 +173,7 @@ export type ModifierIssueCode =
   | 'missing_operand'
   | 'cycle'
   | 'boolean_failed'
+  | 'clip_failed'
   | 'bevel_unsupported'
   | 'bevel_failed'
   | 'mirror_failed'
@@ -288,6 +296,25 @@ function csg(
   } catch {
     return null
   }
+}
+
+function clipOperandBounds(geometry: THREE.BufferGeometry): ClipBounds | null {
+  const position = geometry.getAttribute('position')
+  if (!position || position.count === 0) return null
+  geometry.computeBoundingBox()
+  const box = geometry.boundingBox
+  if (!box || box.isEmpty()) return null
+  const min: [number, number, number] = [box.min.x, box.min.y, box.min.z]
+  const max: [number, number, number] = [box.max.x, box.max.y, box.max.z]
+  if (
+    !Number.isFinite(min[0] + min[1] + min[2] + max[0] + max[1] + max[2]) ||
+    max[0] <= min[0] ||
+    max[1] <= min[1] ||
+    max[2] <= min[2]
+  ) {
+    return null
+  }
+  return { min, max }
 }
 
 function geometrySignature(node: MeshSceneNodeV3): string {
@@ -455,6 +482,52 @@ export async function evaluateSceneMeshes(
           geometry.dispose()
           geometry = result
           hasBoolean = true
+          continue
+        }
+
+        if (modifier.type === 'clip') {
+          operandIds.push(modifier.operandNodeId)
+          const operand = await evaluateNode(modifier.operandNodeId)
+          operandKeys.push(operand.cacheKey)
+          if (
+            operand.issues.some(
+              (issue) => issue.code === 'missing_operand' || issue.code === 'cycle',
+            )
+          ) {
+            issues.push({
+              code: 'missing_operand',
+              nodeId,
+              modifierId: modifier.id,
+              message: `裁剪操作数不可用：${modifier.operandNodeId}`,
+            })
+            continue
+          }
+          const bounds = clipOperandBounds(operand.geometry)
+          if (!bounds) {
+            issues.push({
+              code: 'clip_failed',
+              nodeId,
+              modifierId: modifier.id,
+              message: '裁剪包围盒无效，已保留上一层几何',
+            })
+            continue
+          }
+          const targetWorld = worldMatrices.get(nodeId) ?? new THREE.Matrix4()
+          const operandWorld = worldMatrices.get(modifier.operandNodeId) ?? new THREE.Matrix4()
+          const relative = targetWorld.clone().invert().multiply(operandWorld)
+          const clipped = clipGeometry(geometry, bounds, relative, modifier.keep)
+          if (!clipped) {
+            issues.push({
+              code: 'clip_failed',
+              nodeId,
+              modifierId: modifier.id,
+              message: '裁剪求值失败，已保留上一层几何',
+            })
+            continue
+          }
+          geometry.dispose()
+          geometry = clipped
+          topologyChanged = true
           continue
         }
 
@@ -653,13 +726,15 @@ export async function evaluateSceneTriangleStats(
   }
 }
 
-/** 找出所有被布尔引用的操作数节点，用于渲染层隐藏。 */
+/** 找出所有被布尔/裁剪引用的操作数节点，用于渲染层隐藏。 */
 export function collectBooleanOperandIds(scene: Pick<SceneV3, 'nodes'>): Set<string> {
   const ids = new Set<string>()
   for (const node of scene.nodes) {
     if (node.type !== 'mesh' || !node.modifiers) continue
     for (const modifier of node.modifiers) {
-      if (modifier.type === 'boolean') ids.add(modifier.operandNodeId)
+      if (modifier.type === 'boolean' || modifier.type === 'clip') {
+        ids.add(modifier.operandNodeId)
+      }
     }
   }
   return ids

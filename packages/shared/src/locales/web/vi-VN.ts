@@ -984,9 +984,15 @@ const viVN: WebMessages = {
 
   editorModifiers: 'Bộ điều chỉnh',
   editorModifierAddBoolean: 'Thêm boolean',
+  editorModifierAddClip: 'Thêm cắt',
   editorModifierAddBevel: 'Thêm vát',
   editorModifierEmpty: 'Chưa có bộ điều chỉnh. Thêm lỗ boolean hoặc vát.',
   editorModifierBoolean: 'Boolean',
+  editorModifierClip: 'Cắt',
+  editorModifierClipKeepInside: 'Giữ trong hộp',
+  editorModifierClipKeepOutside: 'Giữ ngoài hộp',
+  editorModifierClipHint:
+    'Dùng hộp bao của lưới toán hạng làm vùng cắt; toán hạng chỉ tham gia tính toán và bị ẩn khi kết xuất và xuất.',
   editorModifierBevel: 'Vát',
   editorModifierEnabled: 'Bật',
   editorModifierOperation: 'Phép toán',

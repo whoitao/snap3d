@@ -990,9 +990,15 @@ const ruRU: WebMessages = {
 
   editorModifiers: 'Модификаторы',
   editorModifierAddBoolean: 'Добавить булеву операцию',
+  editorModifierAddClip: 'Добавить обрезку',
   editorModifierAddBevel: 'Добавить фаску',
   editorModifierEmpty: 'Модификаторов нет. Добавьте булево отверстие или фаску.',
   editorModifierBoolean: 'Булева операция',
+  editorModifierClip: 'Обрезка',
+  editorModifierClipKeepInside: 'Оставить внутри',
+  editorModifierClipKeepOutside: 'Оставить снаружи',
+  editorModifierClipHint:
+    'Использует ограничивающий объём меша-операнда как область обрезки; операнд участвует только в вычислении и скрыт при рендеринге и экспорте.',
   editorModifierBevel: 'Фаска',
   editorModifierEnabled: 'Включено',
   editorModifierOperation: 'Операция',

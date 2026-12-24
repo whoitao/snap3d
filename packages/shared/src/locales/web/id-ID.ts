@@ -990,9 +990,15 @@ const idID: WebMessages = {
 
   editorModifiers: 'Modifier',
   editorModifierAddBoolean: 'Tambah boolean',
+  editorModifierAddClip: 'Tambah klip',
   editorModifierAddBevel: 'Tambah bevel',
   editorModifierEmpty: 'Belum ada modifier. Tambahkan potongan boolean atau bevel.',
   editorModifierBoolean: 'Boolean',
+  editorModifierClip: 'Klip',
+  editorModifierClipKeepInside: 'Simpan di dalam kotak',
+  editorModifierClipKeepOutside: 'Simpan di luar kotak',
+  editorModifierClipHint:
+    'Memakai kotak pembatas mesh operan sebagai volume klip; operan hanya ikut evaluasi dan disembunyikan saat rendering dan ekspor.',
   editorModifierBevel: 'Bevel',
   editorModifierEnabled: 'Diaktifkan',
   editorModifierOperation: 'Operasi',

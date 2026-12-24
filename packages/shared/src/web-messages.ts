@@ -976,9 +976,15 @@ const zhCN = {
 
   editorModifiers: '修改器',
   editorModifierAddBoolean: '添加布尔',
+  editorModifierAddClip: '添加裁剪',
   editorModifierAddBevel: '添加倒角',
   editorModifierEmpty: '暂无修改器；可添加布尔开孔或倒角。',
   editorModifierBoolean: '布尔',
+  editorModifierClip: '裁剪',
+  editorModifierClipKeepInside: '保留盒内',
+  editorModifierClipKeepOutside: '保留盒外',
+  editorModifierClipHint:
+    '用操作数网格的包围盒作为裁剪范围；操作数只在求值时参与，渲染与导出时隐藏。',
   editorModifierBevel: '倒角',
   editorModifierEnabled: '启用',
   editorModifierOperation: '运算',
@@ -2162,9 +2168,15 @@ const enUS: WebMessages = {
 
   editorModifiers: 'Modifiers',
   editorModifierAddBoolean: 'Add boolean',
+  editorModifierAddClip: 'Add clip',
   editorModifierAddBevel: 'Add bevel',
   editorModifierEmpty: 'No modifiers yet. Add a boolean cut or bevel.',
   editorModifierBoolean: 'Boolean',
+  editorModifierClip: 'Clip',
+  editorModifierClipKeepInside: 'Keep inside',
+  editorModifierClipKeepOutside: 'Keep outside',
+  editorModifierClipHint:
+    'Uses the operand mesh bounds as the clip volume; the operand only participates in evaluation and is hidden in rendering and export.',
   editorModifierBevel: 'Bevel',
   editorModifierEnabled: 'Enabled',
   editorModifierOperation: 'Operation',

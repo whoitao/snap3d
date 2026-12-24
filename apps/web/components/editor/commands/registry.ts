@@ -80,7 +80,9 @@ export function createEditorCommands(deps: CommandDeps): EditorCommand[] {
       const node = byId.get(current)
       if (!node || node.type !== 'mesh') continue
       for (const modifier of (node as unknown as MeshSceneNodeV3).modifiers ?? []) {
-        if (modifier.type === 'boolean') stack.push(modifier.operandNodeId)
+        if (modifier.type === 'boolean' || modifier.type === 'clip') {
+          stack.push(modifier.operandNodeId)
+        }
       }
     }
     return false
@@ -103,6 +105,28 @@ export function createEditorCommands(deps: CommandDeps): EditorCommand[] {
       type: 'boolean',
       enabled: true,
       operation,
+      operandNodeId: operand.id,
+    }
+    state.patchNode(target.id, { modifiers: [...current, modifier] })
+  }
+
+  const addClipModifier = (keep: 'inside' | 'outside') => {
+    const state = store()
+    if (!state.scene) return
+    const meshes = selectedMeshes(state.scene, state.selectedIds)
+    if (meshes.length !== 2) return
+    const target = meshes.find((node) => node.id === state.selectedId) ?? meshes[0]!
+    const operand = meshes.find((node) => node.id !== target.id)
+    if (!operand || wouldCycle(state.scene, target.id, operand.id)) return
+    const current = (target as unknown as MeshSceneNodeV3).modifiers ?? []
+    if (current.length >= 8 || current.filter((item) => item.type === 'clip').length >= 4) {
+      return
+    }
+    const modifier: Modifier = {
+      id: `mod_${Math.random().toString(36).slice(2, 10)}`,
+      type: 'clip',
+      enabled: true,
+      keep,
       operandNodeId: operand.id,
     }
     state.patchNode(target.id, { modifiers: [...current, modifier] })
@@ -541,6 +565,28 @@ export function createEditorCommands(deps: CommandDeps): EditorCommand[] {
         return state.scene !== null && selectedMeshes(state.scene, state.selectedIds).length === 2
       },
       run: () => addBooleanModifier('intersect'),
+    },
+    {
+      id: 'modifier.clip.inside',
+      label: `${messages.editorModifierAddClip} · ${messages.editorModifierClipKeepInside}`,
+      category: 'object',
+      shortcuts: [],
+      when: () => {
+        const state = store()
+        return state.scene !== null && selectedMeshes(state.scene, state.selectedIds).length === 2
+      },
+      run: () => addClipModifier('inside'),
+    },
+    {
+      id: 'modifier.clip.outside',
+      label: `${messages.editorModifierAddClip} · ${messages.editorModifierClipKeepOutside}`,
+      category: 'object',
+      shortcuts: [],
+      when: () => {
+        const state = store()
+        return state.scene !== null && selectedMeshes(state.scene, state.selectedIds).length === 2
+      },
+      run: () => addClipModifier('outside'),
     },
     {
       id: 'modifier.bevel',

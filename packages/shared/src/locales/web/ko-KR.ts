@@ -978,9 +978,15 @@ const koKR: WebMessages = {
 
   editorModifiers: '모디파이어',
   editorModifierAddBoolean: '불리언 추가',
+  editorModifierAddClip: '클립 추가',
   editorModifierAddBevel: '베벨 추가',
   editorModifierEmpty: '모디파이어가 없습니다. 불리언 컷이나 베벨을 추가하세요.',
   editorModifierBoolean: '불리언',
+  editorModifierClip: '클립',
+  editorModifierClipKeepInside: '상자 내부 유지',
+  editorModifierClipKeepOutside: '상자 외부 유지',
+  editorModifierClipHint:
+    '피연산자 메시의 경계 상자를 클리핑 범위로 사용합니다. 피연산자는 평가에만 사용되며 렌더링과 내보내기에서는 숨겨집니다.',
   editorModifierBevel: '베벨',
   editorModifierEnabled: '활성화',
   editorModifierOperation: '연산',

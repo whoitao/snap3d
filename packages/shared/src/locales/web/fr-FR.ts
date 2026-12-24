@@ -1004,9 +1004,15 @@ const frFR: WebMessages = {
 
   editorModifiers: 'Modificateurs',
   editorModifierAddBoolean: 'Ajouter un booléen',
+  editorModifierAddClip: 'Ajouter un clip',
   editorModifierAddBevel: 'Ajouter un chanfrein',
   editorModifierEmpty: 'Aucun modificateur. Ajoutez une découpe booléenne ou un chanfrein.',
   editorModifierBoolean: 'Booléen',
+  editorModifierClip: 'Clip',
+  editorModifierClipKeepInside: "Conserver l'intérieur",
+  editorModifierClipKeepOutside: "Conserver l'extérieur",
+  editorModifierClipHint:
+    "Utilise la boîte englobante du maillage opérande comme volume de découpe ; l'opérande ne sert qu'à l'évaluation et est masqué au rendu et à l'export.",
   editorModifierBevel: 'Chanfrein',
   editorModifierEnabled: 'Activé',
   editorModifierOperation: 'Opération',

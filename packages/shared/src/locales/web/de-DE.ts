@@ -1001,9 +1001,15 @@ const deDE: WebMessages = {
 
   editorModifiers: 'Modifikatoren',
   editorModifierAddBoolean: 'Boolean hinzufügen',
+  editorModifierAddClip: 'Clip hinzufügen',
   editorModifierAddBevel: 'Fase hinzufügen',
   editorModifierEmpty: 'Noch keine Modifikatoren. Booleschen Schnitt oder Fase hinzufügen.',
   editorModifierBoolean: 'Boolesch',
+  editorModifierClip: 'Clip',
+  editorModifierClipKeepInside: 'Box innen behalten',
+  editorModifierClipKeepOutside: 'Box außen behalten',
+  editorModifierClipHint:
+    'Verwendet die Bounding-Box des Operanden als Clip-Volumen; der Operand wird nur bei der Berechnung verwendet und beim Rendern und Export ausgeblendet.',
   editorModifierBevel: 'Fase',
   editorModifierEnabled: 'Aktiviert',
   editorModifierOperation: 'Operation',
