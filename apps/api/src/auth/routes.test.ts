@@ -1971,10 +1971,10 @@ describe('A5 发布前场景预算体检', () => {
 
   const baseNodes = () => createDefaultScene({ projectType: PROJECT_TYPE.code }).nodes
 
-  it('501 个节点发布被 422 阻断，并列出超出上限的节点 id', async () => {
+  it('2001 个节点发布被 422 阻断，并列出超出上限的节点 id', async () => {
     const { status, body } = await publishSeeded('budget-nodes@snap3d.local', {
       ...createDefaultScene({ projectType: PROJECT_TYPE.code }),
-      nodes: [...baseNodes(), ...Array.from({ length: 500 }, (_, index) => meshNode(index))],
+      nodes: [...baseNodes(), ...Array.from({ length: 2000 }, (_, index) => meshNode(index))],
     })
 
     expect(status).toBe(422)
@@ -1982,7 +1982,7 @@ describe('A5 发布前场景预算体检', () => {
     const violation = (
       body.data as { budget: { violations: Array<Record<string, unknown>> } }
     ).budget.violations.find((item) => item.metric === 'nodes')
-    expect(violation).toMatchObject({ value: 501, limit: 500 })
+    expect(violation).toMatchObject({ value: 2001, limit: 2000 })
     expect((violation?.nodeIds as string[] | undefined)?.length).toBe(1)
   })
 
