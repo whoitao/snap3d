@@ -4603,7 +4603,10 @@ function MultiNodeInspector({
   return (
     <section className="editor-inspector">
       <header className="editor-panel-head">
-        <h2>{messages.editorInspector}</h2>
+        <h2 title={messages.editorInspector}>
+          <span className="panel-title-full">{messages.editorInspector}</span>
+          <span className="panel-title-short">{messages.editorInspectorShort}</span>
+        </h2>
         <div className="inspector-actions">
           <SaveAsAssetButton
             scene={scene}
@@ -5391,7 +5394,10 @@ export function InspectorPanel({
     return (
       <section className="editor-inspector is-environment">
         <header className="editor-panel-head">
-          <h2>{messages.editorInspector}</h2>
+          <h2 title={messages.editorInspector}>
+            <span className="panel-title-full">{messages.editorInspector}</span>
+            <span className="panel-title-short">{messages.editorInspectorShort}</span>
+          </h2>
           <div className="inspector-actions">{collapseButton}</div>
         </header>
         <div className="inspector-body">
@@ -5422,7 +5428,10 @@ export function InspectorPanel({
     return (
       <section className="editor-inspector">
         <header className="editor-panel-head">
-          <h2>{messages.editorInspector}</h2>
+          <h2 title={messages.editorInspector}>
+            <span className="panel-title-full">{messages.editorInspector}</span>
+            <span className="panel-title-short">{messages.editorInspectorShort}</span>
+          </h2>
           {collapseButton}
         </header>
         <p className="editor-empty">{messages.editorNoSelection}</p>
@@ -5543,7 +5552,10 @@ export function InspectorPanel({
   return (
     <section className="editor-inspector">
       <header className="editor-panel-head">
-        <h2>{messages.editorInspector}</h2>
+        <h2 title={messages.editorInspector}>
+          <span className="panel-title-full">{messages.editorInspector}</span>
+          <span className="panel-title-short">{messages.editorInspectorShort}</span>
+        </h2>
         <div className="inspector-toggles">
           {node.type === 'group' && (
             <button

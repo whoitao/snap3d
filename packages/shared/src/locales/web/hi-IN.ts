@@ -409,6 +409,8 @@ const hiIN: WebMessages = {
   editorRenderPerfHint: 'पोस्ट-प्रोसेसिंग {fps} FPS पर चल रही है। गुणवत्ता कम करें या भारी प्रभाव बंद करें।',
   editorEnvironment: 'वातावरण',
   editorEnvironmentShort: 'वातावरण',
+  editorHierarchyShort: 'वृक्ष',
+  editorInspectorShort: 'गुण',
   editorEnvironmentBackground: 'पृष्ठभूमि',
   editorEnvironmentBackgroundType: 'पृष्ठभूमि प्रकार',
   editorEnvironmentSolid: 'ठोस',

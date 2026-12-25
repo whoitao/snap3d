@@ -3927,6 +3927,7 @@ html[data-theme='dark'] .download-badge {
 
 .panel-head-actions {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 2px;
 }
@@ -3935,15 +3936,37 @@ html[data-theme='dark'] .download-badge {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 4px;
+  padding: 4px 8px;
   border-bottom: 1px solid var(--s3d-border);
+  container-type: inline-size;
 }
 
 .editor-panel-head h2 {
   margin: 0;
+  flex: 0 1 auto;
+  min-width: 0;
   font-size: var(--s3d-font-md);
   font-weight: 700;
+  /* 标题永远单行：放不下时交给缩写/省略号，避免标题折行把表头撑高。 */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel-title-short {
+  display: none;
+}
+
+/* 窄面板（图标按钮占满表头）改用缩写标题，完整名称仍可通过 title 与读屏获取。 */
+@container (max-width: 300px) {
+  .panel-title-full {
+    display: none;
+  }
+
+  .panel-title-short {
+    display: inline;
+  }
 }
 
 .editor-tabs {
@@ -5198,6 +5221,7 @@ html[data-theme='dark'] .download-badge {
 
 .inspector-actions {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 2px;
 }
@@ -5260,6 +5284,7 @@ html[data-theme='dark'] .download-badge {
 
 .inspector-toggles {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 2px;
   margin-inline-start: auto;
@@ -7019,7 +7044,8 @@ html[data-theme='dark'] .download-badge {
   bottom: calc(100% + 8px);
   inset-inline-end: 0;
   z-index: 60;
-  width: 250px;
+  /* 快捷键列表比说明文字宽：面板随之加宽，并保证窄窗口不超出视口。 */
+  width: min(320px, calc(100vw - 24px));
   padding: 10px 12px;
   border: 1px solid var(--s3d-border);
   border-radius: var(--s3d-radius-card);
@@ -7028,6 +7054,13 @@ html[data-theme='dark'] .download-badge {
   color: var(--s3d-text);
   font-size: var(--s3d-font-xs);
   line-height: 1.6;
+}
+
+/* 面板自身已滚动，内层列表不再重复出滚动条，避免双滚动。 */
+.editor-help-panel .shortcut-help {
+  max-height: none;
+  overflow: visible;
+  padding: 6px 0 0;
 }
 
 .editor-help-panel p {
@@ -8852,7 +8885,7 @@ html[data-theme='dark'] .download-badge {
 .command-palette,
 .shortcut-help-dialog,
 .adjust-dialog {
-  width: min(560px, calc(100vw - 48px));
+  width: min(560px, calc(100vw - 24px));
   max-height: 70vh;
   display: flex;
   flex-direction: column;
@@ -8929,22 +8962,32 @@ html[data-theme='dark'] .download-badge {
 /* 快捷键帮助 */
 .shortcut-help {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 4px 16px;
-  padding: 4px;
+  /* 窄窗口下网格列不超出容器：原先固定 220px 最小列宽会把右侧键位挤出可视区。 */
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 2px 12px;
+  padding: 8px;
   max-height: 56vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .shortcut-help-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: var(--s3d-radius-xs, 4px);
   font-size: var(--s3d-font-xs);
 }
 
+.shortcut-help-row:hover {
+  background: var(--s3d-elevated);
+}
+
 .shortcut-help-label {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -8952,18 +8995,22 @@ html[data-theme='dark'] .download-badge {
 
 .shortcut-help-keys {
   display: inline-flex;
-  gap: 3px;
   flex: none;
+  gap: 3px;
+  margin-inline-start: auto;
 }
 
 .shortcut-help-keys kbd {
+  min-width: 18px;
   padding: 1px 5px;
   border: 1px solid var(--s3d-border);
   border-radius: 4px;
   background: var(--s3d-elevated);
   font-family: var(--s3d-font-mono, ui-monospace, monospace);
   font-size: 10px;
+  text-align: center;
   white-space: nowrap;
+  direction: ltr;
 }
 
 .shortcut-help-head {

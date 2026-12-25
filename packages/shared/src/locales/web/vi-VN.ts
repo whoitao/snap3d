@@ -408,6 +408,8 @@ const viVN: WebMessages = {
   editorRenderPerfHint: 'Hậu kỳ đang chạy ở {fps} FPS. Hãy giảm chất lượng hoặc tắt hiệu ứng nặng.',
   editorEnvironment: 'Môi trường',
   editorEnvironmentShort: 'Môi trường',
+  editorHierarchyShort: 'Cây',
+  editorInspectorShort: 'Thuộc tính',
   editorEnvironmentBackground: 'Nền',
   editorEnvironmentBackgroundType: 'Loại nền',
   editorEnvironmentSolid: 'Đơn sắc',

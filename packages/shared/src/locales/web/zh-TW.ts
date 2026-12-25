@@ -395,6 +395,8 @@ const zhTW: WebMessages = {
   editorRenderPerfHint: '後處理幀率偏低（{fps} FPS），建議降低品質檔或關閉高開銷效果。',
   editorEnvironment: '環境',
   editorEnvironmentShort: '環境',
+  editorHierarchyShort: '階層',
+  editorInspectorShort: '屬性',
   editorEnvironmentBackground: '背景',
   editorEnvironmentBackgroundType: '背景類型',
   editorEnvironmentSolid: '單色',

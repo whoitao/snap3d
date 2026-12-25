@@ -262,7 +262,10 @@ export function HierarchyPanel({
   return (
     <section className="editor-hierarchy">
       <header className="editor-panel-head">
-        <h2>{messages.editorHierarchy}</h2>
+        <h2 title={messages.editorHierarchy}>
+          <span className="panel-title-full">{messages.editorHierarchy}</span>
+          <span className="panel-title-short">{messages.editorHierarchyShort}</span>
+        </h2>
         <div className="panel-head-actions">
           <button
             type="button"

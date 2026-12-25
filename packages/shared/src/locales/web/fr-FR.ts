@@ -417,6 +417,8 @@ const frFR: WebMessages = {
     'Le post-traitement tourne à {fps} FPS. Réduisez la qualité ou désactivez les effets coûteux.',
   editorEnvironment: 'Environnement',
   editorEnvironmentShort: 'Env',
+  editorHierarchyShort: 'Arbre',
+  editorInspectorShort: 'Propr.',
   editorEnvironmentBackground: 'Arrière-plan',
   editorEnvironmentBackgroundType: "Type d'arrière-plan",
   editorEnvironmentSolid: 'Uni',

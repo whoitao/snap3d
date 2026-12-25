@@ -412,6 +412,8 @@ const deDE: WebMessages = {
     'Post-Processing läuft mit {fps} FPS. Niedrigere Qualitätsstufe wählen oder teure Effekte deaktivieren.',
   editorEnvironment: 'Umgebung',
   editorEnvironmentShort: 'Umgebung',
+  editorHierarchyShort: 'Baum',
+  editorInspectorShort: 'Eigensch.',
   editorEnvironmentBackground: 'Hintergrund',
   editorEnvironmentBackgroundType: 'Hintergrundtyp',
   editorEnvironmentSolid: 'Einfarbig',

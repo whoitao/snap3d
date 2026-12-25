@@ -411,6 +411,8 @@ const idID: WebMessages = {
     'Pasca-proses berjalan pada {fps} FPS. Turunkan kualitas atau nonaktifkan efek berat.',
   editorEnvironment: 'Lingkungan',
   editorEnvironmentShort: 'Lingkungan',
+  editorHierarchyShort: 'Pohon',
+  editorInspectorShort: 'Properti',
   editorEnvironmentBackground: 'Latar belakang',
   editorEnvironmentBackgroundType: 'Jenis latar',
   editorEnvironmentSolid: 'Warna solid',
