@@ -557,6 +557,8 @@ const jaJP: AdminMessages = {
   paramHeight: '高さ',
   paramDepth: '奥行き',
   paramRadius: '半径',
+  paramTopRadius: '頂部開口半径',
+  paramArcAngle: '弧角 (°)',
   paramTube: 'チューブ',
   paramRadiusTop: '上部半径',
   paramRadiusBottom: '下部半径',

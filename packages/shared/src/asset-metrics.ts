@@ -245,9 +245,15 @@ function support(geometry: PrimitiveGeometry | ProceduralGeometry, d: Vec3): num
     case 'dome': {
       const radius = param(p, 'radius', defaults.radius)
       const height = param(p, 'height', defaults.height)
+      const arc = Math.min(360, Math.max(15, param(p, 'arcAngle', defaults.arcAngle ?? 360)))
+      // 扇形只在 [-θ/2, θ/2] 上存在，先把方向角收敛到弧段内。
+      const alpha = Math.atan2(dx, dz)
+      const half = (arc * Math.PI) / 360
+      const clamped = Math.max(-half, Math.min(half, alpha))
+      const planarPart = planar * Math.cos(clamped - alpha)
       // 底面在 y=0、顶点在 y=height：向下取底面圆，向上取椭球壳支撑。
-      if (dy <= 0) return radius * planar
-      return Math.hypot(radius * planar, height * dy)
+      if (dy <= 0) return radius * planarPart
+      return Math.hypot(radius * planarPart, height * dy)
     }
   }
 }

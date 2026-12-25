@@ -561,6 +561,8 @@ const viVN: AdminMessages = {
   paramHeight: 'Chiều cao',
   paramDepth: 'Độ sâu',
   paramRadius: 'Bán kính',
+  paramTopRadius: 'Bán kính lỗ đỉnh',
+  paramArcAngle: 'Góc cung (°)',
   paramTube: 'Ống',
   paramRadiusTop: 'Bán kính trên',
   paramRadiusBottom: 'Bán kính dưới',

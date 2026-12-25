@@ -564,6 +564,7 @@ const deDE: WebMessages = {
   editorParamApexAngle: 'Scheitelwinkel (°)',
   editorParamTextureAngle: 'Texturwinkel (°)',
   editorParamRadius: 'Radius',
+  editorParamTopRadius: 'Öffnungsradius',
   editorParamRadiusTop: 'Oberer Radius',
   editorParamRadiusBottom: 'Unterer Radius',
   editorParamTube: 'Rohr',

@@ -167,6 +167,27 @@ describe('A4 几何注册表', () => {
       ['roundedBox', {}, 972],
       ['roundedBox', { width: 1, height: 1, depth: 1, radius: 0.08, segments: 1 }, 108],
       ['roundedBox', { width: 1, height: 1, depth: 1, radius: 0.08, segments: 16 }, 13068],
+      // 圆柱墙：16N-4（N 为弧长切片数，360° → 72 片，90° → 18 片）
+      ['cylinderWall', {}, 1148],
+      [
+        'cylinderWall',
+        { radius: 2.5, height: 2.5, thickness: 0.2, arcAngle: 90, archSegments: 16 },
+        284,
+      ],
+      // 穹顶：(2×16+3) 个母线点 → 34 段；扇形再补两个剖面（各 32 个三角形）
+      ['dome', {}, 4352],
+      [
+        'dome',
+        {
+          radius: 2.5,
+          height: 1.5,
+          thickness: 0.12,
+          topRadius: 0.6,
+          arcAngle: 90,
+          radialSegments: 5,
+        },
+        404,
+      ],
     ]
 
     for (const [shape, params, expected] of cases) {

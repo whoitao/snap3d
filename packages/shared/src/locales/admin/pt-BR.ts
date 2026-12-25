@@ -570,6 +570,8 @@ const ptBR: AdminMessages = {
   paramHeight: 'Altura',
   paramDepth: 'Profundidade',
   paramRadius: 'Raio',
+  paramTopRadius: 'Raio da abertura',
+  paramArcAngle: 'Ângulo do arco (°)',
   paramTube: 'Tubo',
   paramRadiusTop: 'Raio superior',
   paramRadiusBottom: 'Raio inferior',

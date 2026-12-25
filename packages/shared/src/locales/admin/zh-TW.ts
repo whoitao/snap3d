@@ -539,6 +539,8 @@ const zhTW: AdminMessages = {
   paramHeight: '高度',
   paramDepth: '深度',
   paramRadius: '半徑',
+  paramTopRadius: '頂部中空半徑',
+  paramArcAngle: '弧角 (°)',
   paramTube: '管徑',
   paramRadiusTop: '頂部半徑',
   paramRadiusBottom: '底部半徑',

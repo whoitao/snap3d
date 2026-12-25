@@ -554,6 +554,7 @@ const jaJP: WebMessages = {
   editorParamApexAngle: '頂角 (°)',
   editorParamTextureAngle: 'テクスチャ角度 (°)',
   editorParamRadius: '半径',
+  editorParamTopRadius: '頂部開口半径',
   editorParamRadiusTop: '上部半径',
   editorParamRadiusBottom: '下部半径',
   editorParamTube: 'チューブ',

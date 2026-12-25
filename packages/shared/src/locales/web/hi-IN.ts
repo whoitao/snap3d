@@ -552,6 +552,7 @@ const hiIN: WebMessages = {
   editorParamApexAngle: 'शीर्ष कोण (°)',
   editorParamTextureAngle: 'टेक्सचर कोण (°)',
   editorParamRadius: 'त्रिज्या',
+  editorParamTopRadius: 'शीर्ष छिद्र त्रिज्या',
   editorParamRadiusTop: 'ऊपरी त्रिज्या',
   editorParamRadiusBottom: 'निचली त्रिज्या',
   editorParamTube: 'ट्यूब',

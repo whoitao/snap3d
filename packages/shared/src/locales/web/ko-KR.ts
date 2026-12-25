@@ -551,6 +551,7 @@ const koKR: WebMessages = {
   editorParamApexAngle: '꼭짓각 (°)',
   editorParamTextureAngle: '텍스처 각도 (°)',
   editorParamRadius: '반경',
+  editorParamTopRadius: '상단 개구부 반경',
   editorParamRadiusTop: '상단 반경',
   editorParamRadiusBottom: '하단 반경',
   editorParamTube: '관',

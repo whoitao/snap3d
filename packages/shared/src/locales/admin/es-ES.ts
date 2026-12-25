@@ -573,6 +573,8 @@ const esES: AdminMessages = {
   paramHeight: 'Altura',
   paramDepth: 'Profundidad',
   paramRadius: 'Radio',
+  paramTopRadius: 'Radio de la abertura',
+  paramArcAngle: 'Ángulo de arco (°)',
   paramTube: 'Tubo',
   paramRadiusTop: 'Radio superior',
   paramRadiusBottom: 'Radio inferior',

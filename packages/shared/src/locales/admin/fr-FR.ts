@@ -579,6 +579,8 @@ const frFR: AdminMessages = {
   paramHeight: 'Hauteur',
   paramDepth: 'Profondeur',
   paramRadius: 'Rayon',
+  paramTopRadius: 'Rayon de l’ouverture',
+  paramArcAngle: 'Angle de l’arc (°)',
   paramTube: 'Tube',
   paramRadiusTop: 'Rayon supérieur',
   paramRadiusBottom: 'Rayon inférieur',

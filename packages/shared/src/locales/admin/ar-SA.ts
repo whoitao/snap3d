@@ -576,6 +576,8 @@ const arSA: AdminMessages = {
   paramHeight: 'الارتفاع',
   paramDepth: 'العمق',
   paramRadius: 'نصف القطر',
+  paramTopRadius: 'نصف قطر الفتحة العلوية',
+  paramArcAngle: 'زاوية القوس (°)',
   paramTube: 'الأنبوب',
   paramRadiusTop: 'نصف قطر القمة',
   paramRadiusBottom: 'نصف قطر القاعدة',

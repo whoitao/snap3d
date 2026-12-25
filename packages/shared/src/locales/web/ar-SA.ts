@@ -552,6 +552,7 @@ const arSA: WebMessages = {
   editorParamApexAngle: 'زاوية القمة (°)',
   editorParamTextureAngle: 'زاوية النسيج (°)',
   editorParamRadius: 'نصف القطر',
+  editorParamTopRadius: 'نصف قطر الفتحة العلوية',
   editorParamRadiusTop: 'نصف قطر القمة',
   editorParamRadiusBottom: 'نصف قطر القاعدة',
   editorParamTube: 'الأنبوب',

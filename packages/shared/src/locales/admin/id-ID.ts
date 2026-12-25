@@ -568,6 +568,8 @@ const idID: AdminMessages = {
   paramHeight: 'Tinggi',
   paramDepth: 'Kedalaman',
   paramRadius: 'Radius',
+  paramTopRadius: 'Radius bukaan atas',
+  paramArcAngle: 'Sudut busur (°)',
   paramTube: 'Tabung',
   paramRadiusTop: 'Radius atas',
   paramRadiusBottom: 'Radius bawah',

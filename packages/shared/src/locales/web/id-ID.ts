@@ -559,6 +559,7 @@ const idID: WebMessages = {
   editorParamApexAngle: 'Sudut puncak (°)',
   editorParamTextureAngle: 'Sudut tekstur (°)',
   editorParamRadius: 'Radius',
+  editorParamTopRadius: 'Radius bukaan atas',
   editorParamRadiusTop: 'Radius atas',
   editorParamRadiusBottom: 'Radius bawah',
   editorParamTube: 'Tabung',

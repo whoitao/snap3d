@@ -560,6 +560,7 @@ const ptBR: WebMessages = {
   editorParamApexAngle: 'Ângulo do vértice (°)',
   editorParamTextureAngle: 'Ângulo da textura (°)',
   editorParamRadius: 'Raio',
+  editorParamTopRadius: 'Raio da abertura',
   editorParamRadiusTop: 'Raio superior',
   editorParamRadiusBottom: 'Raio inferior',
   editorParamTube: 'Tubo',

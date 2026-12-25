@@ -568,6 +568,7 @@ const frFR: WebMessages = {
   editorParamApexAngle: 'Angle au sommet (°)',
   editorParamTextureAngle: 'Angle de texture (°)',
   editorParamRadius: 'Rayon',
+  editorParamTopRadius: 'Rayon de l’ouverture',
   editorParamRadiusTop: 'Rayon supérieur',
   editorParamRadiusBottom: 'Rayon inférieur',
   editorParamTube: 'Tube',

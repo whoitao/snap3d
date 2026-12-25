@@ -554,6 +554,7 @@ const viVN: WebMessages = {
   editorParamApexAngle: 'Góc đỉnh (°)',
   editorParamTextureAngle: 'Góc kết cấu (°)',
   editorParamRadius: 'Bán kính',
+  editorParamTopRadius: 'Bán kính lỗ đỉnh',
   editorParamRadiusTop: 'Bán kính trên',
   editorParamRadiusBottom: 'Bán kính dưới',
   editorParamTube: 'Ống',

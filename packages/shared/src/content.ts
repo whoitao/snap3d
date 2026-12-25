@@ -116,6 +116,10 @@ export const domeParamsSchema = z.strictObject({
   radius: positiveSize.min(0.05).max(100).default(2.5),
   height: positiveSize.min(0.05).max(50).default(1.5),
   thickness: positiveSize.min(0.02).max(2).default(0.12),
+  /** 顶部中空半径：0 为封闭穹顶，大于 0 得到天窗式开口（几何层按 radius 上限收敛）。 */
+  topRadius: z.number().min(0).max(100).default(0),
+  /** 扇形弧角（度）：360 为完整穹顶，小于 360 得到扇形穹顶。 */
+  arcAngle: z.number().min(15).max(360).default(360),
   radialSegments: z.number().int().min(3).max(128).default(64),
 })
 
@@ -277,7 +281,14 @@ export const DEFAULT_PRIMITIVE_PARAMS: Record<PrimitiveShape, Record<string, num
     uvRotation: 0,
   },
   cylinderWall: { radius: 2.5, height: 2.5, thickness: 0.2, arcAngle: 360, archSegments: 16 },
-  dome: { radius: 2.5, height: 1.5, thickness: 0.12, radialSegments: 64 },
+  dome: {
+    radius: 2.5,
+    height: 1.5,
+    thickness: 0.12,
+    topRadius: 0,
+    arcAngle: 360,
+    radialSegments: 64,
+  },
 }
 
 // —— 程序化曲面（D8）：v3 增量几何，与 9 种 primitive 并列 ——

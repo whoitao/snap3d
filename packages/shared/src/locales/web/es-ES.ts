@@ -563,6 +563,7 @@ const esES: WebMessages = {
   editorParamApexAngle: 'Ángulo del vértice (°)',
   editorParamTextureAngle: 'Ángulo de textura (°)',
   editorParamRadius: 'Radio',
+  editorParamTopRadius: 'Radio de la abertura',
   editorParamRadiusTop: 'Radio superior',
   editorParamRadiusBottom: 'Radio inferior',
   editorParamTube: 'Tubo',

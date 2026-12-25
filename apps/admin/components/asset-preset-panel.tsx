@@ -85,6 +85,8 @@ const PARAM_LABEL_KEYS: Record<string, AdminMessageKey> = {
   height: 'paramHeight',
   depth: 'paramDepth',
   radius: 'paramRadius',
+  topRadius: 'paramTopRadius',
+  arcAngle: 'paramArcAngle',
   tube: 'paramTube',
   radiusTop: 'paramRadiusTop',
   radiusBottom: 'paramRadiusBottom',

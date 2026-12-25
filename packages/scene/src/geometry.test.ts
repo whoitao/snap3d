@@ -57,7 +57,14 @@ const SAMPLE_PARAMS: Record<PrimitiveGeometry['shape'], Array<Record<string, num
   ],
   dome: [
     DEFAULT_PRIMITIVE_PARAMS.dome,
-    { radius: 2.4, height: 1.8, thickness: 0.15, radialSegments: 5 },
+    {
+      radius: 2.4,
+      height: 1.8,
+      thickness: 0.15,
+      radialSegments: 5,
+      arcAngle: 120,
+      topRadius: 0.6,
+    },
   ],
 }
 
@@ -237,6 +244,46 @@ describe('A4 几何创建与估算一致性', () => {
       2,
     )
     geometry.dispose()
+  })
+
+  it('扇形穹顶只占一段角度，顶洞把高度截断在 topRadius 处', () => {
+    const radius = 2.5
+    const height = 1.5
+    const sector = createPrimitiveGeometryObject(
+      asGeometry('dome', {
+        radius,
+        height,
+        thickness: 0.12,
+        radialSegments: 24,
+        arcAngle: 90,
+        topRadius: 0,
+      }),
+    )
+    const sectorBox = sector.boundingBox!
+    // 弧段从 +Z 转到 +X：X/Z 都只落在正侧
+    expect(sectorBox.min.x).toBeGreaterThanOrEqual(-1e-6)
+    expect(sectorBox.min.z).toBeGreaterThanOrEqual(-1e-6)
+    expect(sectorBox.max.x).toBeCloseTo(radius, 2)
+    expect(sectorBox.max.z).toBeCloseTo(radius, 2)
+    expect(sectorBox.max.y).toBeCloseTo(height, 6)
+    sector.dispose()
+
+    const topRadius = 0.8
+    const holed = createPrimitiveGeometryObject(
+      asGeometry('dome', {
+        radius,
+        height,
+        thickness: 0.12,
+        radialSegments: 24,
+        arcAngle: 360,
+        topRadius,
+      }),
+    )
+    // 母线在 acos(topRadius / radius) 处截断，最高点低于完整穹顶
+    const rimHeight = height * Math.sin(Math.acos(topRadius / radius))
+    expect(holed.boundingBox!.max.y).toBeCloseTo(rimHeight, 4)
+    expect(holed.boundingBox!.max.y).toBeLessThan(height)
+    holed.dispose()
   })
 
   it('未知形状抛错，不静默返回空几何', () => {

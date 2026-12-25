@@ -534,23 +534,36 @@ export const GEOMETRY_DEFS = {
       lengthParam('radius', DEFAULT_BY_SHAPE.dome.radius, { min: 0.05, max: 100 }),
       lengthParam('height', DEFAULT_BY_SHAPE.dome.height, { min: 0.05, max: 50 }),
       lengthParam('thickness', DEFAULT_BY_SHAPE.dome.thickness, { min: 0.02, max: 2 }),
+      lengthParam('topRadius', DEFAULT_BY_SHAPE.dome.topRadius, { min: 0, max: 100 }),
+      angleParam('arcAngle', DEFAULT_BY_SHAPE.dome.arcAngle, 15, 360),
       countParam('radialSegments', DEFAULT_BY_SHAPE.dome.radialSegments, 3, 128),
     ],
     defaults: DEFAULT_BY_SHAPE.dome,
     geometryArgs: (params) => ({
       constructor: 'DomeGeometry',
-      args: [params.radius, params.height, params.thickness, params.radialSegments],
+      args: [
+        params.radius,
+        params.height,
+        params.thickness,
+        params.radialSegments,
+        params.arcAngle,
+        params.topRadius,
+      ],
     }),
     // 母线与底环都在 y ≥ 0，节点原点即底面圆心，落地不需要抬升。
     groundOffset: () => 0,
     edgeHighlight: false,
-    // LatheGeometry：外/内轮廓各 steps+1 点 + 底环闭合点 → (points-1)×segments×2。
-    estimate: (params) =>
-      exact(
-        2 *
-          (2 * DOME_PROFILE_SEGMENTS + 2) *
-          countOr(params, 'radialSegments', DEFAULT_BY_SHAPE.dome.radialSegments),
-      ),
+    // 旋转网格：(points-1)×segments×2；扇形再补两端剖面，
+    // 剖面去掉重合的底环闭合点后是 points-1 边形，三角化出 points-3 个三角形。
+    // points = 外轮廓 steps+1 + 内轮廓 steps+1 + 底环闭合点 = 2·steps+3，与是否有顶洞无关。
+    estimate: (params) => {
+      const points = 2 * DOME_PROFILE_SEGMENTS + 3
+      const segments = countOr(params, 'radialSegments', DEFAULT_BY_SHAPE.dome.radialSegments)
+      const arc = Math.min(360, Math.max(15, numberOr(params, 'arcAngle', 360)))
+      const surface = segments * (points - 1) * 2
+      const caps = arc < 360 ? 2 * (points - 3) : 0
+      return exact(surface + caps)
+    },
   },
 } satisfies Record<PrimitiveShape, PrimitiveGeometryDefinition>
 

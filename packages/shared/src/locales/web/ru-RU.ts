@@ -560,6 +560,7 @@ const ruRU: WebMessages = {
   editorParamApexAngle: 'Угол при вершине (°)',
   editorParamTextureAngle: 'Угол текстуры (°)',
   editorParamRadius: 'Радиус',
+  editorParamTopRadius: 'Радиус верхнего проёма',
   editorParamRadiusTop: 'Верхний радиус',
   editorParamRadiusBottom: 'Нижний радиус',
   editorParamTube: 'Трубка',

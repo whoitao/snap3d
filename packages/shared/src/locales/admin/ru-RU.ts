@@ -569,6 +569,8 @@ const ruRU: AdminMessages = {
   paramHeight: 'Высота',
   paramDepth: 'Глубина',
   paramRadius: 'Радиус',
+  paramTopRadius: 'Радиус верхнего проёма',
+  paramArcAngle: 'Угол дуги (°)',
   paramTube: 'Трубка',
   paramRadiusTop: 'Верхний радиус',
   paramRadiusBottom: 'Нижний радиус',

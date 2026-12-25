@@ -568,6 +568,8 @@ const deDE: AdminMessages = {
   paramHeight: 'Höhe',
   paramDepth: 'Tiefe',
   paramRadius: 'Radius',
+  paramTopRadius: 'Öffnungsradius',
+  paramArcAngle: 'Bogenwinkel (°)',
   paramTube: 'Rohr',
   paramRadiusTop: 'Oberer Radius',
   paramRadiusBottom: 'Unterer Radius',

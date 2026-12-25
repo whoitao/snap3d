@@ -571,6 +571,8 @@ const hiIN: AdminMessages = {
   paramHeight: 'ऊँचाई',
   paramDepth: 'गहराई',
   paramRadius: 'त्रिज्या',
+  paramTopRadius: 'शीर्ष छिद्र त्रिज्या',
+  paramArcAngle: 'चाप कोण (°)',
   paramTube: 'ट्यूब',
   paramRadiusTop: 'ऊपरी त्रिज्या',
   paramRadiusBottom: 'निचली त्रिज्या',

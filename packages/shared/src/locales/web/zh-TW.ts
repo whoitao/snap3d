@@ -533,6 +533,7 @@ const zhTW: WebMessages = {
   editorParamApexAngle: '頂角 (°)',
   editorParamTextureAngle: '紋理角度 (°)',
   editorParamRadius: '半徑',
+  editorParamTopRadius: '頂部中空半徑',
   editorParamRadiusTop: '頂部半徑',
   editorParamRadiusBottom: '底部半徑',
   editorParamTube: '管徑',

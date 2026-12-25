@@ -559,6 +559,8 @@ const koKR: AdminMessages = {
   paramHeight: '높이',
   paramDepth: '깊이',
   paramRadius: '반경',
+  paramTopRadius: '상단 개구부 반경',
+  paramArcAngle: '호 각도 (°)',
   paramTube: '관',
   paramRadiusTop: '상단 반경',
   paramRadiusBottom: '하단 반경',

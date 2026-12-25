@@ -1,5 +1,4 @@
 import {
-  DOME_PROFILE_SEGMENTS,
   GEOMETRY_DEFS,
   getGeometryDefinition,
   isCustomGeometry,
@@ -19,6 +18,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three-stdlib'
 
 import { buildSweepGeometry } from './geometry/sweep'
+import { createDomeGeometry } from './geometry/dome'
 import { addOpeningHole, buildCylinderWallGeometry, createUvGenerator } from './geometry/wall'
 import { createProceduralGeometryObject, type ProceduralGeometryOptions } from './procedural'
 
@@ -128,41 +128,6 @@ function createTrapezoidWallGeometry(
   geometry.translate(0, 0, -depth / 2)
   applyUvRotation(geometry, uvRotation)
   geometry.computeVertexNormals()
-  geometry.computeBoundingBox()
-  geometry.computeBoundingSphere()
-  return geometry
-}
-
-/**
- * 穹顶：椭圆母线绕 Y 轴旋转成壳（蒙古包顶、穹顶展厅）。
- * 外轮廓 (R·cos a, H·sin a) 从底环转到顶点，内轮廓按厚度收进后反向回到内底环，
- * 最后用底环闭合端面；局部底面在 y=0、顶点在 y=height。
- */
-function createDomeGeometry(
-  radius: number,
-  height: number,
-  thickness: number,
-  radialSegments: number,
-): THREE.BufferGeometry {
-  const outerRadius = radius > 0 ? radius : 2.5
-  const outerHeight = height > 0 ? height : 1.5
-  const shell = Math.min(thickness > 0 ? thickness : 0.12, outerRadius * 0.9, outerHeight * 0.9)
-  const innerRadius = outerRadius - shell
-  const innerHeight = outerHeight - shell
-  const steps = Math.max(2, Math.floor(DOME_PROFILE_SEGMENTS))
-  const points: THREE.Vector2[] = []
-  for (let index = 0; index <= steps; index += 1) {
-    const angle = (index / steps) * (Math.PI / 2)
-    points.push(new THREE.Vector2(outerRadius * Math.cos(angle), outerHeight * Math.sin(angle)))
-  }
-  for (let index = steps; index >= 0; index -= 1) {
-    const angle = (index / steps) * (Math.PI / 2)
-    points.push(new THREE.Vector2(innerRadius * Math.cos(angle), innerHeight * Math.sin(angle)))
-  }
-  // 内轮廓回到外底环，闭合出环形端面。
-  points.push(new THREE.Vector2(outerRadius, 0))
-
-  const geometry = new THREE.LatheGeometry(points, Math.max(3, Math.floor(radialSegments)))
   geometry.computeBoundingBox()
   geometry.computeBoundingSphere()
   return geometry
@@ -360,7 +325,7 @@ const GEOMETRY_CONSTRUCTORS: Record<
       },
       openings: [],
     }),
-  DomeGeometry: (args) => createDomeGeometry(args[0], args[1], args[2], args[3]),
+  DomeGeometry: (args) => createDomeGeometry(args[0], args[1], args[2], args[3], args[4], args[5]),
 }
 
 export interface GeometryRegistryEntry extends PrimitiveGeometryDefinition {
