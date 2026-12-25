@@ -83,8 +83,10 @@ export function createPrimitiveGeometry(shape: PrimitiveShape): PrimitiveGeometr
     kind: 'primitive',
     shape,
     params: createDefaultGeometryParams(shape),
-    // 三角墙 / 梯形墙带洞口字段，新建/重置时给空数组，避免调用方读到 undefined
-    ...(shape === 'wedge' || shape === 'trapezoidWall' ? { openings: [] } : {}),
+    // 三角墙 / 梯形墙 / 圆柱墙带洞口字段，新建/重置时给空数组，避免调用方读到 undefined
+    ...(shape === 'wedge' || shape === 'trapezoidWall' || shape === 'cylinderWall'
+      ? { openings: [] }
+      : {}),
   } as PrimitiveGeometry
 }
 

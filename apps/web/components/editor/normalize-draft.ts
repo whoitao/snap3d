@@ -2,6 +2,7 @@ import {
   fitWallOpenings,
   fitWedgeOpenings,
   fitTrapezoidWallOpenings,
+  fitCylinderWallOpenings,
   hasWallOpenings,
   type WallOpening,
 } from '@snap3d/shared'
@@ -55,7 +56,9 @@ function repairDraftWalls(value: Scene): {
         ? fitWedgeOpenings(geometry.params.width, geometry.params.height, current)
         : geometry.shape === 'trapezoidWall'
           ? fitTrapezoidWallOpenings(geometry.params, current)
-          : fitWallOpenings(geometry.params.width, geometry.params.height, current)
+          : geometry.shape === 'cylinderWall'
+            ? fitCylinderWallOpenings(geometry.params, current)
+            : fitWallOpenings(geometry.params.width, geometry.params.height, current)
     if (JSON.stringify(current) === JSON.stringify(next)) return node
     repairedWalls += 1
     droppedOpenings += current.length - next.length

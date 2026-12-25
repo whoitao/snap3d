@@ -66,6 +66,8 @@ export const PRIMITIVE_SHAPES = [
   'capsule',
   'roundedBox',
   'trapezoidWall',
+  'cylinderWall',
+  'dome',
 ] as const
 
 export type PrimitiveShape = (typeof PRIMITIVE_SHAPES)[number]
@@ -96,6 +98,29 @@ export const trapezoidWallParamsSchema = z.strictObject({
   depth: positiveSize.default(0.2),
   uvRotation: z.number().min(-180).max(180).default(0),
 })
+
+/** 圆柱墙（环形墙）：沿圆周展开的直墙，用于蒙古包、圆形粮仓与弧形围合。 */
+export const cylinderWallParamsSchema = z.strictObject({
+  /** 中面半径（米）：墙体厚度沿径向向内/外各占一半。 */
+  radius: positiveSize.min(0.05).max(100).default(2.5),
+  height: positiveSize.min(0.1).max(50).default(2.5),
+  thickness: positiveSize.min(0.02).max(2).default(0.2),
+  /** 弧角（度）：360 为整圆，小于 360 得到弧形墙。 */
+  arcAngle: z.number().min(15).max(360).default(360),
+  /** 拱形洞口采样段数；不参与缩放，编辑器默认隐藏。 */
+  archSegments: z.number().int().min(4).max(64).default(16),
+})
+
+/** 穹顶：底部落在 y=0 的旋转椭球壳，用于蒙古包顶、穹顶展厅与曲面屋面。 */
+export const domeParamsSchema = z.strictObject({
+  radius: positiveSize.min(0.05).max(100).default(2.5),
+  height: positiveSize.min(0.05).max(50).default(1.5),
+  thickness: positiveSize.min(0.02).max(2).default(0.12),
+  radialSegments: z.number().int().min(3).max(128).default(64),
+})
+
+/** 穹顶母线采样段数：外轮廓与内轮廓各 steps+1 个点，三角面估算与几何共用。 */
+export const DOME_PROFILE_SEGMENTS = 16
 
 export const sphereParamsSchema = z.strictObject({
   radius: positiveSize.default(0.5),
@@ -198,16 +223,30 @@ const primitiveGeometryBaseSchema = z.discriminatedUnion('shape', [
     shape: z.literal('roundedBox'),
     params: roundedBoxParamsSchema,
   }),
+  z.strictObject({
+    kind: z.literal('primitive').default('primitive'),
+    shape: z.literal('cylinderWall'),
+    params: cylinderWallParamsSchema,
+    /** 圆柱墙洞口：x/width 按中面弧长计，沿墙厚径向贯通，门与窗都支持。 */
+    openings: z.lazy(() => z.array(wallOpeningSchema).max(WALL_OPENING_MAX).default([])),
+  }),
+  z.strictObject({
+    kind: z.literal('primitive').default('primitive'),
+    shape: z.literal('dome'),
+    params: domeParamsSchema,
+  }),
 ])
 
-/** 三角墙/梯形墙的洞口依赖自身轮廓，必须落在形状内部；与墙体一样在 schema 层兜住。 */
+/** 三角墙/梯形墙/圆柱墙的洞口依赖自身轮廓，必须落在形状内部；与墙体一样在 schema 层兜住。 */
 export const primitiveGeometrySchema = primitiveGeometryBaseSchema.superRefine((geometry, ctx) => {
   const issues =
     geometry.shape === 'wedge'
       ? validateWedgeOpenings(geometry.params.width, geometry.params.height, geometry.openings)
       : geometry.shape === 'trapezoidWall'
         ? validateTrapezoidWallOpenings(geometry.params, geometry.openings)
-        : []
+        : geometry.shape === 'cylinderWall'
+          ? validateCylinderWallOpenings(geometry.params, geometry.openings)
+          : []
   for (const issue of issues) {
     ctx.addIssue({
       code: 'custom',
@@ -237,6 +276,8 @@ export const DEFAULT_PRIMITIVE_PARAMS: Record<PrimitiveShape, Record<string, num
     depth: 0.2,
     uvRotation: 0,
   },
+  cylinderWall: { radius: 2.5, height: 2.5, thickness: 0.2, arcAngle: 360, archSegments: 16 },
+  dome: { radius: 2.5, height: 1.5, thickness: 0.12, radialSegments: 64 },
 }
 
 // —— 程序化曲面（D8）：v3 增量几何，与 9 种 primitive 并列 ——
@@ -853,12 +894,53 @@ export function fitTrapezoidWallOpenings(
   return result
 }
 
+/** 圆柱墙轮廓所需的三个尺寸：中面半径、弧角与高度。 */
+export type CylinderWallProfile = Pick<
+  CylinderWallGeometry['params'],
+  'radius' | 'arcAngle' | 'height'
+>
+
+/**
+ * 圆柱墙中面弧长 L = r·θ：洞口 x 与洞口宽度都按弧长计，
+ * 因此半径/弧角变化等价于平面墙的宽度变化，可直接复用墙体洞口规则。
+ */
+export function cylinderWallArcLength(
+  profile: Pick<CylinderWallProfile, 'radius' | 'arcAngle'>,
+): number {
+  const angle = Math.min(360, Math.max(15, profile.arcAngle))
+  return Math.max(1e-6, profile.radius * ((angle * Math.PI) / 180))
+}
+
+/**
+ * 圆柱墙沿弧长的切片数：每片约 5°（8–72 片）。
+ * 弯曲需要把展开后的平面墙按切片细分，三角面估算与几何共用同一个数量。
+ */
+export function cylinderWallSegments(arcAngle: number): number {
+  const angle = Math.min(360, Math.max(15, arcAngle))
+  return Math.min(72, Math.max(8, Math.ceil(angle / 5)))
+}
+
+/** 圆柱墙洞口：按展开后的弧长套用矩形墙规则（门洞落地、边距、重叠、数量）。 */ export function validateCylinderWallOpenings(
+  profile: CylinderWallProfile,
+  openings: readonly Pick<WallOpening, 'id' | 'kind' | 'shape' | 'x' | 'y' | 'width' | 'height'>[],
+): WallOpeningIssue[] {
+  return validateWallOpenings(cylinderWallArcLength(profile), profile.height, openings)
+}
+
+/** 圆柱墙洞口兜底：半径/弧角/墙高变化后把洞口收进新的弧长范围。 */
+export function fitCylinderWallOpenings(
+  profile: CylinderWallProfile,
+  openings: readonly WallOpening[],
+): WallOpening[] {
+  return fitWallOpenings(cylinderWallArcLength(profile), profile.height, openings)
+}
+
 /**
  * 洞口可用的顶部高度（距底边）：矩形墙恒为 height，
  * 三角墙按顶点收敛，梯形墙按左右倾角收敛。x 为距左端距离。
  */
 export function wallProfileCeiling(
-  geometry: WallGeometry | WedgeGeometry | TrapezoidWallGeometry,
+  geometry: WallGeometry | WedgeGeometry | TrapezoidWallGeometry | CylinderWallGeometry,
   x: number,
 ): number {
   if (geometry.shape === 'wedge') {
@@ -1076,11 +1158,30 @@ export function isTrapezoidWallGeometry(value: unknown): value is TrapezoidWallG
   )
 }
 
-/** 墙体、三角墙与梯形墙共用洞口编辑：参数都含 width/height，且都有 openings。 */
+export type CylinderWallGeometry = Extract<PrimitiveGeometry, { shape: 'cylinderWall' }>
+
+export function isCylinderWallGeometry(value: unknown): value is CylinderWallGeometry {
+  if (!value || typeof value !== 'object') return false
+  const geometry = value as { kind?: unknown; shape?: unknown; openings?: unknown }
+  return (
+    geometry.kind === 'primitive' &&
+    geometry.shape === 'cylinderWall' &&
+    Array.isArray(geometry.openings)
+  )
+}
+
+export type DomeGeometry = Extract<PrimitiveGeometry, { shape: 'dome' }>
+
+/** 墙体、三角墙、梯形墙与圆柱墙共用洞口编辑：参数都含 height，且都有 openings。 */
 export function hasWallOpenings(
   value: unknown,
-): value is WallGeometry | WedgeGeometry | TrapezoidWallGeometry {
-  return isWallGeometry(value) || isWedgeGeometry(value) || isTrapezoidWallGeometry(value)
+): value is WallGeometry | WedgeGeometry | TrapezoidWallGeometry | CylinderWallGeometry {
+  return (
+    isWallGeometry(value) ||
+    isWedgeGeometry(value) ||
+    isTrapezoidWallGeometry(value) ||
+    isCylinderWallGeometry(value)
+  )
 }
 
 export type ProceduralGeometry = z.infer<typeof proceduralGeometrySchema>

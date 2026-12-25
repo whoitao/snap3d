@@ -322,6 +322,8 @@ const arSA: AdminMessages = {
   assetShapeCapsule: 'كبسولة',
   assetShapeRoundedBox: 'مكعب مستدير',
   assetShapeTrapezoidWall: 'جدار شبه منحرف',
+  assetShapeCylinderWall: 'جدار أسطواني',
+  assetShapeDome: 'قبة',
   assetFastenerPartTypeLabel: 'نوع المثبت',
   assetFastenerHeadTypeLabel: 'نوع الرأس',
   assetFastenerThreadGradeLabel: 'دقة السن',
@@ -359,6 +361,10 @@ const arSA: AdminMessages = {
   geometryPrimitiveTrapezoidWallDesc:
     'جدار شبه منحرف بزوايا جانبية قابلة للضبط بشكل مستقل، مناسب للسدود والجدران الساندة والجدران المائلة.',
   geometrySurfaceHyperbolicParaboloid: 'القطع المكافئ الزائدي',
+  geometryPrimitiveCylinderWallDesc:
+    'جدار حلقي يمتد حول نصف قطر مع تعديل زاوية القوس والفتحات، مناسب لليورت والصوامع والأسوار المنحنية.',
+  geometryPrimitiveDomeDesc:
+    'غلاف إهليلجي على الأرض، مناسب لأسقف اليورت والقاعات المقببة والأسقف المنحنية.',
   geometrySurfaceHyperbolicParaboloidDesc:
     'سطح سرجي من عائلتين من القطوع المكافئة، مناسب للمظلات والمنحوتات.',
   geometrySurfaceHyperboloidOneSheet: 'القطع الزائد ذو الطبقة الواحدة',

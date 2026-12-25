@@ -27,11 +27,14 @@ import {
   fitWallOpenings,
   fitWedgeOpenings,
   fitTrapezoidWallOpenings,
+  fitCylinderWallOpenings,
+  cylinderWallArcLength,
   wallOpeningHeight,
   visibleFastenerParamKeys,
   validateWallOpenings,
   validateWedgeOpenings,
   validateTrapezoidWallOpenings,
+  validateCylinderWallOpenings,
   wallProfileCeiling,
   fastenerPlanFromGeometry,
   getGeometryDefinition,
@@ -52,6 +55,7 @@ import {
   type SweepGeometry,
   type TextureChannel,
   type TextureTransform,
+  type CylinderWallGeometry,
   type TrapezoidWallGeometry,
   type WallGeometry,
   type WallOpening,
@@ -2864,15 +2868,24 @@ function isGeometryResettable(geometry: EditableGeometry | ModelGeometry): boole
   return hasGeometryParams(geometry) && geometryDiffersFromDefaults(geometry)
 }
 
+/** 洞口编辑用的墙长：矩形/三角/梯形墙为 width，圆柱墙为展开后的中面弧长。 */
+function wallEditWidth(
+  geometry: WallGeometry | WedgeGeometry | TrapezoidWallGeometry | CylinderWallGeometry,
+): number {
+  return geometry.shape === 'cylinderWall'
+    ? cylinderWallArcLength(geometry.params)
+    : geometry.params.width
+}
+
 function nextWallOpening(
-  geometry: WallGeometry | WedgeGeometry | TrapezoidWallGeometry,
+  geometry: WallGeometry | WedgeGeometry | TrapezoidWallGeometry | CylinderWallGeometry,
   kind: WallOpening['kind'] = 'window',
 ): WallOpening | null {
   // 三角墙 / 梯形墙只有窗洞：落地门洞需要墙体几何的底部缺口
   const profileWall = geometry.shape === 'wedge' || geometry.shape === 'trapezoidWall'
   if (profileWall && kind === 'door') return null
 
-  const wallWidth = geometry.params.width
+  const wallWidth = wallEditWidth(geometry)
   const wallHeight = geometry.params.height
   const margin = WALL_OPENING_MARGIN
   const maxWidth = wallWidth - margin * 2
@@ -2952,6 +2965,20 @@ function fitOpeningsAfterResize(
       ),
     }
   }
+  if (geometry.shape === 'cylinderWall') {
+    return {
+      ...geometry,
+      params: nextParams as CylinderWallGeometry['params'],
+      openings: fitCylinderWallOpenings(
+        {
+          radius: nextParams.radius,
+          arcAngle: nextParams.arcAngle,
+          height: nextParams.height,
+        },
+        geometry.openings,
+      ),
+    }
+  }
   return {
     ...geometry,
     params: nextParams as WallGeometry['params'],
@@ -2959,8 +2986,10 @@ function fitOpeningsAfterResize(
   }
 }
 
-/** 墙体 / 三角墙 / 梯形墙的门窗洞编辑；多选时由外层隐藏，避免批量写入不同几何的洞。 */
-function WallOpeningsEditor<G extends WallGeometry | WedgeGeometry | TrapezoidWallGeometry>({
+/** 墙体 / 三角墙 / 梯形墙 / 圆柱墙的门窗洞编辑；多选时由外层隐藏，避免批量写入不同几何的洞。 */
+function WallOpeningsEditor<
+  G extends WallGeometry | WedgeGeometry | TrapezoidWallGeometry | CylinderWallGeometry,
+>({
   geometry,
   displayFactor,
   onChange,
@@ -2970,8 +2999,10 @@ function WallOpeningsEditor<G extends WallGeometry | WedgeGeometry | TrapezoidWa
   onChange: (next: G, options?: { record?: boolean }) => void
 }) {
   const { messages } = useWebPreferences()
-  // 三角墙 / 梯形墙的洞口沿各自轮廓收敛，且都不支持落地门洞。
+  // 三角墙 / 梯形墙的洞口沿各自轮廓收敛，且都不支持落地门洞；圆柱墙按弧长展开。
   const profileWall = geometry.shape === 'wedge' || geometry.shape === 'trapezoidWall'
+  const wallWidth = wallEditWidth(geometry)
+  const wallHeight = geometry.params.height
   const validate = (width: number, height: number, openings: readonly WallOpening[]) =>
     geometry.shape === 'wedge'
       ? validateWedgeOpenings(width, height, openings)
@@ -2985,7 +3016,12 @@ function WallOpeningsEditor<G extends WallGeometry | WedgeGeometry | TrapezoidWa
             },
             openings,
           )
-        : validateWallOpenings(width, height, openings)
+        : geometry.shape === 'cylinderWall'
+          ? validateCylinderWallOpenings(
+              { radius: geometry.params.radius, arcAngle: geometry.params.arcAngle, height },
+              openings,
+            )
+          : validateWallOpenings(width, height, openings)
   const fit = (width: number, height: number, openings: readonly WallOpening[]) =>
     geometry.shape === 'wedge'
       ? fitWedgeOpenings(width, height, openings)
@@ -2999,8 +3035,13 @@ function WallOpeningsEditor<G extends WallGeometry | WedgeGeometry | TrapezoidWa
             },
             openings,
           )
-        : fitWallOpenings(width, height, openings)
-  const issues = validate(geometry.params.width, geometry.params.height, geometry.openings)
+        : geometry.shape === 'cylinderWall'
+          ? fitCylinderWallOpenings(
+              { radius: geometry.params.radius, arcAngle: geometry.params.arcAngle, height },
+              openings,
+            )
+          : fitWallOpenings(width, height, openings)
+  const issues = validate(wallWidth, wallHeight, geometry.openings)
   const invalidIds = new Set(
     issues.map((issue) => issue.openingId).filter((id): id is string => Boolean(id)),
   )
@@ -3014,9 +3055,7 @@ function WallOpeningsEditor<G extends WallGeometry | WedgeGeometry | TrapezoidWa
         ...geometry,
         openings: geometry.openings.map((opening) => {
           if (opening.id !== id) return opening
-          const [fitted] = fit(geometry.params.width, geometry.params.height, [
-            { ...opening, ...patch },
-          ])
+          const [fitted] = fit(wallWidth, wallHeight, [{ ...opening, ...patch }])
           return fitted ?? opening
         }),
       },
@@ -3072,7 +3111,7 @@ function WallOpeningsEditor<G extends WallGeometry | WedgeGeometry | TrapezoidWa
             const margin = WALL_OPENING_MARGIN
             const isDoor = opening.kind === 'door'
             const minX = margin + opening.width / 2
-            const maxX = Math.max(minX, geometry.params.width - margin - opening.width / 2)
+            const maxX = Math.max(minX, wallWidth - margin - opening.width / 2)
             const maxSill = Math.max(
               margin,
               geometry.params.height - margin - wallOpeningHeight(opening),
@@ -3087,7 +3126,7 @@ function WallOpeningsEditor<G extends WallGeometry | WedgeGeometry | TrapezoidWa
             const maxOpeningWidth = Math.max(
               WALL_OPENING_MIN_SIZE,
               Math.min(
-                geometry.params.width - margin * 2,
+                wallWidth - margin * 2,
                 opening.shape === 'arch'
                   ? opening.height * 2
                   : opening.shape === 'circle'
@@ -3180,7 +3219,7 @@ function WallOpeningsEditor<G extends WallGeometry | WedgeGeometry | TrapezoidWa
                             Math.max(opening.width, WALL_OPENING_MIN_SIZE),
                             Math.max(
                               WALL_OPENING_MIN_SIZE,
-                              Math.min(geometry.params.width - WALL_OPENING_MARGIN * 2, maxHeight),
+                              Math.min(wallWidth - WALL_OPENING_MARGIN * 2, maxHeight),
                             ),
                           ),
                         )
@@ -3658,6 +3697,7 @@ const PARAM_LABEL_KEYS: Record<string, keyof ReturnType<typeof useWebPreferences
   width: 'editorParamWidth',
   leftAngle: 'editorParamLeftAngle',
   rightAngle: 'editorParamRightAngle',
+  arcAngle: 'editorParamArcAngle',
   height: 'editorParamHeight',
   depth: 'editorParamDepth',
   radius: 'editorParamRadius',
@@ -4753,7 +4793,9 @@ function MultiNodeInspector({
                             field.key === 'width' ||
                             field.key === 'height' ||
                             field.key === 'leftAngle' ||
-                            field.key === 'rightAngle'
+                            field.key === 'rightAngle' ||
+                            field.key === 'radius' ||
+                            field.key === 'arcAngle'
                               ? fitOpeningsAfterResize(geometry, nextParams)
                               : null
                           // 墙体/三角墙/梯形墙缩小后把洞口收进新范围，避免留下无法保存的非法草稿。
@@ -4772,7 +4814,10 @@ function MultiNodeInspector({
                   />
                 )
               })}
-              {(shape === 'wall' || shape === 'wedge' || shape === 'trapezoidWall') &&
+              {(shape === 'wall' ||
+                shape === 'wedge' ||
+                shape === 'trapezoidWall' ||
+                shape === 'cylinderWall') &&
                 meshNodes.length === 1 &&
                 hasWallOpenings(firstMeshGeometry) && (
                   <WallOpeningsEditor

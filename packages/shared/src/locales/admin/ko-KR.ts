@@ -305,6 +305,8 @@ const koKR: AdminMessages = {
   assetShapeCapsule: '캡슐',
   assetShapeRoundedBox: '둥근 박스',
   assetShapeTrapezoidWall: '사다리꼴 벽',
+  assetShapeCylinderWall: '원통 벽',
+  assetShapeDome: '돔',
   assetFastenerPartTypeLabel: '체결구 유형',
   assetFastenerHeadTypeLabel: '머리 유형',
   assetFastenerThreadGradeLabel: '나사 등급',
@@ -342,6 +344,10 @@ const koKR: AdminMessages = {
   geometryPrimitiveTrapezoidWallDesc:
     '좌우 측면 각도를 각각 설정할 수 있는 사다리꼴 벽. 둑, 옹벽, 경사 장식 벽에 적합합니다.',
   geometrySurfaceHyperbolicParaboloid: '쌍곡 포물면',
+  geometryPrimitiveCylinderWallDesc:
+    '원주를 따라 펼쳐지는 링형 벽으로 호 각도와 개구부를 조절할 수 있어 게르, 원형 사일로, 곡면 외벽에 적합합니다.',
+  geometryPrimitiveDomeDesc:
+    '바닥이 지면에 닿는 회전 타원체 셸로 게르 지붕, 돔 홀, 곡면 지붕에 적합합니다.',
   geometrySurfaceHyperbolicParaboloidDesc:
     '두 방향 포물선으로 짜인 안장 곡면으로 지붕과 조형물에 적합합니다.',
   geometrySurfaceHyperboloidOneSheet: '단엽 쌍곡면',

@@ -310,6 +310,8 @@ const ptBR: AdminMessages = {
   assetShapeCapsule: 'Cápsula',
   assetShapeRoundedBox: 'Caixa arredondada',
   assetShapeTrapezoidWall: 'Parede trapezoidal',
+  assetShapeCylinderWall: 'Parede cilíndrica',
+  assetShapeDome: 'Cúpula',
   assetFastenerPartTypeLabel: 'Tipo de fixador',
   assetFastenerHeadTypeLabel: 'Tipo de cabeça',
   assetFastenerThreadGradeLabel: 'Classe da rosca',
@@ -349,6 +351,10 @@ const ptBR: AdminMessages = {
   geometryPrimitiveTrapezoidWallDesc:
     'Parede trapezoidal com ângulos esquerdo e direito independentes: barragens, muros de contenção e paredes inclinadas.',
   geometrySurfaceHyperbolicParaboloid: 'Paraboloide hiperbólico',
+  geometryPrimitiveCylinderWallDesc:
+    'Parede anelar desenvolvida sobre um raio, com ângulo do arco e aberturas ajustáveis, para iurtas, silos e fechamentos curvos.',
+  geometryPrimitiveDomeDesc:
+    'Casca elipsoidal apoiada no solo, para telhados de iurta, salões abobadados e coberturas curvas.',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Superfície em sela tecida por duas famílias de parábolas, ideal para coberturas e esculturas.',
   geometrySurfaceHyperboloidOneSheet: 'Hiperboloide de uma folha',

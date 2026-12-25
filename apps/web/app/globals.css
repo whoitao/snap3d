@@ -4088,6 +4088,17 @@ html[data-theme='dark'] .download-badge {
   clip-path: polygon(22% 0, 78% 0, 100% 100%, 0 100%);
 }
 
+/* 圆柱墙：环形墙俯视示意；穹顶：半圆拱顶。 */
+.primitive-icon.shape-cylinderWall {
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  background: transparent;
+}
+
+.primitive-icon.shape-dome {
+  border-radius: 50% 50% 0 0;
+}
+
 /* 程序化曲面：用线条示意曲面轮廓，与实体图元的方块图标区分。 */
 .surface-icon {
   display: block;

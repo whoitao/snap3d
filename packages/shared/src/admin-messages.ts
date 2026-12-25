@@ -310,6 +310,8 @@ const zhCN = {
   assetShapeCapsule: '胶囊',
   assetShapeRoundedBox: '圆角盒',
   assetShapeTrapezoidWall: '梯形墙',
+  assetShapeCylinderWall: '圆柱墙',
+  assetShapeDome: '穹顶',
   assetFastenerPartTypeLabel: '紧固件类型',
   assetFastenerHeadTypeLabel: '头型',
   assetFastenerThreadGradeLabel: '螺纹精度',
@@ -345,6 +347,9 @@ const zhCN = {
   geometryPrimitiveTrapezoidWallDesc:
     '左右斜边角度可独立设置的梯形墙体，适合堤坝、挡土墙与装饰斜边墙。',
   geometrySurfaceHyperbolicParaboloid: '双曲抛物面',
+  geometryPrimitiveCylinderWallDesc:
+    '沿圆周展开的环形墙体，弧角与门窗可调，适合蒙古包、圆形粮仓与弧形围护。',
+  geometryPrimitiveDomeDesc: '底部贴地的旋转椭球壳，适合蒙古包顶、穹顶展厅与曲面屋面。',
   geometrySurfaceHyperbolicParaboloidDesc: '马鞍面，两组抛物线交织，适合棚顶与雕塑。',
   geometrySurfaceHyperboloidOneSheet: '单叶双曲面',
   geometrySurfaceHyperboloidOneSheetDesc: '中央收腰的直纹曲面，适合塔身与灯柱。',
@@ -963,6 +968,8 @@ const enUS: AdminMessages = {
   assetShapeCapsule: 'Capsule',
   assetShapeRoundedBox: 'Rounded box',
   assetShapeTrapezoidWall: 'Trapezoid wall',
+  assetShapeCylinderWall: 'Cylinder wall',
+  assetShapeDome: 'Dome',
   assetFastenerPartTypeLabel: 'Fastener type',
   assetFastenerHeadTypeLabel: 'Head type',
   assetFastenerThreadGradeLabel: 'Thread grade',
@@ -1000,6 +1007,10 @@ const enUS: AdminMessages = {
   geometryPrimitiveTrapezoidWallDesc:
     'Trapezoid wall with independently adjustable left and right side angles, for dams, retaining walls and slanted feature walls.',
   geometrySurfaceHyperbolicParaboloid: 'Hyperbolic paraboloid',
+  geometryPrimitiveCylinderWallDesc:
+    'Ring wall swept around a radius with adjustable arc angle and openings, for yurts, silos and curved enclosures.',
+  geometryPrimitiveDomeDesc:
+    'Ellipsoidal shell seated on the ground, for yurt roofs, domed halls and curved canopies.',
   geometrySurfaceHyperbolicParaboloidDesc:
     'A saddle surface woven from two parabolic rulings, handy for canopies and sculptures.',
   geometrySurfaceHyperboloidOneSheet: 'Hyperboloid (one sheet)',

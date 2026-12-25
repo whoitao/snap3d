@@ -309,6 +309,8 @@ const viVN: AdminMessages = {
   assetShapeCapsule: 'Hình viên nang',
   assetShapeRoundedBox: 'Hộp bo góc',
   assetShapeTrapezoidWall: 'Tường hình thang',
+  assetShapeCylinderWall: 'Tường trụ',
+  assetShapeDome: 'Mái vòm',
   assetFastenerPartTypeLabel: 'Loại bu lông',
   assetFastenerHeadTypeLabel: 'Kiểu đầu',
   assetFastenerThreadGradeLabel: 'Cấp ren',
@@ -346,6 +348,10 @@ const viVN: AdminMessages = {
   geometryPrimitiveTrapezoidWallDesc:
     'Tường hình thang với góc trái và phải đặt riêng, phù hợp cho đập, tường chắn và vách xiên trang trí.',
   geometrySurfaceHyperbolicParaboloid: 'Paraboloid hypebol',
+  geometryPrimitiveCylinderWallDesc:
+    'Tường vòng trải theo bán kính với góc cung và cửa điều chỉnh được, phù hợp cho lều yurt, silo và vách cong.',
+  geometryPrimitiveDomeDesc:
+    'Vỏ ellipsoid đặt trên mặt đất, phù hợp cho mái lều yurt, sảnh mái vòm và mái cong.',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Mặt yên ngựa dệt từ hai họ parabol, phù hợp cho mái che và tác phẩm điêu khắc.',
   geometrySurfaceHyperboloidOneSheet: 'Hypeboloid một tầng',

@@ -1,9 +1,11 @@
 import {
   DEFAULT_PRIMITIVE_PARAMS,
   DEFAULT_PROCEDURAL_PARAMS,
+  DOME_PROFILE_SEGMENTS,
   PRIMITIVE_SHAPES,
   PROCEDURAL_SHAPES,
   WALL_OPENING_MAX,
+  cylinderWallSegments,
   type FastenerHeadType,
   type FastenerPartType,
   type FastenerThreadGrade,
@@ -45,6 +47,8 @@ export type GeometryConstructorName =
   | 'CapsuleGeometry'
   | 'RoundedBoxGeometry'
   | 'TrapezoidWallGeometry'
+  | 'CylinderWallGeometry'
+  | 'DomeGeometry'
 
 export interface GeometryParamDefinition {
   key: string
@@ -467,6 +471,86 @@ export const GEOMETRY_DEFS = {
       const arches = Math.min(openings * 2, Math.max(0, Math.floor(fields?.archOpeningCount ?? 0)))
       return { triangles: 12 + 20 * openings + 4 * 16 * arches, source: 'estimate' }
     },
+  },
+  cylinderWall: {
+    kind: 'primitive',
+    shape: 'cylinderWall',
+    label: 'cylinderWall',
+    params: [
+      lengthParam('radius', DEFAULT_BY_SHAPE.cylinderWall.radius, { min: 0.05, max: 100 }),
+      lengthParam('height', DEFAULT_BY_SHAPE.cylinderWall.height, { min: 0.1, max: 50 }),
+      lengthParam('thickness', DEFAULT_BY_SHAPE.cylinderWall.thickness, { min: 0.02, max: 2 }),
+      angleParam('arcAngle', DEFAULT_BY_SHAPE.cylinderWall.arcAngle, 15, 360),
+      {
+        key: 'archSegments',
+        label: 'archSegments',
+        valueType: 'count',
+        min: 4,
+        max: 64,
+        step: 1,
+        integer: true,
+        required: true,
+        default: DEFAULT_BY_SHAPE.cylinderWall.archSegments,
+        hidden: true,
+      },
+    ],
+    defaults: DEFAULT_BY_SHAPE.cylinderWall,
+    geometryArgs: (params) => ({
+      constructor: 'CylinderWallGeometry',
+      args: [
+        params.radius,
+        params.height,
+        params.thickness,
+        params.arcAngle,
+        params.archSegments ?? 16,
+      ],
+    }),
+    // 墙体绕自身包围盒中心竖直居中：洞口弯到圆周上不改变高度方向。
+    groundOffset: (params) => params.height / 2,
+    edgeHighlight: false,
+    // 弯曲需要沿弧长切片：8 个跨全长三角面各被切成 2N-1 个三角形，
+    // 另有 4 个端面三角面（常量 x）保持整片 → 8×(2N-1)+4 = 16N-4。
+    // 有洞口时沿用墙体的上界公式再乘切片数，作为预算上界。
+    estimate: (params, fields) => {
+      const slices = cylinderWallSegments(numberOr(params, 'arcAngle', 360))
+      const openings = Math.min(
+        WALL_OPENING_MAX,
+        Math.max(0, Math.floor(fields?.openingCount ?? 0)),
+      )
+      if (openings === 0) return exact(16 * slices - 4)
+      const arches = Math.min(openings * 2, Math.max(0, Math.floor(fields?.archOpeningCount ?? 0)))
+      const segments = Math.min(64, Math.max(4, Math.floor(numberOr(params, 'archSegments', 16))))
+      return {
+        triangles: (12 + 20 * openings + 4 * segments * arches) * slices,
+        source: 'estimate',
+      }
+    },
+  },
+  dome: {
+    kind: 'primitive',
+    shape: 'dome',
+    label: 'dome',
+    params: [
+      lengthParam('radius', DEFAULT_BY_SHAPE.dome.radius, { min: 0.05, max: 100 }),
+      lengthParam('height', DEFAULT_BY_SHAPE.dome.height, { min: 0.05, max: 50 }),
+      lengthParam('thickness', DEFAULT_BY_SHAPE.dome.thickness, { min: 0.02, max: 2 }),
+      countParam('radialSegments', DEFAULT_BY_SHAPE.dome.radialSegments, 3, 128),
+    ],
+    defaults: DEFAULT_BY_SHAPE.dome,
+    geometryArgs: (params) => ({
+      constructor: 'DomeGeometry',
+      args: [params.radius, params.height, params.thickness, params.radialSegments],
+    }),
+    // 母线与底环都在 y ≥ 0，节点原点即底面圆心，落地不需要抬升。
+    groundOffset: () => 0,
+    edgeHighlight: false,
+    // LatheGeometry：外/内轮廓各 steps+1 点 + 底环闭合点 → (points-1)×segments×2。
+    estimate: (params) =>
+      exact(
+        2 *
+          (2 * DOME_PROFILE_SEGMENTS + 2) *
+          countOr(params, 'radialSegments', DEFAULT_BY_SHAPE.dome.radialSegments),
+      ),
   },
 } satisfies Record<PrimitiveShape, PrimitiveGeometryDefinition>
 

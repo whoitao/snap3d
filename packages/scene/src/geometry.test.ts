@@ -51,6 +51,14 @@ const SAMPLE_PARAMS: Record<PrimitiveGeometry['shape'], Array<Record<string, num
     DEFAULT_PRIMITIVE_PARAMS.trapezoidWall,
     { width: 3, leftAngle: 90, rightAngle: 60, height: 2, depth: 0.4, uvRotation: 30 },
   ],
+  cylinderWall: [
+    DEFAULT_PRIMITIVE_PARAMS.cylinderWall,
+    { radius: 2, height: 3, thickness: 0.3, arcAngle: 220, archSegments: 12 },
+  ],
+  dome: [
+    DEFAULT_PRIMITIVE_PARAMS.dome,
+    { radius: 2.4, height: 1.8, thickness: 0.15, radialSegments: 5 },
+  ],
 }
 
 describe('A4 几何创建与估算一致性', () => {
@@ -62,8 +70,13 @@ describe('A4 几何创建与估算一致性', () => {
         const geometry = createPrimitiveGeometryObject(asGeometry(shape, params))
 
         expect(geometry.attributes.position.count, shape).toBeGreaterThan(0)
-        // roundedBox（three-stdlib）、wedge（自研 BufferGeometry）与梯形墙（ExtrudeGeometry）为非索引几何。
-        if (shape === 'roundedBox' || shape === 'wedge' || shape === 'trapezoidWall') {
+        // roundedBox（three-stdlib）、wedge（自研 BufferGeometry）与梯形墙/圆柱墙（ExtrudeGeometry）为非索引几何。
+        if (
+          shape === 'roundedBox' ||
+          shape === 'wedge' ||
+          shape === 'trapezoidWall' ||
+          shape === 'cylinderWall'
+        ) {
           expect(geometry.index, shape).toBeNull()
         } else {
           expect(geometry.index?.count ?? 0, shape).toBeGreaterThan(0)
@@ -166,6 +179,64 @@ describe('A4 几何创建与估算一致性', () => {
     } as PrimitiveGeometry)
     expect(triangleCount(skipped)).toBe(12)
     skipped.dispose()
+  })
+
+  it('圆柱墙洞口沿墙厚径向贯通，越界洞口按无洞墙体处理', () => {
+    const params = { radius: 2.5, height: 2.5, thickness: 0.2, arcAngle: 360, archSegments: 16 }
+    const pierced = createPrimitiveGeometryObject({
+      kind: 'primitive',
+      shape: 'cylinderWall',
+      params,
+      openings: [
+        {
+          id: 'op_a',
+          kind: 'door',
+          shape: 'rect',
+          x: Math.PI * 2.5 + 0.6,
+          y: 0,
+          width: 1,
+          height: 2,
+        },
+      ],
+    } as PrimitiveGeometry)
+    expect(triangleCount(pierced)).toBeGreaterThan(12)
+    expect(triangleCount(pierced)).toBeLessThanOrEqual(
+      estimateTriangles('cylinderWall', params, { openingCount: 1 }).triangles,
+    )
+    // 整圆：外半径 = radius + thickness/2，高度方向仍居中
+    const box = pierced.boundingBox!
+    expect(box.max.x).toBeCloseTo(2.6, 2)
+    expect(box.min.x).toBeCloseTo(-2.6, 2)
+    expect(box.max.z).toBeCloseTo(2.6, 2)
+    expect(box.max.y - box.min.y).toBeCloseTo(2.5)
+    pierced.dispose()
+
+    // 洞口落在弧长范围外，被跳过：只剩按弧长切片的无洞墙体
+    const quarter = { radius: 2.5, height: 2.5, thickness: 0.2, arcAngle: 90, archSegments: 16 }
+    const skipped = createPrimitiveGeometryObject({
+      kind: 'primitive',
+      shape: 'cylinderWall',
+      params: quarter,
+      openings: [
+        { id: 'op_b', kind: 'window', shape: 'rect', x: 5, y: 1, width: 0.8, height: 0.8 },
+      ],
+    } as PrimitiveGeometry)
+    expect(triangleCount(skipped)).toBe(estimateTriangles('cylinderWall', quarter).triangles)
+    skipped.dispose()
+  })
+
+  it('穹顶是封闭壳体：底面贴 y=0、顶点到 height，厚度收进内轮廓', () => {
+    const geometry = createPrimitiveGeometryObject(
+      asGeometry('dome', DEFAULT_PRIMITIVE_PARAMS.dome),
+    )
+    const box = geometry.boundingBox!
+    expect(box.min.y).toBeCloseTo(0, 6)
+    expect(box.max.y).toBeCloseTo(DEFAULT_PRIMITIVE_PARAMS.dome.height!, 6)
+    expect(Math.max(Math.abs(box.min.x), Math.abs(box.max.x))).toBeCloseTo(
+      DEFAULT_PRIMITIVE_PARAMS.dome.radius!,
+      2,
+    )
+    geometry.dispose()
   })
 
   it('未知形状抛错，不静默返回空几何', () => {

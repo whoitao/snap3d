@@ -312,6 +312,8 @@ const ruRU: AdminMessages = {
   assetShapeCapsule: 'Капсула',
   assetShapeRoundedBox: 'Скруглённый куб',
   assetShapeTrapezoidWall: 'Трапециевидная стена',
+  assetShapeCylinderWall: 'Цилиндрическая стена',
+  assetShapeDome: 'Купол',
   assetFastenerPartTypeLabel: 'Тип крепежа',
   assetFastenerHeadTypeLabel: 'Тип головки',
   assetFastenerThreadGradeLabel: 'Класс резьбы',
@@ -350,6 +352,10 @@ const ruRU: AdminMessages = {
   geometryPrimitiveTrapezoidWallDesc:
     'Трапециевидная стена с независимыми углами сторон: дамбы, подпорные стены и скошенные панели.',
   geometrySurfaceHyperbolicParaboloid: 'Гиперболический параболоид',
+  geometryPrimitiveCylinderWallDesc:
+    'Кольцевая стена, развёрнутая по радиусу, с настраиваемым углом дуги и проёмами — для юрт, силосов и криволинейных ограждений.',
+  geometryPrimitiveDomeDesc:
+    'Эллипсоидная оболочка, стоящая на земле, — для крыш юрт, купольных залов и криволинейных кровель.',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Седловая поверхность из двух семейств парабол, подходит для навесов и скульптур.',
   geometrySurfaceHyperboloidOneSheet: 'Однополостный гиперболоид',

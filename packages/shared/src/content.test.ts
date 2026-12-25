@@ -8,9 +8,12 @@ import {
   createAssetPresetBodySchema,
   createProjectTypeBodySchema,
   environmentConfigSchema,
+  fitCylinderWallOpenings,
   fitWallOpenings,
   fitWedgeOpenings,
   fitTrapezoidWallOpenings,
+  cylinderWallArcLength,
+  validateCylinderWallOpenings,
   validateWallOpenings,
   validateWedgeOpenings,
   validateTrapezoidWallOpenings,
@@ -375,6 +378,45 @@ describe('墙体洞口兜底', () => {
     expect(fitted).toBeDefined()
     // 洞口右边缘 3.6 处可用高度 0.693，再减 5 cm 边距
     expect(fitted!.y + fitted!.height).toBeCloseTo(0.643, 3)
+  })
+
+  it('圆柱墙洞口按展开弧长校验：半径与弧角决定可用周长', () => {
+    // r=2、360°：弧长 4π ≈ 12.57，接缝两侧各留 5cm
+    const full = { radius: 2, arcAngle: 360, height: 3 }
+    expect(cylinderWallArcLength(full)).toBeCloseTo(4 * Math.PI, 6)
+    expect(validateCylinderWallOpenings(full, [windowAt(6, 1, 0.8, 0.8)])).toHaveLength(0)
+
+    // 贴到弧长末端（只剩 10cm）时越界
+    const seam = windowAt(4 * Math.PI - 0.1, 1, 0.8, 0.8)
+    expect(
+      validateCylinderWallOpenings(full, [seam]).some((issue) => issue.code === 'out_of_bounds'),
+    ).toBe(true)
+  })
+
+  it('圆柱墙支持落地门洞，弧形墙按弧长收紧并兜底', () => {
+    const door: WallOpening = {
+      id: 'door',
+      kind: 'door',
+      shape: 'rect',
+      x: 2.6,
+      y: 0,
+      width: 1,
+      height: 2,
+    }
+    const full = { radius: 2, arcAngle: 360, height: 3 }
+    expect(validateCylinderWallOpenings(full, [door])).toHaveLength(0)
+
+    // 90° 弧 → 弧长 π ≈ 3.14，同一个门洞落到弧外
+    const quarter = { radius: 2, arcAngle: 90, height: 3 }
+    expect(cylinderWallArcLength(quarter)).toBeCloseTo(Math.PI, 6)
+    expect(
+      validateCylinderWallOpenings(quarter, [door]).some((issue) => issue.code === 'out_of_bounds'),
+    ).toBe(true)
+
+    const [fitted] = fitCylinderWallOpenings(quarter, [{ ...door, x: 5 }])
+    expect(fitted).toBeDefined()
+    expect(fitted!.y).toBe(0)
+    expect(fitted!.x).toBeLessThanOrEqual(Math.PI - 0.05 - 1 / 2 + 1e-6)
   })
 
   it('圆形窗洞高度跟随直径，并同时受墙宽与墙高限制', () => {

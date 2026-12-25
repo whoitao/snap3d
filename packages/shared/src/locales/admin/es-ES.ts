@@ -314,6 +314,8 @@ const esES: AdminMessages = {
   assetShapeCapsule: 'Cápsula',
   assetShapeRoundedBox: 'Caja redondeada',
   assetShapeTrapezoidWall: 'Muro trapezoidal',
+  assetShapeCylinderWall: 'Muro cilíndrico',
+  assetShapeDome: 'Cúpula',
   assetFastenerPartTypeLabel: 'Tipo de tornillo',
   assetFastenerHeadTypeLabel: 'Tipo de cabeza',
   assetFastenerThreadGradeLabel: 'Calidad de rosca',
@@ -353,6 +355,10 @@ const esES: AdminMessages = {
   geometryPrimitiveTrapezoidWallDesc:
     'Muro trapezoidal con ángulos izquierdo y derecho independientes: presas, muros de contención y paramentos inclinados.',
   geometrySurfaceHyperbolicParaboloid: 'Paraboloide hiperbólico',
+  geometryPrimitiveCylinderWallDesc:
+    'Muro anular desplegado sobre un radio, con ángulo de arco y huecos ajustables, para yurtas, silos y cerramientos curvos.',
+  geometryPrimitiveDomeDesc:
+    'Cáscara elipsoidal apoyada en el suelo, para techos de yurta, salas abovedadas y cubiertas curvas.',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Superficie en silla tejida por dos familias de parábolas, útil para cubiertas y esculturas.',
   geometrySurfaceHyperboloidOneSheet: 'Hiperboloide de una hoja',

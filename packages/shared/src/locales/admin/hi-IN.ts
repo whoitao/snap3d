@@ -320,6 +320,8 @@ const hiIN: AdminMessages = {
   assetShapeCapsule: 'कैप्सूल',
   assetShapeRoundedBox: 'गोल बॉक्स',
   assetShapeTrapezoidWall: 'समलंब दीवार',
+  assetShapeCylinderWall: 'बेलनाकार दीवार',
+  assetShapeDome: 'गुंबद',
   assetFastenerPartTypeLabel: 'फास्टनर प्रकार',
   assetFastenerHeadTypeLabel: 'सिर का प्रकार',
   assetFastenerThreadGradeLabel: 'थ्रेड ग्रेड',
@@ -356,6 +358,10 @@ const hiIN: AdminMessages = {
   geometryPrimitiveTrapezoidWallDesc:
     'बाएँ-दाएँ कोण अलग-अलग सेट करने योग्य समलंब दीवार, बांध, रिटेनिंग वॉल और तिरछी सजावटी दीवारों के लिए।',
   geometrySurfaceHyperbolicParaboloid: 'अतिपरवलयिक परवलयज',
+  geometryPrimitiveCylinderWallDesc:
+    'त्रिज्या के चारों ओर फैली वलयाकार दीवार, चाप कोण और द्वार-खिड़कियाँ समायोज्य, यर्ट, साइलो और घुमावदार घेरों के लिए।',
+  geometryPrimitiveDomeDesc:
+    'ज़मीन पर टिका घूर्णन दीर्घवृत्तीय खोल, यर्ट छत, गुंबद हॉल और घुमावदार छतों के लिए।',
   geometrySurfaceHyperbolicParaboloidDesc:
     'दो परवलयों से बनी काठी जैसी सतह, छज्जों और मूर्तियों के लिए उपयुक्त।',
   geometrySurfaceHyperboloidOneSheet: 'एक-चादर अतिपरवलयज',

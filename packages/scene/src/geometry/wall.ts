@@ -1,4 +1,11 @@
-import { wallOpeningHeight, type WallGeometry, type WallOpening } from '@snap3d/shared'
+import {
+  cylinderWallArcLength,
+  cylinderWallSegments,
+  wallOpeningHeight,
+  type CylinderWallGeometry,
+  type WallGeometry,
+  type WallOpening,
+} from '@snap3d/shared'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
@@ -300,15 +307,193 @@ function createArchSpandrelShape(
 }
 
 export function buildWallGeometry(geometry: WallGeometry): THREE.BufferGeometry {
-  const width = safeSize(geometry.params.width, 4)
-  const height = safeSize(geometry.params.height, 3)
+  return buildFlatWall({
+    width: geometry.params.width,
+    height: geometry.params.height,
+    thickness: geometry.params.thickness,
+    segments: geometry.params.archSegments ?? 16,
+    openings: geometry.openings,
+  })
+}
+
+/**
+ * 圆柱墙：先按展开后的弧长生成同尺寸平面墙，再把顶点弯到圆周上。
+ *
+ * 局部坐标：
+ * - 轴线在 Y 轴（原点为圆心），XZ 半径范围 [radius - thickness/2, radius + thickness/2]
+ * - Y 仍以墙体中心为 0，范围 [-height/2, height/2]
+ * - 弧段以 +Z 方向为中心，跨角 arcAngle，首尾接缝在 -Z 方向
+ *
+ * 洞口 x/width 存的是沿中面的弧长，因此展开成平面墙后可直接复用墙体洞口采样；
+ * 弯曲前需要沿墙长切片（挤出几何只在墙端有顶点），切片保留 UV，法线在弯曲后重算。
+ */
+export function buildCylinderWallGeometry(geometry: CylinderWallGeometry): THREE.BufferGeometry {
+  const radius = safeSize(geometry.params.radius, 2.5)
+  const height = safeSize(geometry.params.height, 2.5)
   const thickness = safeSize(geometry.params.thickness, 0.2)
   const segments = safeSegments(geometry.params.archSegments ?? 16)
+  const arcAngle = Math.min(360, Math.max(15, geometry.params.arcAngle))
+  const arcLength = cylinderWallArcLength({ radius, arcAngle })
+
+  const flat = buildFlatWall({
+    width: arcLength,
+    height,
+    thickness,
+    segments,
+    openings: geometry.openings ?? [],
+  })
+  const sliced = sliceAlongX(flat, cylinderWallSegments(arcAngle), arcLength)
+  flat.dispose()
+  return bendToCylinder(sliced, radius, arcAngle)
+}
+
+interface SliceVertex {
+  x: number
+  y: number
+  z: number
+  u: number
+  v: number
+}
+
+/** 按平面 x = cut 切分多边形，返回两侧（各 ≥3 顶点）的多边形。 */
+function splitPolygon(polygon: readonly SliceVertex[], cut: number): SliceVertex[][] {
+  const left: SliceVertex[] = []
+  const right: SliceVertex[] = []
+  for (let index = 0; index < polygon.length; index += 1) {
+    const current = polygon[index]!
+    const next = polygon[(index + 1) % polygon.length]!
+    const currentSide = current.x - cut
+    const nextSide = next.x - cut
+    if (currentSide <= 0) left.push(current)
+    if (currentSide >= 0) right.push(current)
+    if ((currentSide < 0 && nextSide > 0) || (currentSide > 0 && nextSide < 0)) {
+      const ratio = currentSide / (currentSide - nextSide)
+      const crossing: SliceVertex = {
+        x: current.x + (next.x - current.x) * ratio,
+        y: current.y + (next.y - current.y) * ratio,
+        z: current.z + (next.z - current.z) * ratio,
+        u: current.u + (next.u - current.u) * ratio,
+        v: current.v + (next.v - current.v) * ratio,
+      }
+      left.push(crossing)
+      right.push(crossing)
+    }
+  }
+  const parts: SliceVertex[][] = []
+  if (left.length >= 3) parts.push(left)
+  if (right.length >= 3) parts.push(right)
+  return parts
+}
+
+/**
+ * 沿 X 把三角面切成 slices 段：弯曲需要沿墙长细分，但挤出几何只在墙端有顶点。
+ * 切分保留 UV，法线在弯曲后统一重算；端面等常量 x 的三角面保持整片。
+ */
+function sliceAlongX(
+  geometry: THREE.BufferGeometry,
+  slices: number,
+  width: number,
+): THREE.BufferGeometry {
+  const count = Math.max(1, Math.floor(slices))
+  if (count <= 1) return geometry
+
+  const position = geometry.getAttribute('position')
+  const uvAttribute = geometry.getAttribute('uv')
+  const index = geometry.index
+  const vertexCount = index ? index.count : position.count
+  const read = (vertex: number): SliceVertex => ({
+    x: position.getX(vertex),
+    y: position.getY(vertex),
+    z: position.getZ(vertex),
+    u: uvAttribute ? uvAttribute.getX(vertex) : 0,
+    v: uvAttribute ? uvAttribute.getY(vertex) : 0,
+  })
+
+  const halfWidth = width / 2
+  const cuts: number[] = []
+  for (let index2 = 1; index2 < count; index2 += 1) {
+    cuts.push(-halfWidth + (width * index2) / count)
+  }
+
+  const positions: number[] = []
+  const uvs: number[] = []
+  const emit = (polygon: readonly SliceVertex[]): void => {
+    for (let index2 = 1; index2 < polygon.length - 1; index2 += 1) {
+      for (const vertex of [polygon[0]!, polygon[index2]!, polygon[index2 + 1]!]) {
+        positions.push(vertex.x, vertex.y, vertex.z)
+        uvs.push(vertex.u, vertex.v)
+      }
+    }
+  }
+
+  for (let cursor = 0; cursor < vertexCount; cursor += 3) {
+    const triangle = [
+      read(index ? index.getX(cursor) : cursor),
+      read(index ? index.getX(cursor + 1) : cursor + 1),
+      read(index ? index.getX(cursor + 2) : cursor + 2),
+    ]
+    const minX = Math.min(triangle[0]!.x, triangle[1]!.x, triangle[2]!.x)
+    const maxX = Math.max(triangle[0]!.x, triangle[1]!.x, triangle[2]!.x)
+    let parts: SliceVertex[][] = [triangle]
+    for (const cut of cuts) {
+      if (cut <= minX + EPSILON || cut >= maxX - EPSILON) continue
+      const next: SliceVertex[][] = []
+      for (const part of parts) next.push(...splitPolygon(part, cut))
+      parts = next
+    }
+    for (const part of parts) emit(part)
+  }
+
+  const result = new THREE.BufferGeometry()
+  result.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  if (uvAttribute) result.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  return result
+}
+
+/** 把展开后的平面墙映射到圆周：x 为弧长，z 为径向偏移。 */
+function bendToCylinder(
+  geometry: THREE.BufferGeometry,
+  radius: number,
+  arcAngle: number,
+): THREE.BufferGeometry {
+  const total = (Math.min(360, Math.max(15, arcAngle)) * Math.PI) / 180
+  // 整圆时留一道极窄的缝，避免首尾径向端面完全重合造成 z-fighting。
+  const arc = Math.min(total, Math.PI * 2 - 0.0005)
+  const position = geometry.getAttribute('position')
+  for (let index = 0; index < position.count; index += 1) {
+    const x = position.getX(index)
+    const y = position.getY(index)
+    const z = position.getZ(index)
+    const phi = (x / radius) * (arc / total)
+    const ring = radius + z
+    position.setXYZ(index, ring * Math.sin(phi), y, ring * Math.cos(phi))
+  }
+  position.needsUpdate = true
+  geometry.computeVertexNormals()
+  geometry.computeBoundingBox()
+  geometry.computeBoundingSphere()
+  return geometry
+}
+
+interface FlatWallInput {
+  width: number
+  height: number
+  thickness: number
+  segments: number
+  openings: readonly WallOpening[]
+}
+
+/** 平面墙核心：给定尺寸与洞口直接挤出，墙体与圆柱墙共用。 */
+function buildFlatWall(input: FlatWallInput): THREE.BufferGeometry {
+  const width = safeSize(input.width, 4)
+  const height = safeSize(input.height, 3)
+  const thickness = safeSize(input.thickness, 0.2)
+  const segments = safeSegments(input.segments)
 
   const halfWidth = width / 2
   const halfHeight = height / 2
 
-  const openings = geometry.openings
+  const openings = input.openings
     .map((opening) => openingLocal(opening, width, height))
     .filter((opening): opening is LocalOpening => opening !== null)
 

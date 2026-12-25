@@ -309,6 +309,8 @@ const deDE: AdminMessages = {
   assetShapeCapsule: 'Kapsel',
   assetShapeRoundedBox: 'Abgerundeter Würfel',
   assetShapeTrapezoidWall: 'Trapezwand',
+  assetShapeCylinderWall: 'Zylinderwand',
+  assetShapeDome: 'Kuppel',
   assetFastenerPartTypeLabel: 'Befestigungstyp',
   assetFastenerHeadTypeLabel: 'Kopfform',
   assetFastenerThreadGradeLabel: 'Gewindegüte',
@@ -347,6 +349,10 @@ const deDE: AdminMessages = {
   geometryPrimitiveTrapezoidWallDesc:
     'Trapezwand mit getrennt einstellbaren Seitenwinkeln – für Dämme, Stützmauern und schräge Zierwände.',
   geometrySurfaceHyperbolicParaboloid: 'Hyperbolisches Paraboloid',
+  geometryPrimitiveCylinderWallDesc:
+    'Ringförmige Wand entlang eines Radius mit einstellbarem Bogenwinkel und Öffnungen, für Jurten, Silos und geschwungene Umfassungen.',
+  geometryPrimitiveDomeDesc:
+    'Auf dem Boden sitzende Rotationsellipsoid-Schale, für Jurten-Dächer, Kuppelhallen und gekrümmte Dächer.',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Sattelfläche aus zwei Parabelscharen, geeignet für Dächer und Skulpturen.',
   geometrySurfaceHyperboloidOneSheet: 'Einschaliges Hyperboloid',

@@ -299,6 +299,8 @@ const zhTW: AdminMessages = {
   assetShapeCapsule: '膠囊',
   assetShapeRoundedBox: '圓角盒',
   assetShapeTrapezoidWall: '梯形牆',
+  assetShapeCylinderWall: '圓柱牆',
+  assetShapeDome: '穹頂',
   assetFastenerPartTypeLabel: '緊固件類型',
   assetFastenerHeadTypeLabel: '頭型',
   assetFastenerThreadGradeLabel: '螺紋精度',
@@ -334,6 +336,9 @@ const zhTW: AdminMessages = {
   geometryPrimitiveTrapezoidWallDesc:
     '左右斜邊角度可獨立設定的梯形牆體，適合堤壩、擋土牆與裝飾斜邊牆。',
   geometrySurfaceHyperbolicParaboloid: '雙曲拋物面',
+  geometryPrimitiveCylinderWallDesc:
+    '沿圓周展開的環形牆體，弧角與門窗可調，適合蒙古包、圓形糧倉與弧形圍護。',
+  geometryPrimitiveDomeDesc: '底部貼地的旋轉橢球殼，適合蒙古包頂、穹頂展廳與曲面屋面。',
   geometrySurfaceHyperbolicParaboloidDesc: '馬鞍面，由兩組拋物線交織而成，適合棚頂與雕塑。',
   geometrySurfaceHyperboloidOneSheet: '單葉雙曲面',
   geometrySurfaceHyperboloidOneSheetDesc: '中央收腰的直紋曲面，適合塔身與燈柱。',

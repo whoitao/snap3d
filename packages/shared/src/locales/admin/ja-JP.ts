@@ -307,6 +307,8 @@ const jaJP: AdminMessages = {
   assetShapeCapsule: 'カプセル',
   assetShapeRoundedBox: '角丸ボックス',
   assetShapeTrapezoidWall: '台形の壁',
+  assetShapeCylinderWall: '円柱壁',
+  assetShapeDome: 'ドーム',
   assetFastenerPartTypeLabel: '締結具タイプ',
   assetFastenerHeadTypeLabel: '頭部タイプ',
   assetFastenerThreadGradeLabel: 'ねじ精度',
@@ -343,6 +345,10 @@ const jaJP: AdminMessages = {
   geometryPrimitiveTrapezoidWallDesc:
     '左右の斜辺角度を個別に設定できる台形の壁。堤防、擁壁、斜辺の装飾壁に適しています。',
   geometrySurfaceHyperbolicParaboloid: '双曲放物面',
+  geometryPrimitiveCylinderWallDesc:
+    '円周に沿って展開するリング状の壁。弧角と開口部を調整でき、ゲルや円形サイロ、曲線状の囲いに適しています。',
+  geometryPrimitiveDomeDesc:
+    '底面を地面に置く回転楕円体シェル。ゲルの屋根、ドームホール、曲面屋根に適しています。',
   geometrySurfaceHyperbolicParaboloidDesc:
     '2 方向の放物線で編まれた鞍型の曲面。屋根や彫刻に適しています。',
   geometrySurfaceHyperboloidOneSheet: '一葉双曲面',

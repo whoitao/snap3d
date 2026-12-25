@@ -163,6 +163,8 @@ const SHAPE_LABEL_KEYS: Record<PrimitiveShape, AdminMessageKey> = {
   capsule: 'assetShapeCapsule',
   roundedBox: 'assetShapeRoundedBox',
   trapezoidWall: 'assetShapeTrapezoidWall',
+  cylinderWall: 'assetShapeCylinderWall',
+  dome: 'assetShapeDome',
 }
 
 const PART_TYPE_LABEL_KEYS: Record<FastenerPartType, AdminMessageKey> = {

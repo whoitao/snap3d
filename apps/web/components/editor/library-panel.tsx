@@ -110,6 +110,8 @@ export function LibraryPanel(props: LibraryPanelProps) {
     capsule: messages.editorPrimitiveCapsule,
     roundedBox: messages.editorPrimitiveRoundedBox,
     trapezoidWall: messages.editorPrimitiveTrapezoidWall,
+    cylinderWall: messages.editorPrimitiveCylinderWall,
+    dome: messages.editorPrimitiveDome,
   }
 
   const proceduralLabels: Record<ProceduralShape, string> = {

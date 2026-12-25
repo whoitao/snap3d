@@ -316,6 +316,8 @@ const frFR: AdminMessages = {
   assetShapeCapsule: 'Capsule',
   assetShapeRoundedBox: 'Boîte arrondie',
   assetShapeTrapezoidWall: 'Mur trapézoïdal',
+  assetShapeCylinderWall: 'Mur cylindrique',
+  assetShapeDome: 'Dôme',
   assetFastenerPartTypeLabel: 'Type de fixation',
   assetFastenerHeadTypeLabel: 'Type de tête',
   assetFastenerThreadGradeLabel: 'Qualité de filetage',
@@ -356,6 +358,10 @@ const frFR: AdminMessages = {
   geometryPrimitiveTrapezoidWallDesc:
     'Mur trapézoïdal dont les angles gauche et droit se règlent séparément : digues, murs de soutènement et parois biseautées.',
   geometrySurfaceHyperbolicParaboloid: 'Paraboloïde hyperbolique',
+  geometryPrimitiveCylinderWallDesc:
+    'Mur annulaire déployé autour d’un rayon, angle de l’arc et ouvertures réglables, pour yourtes, silos et enceintes courbes.',
+  geometryPrimitiveDomeDesc:
+    'Coque ellipsoïdale posée au sol, pour toits de yourte, halls en dôme et auvents courbes.',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Surface en selle tissée par deux familles de paraboles, adaptée aux auvents et sculptures.',
   geometrySurfaceHyperboloidOneSheet: 'Hyperboloïde à une nappe',

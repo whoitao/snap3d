@@ -228,6 +228,27 @@ function support(geometry: PrimitiveGeometry | ProceduralGeometry, d: Vec3): num
         hz * Math.abs(dz)
       )
     }
+    case 'cylinderWall': {
+      const radius = param(p, 'radius', defaults.radius)
+      const height = param(p, 'height', defaults.height)
+      const thickness = param(p, 'thickness', defaults.thickness)
+      const arc = Math.min(360, Math.max(15, param(p, 'arcAngle', defaults.arcAngle)))
+      // 弧面绕 Y 轴展开：φ = atan2(x, z) 是方向角，弧段只覆盖 [-θ/2, θ/2]。
+      const alpha = Math.atan2(dx, dz)
+      const half = (arc * Math.PI) / 360
+      const clamped = Math.max(-half, Math.min(half, alpha))
+      const radial = planar * Math.cos(clamped - alpha)
+      const outer = radius + thickness / 2
+      const inner = Math.max(0, radius - thickness / 2)
+      return (radial >= 0 ? outer * radial : inner * radial) + (height / 2) * Math.abs(dy)
+    }
+    case 'dome': {
+      const radius = param(p, 'radius', defaults.radius)
+      const height = param(p, 'height', defaults.height)
+      // 底面在 y=0、顶点在 y=height：向下取底面圆，向上取椭球壳支撑。
+      if (dy <= 0) return radius * planar
+      return Math.hypot(radius * planar, height * dy)
+    }
   }
 }
 

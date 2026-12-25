@@ -308,6 +308,8 @@ const idID: AdminMessages = {
   assetShapeCapsule: 'Kapsul',
   assetShapeRoundedBox: 'Kotak membulat',
   assetShapeTrapezoidWall: 'Dinding trapesium',
+  assetShapeCylinderWall: 'Dinding silinder',
+  assetShapeDome: 'Kubah',
   assetFastenerPartTypeLabel: 'Jenis pengikat',
   assetFastenerHeadTypeLabel: 'Jenis kepala',
   assetFastenerThreadGradeLabel: 'Tingkat ulir',
@@ -347,6 +349,10 @@ const idID: AdminMessages = {
   geometryPrimitiveTrapezoidWallDesc:
     'Dinding trapesium dengan sudut kiri dan kanan yang dapat diatur terpisah, cocok untuk bendungan, dinding penahan, dan dinding miring.',
   geometrySurfaceHyperbolicParaboloid: 'Paraboloida hiperbolik',
+  geometryPrimitiveCylinderWallDesc:
+    'Dinding cincin yang dibentangkan pada radius dengan sudut busur dan bukaan yang dapat diatur, cocok untuk yurt, silo, dan pagar melengkung.',
+  geometryPrimitiveDomeDesc:
+    'Cangkang elipsoid yang duduk di tanah, cocok untuk atap yurt, aula kubah, dan atap melengkung.',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Permukaan pelana dari dua keluarga parabola, cocok untuk kanopi dan patung.',
   geometrySurfaceHyperboloidOneSheet: 'Hiperboloid satu lembar',

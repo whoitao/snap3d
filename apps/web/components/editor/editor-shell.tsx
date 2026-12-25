@@ -1085,6 +1085,8 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         capsule: messages.editorPrimitiveCapsule,
         roundedBox: messages.editorPrimitiveRoundedBox,
         trapezoidWall: messages.editorPrimitiveTrapezoidWall,
+        cylinderWall: messages.editorPrimitiveCylinderWall,
+        dome: messages.editorPrimitiveDome,
       }
 
       const node = createPrimitiveNode({

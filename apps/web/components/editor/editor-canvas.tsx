@@ -1727,7 +1727,9 @@ function WallOpeningHandle({
   const scene = useEditorStore((state) => state.scene)
   const geometry = useMemo(() => {
     const current = scene?.nodes.find((item) => item.id === nodeId)
-    return current?.type === 'mesh' && hasWallOpenings(current.geometry) ? current.geometry : null
+    if (!current || current.type !== 'mesh' || !hasWallOpenings(current.geometry)) return null
+    // 圆柱墙的洞口沿弧面分布，平面拖拽会错位；v1 只在属性面板里按弧长编辑。
+    return current.geometry.shape === 'cylinderWall' ? null : current.geometry
   }, [nodeId, scene])
 
   const target = geometry?.openings.find((item) => item.id === openingId)
@@ -1784,6 +1786,7 @@ function WallOpeningHandle({
       const node = scene.nodes.find((item) => item.id === nodeId)
       if (!node || node.type !== 'mesh' || !hasWallOpenings(node.geometry)) return
       const wall = node.geometry
+      if (wall.shape === 'cylinderWall') return
       const current = wall.openings.find((item) => item.id === openingId)
       if (!current) return
 
