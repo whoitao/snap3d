@@ -25,6 +25,7 @@ import {
   hasPhysicalMaterialParams,
   formatWebMessage,
   fitWallOpenings,
+  wallOpeningHeight,
   visibleFastenerParamKeys,
   validateWallOpenings,
   fastenerPlanFromGeometry,
@@ -2987,7 +2988,10 @@ function WallOpeningsEditor({
             const isDoor = opening.kind === 'door'
             const minX = margin + opening.width / 2
             const maxX = Math.max(minX, geometry.params.width - margin - opening.width / 2)
-            const maxSill = Math.max(margin, geometry.params.height - margin - opening.height)
+            const maxSill = Math.max(
+              margin,
+              geometry.params.height - margin - wallOpeningHeight(opening),
+            )
             const maxOpeningHeight = isDoor
               ? geometry.params.height
               : geometry.params.height - margin * 2
@@ -2999,7 +3003,11 @@ function WallOpeningsEditor({
               WALL_OPENING_MIN_SIZE,
               Math.min(
                 geometry.params.width - margin * 2,
-                opening.shape === 'arch' ? opening.height * 2 : Number.POSITIVE_INFINITY,
+                opening.shape === 'arch'
+                  ? opening.height * 2
+                  : opening.shape === 'circle'
+                    ? maxOpeningHeight
+                    : Number.POSITIVE_INFINITY,
               ),
             )
             return (
@@ -3045,7 +3053,9 @@ function WallOpeningsEditor({
                         updateOpening(opening.id, {
                           kind: 'door',
                           y: 0,
-                          height: roundLength(Math.min(opening.height, maxDoorHeight)),
+                          // 圆形仅支持窗，切到门洞时退回矩形
+                          shape: opening.shape === 'circle' ? 'rect' : opening.shape,
+                          height: roundLength(Math.min(wallOpeningHeight(opening), maxDoorHeight)),
                         })
                       } else {
                         const y =
@@ -3068,11 +3078,28 @@ function WallOpeningsEditor({
                     options={[
                       { value: 'rect', label: messages.editorWallShapeRect },
                       { value: 'arch', label: messages.editorWallShapeArch },
+                      ...(isDoor
+                        ? []
+                        : [{ value: 'circle', label: messages.editorWallShapeCircle }]),
                     ]}
                     onChange={(value) => {
-                      const shape = value === 'arch' ? 'arch' : 'rect'
+                      const shape =
+                        value === 'arch' ? 'arch' : value === 'circle' ? 'circle' : 'rect'
                       const maxHeight =
                         geometry.params.height - (opening.kind === 'door' ? 0 : WALL_OPENING_MARGIN)
+                      if (shape === 'circle') {
+                        const diameter = roundLength(
+                          Math.min(
+                            Math.max(opening.width, WALL_OPENING_MIN_SIZE),
+                            Math.max(
+                              WALL_OPENING_MIN_SIZE,
+                              Math.min(geometry.params.width - WALL_OPENING_MARGIN * 2, maxHeight),
+                            ),
+                          ),
+                        )
+                        updateOpening(opening.id, { shape, width: diameter, height: diameter })
+                        return
+                      }
                       const height =
                         shape === 'arch'
                           ? Math.min(Math.max(opening.height, opening.width / 2 + 0.02), maxHeight)
@@ -3118,26 +3145,49 @@ function WallOpeningsEditor({
                     />
                   )}
                   <NumberField
-                    label={messages.editorParamWidth}
+                    label={
+                      opening.shape === 'circle'
+                        ? messages.editorWallDiameter
+                        : messages.editorParamWidth
+                    }
                     value={roundLength(opening.width * displayFactor)}
                     step={0.01 * displayFactor}
                     min={WALL_OPENING_MIN_SIZE * displayFactor}
                     max={roundLength(maxOpeningWidth * displayFactor)}
-                    onChange={(next) =>
-                      updateOpening(opening.id, { width: roundLength(next / displayFactor) })
-                    }
+                    onChange={(next) => {
+                      const width = roundLength(next / displayFactor)
+                      updateOpening(
+                        opening.id,
+                        opening.shape === 'circle' ? { width, height: width } : { width },
+                      )
+                    }}
                   />
-                  <NumberField
-                    label={messages.editorParamHeight}
-                    value={roundLength(opening.height * displayFactor)}
-                    step={0.01 * displayFactor}
-                    min={Math.min(minOpeningHeight, maxOpeningHeight) * displayFactor}
-                    max={roundLength(maxOpeningHeight * displayFactor)}
-                    onChange={(next) =>
-                      updateOpening(opening.id, { height: roundLength(next / displayFactor) })
-                    }
-                  />
+                  {opening.shape === 'circle' ? (
+                    <div className="number-field wall-opening-readonly">
+                      <TruncatedText text={messages.editorParamHeight} />
+                      <input
+                        type="text"
+                        value={String(roundLength(opening.width * displayFactor))}
+                        readOnly
+                        tabIndex={-1}
+                      />
+                    </div>
+                  ) : (
+                    <NumberField
+                      label={messages.editorParamHeight}
+                      value={roundLength(opening.height * displayFactor)}
+                      step={0.01 * displayFactor}
+                      min={Math.min(minOpeningHeight, maxOpeningHeight) * displayFactor}
+                      max={roundLength(maxOpeningHeight * displayFactor)}
+                      onChange={(next) =>
+                        updateOpening(opening.id, { height: roundLength(next / displayFactor) })
+                      }
+                    />
+                  )}
                 </div>
+                {opening.shape === 'circle' && (
+                  <small className="field-hint">{messages.editorWallCircleHint}</small>
+                )}
                 {opening.shape === 'arch' && (
                   <small className="field-hint">{messages.editorWallArchHint}</small>
                 )}

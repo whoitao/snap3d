@@ -377,7 +377,7 @@ export const WALL_OPENING_MIN_SIZE = 0.1
 export const WALL_OPENING_MARGIN = 0.05
 export const WALL_OPENING_MIN_GAP = 0.02
 export const WALL_OPENING_KINDS = ['window', 'door'] as const
-export const WALL_OPENING_SHAPES = ['rect', 'arch'] as const
+export const WALL_OPENING_SHAPES = ['rect', 'arch', 'circle'] as const
 export type WallOpeningKind = (typeof WALL_OPENING_KINDS)[number]
 export type WallOpeningShape = (typeof WALL_OPENING_SHAPES)[number]
 
@@ -385,7 +385,7 @@ export const wallOpeningSchema = z.strictObject({
   id: z.string().trim().min(1).max(40),
   /** 窗是墙内洞口，门落地并切开墙底轮廓。 */
   kind: z.enum(WALL_OPENING_KINDS).default('window'),
-  /** 拱形顶部为半圆，`height` 含拱高。 */
+  /** 拱形顶部为半圆，`height` 含拱高；圆形仅窗洞，直径取 `width`，`height` 始终等同 `width`。 */
   shape: z.enum(WALL_OPENING_SHAPES).default('rect'),
   /** 洞口中心到墙左端的距离（米）。 */
   x: z.number().finite(),
@@ -406,8 +406,15 @@ export const wallParamsSchema = z.strictObject({
 export type WallOpening = z.infer<typeof wallOpeningSchema>
 export type WallParams = z.infer<typeof wallParamsSchema>
 
+/** 洞口实际占用的高度：圆形洞口按直径（width）计算，避免存储的 height 与圆不一致。 */
+export function wallOpeningHeight(
+  opening: Pick<WallOpening, 'shape' | 'width' | 'height'>,
+): number {
+  return opening.shape === 'circle' ? opening.width : opening.height
+}
+
 export interface WallOpeningIssue {
-  code: 'out_of_bounds' | 'overlap' | 'too_many' | 'door_sill' | 'arch_too_short'
+  code: 'out_of_bounds' | 'overlap' | 'too_many' | 'door_sill' | 'arch_too_short' | 'circle_door'
   openingIndex?: number
   openingId?: string
   message: string
@@ -435,8 +442,16 @@ export function validateWallOpenings(
     const left = opening.x - opening.width / 2
     const right = opening.x + opening.width / 2
     const bottom = opening.y
-    const top = opening.y + opening.height
+    const top = opening.y + wallOpeningHeight(opening)
     const isDoor = opening.kind === 'door'
+    if (isDoor && opening.shape === 'circle') {
+      issues.push({
+        code: 'circle_door',
+        openingIndex: index,
+        openingId: opening.id,
+        message: '圆形洞口仅支持窗，门洞请使用矩形或拱形',
+      })
+    }
     const horizontalOutside =
       left < WALL_OPENING_MARGIN - epsilon || right > width - WALL_OPENING_MARGIN + epsilon
     const verticalOutside = isDoor
@@ -477,8 +492,8 @@ export function validateWallOpenings(
       const separated =
         a.x + a.width / 2 + WALL_OPENING_MIN_GAP <= b.x - b.width / 2 ||
         b.x + b.width / 2 + WALL_OPENING_MIN_GAP <= a.x - a.width / 2 ||
-        a.y + a.height + WALL_OPENING_MIN_GAP <= b.y ||
-        b.y + b.height + WALL_OPENING_MIN_GAP <= a.y
+        a.y + wallOpeningHeight(a) + WALL_OPENING_MIN_GAP <= b.y ||
+        b.y + wallOpeningHeight(b) + WALL_OPENING_MIN_GAP <= a.y
       if (!separated) {
         issues.push({
           code: 'overlap',
@@ -516,11 +531,22 @@ export function fitWallOpenings(
     const maxOpeningHeight = isDoor ? height : height - WALL_OPENING_MARGIN * 2
     if (maxOpeningHeight < WALL_OPENING_MIN_SIZE) continue
 
+    const isCircle = raw.shape === 'circle' && !isDoor
     let openingWidth = roundOpening(clampOpening(raw.width, WALL_OPENING_MIN_SIZE, maxOpeningWidth))
-    const openingHeight = roundOpening(
+    let openingHeight = roundOpening(
       clampOpening(raw.height, WALL_OPENING_MIN_SIZE, maxOpeningHeight),
     )
-    if (raw.shape === 'arch' && openingWidth / 2 > openingHeight) {
+    if (isCircle) {
+      // 圆形直径同时受墙宽与墙高限制，高度始终等于直径
+      openingWidth = roundOpening(
+        clampOpening(
+          openingWidth,
+          WALL_OPENING_MIN_SIZE,
+          Math.min(maxOpeningWidth, maxOpeningHeight),
+        ),
+      )
+      openingHeight = openingWidth
+    } else if (raw.shape === 'arch' && openingWidth / 2 > openingHeight) {
       openingWidth = roundOpening(Math.max(WALL_OPENING_MIN_SIZE, openingHeight * 2))
     }
 
@@ -539,6 +565,8 @@ export function fitWallOpenings(
 
     const candidate: WallOpening = {
       ...raw,
+      // 圆形不支持门洞，载入异常数据时降级为矩形，保证整面墙可用
+      shape: raw.shape === 'circle' && isDoor ? 'rect' : raw.shape,
       x,
       y,
       width: openingWidth,

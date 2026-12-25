@@ -92,6 +92,40 @@ describe('2A 墙体几何', () => {
     geometry.dispose()
   })
 
+  it('圆形窗洞按整圆采样，直径取宽度，三角面估算仍是上界', () => {
+    const circle: WallOpening = {
+      id: 'c_1',
+      kind: 'window',
+      shape: 'circle',
+      x: 2,
+      y: 0.9,
+      width: 1.2,
+      height: 1.2,
+    }
+    const mesh = buildWallGeometry(wall([circle]))
+    const triangles = triangleCount(mesh)
+    expect(triangles).toBeGreaterThan(32)
+    expect(triangles).toBeLessThanOrEqual(
+      estimateTriangles(
+        'wall',
+        { width: 4, height: 3, thickness: 0.2, archSegments: 16 },
+        { openingCount: 1, archOpeningCount: 2 },
+      ).triangles,
+    )
+
+    // 圆形的高度字段不参与几何：同直径、不同高度生成同样的网格
+    const other = buildWallGeometry(wall([{ ...circle, height: 2.4 }]))
+    expect(triangleCount(other)).toBe(triangles)
+    expect(other.attributes.position.count).toBe(mesh.attributes.position.count)
+    mesh.dispose()
+    other.dispose()
+
+    // 圆形不支持门洞：非法数据被跳过，而不是让整面墙消失
+    const door = buildWallGeometry(wall([{ ...circle, id: 'c_d', kind: 'door', y: 0 }]))
+    expect(triangleCount(door)).toBe(12)
+    door.dispose()
+  })
+
   it('拱形窗/拱门按段数细分，三角面估算仍是上界', () => {
     const archWindow = buildWallGeometry(wall([archWindowAt(2, 0.9)]))
     const archWindowTriangles = triangleCount(archWindow)

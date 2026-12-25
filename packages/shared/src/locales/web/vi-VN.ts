@@ -519,6 +519,10 @@ const viVN: WebMessages = {
   editorWallShape: 'Hình dạng',
   editorWallShapeRect: 'Chữ nhật',
   editorWallShapeArch: 'Vòm',
+  editorWallShapeCircle: 'Tròn',
+  editorWallDiameter: 'Đường kính',
+  editorWallCircleHint:
+    'Cửa sổ tròn: chiều rộng là đường kính, chiều cao tự động bằng đường kính. Chỉ dành cho cửa sổ.',
   editorWallOffset: 'Cách mép trái',
   editorWallSill: 'Cao độ đáy',
   editorWallEmpty:

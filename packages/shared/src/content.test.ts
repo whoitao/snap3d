@@ -9,6 +9,7 @@ import {
   createProjectTypeBodySchema,
   environmentConfigSchema,
   fitWallOpenings,
+  validateWallOpenings,
   materialParamsSchema,
   projectTypeConfigSchema,
   updateAssetPresetBodySchema,
@@ -298,6 +299,26 @@ describe('墙体洞口兜底', () => {
     }
     const [opening] = fitWallOpenings(4, 3, [door])
     expect(opening).toMatchObject({ x: 2, y: 0, width: 2, height: 1 })
+  })
+
+  it('圆形窗洞高度跟随直径，并同时受墙宽与墙高限制', () => {
+    const circle: WallOpening = { ...windowAt(2, 0.9), shape: 'circle', width: 5, height: 0.4 }
+    const [opening] = fitWallOpenings(4, 3, [circle])
+    expect(opening).toMatchObject({ shape: 'circle', x: 2, y: 0.05, width: 2.9, height: 2.9 })
+  })
+
+  it('圆形洞口按直径校验边界，存储的高度不影响判定', () => {
+    const circle: WallOpening = { ...windowAt(2, 0.9), shape: 'circle', width: 1, height: 5 }
+    expect(validateWallOpenings(4, 3, [circle])).toHaveLength(0)
+  })
+
+  it('圆形不支持门洞：校验提示，兜底降级为矩形', () => {
+    const door: WallOpening = { ...windowAt(2, 0), kind: 'door', shape: 'circle' }
+    expect(validateWallOpenings(4, 3, [door]).some((issue) => issue.code === 'circle_door')).toBe(
+      true,
+    )
+    const [fitted] = fitWallOpenings(4, 3, [door])
+    expect(fitted?.shape).toBe('rect')
   })
 
   it('门洞可做到通高，不再强制留过梁', () => {

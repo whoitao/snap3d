@@ -518,6 +518,10 @@ const hiIN: WebMessages = {
   editorWallShape: 'आकार',
   editorWallShapeRect: 'आयताकार',
   editorWallShapeArch: 'मेहराबदार',
+  editorWallShapeCircle: 'गोल',
+  editorWallDiameter: 'व्यास',
+  editorWallCircleHint:
+    'गोल खिड़की में चौड़ाई ही व्यास होती है और ऊंचाई स्वतः समान रहती है। केवल खिड़कियों के लिए।',
   editorWallOffset: 'बाएँ से',
   editorWallSill: 'निचली ऊँचाई',
   editorWallEmpty:

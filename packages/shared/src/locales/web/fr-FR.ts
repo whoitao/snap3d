@@ -533,6 +533,10 @@ const frFR: WebMessages = {
   editorWallShape: 'Forme',
   editorWallShapeRect: 'Rectangle',
   editorWallShapeArch: 'Arc',
+  editorWallShapeCircle: 'Cercle',
+  editorWallDiameter: 'Diamètre',
+  editorWallCircleHint:
+    'Fenêtre ronde : la largeur correspond au diamètre et la hauteur est synchronisée. Réservé aux fenêtres.',
   editorWallOffset: 'Depuis la gauche',
   editorWallSill: 'Hauteur basse',
   editorWallEmpty:

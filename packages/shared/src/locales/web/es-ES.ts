@@ -528,6 +528,10 @@ const esES: WebMessages = {
   editorWallShape: 'Forma',
   editorWallShapeRect: 'Rectangular',
   editorWallShapeArch: 'Arco',
+  editorWallShapeCircle: 'Círculo',
+  editorWallDiameter: 'Diámetro',
+  editorWallCircleHint:
+    'Ventana circular: el ancho es el diámetro y la altura se sincroniza. Solo para ventanas.',
   editorWallOffset: 'Desde la izquierda',
   editorWallSill: 'Altura inferior',
   editorWallEmpty:

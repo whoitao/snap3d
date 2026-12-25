@@ -82,7 +82,7 @@ export interface GeometryEnumFields {
   series?: string
   /** 墙体洞口数量；三角面估算需要，其它形状忽略。 */
   openingCount?: number
-  /** 墙体拱形洞口数量；拱洞按段数增加三角面。 */
+  /** 墙体拱形洞口权重；拱洞按段数增加三角面，圆形洞口整圆采样翻倍计 2。 */
   archOpeningCount?: number
 }
 
@@ -804,7 +804,7 @@ export const PROCEDURAL_GEOMETRY_DEFS = {
     // 都是稳定上界，用于预算而不是精确网格计数。
     estimate: (params, fields) => {
       const openings = Math.min(8, Math.max(0, Math.floor(fields?.openingCount ?? 0)))
-      const arches = Math.min(openings, Math.max(0, Math.floor(fields?.archOpeningCount ?? 0)))
+      const arches = Math.min(openings * 2, Math.max(0, Math.floor(fields?.archOpeningCount ?? 0)))
       const segments = Math.min(64, Math.max(4, Math.floor(numberOr(params, 'archSegments', 16))))
       return { triangles: 12 + 20 * openings + 4 * segments * arches, source: 'estimate' }
     },
@@ -1006,7 +1006,11 @@ export function geometryEnumFields(geometry: unknown): GeometryEnumFields {
     threadGrade: pick(source.threadGrade),
     series: pick(source.series),
     openingCount: openings?.length,
-    archOpeningCount: openings?.filter((opening) => opening?.shape === 'arch').length,
+    archOpeningCount: openings?.reduce(
+      (total, opening) =>
+        total + (opening?.shape === 'arch' ? 1 : opening?.shape === 'circle' ? 2 : 0),
+      0,
+    ),
   }
 }
 

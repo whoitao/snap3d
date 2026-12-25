@@ -1,4 +1,4 @@
-import { type WallGeometry, type WallOpening } from '@snap3d/shared'
+import { wallOpeningHeight, type WallGeometry, type WallOpening } from '@snap3d/shared'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
@@ -26,7 +26,7 @@ interface LocalOpening {
   bottom: number
   top: number
   kind: 'window' | 'door'
-  shape: 'rect' | 'arch'
+  shape: 'rect' | 'arch' | 'circle'
   width: number
   height: number
 }
@@ -49,11 +49,12 @@ function openingLocal(
   wallHeight: number,
 ): LocalOpening | null {
   const width = safeSize(opening.width, 0)
-  const height = safeSize(opening.height, 0)
+  const height = safeSize(wallOpeningHeight(opening), 0)
   if (width <= 0 || height <= 0) return null
 
   const isDoor = opening.kind === 'door'
   if (isDoor && Math.abs(opening.y) > EPSILON) return null
+  if (isDoor && opening.shape === 'circle') return null
 
   const left = opening.x - width / 2
   const right = opening.x + width / 2
@@ -74,7 +75,7 @@ function openingLocal(
     bottom,
     top,
     kind: isDoor ? 'door' : 'window',
-    shape: opening.shape === 'arch' ? 'arch' : 'rect',
+    shape: opening.shape === 'arch' ? 'arch' : opening.shape === 'circle' ? 'circle' : 'rect',
     width,
     height,
   }
@@ -94,6 +95,17 @@ function archSamples(left: number, right: number, spring: number, segments: numb
   for (let index = 0; index <= segments; index += 1) {
     const angle = Math.PI - (index / segments) * Math.PI
     points.push([center + radius * Math.cos(angle), spring + radius * Math.sin(angle)])
+  }
+  return points
+}
+
+/** 圆形窗洞：整圆采样，顺时针排列（与其它 hole 一致），段数取拱顶的两倍。 */
+function circleSamples(cx: number, cy: number, radius: number, segments: number): Point[] {
+  const total = Math.max(8, segments * 2)
+  const points: Point[] = []
+  for (let index = 0; index < total; index += 1) {
+    const angle = -(index / total) * Math.PI * 2
+    points.push([cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)])
   }
   return points
 }
@@ -207,6 +219,15 @@ function createBandShape(
     const holeRight = opening.right - halfWidth
     const holeBottom = opening.bottom - halfHeight
     const holeTop = opening.top - halfHeight
+
+    if (opening.shape === 'circle') {
+      const radius = opening.width / 2
+      addHole(
+        shape,
+        circleSamples((holeLeft + holeRight) / 2, holeBottom + radius, radius, segments),
+      )
+      continue
+    }
 
     const hole: Point[] = [[holeLeft, holeBottom]]
     if (opening.shape === 'arch') {

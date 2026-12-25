@@ -524,6 +524,10 @@ const idID: WebMessages = {
   editorWallShape: 'Bentuk',
   editorWallShapeRect: 'Persegi',
   editorWallShapeArch: 'Lengkung',
+  editorWallShapeCircle: 'Lingkaran',
+  editorWallDiameter: 'Diameter',
+  editorWallCircleHint:
+    'Jendela bundar: lebar adalah diameter dan tinggi menyesuaikan otomatis. Hanya untuk jendela.',
   editorWallOffset: 'Dari kiri',
   editorWallSill: 'Tinggi bawah',
   editorWallEmpty:

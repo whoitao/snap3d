@@ -527,6 +527,10 @@ const ruRU: WebMessages = {
   editorWallShape: 'Форма',
   editorWallShapeRect: 'Прямоугольная',
   editorWallShapeArch: 'Арочная',
+  editorWallShapeCircle: 'Круглая',
+  editorWallDiameter: 'Диаметр',
+  editorWallCircleHint:
+    'Круглое окно: ширина равна диаметру, высота подстраивается автоматически. Только для окон.',
   editorWallOffset: 'От левого края',
   editorWallSill: 'Высота низа',
   editorWallEmpty: 'Проёмов пока нет. Двери или окна сохраняют стену единой сеткой без швов.',

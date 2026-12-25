@@ -525,6 +525,10 @@ const ptBR: WebMessages = {
   editorWallShape: 'Forma',
   editorWallShapeRect: 'Retangular',
   editorWallShapeArch: 'Arco',
+  editorWallShapeCircle: 'Círculo',
+  editorWallDiameter: 'Diâmetro',
+  editorWallCircleHint:
+    'Janela redonda: a largura é o diâmetro e a altura é sincronizada. Apenas para janelas.',
   editorWallOffset: 'Da esquerda',
   editorWallSill: 'Altura inferior',
   editorWallEmpty:

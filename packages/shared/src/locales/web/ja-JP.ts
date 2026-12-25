@@ -520,6 +520,10 @@ const jaJP: WebMessages = {
   editorWallShape: '形状',
   editorWallShapeRect: '矩形',
   editorWallShapeArch: 'アーチ',
+  editorWallShapeCircle: '円形',
+  editorWallDiameter: '直径',
+  editorWallCircleHint:
+    '円形の窓は幅が直径となり、高さは自動で同じ値になります。ドアには使用できません。',
   editorWallOffset: '左端から',
   editorWallSill: '下端高さ',
   editorWallEmpty:

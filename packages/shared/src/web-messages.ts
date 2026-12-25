@@ -521,6 +521,9 @@ const zhCN = {
   editorWallShape: '形状',
   editorWallShapeRect: '矩形',
   editorWallShapeArch: '拱形',
+  editorWallShapeCircle: '圆形',
+  editorWallDiameter: '直径',
+  editorWallCircleHint: '圆形窗洞以宽度为直径，高度自动保持一致，仅支持窗。',
   editorWallOffset: '距左端',
   editorWallSill: '下沿高',
   editorWallEmpty: '尚未开洞。添加门洞或窗洞后仍是单个网格，没有拼缝。',
@@ -1708,6 +1711,10 @@ const enUS: WebMessages = {
   editorWallShape: 'Shape',
   editorWallShapeRect: 'Rect',
   editorWallShapeArch: 'Arch',
+  editorWallShapeCircle: 'Circle',
+  editorWallDiameter: 'Diameter',
+  editorWallCircleHint:
+    'Round window: the width is the diameter, the height stays in sync, and doors cannot be round.',
   editorWallOffset: 'From left',
   editorWallSill: 'Bottom height',
   editorWallEmpty:

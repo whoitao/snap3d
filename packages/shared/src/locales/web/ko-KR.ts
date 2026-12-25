@@ -516,6 +516,10 @@ const koKR: WebMessages = {
   editorWallShape: '모양',
   editorWallShapeRect: '사각형',
   editorWallShapeArch: '아치형',
+  editorWallShapeCircle: '원형',
+  editorWallDiameter: '지름',
+  editorWallCircleHint:
+    '원형 창은 너비가 지름이 되며 높이는 자동으로 같은 값이 됩니다. 문에는 사용할 수 없습니다.',
   editorWallOffset: '왼쪽에서',
   editorWallSill: '하단 높이',
   editorWallEmpty:

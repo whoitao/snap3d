@@ -529,6 +529,10 @@ const deDE: WebMessages = {
   editorWallShape: 'Form',
   editorWallShapeRect: 'Rechteck',
   editorWallShapeArch: 'Bogen',
+  editorWallShapeCircle: 'Kreis',
+  editorWallDiameter: 'Durchmesser',
+  editorWallCircleHint:
+    'Rundfenster: Die Breite ist der Durchmesser, die Höhe wird automatisch angeglichen. Nur für Fenster.',
   editorWallOffset: 'Von links',
   editorWallSill: 'Unterkante',
   editorWallEmpty:
