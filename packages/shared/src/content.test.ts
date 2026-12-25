@@ -9,7 +9,9 @@ import {
   createProjectTypeBodySchema,
   environmentConfigSchema,
   fitWallOpenings,
+  fitWedgeOpenings,
   validateWallOpenings,
+  validateWedgeOpenings,
   materialParamsSchema,
   projectTypeConfigSchema,
   updateAssetPresetBodySchema,
@@ -311,6 +313,31 @@ describe('墙体洞口兜底', () => {
         (issue) => issue.code === 'too_many',
       ),
     ).toBe(true)
+  })
+
+  it('三角墙洞口必须落在三角形斜面内', () => {
+    // 4×3 的山墙：x=2 处可用高度 3，x=0.5 处只有 0.75
+    const center = windowAt(2, 1, 0.6, 0.8)
+    expect(validateWedgeOpenings(4, 3, [center])).toHaveLength(0)
+
+    const nearEdge = windowAt(0.5, 1, 0.6, 0.8)
+    expect(
+      validateWedgeOpenings(4, 3, [nearEdge]).some((issue) => issue.code === 'out_of_bounds'),
+    ).toBe(true)
+  })
+
+  it('三角墙洞口只支持窗，兜底会压到斜面内并丢弃门洞', () => {
+    const door: WallOpening = { ...windowAt(2, 0, 0.6, 1.4), kind: 'door' }
+    expect(
+      validateWedgeOpenings(4, 3, [door]).some((issue) => issue.code === 'door_unsupported'),
+    ).toBe(true)
+    expect(fitWedgeOpenings(4, 3, [door])).toHaveLength(0)
+
+    const tall = windowAt(1.2, 0.2, 0.6, 2.4)
+    const [fitted] = fitWedgeOpenings(4, 3, [tall])
+    expect(fitted).toBeDefined()
+    // x=1.2 处可用 1.8，减去 5cm 边距后洞口顶部不超过 1.75
+    expect(fitted!.y + fitted!.height).toBeLessThanOrEqual(1.75)
   })
 
   it('圆形窗洞高度跟随直径，并同时受墙宽与墙高限制', () => {

@@ -25,13 +25,16 @@ import {
   hasPhysicalMaterialParams,
   formatWebMessage,
   fitWallOpenings,
+  fitWedgeOpenings,
   wallOpeningHeight,
   visibleFastenerParamKeys,
   validateWallOpenings,
+  validateWedgeOpenings,
   fastenerPlanFromGeometry,
   getGeometryDefinition,
+  hasWallOpenings,
   isSweepGeometry,
-  isWallGeometry,
+  isWedgeGeometry,
   type AssetPresetView,
   type EditableGeometry,
   type FastenerHeadType,
@@ -49,6 +52,7 @@ import {
   type TextureTransform,
   type WallGeometry,
   type WallOpening,
+  type WedgeGeometry,
 } from '@snap3d/shared'
 import {
   bevelEditableEdges,
@@ -2843,8 +2847,8 @@ function geometryDiffersFromDefaults(geometry: EditableGeometry | ModelGeometry)
   const keys = new Set([...Object.keys(currentParams), ...Object.keys(defaultParams)])
   if ([...keys].some((key) => currentParams[key] !== defaultParams[key])) return true
 
-  if (isWallGeometry(geometry)) {
-    const defaultOpenings = isWallGeometry(defaults) ? defaults.openings : []
+  if (hasWallOpenings(geometry)) {
+    const defaultOpenings = hasWallOpenings(defaults) ? defaults.openings : []
     if (JSON.stringify(geometry.openings) !== JSON.stringify(defaultOpenings)) return true
   }
 
@@ -2858,9 +2862,13 @@ function isGeometryResettable(geometry: EditableGeometry | ModelGeometry): boole
 }
 
 function nextWallOpening(
-  geometry: WallGeometry,
+  geometry: WallGeometry | WedgeGeometry,
   kind: WallOpening['kind'] = 'window',
 ): WallOpening | null {
+  const wedge = isWedgeGeometry(geometry)
+  // 三角墙只有窗洞：落地门洞需要墙体几何的底部缺口
+  if (wedge && kind === 'door') return null
+
   const wallWidth = geometry.params.width
   const wallHeight = geometry.params.height
   const margin = WALL_OPENING_MARGIN
@@ -2870,60 +2878,77 @@ function nextWallOpening(
 
   const width = Math.min(1.2, maxWidth)
   const height = Math.min(kind === 'door' ? 2.1 : 1.2, maxHeight)
-  const y = kind === 'door' ? 0 : Math.min(0.9, Math.max(margin, wallHeight - margin - height))
   const minX = margin + width / 2
   const maxX = Math.max(minX, wallWidth - margin - width / 2)
   const step = width + WALL_OPENING_MIN_GAP
 
-  const make = (x: number): WallOpening => ({
+  const ceiling = (candidateX: number): number => {
+    if (!wedge) return wallHeight
+    const halfWidth = wallWidth / 2
+    const ratio =
+      candidateX <= halfWidth ? candidateX / halfWidth : (wallWidth - candidateX) / halfWidth
+    return Math.max(0, Math.min(1, ratio)) * wallHeight
+  }
+
+  const make = (x: number, nextHeight: number, y: number): WallOpening => ({
     id: `op_${Math.random().toString(36).slice(2, 10)}`,
     kind,
     shape: 'rect',
     x: roundLength(x),
     y: roundLength(y),
     width: roundLength(width),
-    height: roundLength(height),
+    height: roundLength(nextHeight),
   })
 
-  const fits = (x: number) =>
+  const fits = (x: number, nextHeight: number, y: number) =>
     geometry.openings.every((opening) => {
       return (
         x + width / 2 + WALL_OPENING_MIN_GAP <= opening.x - opening.width / 2 ||
         opening.x + opening.width / 2 + WALL_OPENING_MIN_GAP <= x - width / 2 ||
-        y + height + WALL_OPENING_MIN_GAP <= opening.y ||
-        opening.y + opening.height + WALL_OPENING_MIN_GAP <= y
+        y + nextHeight + WALL_OPENING_MIN_GAP <= opening.y ||
+        opening.y + wallOpeningHeight(opening) + WALL_OPENING_MIN_GAP <= y
       )
     })
 
+  const place = (x: number): WallOpening | null => {
+    const maxTop = Math.min(ceiling(x - width / 2), ceiling(x), ceiling(x + width / 2))
+    const available = maxTop - margin
+    if (available < WALL_OPENING_MIN_SIZE) return null
+    const nextHeight = Math.min(height, available)
+    const y =
+      kind === 'door' ? 0 : Math.max(margin, Math.min(0.9, Math.max(margin, maxTop - nextHeight)))
+    return fits(x, nextHeight, y) ? make(x, nextHeight, y) : null
+  }
+
   for (let x = minX; x <= maxX + 1e-6; x += step) {
-    if (fits(x)) return make(x)
+    const opening = place(x)
+    if (opening) return opening
   }
   const fallbackX = Math.min(maxX, Math.max(minX, wallWidth / 2))
-  return fits(fallbackX) ? make(fallbackX) : null
+  return place(fallbackX)
 }
 
-/** 单面墙的门窗洞编辑；多选时由外层隐藏，避免批量写入不同墙体的洞。 */
-function WallOpeningsEditor({
+/** 墙体 / 三角墙的门窗洞编辑；多选时由外层隐藏，避免批量写入不同几何的洞。 */
+function WallOpeningsEditor<G extends WallGeometry | WedgeGeometry>({
   geometry,
   displayFactor,
   onChange,
 }: {
-  geometry: WallGeometry
+  geometry: G
   displayFactor: number
-  onChange: (next: WallGeometry, options?: { record?: boolean }) => void
+  onChange: (next: G, options?: { record?: boolean }) => void
 }) {
   const { messages } = useWebPreferences()
-  const issues = validateWallOpenings(
-    geometry.params.width,
-    geometry.params.height,
-    geometry.openings,
-  )
+  const wedge = isWedgeGeometry(geometry)
+  const validate = wedge ? validateWedgeOpenings : validateWallOpenings
+  const fit = wedge ? fitWedgeOpenings : fitWallOpenings
+  const issues = validate(geometry.params.width, geometry.params.height, geometry.openings)
   const invalidIds = new Set(
     issues.map((issue) => issue.openingId).filter((id): id is string => Boolean(id)),
   )
   const limitReached = geometry.openings.length >= WALL_OPENING_MAX
   const canAddWindow = !limitReached && nextWallOpening(geometry, 'window') !== null
-  const canAddDoor = !limitReached && nextWallOpening(geometry, 'door') !== null
+  const canAddDoor = !wedge && !limitReached && nextWallOpening(geometry, 'door') !== null
 
   const updateOpening = (id: string, patch: Partial<WallOpening>) => {
     onChange(
@@ -2931,7 +2956,7 @@ function WallOpeningsEditor({
         ...geometry,
         openings: geometry.openings.map((opening) => {
           if (opening.id !== id) return opening
-          const [fitted] = fitWallOpenings(geometry.params.width, geometry.params.height, [
+          const [fitted] = fit(geometry.params.width, geometry.params.height, [
             { ...opening, ...patch },
           ])
           return fitted ?? opening
@@ -2963,20 +2988,22 @@ function WallOpeningsEditor({
           >
             <AppWindow size={12} aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            className="icon-button tiny"
-            title={messages.editorWallAddDoor}
-            aria-label={messages.editorWallAddDoor}
-            disabled={!canAddDoor}
-            onClick={() => {
-              const opening = nextWallOpening(geometry, 'door')
-              if (!opening) return
-              onChange({ ...geometry, openings: [...geometry.openings, opening] })
-            }}
-          >
-            <DoorOpen size={12} aria-hidden="true" />
-          </button>
+          {!wedge && (
+            <button
+              type="button"
+              className="icon-button tiny"
+              title={messages.editorWallAddDoor}
+              aria-label={messages.editorWallAddDoor}
+              disabled={!canAddDoor}
+              onClick={() => {
+                const opening = nextWallOpening(geometry, 'door')
+                if (!opening) return
+                onChange({ ...geometry, openings: [...geometry.openings, opening] })
+              }}
+            >
+              <DoorOpen size={12} aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
       {geometry.openings.length === 0 ? (
@@ -3042,7 +3069,7 @@ function WallOpeningsEditor({
                     ariaLabel={messages.editorWallKind}
                     options={[
                       { value: 'window', label: messages.editorWallKindWindow },
-                      { value: 'door', label: messages.editorWallKindDoor },
+                      ...(wedge ? [] : [{ value: 'door', label: messages.editorWallKindDoor }]),
                     ]}
                     onChange={(value) => {
                       if (value === 'door') {
@@ -4662,9 +4689,23 @@ function MultiNodeInspector({
                           const nextParams = { ...params, [field.key]: stored }
                           if (
                             (field.key === 'width' || field.key === 'height') &&
-                            isWallGeometry(geometry)
+                            hasWallOpenings(geometry)
                           ) {
-                            // 墙体缩小后把洞口收进新范围，避免留下无法保存的非法草稿。
+                            // 墙体/三角墙缩小后把洞口收进新范围，避免留下无法保存的非法草稿。
+                            if (isWedgeGeometry(geometry)) {
+                              return {
+                                ...node,
+                                geometry: {
+                                  ...geometry,
+                                  params: nextParams as WedgeGeometry['params'],
+                                  openings: fitWedgeOpenings(
+                                    nextParams.width,
+                                    nextParams.height,
+                                    geometry.openings,
+                                  ),
+                                },
+                              }
+                            }
                             return {
                               ...node,
                               geometry: {
@@ -4692,28 +4733,30 @@ function MultiNodeInspector({
                   />
                 )
               })}
-              {shape === 'wall' && meshNodes.length === 1 && isWallGeometry(firstMeshGeometry) && (
-                <WallOpeningsEditor
-                  geometry={firstMeshGeometry}
-                  displayFactor={displayFactor}
-                  onChange={(next, options) =>
-                    patchNodes(
-                      ids,
-                      (node) => {
-                        if (
-                          node.type !== 'mesh' ||
-                          isModelGeometry(node.geometry) ||
-                          !isWallGeometry(node.geometry)
-                        ) {
-                          return null
-                        }
-                        return { ...node, geometry: next }
-                      },
-                      options,
-                    )
-                  }
-                />
-              )}
+              {(shape === 'wall' || shape === 'wedge') &&
+                meshNodes.length === 1 &&
+                hasWallOpenings(firstMeshGeometry) && (
+                  <WallOpeningsEditor
+                    geometry={firstMeshGeometry}
+                    displayFactor={displayFactor}
+                    onChange={(next, options) =>
+                      patchNodes(
+                        ids,
+                        (node) => {
+                          if (
+                            node.type !== 'mesh' ||
+                            isModelGeometry(node.geometry) ||
+                            !hasWallOpenings(node.geometry)
+                          ) {
+                            return null
+                          }
+                          return { ...node, geometry: next }
+                        },
+                        options,
+                      )
+                    }
+                  />
+                )}
               {shape === 'surfaceOfRevolution' && commonRevolutionProfile && (
                 <label className="field geometry-profile-field">
                   <TruncatedText text={messages.editorParamProfile} />
@@ -5976,7 +6019,7 @@ export function InspectorPanel({
                       </>
                     )}
                   </div>
-                  {isWallGeometry(node.geometry) && (
+                  {hasWallOpenings(node.geometry) && (
                     <WallOpeningsEditor
                       geometry={node.geometry}
                       displayFactor={displayFactor}

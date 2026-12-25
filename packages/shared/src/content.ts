@@ -130,7 +130,7 @@ export const roundedBoxParamsSchema = z.strictObject({
   segments: z.number().int().min(1).max(16).default(4),
 })
 
-export const primitiveGeometrySchema = z.discriminatedUnion('shape', [
+const primitiveGeometryBaseSchema = z.discriminatedUnion('shape', [
   z.strictObject({
     kind: z.literal('primitive').default('primitive'),
     shape: z.literal('box'),
@@ -140,6 +140,8 @@ export const primitiveGeometrySchema = z.discriminatedUnion('shape', [
     kind: z.literal('primitive').default('primitive'),
     shape: z.literal('wedge'),
     params: wedgeParamsSchema,
+    /** 山墙洞口：沿 Z（厚度方向）贯通，复用墙体洞口模型，仅支持窗。 */
+    openings: z.lazy(() => z.array(wallOpeningSchema).max(WALL_OPENING_MAX).default([])),
   }),
   z.strictObject({
     kind: z.literal('primitive').default('primitive'),
@@ -177,6 +179,22 @@ export const primitiveGeometrySchema = z.discriminatedUnion('shape', [
     params: roundedBoxParamsSchema,
   }),
 ])
+
+/** 三角墙洞口依赖自身宽高，必须在三角形内部；与墙体一样在 schema 层兜住。 */
+export const primitiveGeometrySchema = primitiveGeometryBaseSchema.superRefine((geometry, ctx) => {
+  if (geometry.shape !== 'wedge') return
+  for (const issue of validateWedgeOpenings(
+    geometry.params.width,
+    geometry.params.height,
+    geometry.openings,
+  )) {
+    ctx.addIssue({
+      code: 'custom',
+      message: issue.message,
+      path: issue.openingIndex === undefined ? ['openings'] : ['openings', issue.openingIndex, 'x'],
+    })
+  }
+})
 
 export type PrimitiveGeometry = z.infer<typeof primitiveGeometrySchema>
 
@@ -414,7 +432,14 @@ export function wallOpeningHeight(
 }
 
 export interface WallOpeningIssue {
-  code: 'out_of_bounds' | 'overlap' | 'too_many' | 'door_sill' | 'arch_too_short' | 'circle_door'
+  code:
+    | 'out_of_bounds'
+    | 'overlap'
+    | 'too_many'
+    | 'door_sill'
+    | 'arch_too_short'
+    | 'circle_door'
+    | 'door_unsupported'
   openingIndex?: number
   openingId?: string
   message: string
@@ -584,6 +609,96 @@ export function fitWallOpenings(
   }
 
   return fitted
+}
+
+/** 三角墙局部轮廓：底边 (0,0)–(width,0)，顶点 (width/2, height)；返回该 x 处的可用高度。 */
+function wedgeCeiling(x: number, width: number, height: number): number {
+  const halfWidth = width / 2
+  if (!(halfWidth > 0)) return 0
+  const ratio = x <= halfWidth ? x / halfWidth : (width - x) / halfWidth
+  return Math.max(0, Math.min(1, ratio)) * height
+}
+
+/** 洞口在三角墙内可用的最高点：左右边缘与中点三处取最严格值。 */
+function wedgeOpeningCeiling(
+  opening: Pick<WallOpening, 'x' | 'width'>,
+  width: number,
+  height: number,
+): number {
+  return Math.min(
+    wedgeCeiling(opening.x - opening.width / 2, width, height),
+    wedgeCeiling(opening.x, width, height),
+    wedgeCeiling(opening.x + opening.width / 2, width, height),
+  )
+}
+
+/**
+ * 三角墙洞口：先套用矩形墙规则（边距/重叠/数量/圆形门），
+ * 再要求整个洞口落在三角形斜面以内。门洞交给墙体几何，这里不支持。
+ */
+export function validateWedgeOpenings(
+  width: number,
+  height: number,
+  openings: readonly Pick<WallOpening, 'id' | 'kind' | 'shape' | 'x' | 'y' | 'width' | 'height'>[],
+): WallOpeningIssue[] {
+  const issues = validateWallOpenings(width, height, openings)
+  openings.forEach((opening, index) => {
+    if (opening.kind === 'door') {
+      issues.push({
+        code: 'door_unsupported',
+        openingIndex: index,
+        openingId: opening.id,
+        message: '三角墙洞口仅支持窗，落地门洞请使用墙体几何',
+      })
+      return
+    }
+    const top = opening.y + wallOpeningHeight(opening)
+    if (top > wedgeOpeningCeiling(opening, width, height) - WALL_OPENING_MARGIN + 1e-6) {
+      issues.push({
+        code: 'out_of_bounds',
+        openingIndex: index,
+        openingId: opening.id,
+        message: '洞口超出三角墙的斜面范围',
+      })
+    }
+  })
+  return issues
+}
+
+/** 三角墙洞口兜底：先按矩形收进墙体，再压到斜面以内；放不下的直接丢弃。 */
+export function fitWedgeOpenings(
+  width: number,
+  height: number,
+  openings: readonly WallOpening[],
+): WallOpening[] {
+  const fitted = fitWallOpenings(
+    width,
+    height,
+    openings.filter((opening) => opening.kind !== 'door'),
+  )
+  const result: WallOpening[] = []
+  for (const opening of fitted) {
+    const available = wedgeOpeningCeiling(opening, width, height) - WALL_OPENING_MARGIN - opening.y
+    const heightNext = Math.min(wallOpeningHeight(opening), available)
+    if (heightNext < WALL_OPENING_MIN_SIZE) continue
+
+    if (opening.shape === 'circle') {
+      const diameter = roundOpening(
+        Math.max(WALL_OPENING_MIN_SIZE, Math.min(opening.width, heightNext)),
+      )
+      result.push({ ...opening, width: diameter, height: diameter })
+      continue
+    }
+
+    let widthNext = opening.width
+    if (opening.shape === 'arch' && widthNext / 2 > heightNext) widthNext = heightNext * 2
+    result.push({
+      ...opening,
+      width: roundOpening(Math.max(WALL_OPENING_MIN_SIZE, widthNext)),
+      height: roundOpening(heightNext),
+    })
+  }
+  return result
 }
 
 const proceduralGeometryBaseSchema = z.discriminatedUnion('shape', [
@@ -768,6 +883,21 @@ export function isWallGeometry(value: unknown): value is WallGeometry {
   return (
     geometry.kind === 'procedural' && geometry.shape === 'wall' && Array.isArray(geometry.openings)
   )
+}
+
+export type WedgeGeometry = Extract<PrimitiveGeometry, { shape: 'wedge' }>
+
+export function isWedgeGeometry(value: unknown): value is WedgeGeometry {
+  if (!value || typeof value !== 'object') return false
+  const geometry = value as { kind?: unknown; shape?: unknown; openings?: unknown }
+  return (
+    geometry.kind === 'primitive' && geometry.shape === 'wedge' && Array.isArray(geometry.openings)
+  )
+}
+
+/** 墙体与三角墙共用洞口编辑：参数都含 width/height，且都有 openings。 */
+export function hasWallOpenings(value: unknown): value is WallGeometry | WedgeGeometry {
+  return isWallGeometry(value) || isWedgeGeometry(value)
 }
 
 export type ProceduralGeometry = z.infer<typeof proceduralGeometrySchema>

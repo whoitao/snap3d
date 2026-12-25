@@ -3,24 +3,144 @@ import {
   getGeometryDefinition,
   isCustomGeometry,
   isPrimitiveGeometryDefinition,
+  wallOpeningHeight,
   type CustomGeometry,
   type EditableGeometry,
   type GeometryConstructorName,
   type PrimitiveGeometry,
   type PrimitiveGeometryDefinition,
   type PrimitiveShape,
+  type WallOpening,
 } from '@snap3d/shared'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three-stdlib'
 
 import { buildSweepGeometry } from './geometry/sweep'
+import { addOpeningHole, createUvGenerator } from './geometry/wall'
 import { createProceduralGeometryObject, type ProceduralGeometryOptions } from './procedural'
 
 /**
  * 三棱柱（山墙/坡屋顶）：横截面为直角三角形，竖直面在 -X 侧，
  * 斜面从 +X 底部升到 -X 顶部，沿 Z 挤出；几何中心在包围盒中心。
+ *
+ * 带洞口时改为「三角轮廓 + 洞口 hole」一次挤出，洞沿 Z 贯通，
+ * 与墙体共用同一套 hole 采样，保证洞形一致。
  */
 function createWedgeGeometry(
+  width: number,
+  height: number,
+  depth: number,
+  uvRotation = 0,
+  openings: readonly WallOpening[] = [],
+): THREE.BufferGeometry {
+  if (openings.length > 0) {
+    const pierced = createPiercedWedgeGeometry(width, height, depth, uvRotation, openings)
+    if (pierced) return pierced
+  }
+  return createSolidWedgeGeometry(width, height, depth, uvRotation)
+}
+
+/** 拱形洞口的采样段数：与墙体默认值一致。 */
+const WEDGE_ARCH_SEGMENTS = 16
+
+/** 三角墙轮廓在 x 处的可用高度（x 为距左端距离，顶点在 width/2）。 */
+function wedgeCeilingAt(x: number, width: number, height: number): number {
+  const halfWidth = width / 2
+  if (!(halfWidth > 0)) return 0
+  const ratio = x <= halfWidth ? x / halfWidth : (width - x) / halfWidth
+  return Math.max(0, Math.min(1, ratio)) * height
+}
+
+/** 洞口相对三角墙轮廓的可用尺寸；越界/门洞直接返回 null，避免自交轮廓。 */
+function wedgeHoleBox(
+  opening: WallOpening,
+  width: number,
+  height: number,
+): { left: number; bottom: number; width: number; height: number } | null {
+  if (opening.kind === 'door') return null
+  const openingWidth = opening.width
+  const openingHeight = wallOpeningHeight(opening)
+  if (!(openingWidth > 0) || !(openingHeight > 0)) return null
+  const left = opening.x - openingWidth / 2
+  const right = opening.x + openingWidth / 2
+  const bottom = opening.y
+  const top = bottom + openingHeight
+  if (left <= 1e-6 || right >= width - 1e-6) return null
+  if (bottom <= 1e-6 || top >= height - 1e-6) return null
+  // 三角形斜面：左右边缘与中点的可用高度都要容得下洞口顶部
+  const ceiling = Math.min(
+    wedgeCeilingAt(left, width, height),
+    wedgeCeilingAt(opening.x, width, height),
+    wedgeCeilingAt(right, width, height),
+  )
+  if (top > ceiling) return null
+  return { left, bottom, width: openingWidth, height: openingHeight }
+}
+
+function createPiercedWedgeGeometry(
+  width: number,
+  height: number,
+  depth: number,
+  uvRotation: number,
+  openings: readonly WallOpening[],
+): THREE.BufferGeometry | null {
+  const halfWidth = width / 2
+  const halfHeight = height / 2
+
+  const holes = openings
+    .map((opening) => ({ opening, box: wedgeHoleBox(opening, width, height) }))
+    .filter((entry): entry is { opening: WallOpening; box: NonNullable<typeof entry.box> } =>
+      Boolean(entry.box),
+    )
+  if (holes.length === 0) return null
+
+  const outline = new THREE.Shape()
+  outline.moveTo(-halfWidth, -halfHeight)
+  outline.lineTo(halfWidth, -halfHeight)
+  outline.lineTo(0, halfHeight)
+  outline.closePath()
+
+  for (const { opening, box } of holes) {
+    addOpeningHole(
+      outline,
+      { shape: opening.shape, ...box },
+      -halfWidth,
+      -halfHeight,
+      WEDGE_ARCH_SEGMENTS,
+    )
+  }
+
+  const geometry = new THREE.ExtrudeGeometry(outline, {
+    depth,
+    steps: 1,
+    bevelEnabled: false,
+    curveSegments: 1,
+    UVGenerator: createUvGenerator(width, height, depth),
+  })
+  geometry.translate(0, 0, -depth / 2)
+  applyUvRotation(geometry, uvRotation)
+  geometry.computeVertexNormals()
+  geometry.computeBoundingBox()
+  geometry.computeBoundingSphere()
+  return geometry
+}
+
+function applyUvRotation(geometry: THREE.BufferGeometry, uvRotation: number): void {
+  if (!uvRotation) return
+  const uv = geometry.attributes.uv
+  if (!uv) return
+  const theta = (uvRotation * Math.PI) / 180
+  const cos = Math.cos(theta)
+  const sin = Math.sin(theta)
+  for (let index = 0; index < uv.count; index += 1) {
+    const du = uv.getX(index) - 0.5
+    const dv = uv.getY(index) - 0.5
+    uv.setXY(index, 0.5 + du * cos - dv * sin, 0.5 + du * sin + dv * cos)
+  }
+  uv.needsUpdate = true
+}
+
+function createSolidWedgeGeometry(
   width: number,
   height: number,
   depth: number,
@@ -134,6 +254,17 @@ export function createPrimitiveGeometryObject(geometry: PrimitiveGeometry): THRE
   const definition = getGeometryDefinition(geometry.shape)
   if (!isPrimitiveGeometryDefinition(definition)) {
     throw new Error(`未注册的几何形状: ${(geometry as { shape: string }).shape}`)
+  }
+  // 三角墙带洞口时不能用固定构造表：需要按轮廓+hole 重新挤出。
+  if (geometry.shape === 'wedge' && (geometry.openings?.length ?? 0) > 0) {
+    const params = geometry.params
+    return createWedgeGeometry(
+      params.width,
+      params.height,
+      params.depth,
+      params.uvRotation ?? 0,
+      geometry.openings,
+    )
   }
   const spec = definition.geometryArgs(geometry.params as Record<string, number>)
   return GEOMETRY_CONSTRUCTORS[spec.constructor](spec.args)

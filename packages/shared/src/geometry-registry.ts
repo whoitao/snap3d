@@ -255,8 +255,17 @@ export const GEOMETRY_DEFS = {
     }),
     groundOffset: (params) => params.height / 2,
     edgeHighlight: true,
-    // 自研楔形：3 个矩形面（6 三角形）+ 2 个三角端面 = 8，与参数无关。
-    estimate: () => exact(8),
+    // 无洞口：3 个矩形面（6 三角形）+ 2 个三角端面 = 8，与参数无关。
+    // 有洞口：两端面按 earcut 三角化、侧面按洞口边数增加，沿用墙体的上界公式。
+    estimate: (_params, fields) => {
+      const openings = Math.min(
+        WALL_OPENING_MAX,
+        Math.max(0, Math.floor(fields?.openingCount ?? 0)),
+      )
+      if (openings === 0) return exact(8)
+      const arches = Math.min(openings * 2, Math.max(0, Math.floor(fields?.archOpeningCount ?? 0)))
+      return { triangles: 8 + 20 * openings + 4 * 16 * arches, source: 'estimate' }
+    },
   },
   sphere: {
     kind: 'primitive',

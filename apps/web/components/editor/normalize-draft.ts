@@ -1,4 +1,9 @@
-import { fitWallOpenings, isWallGeometry, type WallOpening } from '@snap3d/shared'
+import {
+  fitWallOpenings,
+  fitWedgeOpenings,
+  hasWallOpenings,
+  type WallOpening,
+} from '@snap3d/shared'
 import {
   composeSceneV3,
   normalizeSceneForRuntime,
@@ -41,9 +46,10 @@ function repairDraftWalls(value: Scene): {
   let repairedWalls = 0
   let droppedOpenings = 0
   const nodes = value.nodes.map((node) => {
-    if (node.type !== 'mesh' || !isWallGeometry(node.geometry)) return node
+    if (node.type !== 'mesh' || !hasWallOpenings(node.geometry)) return node
     const current: WallOpening[] = node.geometry.openings
-    const next = fitWallOpenings(node.geometry.params.width, node.geometry.params.height, current)
+    const fit = node.geometry.shape === 'wedge' ? fitWedgeOpenings : fitWallOpenings
+    const next = fit(node.geometry.params.width, node.geometry.params.height, current)
     if (JSON.stringify(current) === JSON.stringify(next)) return node
     repairedWalls += 1
     droppedOpenings += current.length - next.length

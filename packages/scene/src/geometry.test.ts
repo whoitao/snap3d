@@ -95,6 +95,40 @@ describe('A4 几何创建与估算一致性', () => {
     direct.dispose()
   })
 
+  it('三角墙洞口沿 Z 贯通，非法洞口被跳过且不产生破面', () => {
+    const pierced = createPrimitiveGeometryObject({
+      kind: 'primitive',
+      shape: 'wedge',
+      params: { width: 4, height: 3, depth: 0.4, uvRotation: 0 },
+      openings: [
+        { id: 'op_a', kind: 'window', shape: 'rect', x: 2, y: 0.6, width: 0.8, height: 0.8 },
+      ],
+    } as PrimitiveGeometry)
+    expect(pierced.index).toBeNull()
+    expect(triangleCount(pierced)).toBeGreaterThan(8)
+    expect(triangleCount(pierced)).toBeLessThanOrEqual(
+      estimateTriangles('wedge', { width: 4, height: 3, depth: 0.4 }, { openingCount: 1 })
+        .triangles,
+    )
+    const box = pierced.boundingBox!
+    expect(box.max.x - box.min.x).toBeCloseTo(4)
+    expect(box.max.y - box.min.y).toBeCloseTo(3)
+    expect(box.max.z - box.min.z).toBeCloseTo(0.4)
+    pierced.dispose()
+
+    // 洞口跑到三角形外（x=0.3 处斜面很低）时按无洞实体处理
+    const skipped = createPrimitiveGeometryObject({
+      kind: 'primitive',
+      shape: 'wedge',
+      params: { width: 4, height: 3, depth: 0.4, uvRotation: 0 },
+      openings: [
+        { id: 'op_b', kind: 'window', shape: 'rect', x: 0.3, y: 0.9, width: 0.4, height: 0.8 },
+      ],
+    } as PrimitiveGeometry)
+    expect(triangleCount(skipped)).toBe(8)
+    skipped.dispose()
+  })
+
   it('未知形状抛错，不静默返回空几何', () => {
     const unknown = {
       kind: 'primitive',

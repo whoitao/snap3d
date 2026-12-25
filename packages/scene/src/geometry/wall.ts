@@ -121,7 +121,7 @@ function addHole(shape: THREE.Shape, points: Point[]): void {
   shape.holes.push(hole)
 }
 
-function createUvGenerator(
+export function createUvGenerator(
   width: number,
   height: number,
   thickness: number,
@@ -193,6 +193,53 @@ function addDoorNotch(
   return door.right
 }
 
+export interface ProfileOpeningHole {
+  shape: 'rect' | 'arch' | 'circle'
+  width: number
+  height: number
+  /** 洞口左边与底边，位于洞口所属平面的坐标（例如墙体/三角墙的左下角为 0）。 */
+  left: number
+  bottom: number
+}
+
+/**
+ * 把洞口写进 2D 轮廓：矩形/拱形/圆形都按逆时针外轮廓 + 顺时针 hole 采样，
+ * 墙体与三角墙共用，保证两种几何的洞形完全一致。
+ */
+export function addOpeningHole(
+  shape: THREE.Shape,
+  opening: ProfileOpeningHole,
+  offsetX: number,
+  offsetY: number,
+  segments: number,
+): void {
+  const left = opening.left + offsetX
+  const right = opening.left + opening.width + offsetX
+  const bottom = opening.bottom + offsetY
+  const top = opening.bottom + opening.height + offsetY
+
+  if (opening.shape === 'circle') {
+    const radius = opening.width / 2
+    addHole(shape, circleSamples((left + right) / 2, bottom + radius, radius, segments))
+    return
+  }
+
+  const hole: Point[] = [[left, bottom]]
+  if (opening.shape === 'arch') {
+    const spring = top - opening.width / 2
+    appendPoint(hole, left, spring)
+    const arc = archSamples(left, right, spring, segments)
+    for (let index = 1; index < arc.length; index += 1) {
+      appendPoint(hole, arc[index]![0], arc[index]![1])
+    }
+  } else {
+    appendPoint(hole, left, top)
+    appendPoint(hole, right, top)
+  }
+  appendPoint(hole, right, bottom)
+  addHole(shape, hole)
+}
+
 /** 一个墙垛片段：矩形外轮廓 + 片段内的门洞缺口与窗洞。 */
 function createBandShape(
   left: number,
@@ -215,34 +262,19 @@ function createBandShape(
 
   const shape = shapeFromPoints(outline)
   for (const opening of windows) {
-    const holeLeft = opening.left - halfWidth
-    const holeRight = opening.right - halfWidth
-    const holeBottom = opening.bottom - halfHeight
-    const holeTop = opening.top - halfHeight
-
-    if (opening.shape === 'circle') {
-      const radius = opening.width / 2
-      addHole(
-        shape,
-        circleSamples((holeLeft + holeRight) / 2, holeBottom + radius, radius, segments),
-      )
-      continue
-    }
-
-    const hole: Point[] = [[holeLeft, holeBottom]]
-    if (opening.shape === 'arch') {
-      const spring = holeTop - opening.width / 2
-      appendPoint(hole, holeLeft, spring)
-      const arc = archSamples(holeLeft, holeRight, spring, segments)
-      for (let index = 1; index < arc.length; index += 1) {
-        appendPoint(hole, arc[index]![0], arc[index]![1])
-      }
-    } else {
-      appendPoint(hole, holeLeft, holeTop)
-      appendPoint(hole, holeRight, holeTop)
-    }
-    appendPoint(hole, holeRight, holeBottom)
-    addHole(shape, hole)
+    addOpeningHole(
+      shape,
+      {
+        shape: opening.shape,
+        width: opening.width,
+        height: opening.height,
+        left: opening.left,
+        bottom: opening.bottom,
+      },
+      -halfWidth,
+      -halfHeight,
+      segments,
+    )
   }
   return shape
 }
