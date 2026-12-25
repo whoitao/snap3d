@@ -17,6 +17,7 @@ import { ChevronDown, ChevronLeft, HelpCircle, Spline, Upload } from 'lucide-rea
 import { useMemo, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
+import { FieldHelp } from '@/components/field-help'
 import { TruncatedText, useTruncatedTitle } from '@/components/truncated-text'
 import { storageUrl } from '@/lib/storage'
 
@@ -617,23 +618,26 @@ export function LibraryPanel(props: LibraryPanelProps) {
 
             <div className="inspector-section is-separated">
               <label className="editor-preview-row">
-                <span>{messages.editorFullPrecisionPreview}</span>
+                <span className="editor-preview-label">
+                  {messages.editorFullPrecisionPreview}
+                  <FieldHelp text={messages.editorFullPrecisionHint} />
+                </span>
                 <input
                   type="checkbox"
                   checked={fullPrecision}
                   onChange={(event) => setFullPrecision(event.target.checked)}
                 />
               </label>
-              <p className="editor-preview-hint">{messages.editorFullPrecisionHint}</p>
             </div>
 
             <div className="inspector-section is-separated">
               <label className="editor-preview-row">
-                <span>
+                <span className="editor-preview-label">
                   {messages.editorExperimentalLod}{' '}
                   <span className="editor-experimental-tag">
                     {messages.editorExperimentalBadge}
                   </span>
+                  <FieldHelp text={messages.editorExperimentalLodHint} />
                 </span>
                 <input
                   type="checkbox"
@@ -641,7 +645,6 @@ export function LibraryPanel(props: LibraryPanelProps) {
                   onChange={(event) => setLodEnabled(event.target.checked)}
                 />
               </label>
-              <p className="editor-preview-hint">{messages.editorExperimentalLodHint}</p>
             </div>
           </>
         )}

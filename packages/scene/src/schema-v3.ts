@@ -27,6 +27,7 @@ import {
   sceneMaterialSchema,
   sceneMetaSchema,
   sceneRenderingSchema,
+  sceneWalkSchema,
   type SceneValidationLimits,
 } from './schema'
 
@@ -137,6 +138,7 @@ export const sceneRenderingV3Schema = z.strictObject({
     radius: z.number().min(0).max(50).default(1),
   }),
   ground: sceneRenderingSchema.shape.ground,
+  walk: sceneWalkSchema.default({ mode: 'auto', start: null }),
   postProcessing: scenePostProcessingSchema.default(() => createDefaultPostProcessing()),
 })
 
@@ -150,6 +152,7 @@ export const DEFAULT_SCENE_RENDERING_V3: SceneRenderingV3 = {
   version: SCENE_RENDERING_VERSION,
   shadows: { enabled: true, mapSize: 1024, type: 'pcfsoft', radius: 1 },
   ground: { ...DEFAULT_SCENE_RENDERING.ground },
+  walk: { mode: 'auto', start: null },
   postProcessing: createDefaultPostProcessing(),
 }
 
@@ -159,6 +162,7 @@ export function createDefaultSceneRenderingV3(): SceneRenderingV3 {
     version: DEFAULT_SCENE_RENDERING_V3.version,
     shadows: { ...DEFAULT_SCENE_RENDERING_V3.shadows },
     ground: { ...DEFAULT_SCENE_RENDERING_V3.ground },
+    walk: { mode: 'auto', start: null },
     postProcessing: createDefaultPostProcessing(),
   }
 }

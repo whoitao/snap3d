@@ -159,6 +159,23 @@ export const SHADOW_MAP_SIZES = [512, 1024, 2048, 4096] as const
 
 export type ShadowMapSize = (typeof SHADOW_MAP_SIZES)[number]
 
+export const SCENE_WALK_MODES = ['auto', 'enabled', 'disabled'] as const
+export type SceneWalkMode = (typeof SCENE_WALK_MODES)[number]
+
+/** 分享页漫游：默认自动检测；手动起点记录水平位置与朝向，视高仍由碰撞地面决定。 */
+export const sceneWalkSchema = z.strictObject({
+  mode: z.enum(SCENE_WALK_MODES).default('auto'),
+  start: z
+    .strictObject({
+      position: vec3Schema,
+      target: vec3Schema,
+    })
+    .nullable()
+    .default(null),
+})
+
+export type SceneWalk = z.infer<typeof sceneWalkSchema>
+
 export const sceneRenderingSchema = z.strictObject({
   /** 渲染配置自身的结构版本，便于 A2 之后继续演进而不动场景版本号。 */
   version: z.literal(SCENE_RENDERING_VERSION),
@@ -172,6 +189,8 @@ export const sceneRenderingSchema = z.strictObject({
     /** 地面边长（米），正方形。默认 200 与当前分享页平面一致。 */
     size: z.number().positive().max(10_000),
   }),
+  /** 可选以保持旧 v2 底稿稳定；保存为 v3 时补默认值。 */
+  walk: sceneWalkSchema.optional(),
 })
 
 export type SceneRendering = z.infer<typeof sceneRenderingSchema>

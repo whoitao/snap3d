@@ -1,9 +1,18 @@
 'use client'
 
 import { useThree } from '@react-three/fiber'
-import { useEffect } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import type { Scene } from '@snap3d/scene'
 
+import {
+  buildWalkWorld,
+  resolveWalkStep,
+  walkGroundAt,
+  walkSpawn,
+  WALK_EYE_HEIGHT,
+} from '../share/walk-collision'
+import { useWalkModelBoxes } from '../share/use-walk-model-boxes'
 import type { ViewMode, ViewportSettings } from './viewport-settings'
 
 /**
@@ -49,14 +58,21 @@ export function ViewportClipping({ settings }: { settings: ViewportSettings }) {
 /**
  * M4-5：漫游（Walk）/飞行（Fly）。
  *
- * - 指针锁定后鼠标控制朝向，WASD 平移，Q/E 升降；
- * - Walk 锁定视线高度（y 不变），Fly 沿视线自由移动；
+ * - 指针锁定后鼠标控制朝向，WASD 平移；Fly 支持 Q/E/空格升降；
+ * - Walk 自动寻找站立点、跟随地面并跨过 0.3 m 以内的台阶，Fly 沿视线自由移动；
  * - Esc 或再次点击按钮退出，相机停在当前位置，不写相机节点。
  */
-export function WalkFlyController({ mode }: { mode: ViewMode }) {
+export function WalkFlyController({ mode, scene }: { mode: ViewMode; scene: Scene }) {
   const camera = useThree((state) => state.camera)
   const gl = useThree((state) => state.gl)
   const invalidate = useThree((state) => state.invalidate)
+  const modelBoxes = useWalkModelBoxes(scene)
+  const walkWorld = useMemo(
+    () => (mode === 'walk' ? buildWalkWorld(scene, modelBoxes) : null),
+    [mode, scene, modelBoxes],
+  )
+  const walkWorldRef = useRef(walkWorld)
+  walkWorldRef.current = walkWorld
 
   useEffect(() => {
     if (mode === 'orbit') return
@@ -67,11 +83,22 @@ export function WalkFlyController({ mode }: { mode: ViewMode }) {
     let active = false
     let frame = 0
     let last = performance.now()
+    let feet = 0
+    let eyeY = camera.position.y
 
     const euler = new THREE.Euler(0, 0, 0, 'YXZ')
     euler.setFromQuaternion(camera.quaternion)
     yaw = euler.y
     pitch = euler.x
+
+    if (mode === 'walk' && walkWorldRef.current) {
+      // 环绕相机常在建筑外或地板下；先落到可行走地面，避免一直保持原高度卡住。
+      const spawn = walkSpawn(walkWorldRef.current, camera.position.x, camera.position.z)
+      feet = spawn.feet
+      eyeY = feet + WALK_EYE_HEIGHT
+      camera.position.set(spawn.x, eyeY, spawn.z)
+      invalidate()
+    }
 
     const applyRotation = () => {
       euler.set(pitch, yaw, 0, 'YXZ')
@@ -118,12 +145,36 @@ export function WalkFlyController({ mode }: { mode: ViewMode }) {
       if (keys.has('KeyA')) move.sub(right)
       if (keys.has('KeyE') || keys.has('Space')) move.y += 1
       if (keys.has('KeyQ')) move.y -= 1
+      let moved = false
+      const world = walkWorldRef.current
       if (move.lengthSq() > 0) {
         move.normalize().multiplyScalar(speed)
-        if (mode === 'walk') move.y = 0
-        camera.position.add(move)
-        invalidate()
+        if (mode === 'walk' && world) {
+          const next = resolveWalkStep(
+            world,
+            camera.position.x,
+            camera.position.z,
+            feet,
+            move.x,
+            move.z,
+          )
+          camera.position.x = next.x
+          camera.position.z = next.z
+          const ground = walkGroundAt(world.boxes, next.x, next.z, feet)
+          if (ground !== null) feet = ground
+        } else {
+          camera.position.add(move)
+        }
+        moved = true
       }
+      if (mode === 'walk' && world) {
+        const targetY = feet + WALK_EYE_HEIGHT
+        const nextEyeY = eyeY + (targetY - eyeY) * (1 - Math.exp(-delta * 12))
+        if (Math.abs(nextEyeY - eyeY) > 1e-5) moved = true
+        eyeY = nextEyeY
+        camera.position.y = eyeY
+      }
+      if (moved) invalidate()
       frame = requestAnimationFrame(step)
     }
 

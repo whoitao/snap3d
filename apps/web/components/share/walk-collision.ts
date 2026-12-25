@@ -327,7 +327,32 @@ export function walkGroundAt(
 }
 
 /**
- * 出生/进入漫游时的脚底高度：从 0 开始沿台阶链向上试探，
+ * 当前位置的基础地面：取最接近零平面的水平薄板顶面。
+ * 场景可能整体抬高（例如 0.3 m 厚地板中心放在 y=0.5，顶面为 0.65），
+ * 不能总是假设地面从 y=0 开始。
+ */
+function walkBaseGroundAt(boxes: readonly WalkBox[], x: number, z: number): number | null {
+  let above: number | null = null
+  let below: number | null = null
+  for (const box of boxes) {
+    const area = (box.max[0] - box.min[0]) * (box.max[2] - box.min[2])
+    if (area < WALK_GROUND_MIN_AREA) continue
+    if (box.max[1] - box.min[1] > WALK_GROUND_MAX_THICKNESS) continue
+    if (x < box.min[0] - 0.05 || x > box.max[0] + 0.05) continue
+    if (z < box.min[2] - 0.05 || z > box.max[2] + 0.05) continue
+    const top = box.max[1]
+    if (top >= 0) {
+      if (above === null || top < above) above = top
+    } else if (below === null || top > below) {
+      below = top
+    }
+  }
+  return above ?? below
+}
+
+/**
+ * 出生/进入漫游时的脚底高度：优先从 0 开始沿台阶链向上试探；
+ * 若零平面没有地面，则从当前位置的基础薄板顶面开始，支持整体抬高的地板。
  * 允许经两级台阶登上 0.4 m 台基，但不会直接吸到桌面/柜顶。
  */
 export function walkInitialFeet(
@@ -336,7 +361,7 @@ export function walkInitialFeet(
   z: number,
   maxRises = 4,
 ): number {
-  let feet = walkGroundAt(boxes, x, z, 0) ?? 0
+  let feet = walkGroundAt(boxes, x, z, 0) ?? walkBaseGroundAt(boxes, x, z) ?? 0
   for (let i = 0; i < maxRises; i += 1) {
     const next = walkGroundAt(boxes, x, z, feet)
     if (next === null || next <= feet + EPSILON) break

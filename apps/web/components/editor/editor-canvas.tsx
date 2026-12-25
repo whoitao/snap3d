@@ -313,7 +313,7 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
         <FrameRateProbe />
         <ProjectionSync scene={scene} />
         <ViewportClipping settings={viewportSettings} />
-        <WalkFlyController mode={viewMode} />
+        <WalkFlyController mode={viewMode} scene={renderScene} />
         <LightLinkLayers scene={scene} />
         <RenderProfileStage
           profile={profile}
@@ -557,7 +557,19 @@ function DemandInvalidator() {
   )
 
   useEffect(() => {
+    // 首屏或场景切换时，几何/材质会分几轮 React effect 就绪；只 invalidate 一次
+    // 可能在部分节点提交前就被消费掉，表现为要移动鼠标才补全。连续补足三帧，
+    // 之后仍回到 demand，不引入常驻渲染。
     invalidate()
+    let frame = 0
+    let remaining = 2
+    const redraw = () => {
+      invalidate()
+      remaining -= 1
+      if (remaining > 0) frame = requestAnimationFrame(redraw)
+    }
+    frame = requestAnimationFrame(redraw)
+    return () => cancelAnimationFrame(frame)
   }, [
     invalidate,
     scene,

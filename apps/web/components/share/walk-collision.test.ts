@@ -403,6 +403,28 @@ describe('walkSpawn', () => {
     expect(walkBlockedAt(world.boxes, spawn.x, spawn.z, spawn.feet)).toBe(false)
   })
 
+  it('从 0.3 m 地板外进入时回到地板并站到板面', () => {
+    const elevated = {
+      boxes: [box([-10, 0, -10], [10, 0.3, 10])],
+      bounds: { minX: -10.5, maxX: 10.5, minZ: -10.5, maxZ: 10.5 },
+    }
+    const spawn = walkSpawn(elevated, 18, -6)
+    expect(spawn.fallback).toBe(true)
+    expect(spawn.feet).toBeCloseTo(0.3)
+    expect(walkGroundAt(elevated.boxes, spawn.x, spawn.z, spawn.feet)).toBeCloseTo(0.3)
+  })
+
+  it('0.3 m 厚地板整体抬高到 0.65 m 时仍能找到站立点', () => {
+    const raised = {
+      boxes: [box([-25, 0.35, -61], [25, 0.65, 19])],
+      bounds: { minX: -25.5, maxX: 25.5, minZ: -61.5, maxZ: 19.5 },
+    }
+    const spawn = walkSpawn(raised, 54.78, 70.36)
+    expect(spawn.fallback).toBe(true)
+    expect(spawn.feet).toBeCloseTo(0.65)
+    expect(walkGroundAt(raised.boxes, spawn.x, spawn.z, spawn.feet)).toBeCloseTo(0.65)
+  })
+
   it('场景中心被家具占住时螺旋找到空地', () => {
     const blockedCenter = {
       boxes: [floor, box([-3, 0, -3], [3, 1, 3])],

@@ -100,6 +100,8 @@ import {
   type SceneBackground,
   type SceneMaterial,
   type SceneNode,
+  type SceneWalk,
+  type SceneWalkMode,
 } from '@snap3d/scene'
 import {
   AppWindow,
@@ -146,6 +148,7 @@ import { TextureUploadValidationError, uploadEditorTexture } from '@/lib/texture
 
 import { buildCompositeAsset, copyToClipboard } from './composite-export'
 import { getSelectedNodes, useEditorStore } from './editor-store'
+import { readEditorView } from './editor-view'
 import {
   convertNodeToEditable,
   customGeometryFromEditableMesh,
@@ -3869,6 +3872,17 @@ function EnvironmentForm({
     postProcessing.effects.find((effect) => effect.type === type)
 
   const shadowSettings = scene.rendering.shadows
+  const walk = scene.rendering.walk ?? ({ mode: 'auto', start: null } as const)
+
+  const patchWalk = (patch: Partial<SceneWalk>) => {
+    setRendering({ ...scene.rendering, walk: { ...walk, ...patch } }, { record: true })
+  }
+
+  const saveWalkStart = () => {
+    const view = readEditorView()
+    if (!view) return
+    patchWalk({ start: { position: view.position, target: view.target } })
+  }
 
   return (
     <>
@@ -4072,6 +4086,43 @@ function EnvironmentForm({
             <p className="inspector-render-hint">{messages.editorRenderShadowVsmHint}</p>
           )}
         </fieldset>
+      </InspectorBlock>
+
+      <InspectorBlock title={messages.editorWalkMode}>
+        <div className="field">
+          <TruncatedText text={messages.editorWalkAvailability} />
+          <SelectField
+            ariaLabel={messages.editorWalkAvailability}
+            value={walk.mode}
+            options={[
+              { value: 'auto', label: messages.editorWalkAuto },
+              { value: 'enabled', label: messages.editorWalkEnabled },
+              { value: 'disabled', label: messages.editorWalkDisabled },
+            ]}
+            onChange={(value) => patchWalk({ mode: value as SceneWalkMode })}
+          />
+        </div>
+        <div className="field">
+          <TruncatedText text={messages.editorWalkStart} />
+          <p className="inspector-render-hint">
+            {walk.start
+              ? walk.start.position.map((value) => value.toFixed(2)).join(' / ')
+              : messages.editorWalkStartAuto}
+          </p>
+          <div className="environment-grid">
+            <button type="button" className="button button-ghost button-sm" onClick={saveWalkStart}>
+              {messages.editorWalkStartUseCamera}
+            </button>
+            <button
+              type="button"
+              className="button button-ghost button-sm"
+              disabled={!walk.start}
+              onClick={() => patchWalk({ start: null })}
+            >
+              {messages.editorWalkStartClear}
+            </button>
+          </div>
+        </div>
       </InspectorBlock>
 
       <InspectorBlock

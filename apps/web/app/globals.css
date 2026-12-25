@@ -5589,8 +5589,9 @@ html[data-theme='dark'] .download-badge {
   margin-top: 10px;
 }
 
-/* 编辑器预览精度：勾选项与说明文字。 */
+/* 编辑器预览精度：勾选项与 label 后的问号提示。 */
 .editor-preview-row {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -5600,16 +5601,27 @@ html[data-theme='dark'] .download-badge {
   cursor: pointer;
 }
 
+.editor-preview-label {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.editor-preview-row .field-help {
+  position: static;
+}
+
+.editor-preview-row .field-help-tooltip {
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  width: 100%;
+  max-width: 100%;
+}
+
 .editor-preview-row input {
   flex: 0 0 auto;
   accent-color: var(--s3d-brand);
-}
-
-.editor-preview-hint {
-  margin: 0;
-  color: var(--s3d-text-muted);
-  font-size: var(--s3d-font-xs);
-  line-height: 1.45;
 }
 
 .editor-experimental-tag {
@@ -7730,11 +7742,15 @@ html[data-theme='dark'] .download-badge {
 .share-mode-group {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
+  align-self: stretch;
+  gap: 8px;
 }
 
 .share-modes {
   display: flex;
+  box-sizing: border-box;
+  width: 100%;
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--share-line);
@@ -7744,6 +7760,7 @@ html[data-theme='dark'] .download-badge {
 }
 
 .share-mode {
+  flex: 1;
   padding: 5px 14px;
   border: 0;
   border-radius: 999px;
@@ -7766,8 +7783,9 @@ html[data-theme='dark'] .download-badge {
 
 .share-lod-toggle {
   display: inline-flex;
+  box-sizing: border-box;
+  width: 100%;
   align-items: center;
-  align-self: stretch;
   gap: 6px;
   min-height: 34px;
   padding: 6px 14px;
@@ -7801,7 +7819,10 @@ html[data-theme='dark'] .download-badge {
 }
 
 .share-hint {
+  box-sizing: border-box;
+  align-self: stretch;
   padding: 4px 12px;
+  text-align: center;
   border-radius: 999px;
   background: var(--share-panel);
   color: var(--share-muted);

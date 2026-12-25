@@ -217,6 +217,34 @@ describe('V2.1.1 · v3 展示字段持久化契约', () => {
     expect(persist(second.data)).toEqual(persist(upgraded.data))
   })
 
+  it('保存手动漫游开关与起点，旧场景默认自动检测', () => {
+    const legacy = normalizeSceneForRuntime(SCENE_V1_FULL)
+    const upgraded = composeSceneV3(legacy.scene, legacy.presentation)
+    expect(upgraded.success).toBe(true)
+    if (!upgraded.success) return
+    expect(upgraded.data.rendering.walk).toEqual({ mode: 'auto', start: null })
+
+    const configured = composeSceneV3(
+      {
+        ...legacy.scene,
+        rendering: {
+          ...legacy.scene.rendering,
+          walk: {
+            mode: 'enabled',
+            start: { position: [1, 1.6, 2], target: [0, 1.5, 0] },
+          },
+        },
+      },
+      legacy.presentation,
+    )
+    expect(configured.success).toBe(true)
+    if (!configured.success) return
+    expect(configured.data.rendering.walk).toEqual({
+      mode: 'enabled',
+      start: { position: [1, 1.6, 2], target: [0, 1.5, 0] },
+    })
+  })
+
   it('仅使用默认值时 v3 可兼容导出为 v2', () => {
     const legacy = normalizeSceneForRuntime(SCENE_V1_FULL)
     const upgraded = composeSceneV3(legacy.scene, legacy.presentation)

@@ -151,7 +151,14 @@ function ShareSceneViewer({
     () => buildWalkWorld(scene, modelBoxes, motion.walkExcludeMeshIds),
     [scene, modelBoxes, motion.walkExcludeMeshIds],
   )
-  const walkAvailable = useMemo(() => hasWalkGround(walkWorld), [walkWorld])
+  const autoWalkAvailable = useMemo(() => hasWalkGround(walkWorld), [walkWorld])
+  const walkConfig = canonicalScene.rendering.walk
+  const walkAvailable =
+    walkConfig?.mode === 'enabled'
+      ? true
+      : walkConfig?.mode === 'disabled'
+        ? false
+        : autoWalkAvailable
   const excludedMeshIds = useMemo(() => {
     const ids = new Set(doors.excludedMeshIds)
     for (const id of motion.excludedMeshIds) ids.add(id)
@@ -160,7 +167,7 @@ function ShareSceneViewer({
   }, [doors.excludedMeshIds, motion.excludedMeshIds, operandIds])
 
   const [mode, setMode] = useState<ShareMode>('orbit')
-  // 场景没有可站立地面（悬浮展示模型）时不提供漫游：已进入的也退回轨道。
+  // 自动模式下没有可站立地面则不提供漫游；强制启用始终可进入，禁用则始终关闭。
   useEffect(() => {
     if (!walkAvailable && mode === 'walk') setMode('orbit')
   }, [walkAvailable, mode])
@@ -314,6 +321,8 @@ function ShareSceneViewer({
     : [2.4, 1.6, 3.2]
   const target: [number, number, number] =
     selectedCamera?.type === 'camera' ? selectedCamera.camera.target : [0, 0.9, 0]
+  const walkStartPosition = walkConfig?.start?.position ?? startPosition
+  const walkTarget = walkConfig?.start?.target ?? target
   const fov = selectedCamera?.type === 'camera' ? selectedCamera.camera.fov : 35
   const orthographic = selectedCamera?.camera.kind === 'orthographic'
   const zoom = selectedCamera?.camera.zoom ?? 1
@@ -410,8 +419,8 @@ function ShareSceneViewer({
           )}
           {mode === 'walk' && (
             <WalkRig
-              start={startPosition}
-              target={target}
+              start={walkStartPosition}
+              target={walkTarget}
               moveRef={moveRef}
               world={walkWorld}
               playerRef={playerRef}
@@ -456,7 +465,13 @@ function ShareSceneViewer({
                   aria-selected={mode === value}
                   aria-disabled={walkDisabled || undefined}
                   disabled={walkDisabled}
-                  title={walkDisabled ? messages.shareWalkUnavailable : undefined}
+                  title={
+                    walkDisabled
+                      ? walkConfig?.mode === 'disabled'
+                        ? messages.shareWalkDisabled
+                        : messages.shareWalkUnavailable
+                      : undefined
+                  }
                   className={mode === value ? 'share-mode is-active' : 'share-mode'}
                   onClick={() => {
                     if (walkDisabled) return
