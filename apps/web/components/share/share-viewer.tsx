@@ -24,7 +24,15 @@ import {
   type SceneNode,
   type SceneV3,
 } from '@snap3d/scene'
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react'
 import * as THREE from 'three'
 
 import { useWebPreferences } from '@/components/preferences-provider'
@@ -876,19 +884,42 @@ function OrbitRig({
   target: [number, number, number]
 }) {
   const camera = useThree((state) => state.camera)
+  const scene = useThree((state) => state.scene)
   const targetVector = useMemo(() => new THREE.Vector3(...target), [target])
+  const [startX, startY, startZ] = start
+  const [targetX, targetY, targetZ] = target
+  const startDistance = Math.hypot(startX - targetX, startY - targetY, startZ - targetZ)
+  // 缩放上限不能写死：大模型（如大教堂）需要退到很远才能看全，按实际包围球推导。
+  // 先量再挂 OrbitControls，避免它的 maxDistance 在首帧把相机拉近。
+  const [maxDistance, setMaxDistance] = useState<number | null>(null)
+
+  useLayoutEffect(() => {
+    const box = new THREE.Box3().setFromObject(scene)
+    const radius = box.isEmpty() ? 0 : box.getBoundingSphere(new THREE.Sphere()).radius
+    const limit = Number.isFinite(radius) && radius > 0 ? radius * 4 : 30
+    const next = Math.max(30, limit, startDistance * 1.2)
+    setMaxDistance(next)
+    // 视距变远时需要同步拉远远裁剪面，否则全景会被裁掉
+    const perspective = camera as THREE.PerspectiveCamera
+    if (perspective.isPerspectiveCamera && perspective.far < next + radius * 2) {
+      perspective.far = next + radius * 2
+      perspective.updateProjectionMatrix()
+    }
+  }, [camera, scene, startDistance])
 
   useEffect(() => {
-    camera.position.set(...start)
+    camera.position.set(startX, startY, startZ)
     camera.lookAt(targetVector)
-  }, [camera, start, targetVector])
+  }, [camera, startX, startY, startZ, targetVector])
+
+  if (maxDistance === null) return null
 
   return (
     <OrbitControls
       makeDefault
       target={targetVector}
       minDistance={0.8}
-      maxDistance={30}
+      maxDistance={maxDistance}
       enablePan={false}
       enableDamping
     />
