@@ -536,7 +536,7 @@ const ruRU: WebMessages = {
   editorWallEmpty: 'Проёмов пока нет. Двери или окна сохраняют стену единой сеткой без швов.',
   editorWallInvalid:
     'Недопустимый проём: окна — не менее 5 см от краёв; двери — до пола и могут доходить до верха; высота арки — не менее половины ширины; 2 см между проёмами.',
-  editorWallLimit: 'Не более 8 проёмов на стену.',
+  editorWallLimit: 'Не более 18 проёмов на стену.',
   editorWallArchHint: 'Верх — полукруг; высота включает арку и не меньше половины ширины.',
   editorSurfaceProfileVase: 'Ваза',
   editorSurfaceProfileLampshade: 'Абажур',

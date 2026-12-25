@@ -509,7 +509,7 @@ const zhTW: WebMessages = {
   editorWallEmpty: '尚未開洞。新增門洞或窗洞後仍是單一網格，沒有拼縫。',
   editorWallInvalid:
     '洞口無效：窗洞四周至少留 5 cm；門洞需落地，可做到通高；拱高不小於寬度的一半；洞口之間至少留 2 cm。',
-  editorWallLimit: '每面牆最多 8 個洞口。',
+  editorWallLimit: '每面牆最多 18 個洞口。',
   editorWallArchHint: '拱頂為半圓，高度含拱高，至少為寬度的一半。',
   editorSurfaceProfileVase: '花瓶',
   editorSurfaceProfileLampshade: '燈罩',

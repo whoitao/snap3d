@@ -539,7 +539,7 @@ const deDE: WebMessages = {
     'Noch keine Öffnungen. Türen oder Fenster halten die Wand als ein einziges Mesh ohne Fugen.',
   editorWallInvalid:
     'Ungültige Öffnung: Fenster mindestens 5 cm zum Rand; Türen bis zum Boden und dürfen bis zur Oberkante reichen; Bogenhöhe mindestens halbe Breite; 2 cm zwischen Öffnungen.',
-  editorWallLimit: 'Maximal 8 Öffnungen pro Wand.',
+  editorWallLimit: 'Maximal 18 Öffnungen pro Wand.',
   editorWallArchHint:
     'Der Bogen ist ein Halbkreis; die Höhe enthält den Bogen und beträgt mindestens die halbe Breite.',
   editorSurfaceProfileVase: 'Vase',

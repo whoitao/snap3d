@@ -528,7 +528,7 @@ const arSA: WebMessages = {
   editorWallEmpty: 'لا توجد فتحات بعد. إضافة الأبواب أو النوافذ تبقي الجدار شبكة واحدة دون فواصل.',
   editorWallInvalid:
     'فتحة غير صالحة: النوافذ بمسافة 5 سم من الحواف؛ الأبواب حتى الأرض ويمكن أن تصل إلى الأعلى؛ ارتفاع القوس نصف العرض على الأقل؛ 2 سم بين الفتحات.',
-  editorWallLimit: 'حتى 8 فتحات لكل جدار.',
+  editorWallLimit: 'حتى 18 فتحات لكل جدار.',
   editorWallArchHint: 'القوس نصف دائرة؛ الارتفاع يشمل القوس ولا يقل عن نصف العرض.',
   editorSurfaceProfileVase: 'مزهرية',
   editorSurfaceProfileLampshade: 'غطاء مصباح',

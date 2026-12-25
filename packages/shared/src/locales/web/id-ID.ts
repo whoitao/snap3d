@@ -534,7 +534,7 @@ const idID: WebMessages = {
     'Belum ada bukaan. Menambah pintu atau jendela tetap membuat dinding satu mesh tanpa sambungan.',
   editorWallInvalid:
     'Bukaan tidak valid: jendela menyisakan 5 cm di tepi; pintu sampai lantai dan boleh mencapai atas; tinggi lengkung minimal setengah lebar; 2 cm antar bukaan.',
-  editorWallLimit: 'Maksimal 8 bukaan per dinding.',
+  editorWallLimit: 'Maksimal 18 bukaan per dinding.',
   editorWallArchHint:
     'Bagian atas berbentuk setengah lingkaran; tinggi mencakup lengkung dan minimal setengah lebar.',
   editorSurfaceProfileVase: 'Vas',

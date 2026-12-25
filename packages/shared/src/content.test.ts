@@ -301,6 +301,18 @@ describe('墙体洞口兜底', () => {
     expect(opening).toMatchObject({ x: 2, y: 0, width: 2, height: 1 })
   })
 
+  it('每面墙最多 18 个洞口', () => {
+    const many = Array.from({ length: 18 }, (_, index) =>
+      windowAt(0.2 + index * 0.15, 1, 0.05, 0.5),
+    )
+    expect(validateWallOpenings(4, 3, many).some((issue) => issue.code === 'too_many')).toBe(false)
+    expect(
+      validateWallOpenings(4, 3, [...many, windowAt(3.95, 1, 0.05, 0.5)]).some(
+        (issue) => issue.code === 'too_many',
+      ),
+    ).toBe(true)
+  })
+
   it('圆形窗洞高度跟随直径，并同时受墙宽与墙高限制', () => {
     const circle: WallOpening = { ...windowAt(2, 0.9), shape: 'circle', width: 5, height: 0.4 }
     const [opening] = fitWallOpenings(4, 3, [circle])

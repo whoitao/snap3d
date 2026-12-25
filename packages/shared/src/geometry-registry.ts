@@ -3,6 +3,7 @@ import {
   DEFAULT_PROCEDURAL_PARAMS,
   PRIMITIVE_SHAPES,
   PROCEDURAL_SHAPES,
+  WALL_OPENING_MAX,
   type FastenerHeadType,
   type FastenerPartType,
   type FastenerThreadGrade,
@@ -803,7 +804,10 @@ export const PROCEDURAL_GEOMETRY_DEFS = {
     // 12 + 20n 覆盖矩形洞；每个拱洞再按 4 × archSegments 预留，
     // 都是稳定上界，用于预算而不是精确网格计数。
     estimate: (params, fields) => {
-      const openings = Math.min(8, Math.max(0, Math.floor(fields?.openingCount ?? 0)))
+      const openings = Math.min(
+        WALL_OPENING_MAX,
+        Math.max(0, Math.floor(fields?.openingCount ?? 0)),
+      )
       const arches = Math.min(openings * 2, Math.max(0, Math.floor(fields?.archOpeningCount ?? 0)))
       const segments = Math.min(64, Math.max(4, Math.floor(numberOr(params, 'archSegments', 16))))
       return { triangles: 12 + 20 * openings + 4 * segments * arches, source: 'estimate' }

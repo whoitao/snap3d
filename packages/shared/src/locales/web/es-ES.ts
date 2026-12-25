@@ -538,7 +538,7 @@ const esES: WebMessages = {
     'Aún no hay aberturas. Añadir puertas o ventanas mantiene el muro en una sola malla, sin juntas.',
   editorWallInvalid:
     'Abertura no válida: ventanas con 5 cm en los bordes; puertas hasta el suelo y pueden llegar arriba; altura del arco al menos la mitad del ancho; 2 cm entre aberturas.',
-  editorWallLimit: 'Hasta 8 aberturas por muro.',
+  editorWallLimit: 'Hasta 18 aberturas por muro.',
   editorWallArchHint:
     'La parte superior es un semicírculo; la altura incluye el arco y es al menos la mitad del ancho.',
   editorSurfaceProfileVase: 'Jarrón',

@@ -526,7 +526,7 @@ const koKR: WebMessages = {
     '아직 개구부가 없습니다. 문이나 창을 추가해도 벽은 이음새 없는 단일 메시로 유지됩니다.',
   editorWallInvalid:
     '잘못된 개구부: 창은 가장자리에서 5 cm 이상, 문은 바닥까지 열리고 상단까지 닿아도 됩니다, 아치 높이는 너비의 절반 이상, 개구부 간격은 2 cm 이상이어야 합니다.',
-  editorWallLimit: '벽당 최대 8개 개구부.',
+  editorWallLimit: '벽당 최대 18개 개구부.',
   editorWallArchHint:
     '아치 상단은 반원이며 높이에는 아치가 포함되고 너비의 절반 이상이어야 합니다.',
   editorSurfaceProfileVase: '화병',

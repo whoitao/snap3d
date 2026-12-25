@@ -372,7 +372,7 @@ export const bearingParamsSchema = z.strictObject({
 })
 
 /** 墙体：矩形/拱形门窗洞，一个墙体节点生成一个带洞的 mesh。 */
-export const WALL_OPENING_MAX = 8
+export const WALL_OPENING_MAX = 18
 export const WALL_OPENING_MIN_SIZE = 0.1
 export const WALL_OPENING_MARGIN = 0.05
 export const WALL_OPENING_MIN_GAP = 0.02
