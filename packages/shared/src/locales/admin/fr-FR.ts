@@ -354,7 +354,7 @@ const frFR: AdminMessages = {
   geometryPrimitiveRoundedBoxDesc:
     'Boîte arrondie pour meubles, boîtiers d’appareils et plans adoucis.',
   geometryPrimitiveTrapezoidWallDesc:
-    'Mur trapézoïdal isocèle qui se resserre vers le haut : digues, murs de soutènement et parois biseautées.',
+    'Mur trapézoïdal dont les angles gauche et droit se règlent séparément : digues, murs de soutènement et parois biseautées.',
   geometrySurfaceHyperbolicParaboloid: 'Paraboloïde hyperbolique',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Surface en selle tissée par deux familles de paraboles, adaptée aux auvents et sculptures.',

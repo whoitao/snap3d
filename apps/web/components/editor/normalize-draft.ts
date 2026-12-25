@@ -54,12 +54,7 @@ function repairDraftWalls(value: Scene): {
       geometry.shape === 'wedge'
         ? fitWedgeOpenings(geometry.params.width, geometry.params.height, current)
         : geometry.shape === 'trapezoidWall'
-          ? fitTrapezoidWallOpenings(
-              geometry.params.width,
-              geometry.params.topWidth,
-              geometry.params.height,
-              current,
-            )
+          ? fitTrapezoidWallOpenings(geometry.params, current)
           : fitWallOpenings(geometry.params.width, geometry.params.height, current)
     if (JSON.stringify(current) === JSON.stringify(next)) return node
     repairedWalls += 1

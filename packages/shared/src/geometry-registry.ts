@@ -436,7 +436,8 @@ export const GEOMETRY_DEFS = {
     label: 'trapezoidWall',
     params: [
       lengthParam('width', DEFAULT_BY_SHAPE.trapezoidWall.width),
-      lengthParam('topWidth', DEFAULT_BY_SHAPE.trapezoidWall.topWidth),
+      angleParam('leftAngle', DEFAULT_BY_SHAPE.trapezoidWall.leftAngle, 15, 165),
+      angleParam('rightAngle', DEFAULT_BY_SHAPE.trapezoidWall.rightAngle, 15, 165),
       lengthParam('height', DEFAULT_BY_SHAPE.trapezoidWall.height),
       lengthParam('depth', DEFAULT_BY_SHAPE.trapezoidWall.depth),
       angleParam('uvRotation', 0, -180, 180),
@@ -444,7 +445,14 @@ export const GEOMETRY_DEFS = {
     defaults: DEFAULT_BY_SHAPE.trapezoidWall,
     geometryArgs: (params) => ({
       constructor: 'TrapezoidWallGeometry',
-      args: [params.width, params.topWidth, params.height, params.depth, params.uvRotation ?? 0],
+      args: [
+        params.width,
+        params.leftAngle,
+        params.rightAngle,
+        params.height,
+        params.depth,
+        params.uvRotation ?? 0,
+      ],
     }),
     groundOffset: (params) => params.height / 2,
     edgeHighlight: true,

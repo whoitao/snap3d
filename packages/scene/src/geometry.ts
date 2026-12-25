@@ -3,6 +3,7 @@ import {
   getGeometryDefinition,
   isCustomGeometry,
   isPrimitiveGeometryDefinition,
+  trapezoidInsets,
   wallOpeningHeight,
   type CustomGeometry,
   type EditableGeometry,
@@ -10,6 +11,7 @@ import {
   type PrimitiveGeometry,
   type PrimitiveGeometryDefinition,
   type PrimitiveShape,
+  type TrapezoidWallProfile,
   type WallOpening,
 } from '@snap3d/shared'
 import * as THREE from 'three'
@@ -43,22 +45,20 @@ function createWedgeGeometry(
 /** 拱形洞口的采样段数：与墙体默认值一致。 */
 const WEDGE_ARCH_SEGMENTS = 16
 
-/** 梯形墙轮廓在 x 处的可用高度（x 为距左端距离，顶宽小于底宽时限位斜边）。 */
-function trapezoidCeilingAt(x: number, width: number, topWidth: number, height: number): number {
-  const top = Math.min(topWidth, width)
-  const slant = (width - top) / 2
-  if (!(height > 0) || x <= 0 || x >= width) return 0
-  if (!(slant > 1e-6)) return height
-  const ratio = x < slant ? x / slant : x > width - slant ? (width - x) / slant : 1
-  return Math.max(0, Math.min(1, ratio)) * height
+/** 梯形墙轮廓在 x 处的可用高度（x 为距左端距离，左右斜边按各自倾角收窄）。 */
+function trapezoidCeilingAt(x: number, profile: TrapezoidWallProfile): number {
+  const { width, height } = profile
+  if (!(height > 0) || x < 0 || x > width) return 0
+  const { left, right } = trapezoidInsets(width, profile.leftAngle, profile.rightAngle, height)
+  const fromLeft = left > 1e-9 ? (x * height) / left : height
+  const fromRight = right > 1e-9 ? ((width - x) * height) / right : height
+  return Math.max(0, Math.min(height, fromLeft, fromRight))
 }
 
 /** 洞口相对梯形墙轮廓的可用尺寸；越界/门洞直接返回 null，避免自交轮廓。 */
 function trapezoidHoleBox(
   opening: WallOpening,
-  width: number,
-  topWidth: number,
-  height: number,
+  profile: TrapezoidWallProfile,
 ): { left: number; bottom: number; width: number; height: number } | null {
   if (opening.kind === 'door') return null
   const openingWidth = opening.width
@@ -68,24 +68,26 @@ function trapezoidHoleBox(
   const right = opening.x + openingWidth / 2
   const bottom = opening.y
   const top = bottom + openingHeight
-  if (left <= 1e-6 || right >= width - 1e-6) return null
-  if (bottom <= 1e-6 || top >= height - 1e-6) return null
+  if (left <= 1e-6 || right >= profile.width - 1e-6) return null
+  if (bottom <= 1e-6 || top >= profile.height - 1e-6) return null
   const ceiling = Math.min(
-    trapezoidCeilingAt(left, width, topWidth, height),
-    trapezoidCeilingAt(opening.x, width, topWidth, height),
-    trapezoidCeilingAt(right, width, topWidth, height),
+    trapezoidCeilingAt(left, profile),
+    trapezoidCeilingAt(opening.x, profile),
+    trapezoidCeilingAt(right, profile),
   )
   if (top > ceiling) return null
   return { left, bottom, width: openingWidth, height: openingHeight }
 }
 
 /**
- * 等腰梯形墙：底宽 width、顶宽 topWidth、高 height，沿 Z 挤出 depth。
+ * 梯形墙：底宽 width、左右斜边与底边夹角、高 height，沿 Z 挤出 depth。
+ * 90° 为垂直墙，小于 90° 向内收窄，大于 90° 顶边外扩。
  * 洞口沿厚度方向贯通，与墙体/三角墙共用同一套 hole 采样。
  */
 function createTrapezoidWallGeometry(
   width: number,
-  topWidth: number,
+  leftAngle: number,
+  rightAngle: number,
   height: number,
   depth: number,
   uvRotation = 0,
@@ -93,17 +95,18 @@ function createTrapezoidWallGeometry(
 ): THREE.BufferGeometry {
   const halfWidth = width / 2
   const halfHeight = height / 2
-  const halfTop = Math.min(topWidth, width) / 2
+  const profile: TrapezoidWallProfile = { width, leftAngle, rightAngle, height }
+  const { left, right } = trapezoidInsets(width, leftAngle, rightAngle, height)
 
   const outline = new THREE.Shape()
   outline.moveTo(-halfWidth, -halfHeight)
   outline.lineTo(halfWidth, -halfHeight)
-  outline.lineTo(halfTop, halfHeight)
-  outline.lineTo(-halfTop, halfHeight)
+  outline.lineTo(halfWidth - right, halfHeight)
+  outline.lineTo(-halfWidth + left, halfHeight)
   outline.closePath()
 
   for (const opening of openings) {
-    const box = trapezoidHoleBox(opening, width, topWidth, height)
+    const box = trapezoidHoleBox(opening, profile)
     if (!box) continue
     addOpeningHole(
       outline,
@@ -307,7 +310,7 @@ const GEOMETRY_CONSTRUCTORS: Record<
   CapsuleGeometry: (args) => new THREE.CapsuleGeometry(args[0], args[1], args[2], args[3]),
   RoundedBoxGeometry: (args) => new RoundedBoxGeometry(args[0], args[1], args[2], args[3], args[4]),
   TrapezoidWallGeometry: (args) =>
-    createTrapezoidWallGeometry(args[0], args[1], args[2], args[3], args[4]),
+    createTrapezoidWallGeometry(args[0], args[1], args[2], args[3], args[4], args[5]),
 }
 
 export interface GeometryRegistryEntry extends PrimitiveGeometryDefinition {
@@ -360,7 +363,8 @@ export function createPrimitiveGeometryObject(geometry: PrimitiveGeometry): THRE
     const params = geometry.params
     return createTrapezoidWallGeometry(
       params.width,
-      params.topWidth,
+      params.leftAngle,
+      params.rightAngle,
       params.height,
       params.depth,
       params.uvRotation ?? 0,

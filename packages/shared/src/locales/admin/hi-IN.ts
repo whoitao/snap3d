@@ -354,7 +354,7 @@ const hiIN: AdminMessages = {
   geometryPrimitiveCapsuleDesc: 'हैंडरेल और गद्देदार भागों के लिए अर्धगोल सिरों वाला कैप्सूल।',
   geometryPrimitiveRoundedBoxDesc: 'फर्नीचर, डिवाइस शेल और मुलायम किनारों के लिए गोल कोने वाला बॉक्स।',
   geometryPrimitiveTrapezoidWallDesc:
-    'ऊपर से पतली समद्विबाहु समलंब दीवार, बांध, रिटेनिंग वॉल और तिरछी सजावटी दीवारों के लिए।',
+    'बाएँ-दाएँ कोण अलग-अलग सेट करने योग्य समलंब दीवार, बांध, रिटेनिंग वॉल और तिरछी सजावटी दीवारों के लिए।',
   geometrySurfaceHyperbolicParaboloid: 'अतिपरवलयिक परवलयज',
   geometrySurfaceHyperbolicParaboloidDesc:
     'दो परवलयों से बनी काठी जैसी सतह, छज्जों और मूर्तियों के लिए उपयुक्त।',

@@ -357,7 +357,7 @@ const arSA: AdminMessages = {
   geometryPrimitiveRoundedBoxDesc:
     'متوازي مستطيلات بحواف مستديرة للأثاث وهياكل الأجهزة وأسطح العمل الناعمة.',
   geometryPrimitiveTrapezoidWallDesc:
-    'جدار شبه منحرف متساوي الساقين يضيق نحو الأعلى، مناسب للسدود والجدران الساندة والجدران المائلة.',
+    'جدار شبه منحرف بزوايا جانبية قابلة للضبط بشكل مستقل، مناسب للسدود والجدران الساندة والجدران المائلة.',
   geometrySurfaceHyperbolicParaboloid: 'القطع المكافئ الزائدي',
   geometrySurfaceHyperbolicParaboloidDesc:
     'سطح سرجي من عائلتين من القطوع المكافئة، مناسب للمظلات والمنحوتات.',

@@ -331,7 +331,8 @@ const zhTW: AdminMessages = {
   geometryPrimitivePlaneDesc: '單面矩形平面，適合地面、背景板與招牌。',
   geometryPrimitiveCapsuleDesc: '兩端半球、中間直筒的膠囊體，適合扶手與軟包。',
   geometryPrimitiveRoundedBoxDesc: '圓角長方體，適合家具、設備外殼與軟邊檯面。',
-  geometryPrimitiveTrapezoidWallDesc: '上窄下寬的等腰梯形牆體，適合堤壩、擋土牆與裝飾斜邊牆。',
+  geometryPrimitiveTrapezoidWallDesc:
+    '左右斜邊角度可獨立設定的梯形牆體，適合堤壩、擋土牆與裝飾斜邊牆。',
   geometrySurfaceHyperbolicParaboloid: '雙曲拋物面',
   geometrySurfaceHyperbolicParaboloidDesc: '馬鞍面，由兩組拋物線交織而成，適合棚頂與雕塑。',
   geometrySurfaceHyperboloidOneSheet: '單葉雙曲面',

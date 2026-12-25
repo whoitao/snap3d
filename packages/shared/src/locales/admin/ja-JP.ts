@@ -341,7 +341,7 @@ const jaJP: AdminMessages = {
   geometryPrimitiveCapsuleDesc: '両端が半球のカプセル。手すりやクッション部材に適しています。',
   geometryPrimitiveRoundedBoxDesc: '角丸の直方体。家具、機器筐体、柔らかな天板に適しています。',
   geometryPrimitiveTrapezoidWallDesc:
-    '上辺が狭い等脚台形の壁。堤防、擁壁、斜辺の装飾壁に適しています。',
+    '左右の斜辺角度を個別に設定できる台形の壁。堤防、擁壁、斜辺の装飾壁に適しています。',
   geometrySurfaceHyperbolicParaboloid: '双曲放物面',
   geometrySurfaceHyperbolicParaboloidDesc:
     '2 方向の放物線で編まれた鞍型の曲面。屋根や彫刻に適しています。',

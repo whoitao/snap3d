@@ -49,7 +49,7 @@ const SAMPLE_PARAMS: Record<PrimitiveGeometry['shape'], Array<Record<string, num
   ],
   trapezoidWall: [
     DEFAULT_PRIMITIVE_PARAMS.trapezoidWall,
-    { width: 3, topWidth: 1.2, height: 2, depth: 0.4, uvRotation: 30 },
+    { width: 3, leftAngle: 90, rightAngle: 60, height: 2, depth: 0.4, uvRotation: 30 },
   ],
 }
 
@@ -134,7 +134,8 @@ describe('A4 几何创建与估算一致性', () => {
   })
 
   it('梯形墙洞口沿 Z 贯通，越界洞口按无洞实体处理', () => {
-    const params = { width: 4, topWidth: 2, height: 3, depth: 0.4, uvRotation: 0 }
+    // 左侧 90°（垂直）、右侧 60°，高 3：右斜边在 x=3.6 处只剩 0.69 高
+    const params = { width: 4, leftAngle: 90, rightAngle: 60, height: 3, depth: 0.4, uvRotation: 0 }
     const pierced = createPrimitiveGeometryObject({
       kind: 'primitive',
       shape: 'trapezoidWall',
@@ -154,13 +155,13 @@ describe('A4 几何创建与估算一致性', () => {
     expect(box.max.z - box.min.z).toBeCloseTo(0.4)
     pierced.dispose()
 
-    // x=0.4 处斜边只有 0.6 高，洞口顶部 1.7 越界，按无洞实体处理
+    // 洞口顶部 1.7 远超右斜边可用高度，按无洞实体处理
     const skipped = createPrimitiveGeometryObject({
       kind: 'primitive',
       shape: 'trapezoidWall',
       params,
       openings: [
-        { id: 'op_b', kind: 'window', shape: 'rect', x: 0.4, y: 1.2, width: 0.3, height: 0.5 },
+        { id: 'op_b', kind: 'window', shape: 'rect', x: 3.6, y: 1.2, width: 0.3, height: 0.5 },
       ],
     } as PrimitiveGeometry)
     expect(triangleCount(skipped)).toBe(12)

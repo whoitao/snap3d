@@ -178,7 +178,6 @@ const DEFAULT_AUTO_DOOR: AutoDoorConfig = {
 /** 长度类几何参数：属性面板按 displayUnit 换算，旋转/缩放/段数不换算。 */
 const DISPLAY_LENGTH_PARAM_KEYS = new Set([
   'width',
-  'topWidth',
   'height',
   'depth',
   'radius',
@@ -2940,15 +2939,15 @@ function fitOpeningsAfterResize(
     }
   }
   if (geometry.shape === 'trapezoidWall') {
-    const topWidth =
-      typeof nextParams.topWidth === 'number' ? nextParams.topWidth : geometry.params.topWidth
+    const leftAngle =
+      typeof nextParams.leftAngle === 'number' ? nextParams.leftAngle : geometry.params.leftAngle
+    const rightAngle =
+      typeof nextParams.rightAngle === 'number' ? nextParams.rightAngle : geometry.params.rightAngle
     return {
       ...geometry,
       params: nextParams as TrapezoidWallGeometry['params'],
       openings: fitTrapezoidWallOpenings(
-        nextParams.width,
-        topWidth,
-        nextParams.height,
+        { width: nextParams.width, leftAngle, rightAngle, height: nextParams.height },
         geometry.openings,
       ),
     }
@@ -2973,18 +2972,33 @@ function WallOpeningsEditor<G extends WallGeometry | WedgeGeometry | TrapezoidWa
   const { messages } = useWebPreferences()
   // 三角墙 / 梯形墙的洞口沿各自轮廓收敛，且都不支持落地门洞。
   const profileWall = geometry.shape === 'wedge' || geometry.shape === 'trapezoidWall'
-  const topWidth = geometry.shape === 'trapezoidWall' ? geometry.params.topWidth : 0
   const validate = (width: number, height: number, openings: readonly WallOpening[]) =>
     geometry.shape === 'wedge'
       ? validateWedgeOpenings(width, height, openings)
       : geometry.shape === 'trapezoidWall'
-        ? validateTrapezoidWallOpenings(width, topWidth, height, openings)
+        ? validateTrapezoidWallOpenings(
+            {
+              width,
+              leftAngle: geometry.params.leftAngle,
+              rightAngle: geometry.params.rightAngle,
+              height,
+            },
+            openings,
+          )
         : validateWallOpenings(width, height, openings)
   const fit = (width: number, height: number, openings: readonly WallOpening[]) =>
     geometry.shape === 'wedge'
       ? fitWedgeOpenings(width, height, openings)
       : geometry.shape === 'trapezoidWall'
-        ? fitTrapezoidWallOpenings(width, topWidth, height, openings)
+        ? fitTrapezoidWallOpenings(
+            {
+              width,
+              leftAngle: geometry.params.leftAngle,
+              rightAngle: geometry.params.rightAngle,
+              height,
+            },
+            openings,
+          )
         : fitWallOpenings(width, height, openings)
   const issues = validate(geometry.params.width, geometry.params.height, geometry.openings)
   const invalidIds = new Set(
@@ -3642,7 +3656,8 @@ function InspectorBlock({
 
 const PARAM_LABEL_KEYS: Record<string, keyof ReturnType<typeof useWebPreferences>['messages']> = {
   width: 'editorParamWidth',
-  topWidth: 'editorParamTopWidth',
+  leftAngle: 'editorParamLeftAngle',
+  rightAngle: 'editorParamRightAngle',
   height: 'editorParamHeight',
   depth: 'editorParamDepth',
   radius: 'editorParamRadius',
@@ -4737,7 +4752,8 @@ function MultiNodeInspector({
                           const fitted =
                             field.key === 'width' ||
                             field.key === 'height' ||
-                            field.key === 'topWidth'
+                            field.key === 'leftAngle' ||
+                            field.key === 'rightAngle'
                               ? fitOpeningsAfterResize(geometry, nextParams)
                               : null
                           // 墙体/三角墙/梯形墙缩小后把洞口收进新范围，避免留下无法保存的非法草稿。
@@ -5832,7 +5848,8 @@ export function InspectorPanel({
                               const fitted =
                                 field.key === 'width' ||
                                 field.key === 'height' ||
-                                field.key === 'topWidth'
+                                field.key === 'leftAngle' ||
+                                field.key === 'rightAngle'
                                   ? fitOpeningsAfterResize(
                                       node.geometry as EditableGeometry,
                                       nextParams,

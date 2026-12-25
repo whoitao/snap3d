@@ -345,7 +345,7 @@ const idID: AdminMessages = {
   geometryPrimitiveRoundedBoxDesc:
     'Balok bersudut bulat untuk furnitur, cangkang perangkat, dan meja bertepi lembut.',
   geometryPrimitiveTrapezoidWallDesc:
-    'Dinding trapesium sama kaki yang menyempit ke atas, cocok untuk bendungan, dinding penahan, dan dinding miring.',
+    'Dinding trapesium dengan sudut kiri dan kanan yang dapat diatur terpisah, cocok untuk bendungan, dinding penahan, dan dinding miring.',
   geometrySurfaceHyperbolicParaboloid: 'Paraboloida hiperbolik',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Permukaan pelana dari dua keluarga parabola, cocok untuk kanopi dan patung.',

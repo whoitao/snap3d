@@ -340,7 +340,7 @@ const koKR: AdminMessages = {
   geometryPrimitiveRoundedBoxDesc:
     '모서리가 둥근 직육면체. 가구, 기기 하우징, 부드러운 상판에 적합합니다.',
   geometryPrimitiveTrapezoidWallDesc:
-    '위가 좁은 등변 사다리꼴 벽. 둑, 옹벽, 경사 장식 벽에 적합합니다.',
+    '좌우 측면 각도를 각각 설정할 수 있는 사다리꼴 벽. 둑, 옹벽, 경사 장식 벽에 적합합니다.',
   geometrySurfaceHyperbolicParaboloid: '쌍곡 포물면',
   geometrySurfaceHyperbolicParaboloidDesc:
     '두 방향 포물선으로 짜인 안장 곡면으로 지붕과 조형물에 적합합니다.',

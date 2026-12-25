@@ -85,11 +85,13 @@ export const wedgeParamsSchema = z.strictObject({
   uvRotation: z.number().min(-180).max(180).default(0),
 })
 
-/** 等腰梯形墙：上窄下宽，用于堤坝、挡土墙、装饰斜边墙。 */
+/** 梯形墙：左右斜边与底边的夹角可分别设置，90° 为垂直墙，用于堤坝、挡土墙与斜边装饰墙。 */
 export const trapezoidWallParamsSchema = z.strictObject({
   width: positiveSize.default(4),
-  /** 顶边宽度；大于底宽时按底宽处理，保证截面始终是梯形。 */
-  topWidth: positiveSize.default(2.4),
+  /** 左斜边与底边夹角（度）：90 垂直，小于 90 向内收窄，大于 90 外扩。 */
+  leftAngle: z.number().min(15).max(165).default(75),
+  /** 右斜边与底边夹角（度），含义与 leftAngle 相同。 */
+  rightAngle: z.number().min(15).max(165).default(75),
   height: positiveSize.default(2.5),
   depth: positiveSize.default(0.2),
   uvRotation: z.number().min(-180).max(180).default(0),
@@ -204,12 +206,7 @@ export const primitiveGeometrySchema = primitiveGeometryBaseSchema.superRefine((
     geometry.shape === 'wedge'
       ? validateWedgeOpenings(geometry.params.width, geometry.params.height, geometry.openings)
       : geometry.shape === 'trapezoidWall'
-        ? validateTrapezoidWallOpenings(
-            geometry.params.width,
-            geometry.params.topWidth,
-            geometry.params.height,
-            geometry.openings,
-          )
+        ? validateTrapezoidWallOpenings(geometry.params, geometry.openings)
         : []
   for (const issue of issues) {
     ctx.addIssue({
@@ -232,7 +229,14 @@ export const DEFAULT_PRIMITIVE_PARAMS: Record<PrimitiveShape, Record<string, num
   plane: { width: 1, height: 1 },
   capsule: { radius: 0.3, length: 0.6, capSegments: 8, radialSegments: 16 },
   roundedBox: { width: 1, height: 1, depth: 1, radius: 0.08, segments: 4 },
-  trapezoidWall: { width: 4, topWidth: 2.4, height: 2.5, depth: 0.2, uvRotation: 0 },
+  trapezoidWall: {
+    width: 4,
+    leftAngle: 75,
+    rightAngle: 75,
+    height: 2.5,
+    depth: 0.2,
+    uvRotation: 0,
+  },
 }
 
 // —— 程序化曲面（D8）：v3 增量几何，与 9 种 primitive 并列 ——
@@ -726,41 +730,71 @@ export function fitWedgeOpenings(
   return result
 }
 
+/** 梯形墙轮廓所需的四个尺寸：底宽、左右倾角与高度。 */
+export type TrapezoidWallProfile = Pick<
+  TrapezoidWallGeometry['params'],
+  'width' | 'leftAngle' | 'rightAngle' | 'height'
+>
+
 /**
- * 等腰梯形墙在 x 处的可用高度：两侧斜边从底边 (0,0)/(width,0) 收到顶边
- * ((width−topWidth)/2, height)/((width+topWidth)/2, height)，中间段恒为 height。
+ * 梯形墙左右斜边在顶部的内缩量（距底边坐标系，负值表示顶边外扩）。
+ * 夹角是与底边的内角：90° 垂直，小于 90° 向内收窄。
+ * 两侧在到达顶面前相交时按比例缩回，保证顶边宽度非负。
  */
-function trapezoidCeiling(x: number, width: number, topWidth: number, height: number): number {
-  const top = Math.min(topWidth, width)
-  const slant = (width - top) / 2
-  if (!(height > 0)) return 0
-  if (!(slant > 1e-6)) return x >= 0 && x <= width ? height : 0
-  if (x <= 0 || x >= width) return 0
-  const ratio = x < slant ? x / slant : x > width - slant ? (width - x) / slant : 1
-  return Math.max(0, Math.min(1, ratio)) * height
+export function trapezoidInsets(
+  width: number,
+  leftAngle: number,
+  rightAngle: number,
+  height: number,
+): { left: number; right: number } {
+  const insetOf = (angle: number): number => {
+    const radians = (Math.max(1, Math.min(179, angle)) * Math.PI) / 180
+    const tangent = Math.tan(radians)
+    return Math.abs(tangent) < 1e-9 ? 0 : height / tangent
+  }
+  let left = insetOf(leftAngle)
+  let right = insetOf(rightAngle)
+  const total = left + right
+  const limit = width * 0.999
+  if (total > limit && total > 0) {
+    const scale = limit / total
+    left *= scale
+    right *= scale
+  }
+  return { left, right }
 }
 
+/**
+ * 梯形墙在 x（距左端）处的可用高度：两侧按各自斜边线性收窄，
+ * 外扩侧（夹角大于 90°）不再限制高度，顶端仍不超过 height。
+ */
+function trapezoidCeiling(x: number, profile: TrapezoidWallProfile): number {
+  const { width, height } = profile
+  if (!(height > 0) || x < 0 || x > width) return 0
+  const { left, right } = trapezoidInsets(width, profile.leftAngle, profile.rightAngle, height)
+  const fromLeft = left > 1e-9 ? (x * height) / left : height
+  const fromRight = right > 1e-9 ? ((width - x) * height) / right : height
+  return Math.max(0, Math.min(height, fromLeft, fromRight))
+}
+
+/** 洞口在梯形墙内可用的最高点：左右边缘与中点三处取最严格值。 */
 function trapezoidOpeningCeiling(
   opening: Pick<WallOpening, 'x' | 'width'>,
-  width: number,
-  topWidth: number,
-  height: number,
+  profile: TrapezoidWallProfile,
 ): number {
   return Math.min(
-    trapezoidCeiling(opening.x - opening.width / 2, width, topWidth, height),
-    trapezoidCeiling(opening.x, width, topWidth, height),
-    trapezoidCeiling(opening.x + opening.width / 2, width, topWidth, height),
+    trapezoidCeiling(opening.x - opening.width / 2, profile),
+    trapezoidCeiling(opening.x, profile),
+    trapezoidCeiling(opening.x + opening.width / 2, profile),
   )
 }
 
 /** 梯形墙洞口：矩形墙规则 + 必须落在梯形内部；门洞由墙体承担，这里不支持。 */
 export function validateTrapezoidWallOpenings(
-  width: number,
-  topWidth: number,
-  height: number,
+  profile: TrapezoidWallProfile,
   openings: readonly Pick<WallOpening, 'id' | 'kind' | 'shape' | 'x' | 'y' | 'width' | 'height'>[],
 ): WallOpeningIssue[] {
-  const issues = validateWallOpenings(width, height, openings)
+  const issues = validateWallOpenings(profile.width, profile.height, openings)
   openings.forEach((opening, index) => {
     if (opening.kind === 'door') {
       issues.push({
@@ -772,10 +806,7 @@ export function validateTrapezoidWallOpenings(
       return
     }
     const top = opening.y + wallOpeningHeight(opening)
-    if (
-      top >
-      trapezoidOpeningCeiling(opening, width, topWidth, height) - WALL_OPENING_MARGIN + 1e-6
-    ) {
+    if (top > trapezoidOpeningCeiling(opening, profile) - WALL_OPENING_MARGIN + 1e-6) {
       issues.push({
         code: 'out_of_bounds',
         openingIndex: index,
@@ -789,20 +820,17 @@ export function validateTrapezoidWallOpenings(
 
 /** 梯形墙洞口兜底：先按矩形收进墙体，再压到斜边以内；放不下的直接丢弃。 */
 export function fitTrapezoidWallOpenings(
-  width: number,
-  topWidth: number,
-  height: number,
+  profile: TrapezoidWallProfile,
   openings: readonly WallOpening[],
 ): WallOpening[] {
   const fitted = fitWallOpenings(
-    width,
-    height,
+    profile.width,
+    profile.height,
     openings.filter((opening) => opening.kind !== 'door'),
   )
   const result: WallOpening[] = []
   for (const opening of fitted) {
-    const available =
-      trapezoidOpeningCeiling(opening, width, topWidth, height) - WALL_OPENING_MARGIN - opening.y
+    const available = trapezoidOpeningCeiling(opening, profile) - WALL_OPENING_MARGIN - opening.y
     const heightNext = Math.min(wallOpeningHeight(opening), available)
     if (heightNext < WALL_OPENING_MIN_SIZE) continue
 
@@ -827,7 +855,7 @@ export function fitTrapezoidWallOpenings(
 
 /**
  * 洞口可用的顶部高度（距底边）：矩形墙恒为 height，
- * 三角墙按顶点收敛，梯形墙按顶宽收敛。x 为距左端距离。
+ * 三角墙按顶点收敛，梯形墙按左右倾角收敛。x 为距左端距离。
  */
 export function wallProfileCeiling(
   geometry: WallGeometry | WedgeGeometry | TrapezoidWallGeometry,
@@ -837,12 +865,7 @@ export function wallProfileCeiling(
     return wedgeCeiling(x, geometry.params.width, geometry.params.height)
   }
   if (geometry.shape === 'trapezoidWall') {
-    return trapezoidCeiling(
-      x,
-      geometry.params.width,
-      geometry.params.topWidth,
-      geometry.params.height,
-    )
+    return trapezoidCeiling(x, geometry.params)
   }
   return geometry.params.height
 }

@@ -345,7 +345,7 @@ const deDE: AdminMessages = {
   geometryPrimitiveRoundedBoxDesc:
     'Abgerundeter Quader für Möbel, Gerätegehäuse und weiche Kanten.',
   geometryPrimitiveTrapezoidWallDesc:
-    'Gleichschenklige Trapezwand, die sich nach oben verjüngt – für Dämme, Stützmauern und schräge Zierwände.',
+    'Trapezwand mit getrennt einstellbaren Seitenwinkeln – für Dämme, Stützmauern und schräge Zierwände.',
   geometrySurfaceHyperbolicParaboloid: 'Hyperbolisches Paraboloid',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Sattelfläche aus zwei Parabelscharen, geeignet für Dächer und Skulpturen.',

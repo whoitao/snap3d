@@ -347,7 +347,7 @@ const ptBR: AdminMessages = {
   geometryPrimitiveRoundedBoxDesc:
     'Caixa arredondada para móveis, carcaças e bancadas de bordas suaves.',
   geometryPrimitiveTrapezoidWallDesc:
-    'Parede trapezoidal isósceles que estreita no topo: barragens, muros de contenção e paredes inclinadas.',
+    'Parede trapezoidal com ângulos esquerdo e direito independentes: barragens, muros de contenção e paredes inclinadas.',
   geometrySurfaceHyperbolicParaboloid: 'Paraboloide hiperbólico',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Superfície em sela tecida por duas famílias de parábolas, ideal para coberturas e esculturas.',

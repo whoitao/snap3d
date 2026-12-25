@@ -351,7 +351,7 @@ const esES: AdminMessages = {
   geometryPrimitiveRoundedBoxDesc:
     'Caja redondeada para muebles, carcasas y encimeras de bordes suaves.',
   geometryPrimitiveTrapezoidWallDesc:
-    'Muro trapezoidal isósceles que se estrecha hacia arriba: presas, muros de contención y paramentos inclinados.',
+    'Muro trapezoidal con ángulos izquierdo y derecho independientes: presas, muros de contención y paramentos inclinados.',
   geometrySurfaceHyperbolicParaboloid: 'Paraboloide hiperbólico',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Superficie en silla tejida por dos familias de parábolas, útil para cubiertas y esculturas.',

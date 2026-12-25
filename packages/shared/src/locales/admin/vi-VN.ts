@@ -344,7 +344,7 @@ const viVN: AdminMessages = {
   geometryPrimitiveRoundedBoxDesc:
     'Khối hộp bo góc cho đồ nội thất, vỏ thiết bị và mặt bàn cạnh mềm.',
   geometryPrimitiveTrapezoidWallDesc:
-    'Tường hình thang cân thu hẹp về phía trên, phù hợp cho đập, tường chắn và vách xiên trang trí.',
+    'Tường hình thang với góc trái và phải đặt riêng, phù hợp cho đập, tường chắn và vách xiên trang trí.',
   geometrySurfaceHyperbolicParaboloid: 'Paraboloid hypebol',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Mặt yên ngựa dệt từ hai họ parabol, phù hợp cho mái che và tác phẩm điêu khắc.',

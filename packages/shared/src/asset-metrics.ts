@@ -1,4 +1,4 @@
-import { TEXTURE_CHANNELS, type MaterialParams } from './content'
+import { TEXTURE_CHANNELS, trapezoidInsets, type MaterialParams } from './content'
 import type {
   AssetAnchors,
   AssetBbox,
@@ -204,13 +204,27 @@ function support(geometry: PrimitiveGeometry | ProceduralGeometry, d: Vec3): num
       return ring * Math.hypot(dx, dy) + tube * length
     }
     case 'trapezoidWall': {
-      const hx = param(p, 'width', defaults.width) / 2
-      const htx = Math.min(param(p, 'topWidth', defaults.topWidth), hx * 2) / 2
-      const hy = param(p, 'height', defaults.height) / 2
+      const w = param(p, 'width', defaults.width)
+      const h = param(p, 'height', defaults.height)
+      const { left, right } = trapezoidInsets(
+        w,
+        param(p, 'leftAngle', defaults.leftAngle),
+        param(p, 'rightAngle', defaults.rightAngle),
+        h,
+      )
+      const hx = w / 2
+      const hy = h / 2
       const hz = param(p, 'depth', defaults.depth) / 2
-      // 梯形截面顶点：底边 (±hx, -hy)、顶边 (±htx, +hy)，沿 Z 挤出。
+      // 底边两角 (±hx, -hy)、顶边两角 (-hx+left, +hy)/(hx-right, +hy)，沿 Z 挤出。
+      const topLeft = -hx + left
+      const topRight = hx - right
       return (
-        Math.max(hx * dx - hy * dy, -hx * dx - hy * dy, htx * dx + hy * dy, -htx * dx + hy * dy) +
+        Math.max(
+          hx * dx - hy * dy,
+          -hx * dx - hy * dy,
+          topLeft * dx + hy * dy,
+          topRight * dx + hy * dy,
+        ) +
         hz * Math.abs(dz)
       )
     }
