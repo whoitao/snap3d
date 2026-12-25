@@ -308,6 +308,7 @@ const viVN: AdminMessages = {
   assetShapePlane: 'Mặt phẳng',
   assetShapeCapsule: 'Hình viên nang',
   assetShapeRoundedBox: 'Hộp bo góc',
+  assetShapeTrapezoidWall: 'Tường hình thang',
   assetFastenerPartTypeLabel: 'Loại bu lông',
   assetFastenerHeadTypeLabel: 'Kiểu đầu',
   assetFastenerThreadGradeLabel: 'Cấp ren',
@@ -342,6 +343,8 @@ const viVN: AdminMessages = {
   geometryPrimitiveCapsuleDesc: 'Viên nang hai đầu bán cầu cho tay vịn và chi tiết đệm.',
   geometryPrimitiveRoundedBoxDesc:
     'Khối hộp bo góc cho đồ nội thất, vỏ thiết bị và mặt bàn cạnh mềm.',
+  geometryPrimitiveTrapezoidWallDesc:
+    'Tường hình thang cân thu hẹp về phía trên, phù hợp cho đập, tường chắn và vách xiên trang trí.',
   geometrySurfaceHyperbolicParaboloid: 'Paraboloid hypebol',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Mặt yên ngựa dệt từ hai họ parabol, phù hợp cho mái che và tác phẩm điêu khắc.',

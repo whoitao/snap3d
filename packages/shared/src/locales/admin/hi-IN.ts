@@ -319,6 +319,7 @@ const hiIN: AdminMessages = {
   assetShapePlane: 'समतल',
   assetShapeCapsule: 'कैप्सूल',
   assetShapeRoundedBox: 'गोल बॉक्स',
+  assetShapeTrapezoidWall: 'समलंब दीवार',
   assetFastenerPartTypeLabel: 'फास्टनर प्रकार',
   assetFastenerHeadTypeLabel: 'सिर का प्रकार',
   assetFastenerThreadGradeLabel: 'थ्रेड ग्रेड',
@@ -352,6 +353,8 @@ const hiIN: AdminMessages = {
   geometryPrimitivePlaneDesc: 'फर्श, बैकड्रॉप और साइन के लिए एक-तरफा आयताकार समतल।',
   geometryPrimitiveCapsuleDesc: 'हैंडरेल और गद्देदार भागों के लिए अर्धगोल सिरों वाला कैप्सूल।',
   geometryPrimitiveRoundedBoxDesc: 'फर्नीचर, डिवाइस शेल और मुलायम किनारों के लिए गोल कोने वाला बॉक्स।',
+  geometryPrimitiveTrapezoidWallDesc:
+    'ऊपर से पतली समद्विबाहु समलंब दीवार, बांध, रिटेनिंग वॉल और तिरछी सजावटी दीवारों के लिए।',
   geometrySurfaceHyperbolicParaboloid: 'अतिपरवलयिक परवलयज',
   geometrySurfaceHyperbolicParaboloidDesc:
     'दो परवलयों से बनी काठी जैसी सतह, छज्जों और मूर्तियों के लिए उपयुक्त।',

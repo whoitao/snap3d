@@ -304,6 +304,7 @@ const koKR: AdminMessages = {
   assetShapePlane: '평면',
   assetShapeCapsule: '캡슐',
   assetShapeRoundedBox: '둥근 박스',
+  assetShapeTrapezoidWall: '사다리꼴 벽',
   assetFastenerPartTypeLabel: '체결구 유형',
   assetFastenerHeadTypeLabel: '머리 유형',
   assetFastenerThreadGradeLabel: '나사 등급',
@@ -338,6 +339,8 @@ const koKR: AdminMessages = {
   geometryPrimitiveCapsuleDesc: '양 끝이 반구인 캡슐. 손잡이와 쿠션 부품에 적합합니다.',
   geometryPrimitiveRoundedBoxDesc:
     '모서리가 둥근 직육면체. 가구, 기기 하우징, 부드러운 상판에 적합합니다.',
+  geometryPrimitiveTrapezoidWallDesc:
+    '위가 좁은 등변 사다리꼴 벽. 둑, 옹벽, 경사 장식 벽에 적합합니다.',
   geometrySurfaceHyperbolicParaboloid: '쌍곡 포물면',
   geometrySurfaceHyperbolicParaboloidDesc:
     '두 방향 포물선으로 짜인 안장 곡면으로 지붕과 조형물에 적합합니다.',

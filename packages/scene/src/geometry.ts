@@ -43,6 +43,92 @@ function createWedgeGeometry(
 /** 拱形洞口的采样段数：与墙体默认值一致。 */
 const WEDGE_ARCH_SEGMENTS = 16
 
+/** 梯形墙轮廓在 x 处的可用高度（x 为距左端距离，顶宽小于底宽时限位斜边）。 */
+function trapezoidCeilingAt(x: number, width: number, topWidth: number, height: number): number {
+  const top = Math.min(topWidth, width)
+  const slant = (width - top) / 2
+  if (!(height > 0) || x <= 0 || x >= width) return 0
+  if (!(slant > 1e-6)) return height
+  const ratio = x < slant ? x / slant : x > width - slant ? (width - x) / slant : 1
+  return Math.max(0, Math.min(1, ratio)) * height
+}
+
+/** 洞口相对梯形墙轮廓的可用尺寸；越界/门洞直接返回 null，避免自交轮廓。 */
+function trapezoidHoleBox(
+  opening: WallOpening,
+  width: number,
+  topWidth: number,
+  height: number,
+): { left: number; bottom: number; width: number; height: number } | null {
+  if (opening.kind === 'door') return null
+  const openingWidth = opening.width
+  const openingHeight = wallOpeningHeight(opening)
+  if (!(openingWidth > 0) || !(openingHeight > 0)) return null
+  const left = opening.x - openingWidth / 2
+  const right = opening.x + openingWidth / 2
+  const bottom = opening.y
+  const top = bottom + openingHeight
+  if (left <= 1e-6 || right >= width - 1e-6) return null
+  if (bottom <= 1e-6 || top >= height - 1e-6) return null
+  const ceiling = Math.min(
+    trapezoidCeilingAt(left, width, topWidth, height),
+    trapezoidCeilingAt(opening.x, width, topWidth, height),
+    trapezoidCeilingAt(right, width, topWidth, height),
+  )
+  if (top > ceiling) return null
+  return { left, bottom, width: openingWidth, height: openingHeight }
+}
+
+/**
+ * 等腰梯形墙：底宽 width、顶宽 topWidth、高 height，沿 Z 挤出 depth。
+ * 洞口沿厚度方向贯通，与墙体/三角墙共用同一套 hole 采样。
+ */
+function createTrapezoidWallGeometry(
+  width: number,
+  topWidth: number,
+  height: number,
+  depth: number,
+  uvRotation = 0,
+  openings: readonly WallOpening[] = [],
+): THREE.BufferGeometry {
+  const halfWidth = width / 2
+  const halfHeight = height / 2
+  const halfTop = Math.min(topWidth, width) / 2
+
+  const outline = new THREE.Shape()
+  outline.moveTo(-halfWidth, -halfHeight)
+  outline.lineTo(halfWidth, -halfHeight)
+  outline.lineTo(halfTop, halfHeight)
+  outline.lineTo(-halfTop, halfHeight)
+  outline.closePath()
+
+  for (const opening of openings) {
+    const box = trapezoidHoleBox(opening, width, topWidth, height)
+    if (!box) continue
+    addOpeningHole(
+      outline,
+      { shape: opening.shape, ...box },
+      -halfWidth,
+      -halfHeight,
+      WEDGE_ARCH_SEGMENTS,
+    )
+  }
+
+  const geometry = new THREE.ExtrudeGeometry(outline, {
+    depth,
+    steps: 1,
+    bevelEnabled: false,
+    curveSegments: 1,
+    UVGenerator: createUvGenerator(width, height, depth),
+  })
+  geometry.translate(0, 0, -depth / 2)
+  applyUvRotation(geometry, uvRotation)
+  geometry.computeVertexNormals()
+  geometry.computeBoundingBox()
+  geometry.computeBoundingSphere()
+  return geometry
+}
+
 /** 三角墙轮廓在 x 处的可用高度（x 为距左端距离，顶点在 width/2）。 */
 function wedgeCeilingAt(x: number, width: number, height: number): number {
   const halfWidth = width / 2
@@ -220,6 +306,8 @@ const GEOMETRY_CONSTRUCTORS: Record<
   PlaneGeometry: (args) => new THREE.PlaneGeometry(args[0], args[1]),
   CapsuleGeometry: (args) => new THREE.CapsuleGeometry(args[0], args[1], args[2], args[3]),
   RoundedBoxGeometry: (args) => new RoundedBoxGeometry(args[0], args[1], args[2], args[3], args[4]),
+  TrapezoidWallGeometry: (args) =>
+    createTrapezoidWallGeometry(args[0], args[1], args[2], args[3], args[4]),
 }
 
 export interface GeometryRegistryEntry extends PrimitiveGeometryDefinition {
@@ -247,6 +335,7 @@ export const GEOMETRY_REGISTRY: Record<PrimitiveShape, GeometryRegistryEntry> = 
   plane: withCreate(GEOMETRY_DEFS.plane),
   capsule: withCreate(GEOMETRY_DEFS.capsule),
   roundedBox: withCreate(GEOMETRY_DEFS.roundedBox),
+  trapezoidWall: withCreate(GEOMETRY_DEFS.trapezoidWall),
 }
 
 /** 由 primitive 几何描述创建 BufferGeometry；未知形状抛错（不静默降级）。 */
@@ -260,6 +349,18 @@ export function createPrimitiveGeometryObject(geometry: PrimitiveGeometry): THRE
     const params = geometry.params
     return createWedgeGeometry(
       params.width,
+      params.height,
+      params.depth,
+      params.uvRotation ?? 0,
+      geometry.openings,
+    )
+  }
+  // 梯形墙同理：洞口要写进轮廓 hole，构造表只带参数。
+  if (geometry.shape === 'trapezoidWall' && (geometry.openings?.length ?? 0) > 0) {
+    const params = geometry.params
+    return createTrapezoidWallGeometry(
+      params.width,
+      params.topWidth,
       params.height,
       params.depth,
       params.uvRotation ?? 0,

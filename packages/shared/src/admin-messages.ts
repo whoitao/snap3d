@@ -309,6 +309,7 @@ const zhCN = {
   assetShapePlane: '平面',
   assetShapeCapsule: '胶囊',
   assetShapeRoundedBox: '圆角盒',
+  assetShapeTrapezoidWall: '梯形墙',
   assetFastenerPartTypeLabel: '紧固件类型',
   assetFastenerHeadTypeLabel: '头型',
   assetFastenerThreadGradeLabel: '螺纹精度',
@@ -341,6 +342,7 @@ const zhCN = {
   geometryPrimitivePlaneDesc: '单面矩形平面，适合地面、背景板与招牌。',
   geometryPrimitiveCapsuleDesc: '两端半球、中间直筒的胶囊体，适合扶手与软包。',
   geometryPrimitiveRoundedBoxDesc: '圆角长方体，适合家具、设备外壳与软边台面。',
+  geometryPrimitiveTrapezoidWallDesc: '上窄下宽的等腰梯形墙体，适合堤坝、挡土墙与装饰斜边墙。',
   geometrySurfaceHyperbolicParaboloid: '双曲抛物面',
   geometrySurfaceHyperbolicParaboloidDesc: '马鞍面，两组抛物线交织，适合棚顶与雕塑。',
   geometrySurfaceHyperboloidOneSheet: '单叶双曲面',
@@ -959,6 +961,7 @@ const enUS: AdminMessages = {
   assetShapePlane: 'Plane',
   assetShapeCapsule: 'Capsule',
   assetShapeRoundedBox: 'Rounded box',
+  assetShapeTrapezoidWall: 'Trapezoid wall',
   assetFastenerPartTypeLabel: 'Fastener type',
   assetFastenerHeadTypeLabel: 'Head type',
   assetFastenerThreadGradeLabel: 'Thread grade',
@@ -993,6 +996,8 @@ const enUS: AdminMessages = {
   geometryPrimitiveCapsuleDesc: 'Capsule with hemispherical ends for handrails and padded parts.',
   geometryPrimitiveRoundedBoxDesc:
     'Rounded rectangular box for furniture, device shells and soft-edge counters.',
+  geometryPrimitiveTrapezoidWallDesc:
+    'Isosceles trapezoid wall that narrows toward the top, for dams, retaining walls and slanted feature walls.',
   geometrySurfaceHyperbolicParaboloid: 'Hyperbolic paraboloid',
   geometrySurfaceHyperbolicParaboloidDesc:
     'A saddle surface woven from two parabolic rulings, handy for canopies and sculptures.',

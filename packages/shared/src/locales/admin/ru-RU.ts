@@ -311,6 +311,7 @@ const ruRU: AdminMessages = {
   assetShapePlane: 'Плоскость',
   assetShapeCapsule: 'Капсула',
   assetShapeRoundedBox: 'Скруглённый куб',
+  assetShapeTrapezoidWall: 'Трапециевидная стена',
   assetFastenerPartTypeLabel: 'Тип крепежа',
   assetFastenerHeadTypeLabel: 'Тип головки',
   assetFastenerThreadGradeLabel: 'Класс резьбы',
@@ -346,6 +347,8 @@ const ruRU: AdminMessages = {
   geometryPrimitiveCapsuleDesc: 'Капсула с полусферическими торцами для поручней и мягких деталей.',
   geometryPrimitiveRoundedBoxDesc:
     'Параллелепипед со скруглёнными рёбрами для мебели, корпусов и мягких столешниц.',
+  geometryPrimitiveTrapezoidWallDesc:
+    'Равнобедренная трапециевидная стена, сужающаяся кверху: дамбы, подпорные стены и скошенные панели.',
   geometrySurfaceHyperbolicParaboloid: 'Гиперболический параболоид',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Седловая поверхность из двух семейств парабол, подходит для навесов и скульптур.',

@@ -47,6 +47,10 @@ const SAMPLE_PARAMS: Record<PrimitiveGeometry['shape'], Array<Record<string, num
     { width: 2, height: 1, depth: 3, radius: 0.2, segments: 2 },
     { width: 1, height: 1, depth: 1, radius: 0.05, segments: 16 },
   ],
+  trapezoidWall: [
+    DEFAULT_PRIMITIVE_PARAMS.trapezoidWall,
+    { width: 3, topWidth: 1.2, height: 2, depth: 0.4, uvRotation: 30 },
+  ],
 }
 
 describe('A4 几何创建与估算一致性', () => {
@@ -58,8 +62,8 @@ describe('A4 几何创建与估算一致性', () => {
         const geometry = createPrimitiveGeometryObject(asGeometry(shape, params))
 
         expect(geometry.attributes.position.count, shape).toBeGreaterThan(0)
-        // roundedBox（three-stdlib）与 wedge（自研 BufferGeometry）为非索引几何，其余均带索引。
-        if (shape === 'roundedBox' || shape === 'wedge') {
+        // roundedBox（three-stdlib）、wedge（自研 BufferGeometry）与梯形墙（ExtrudeGeometry）为非索引几何。
+        if (shape === 'roundedBox' || shape === 'wedge' || shape === 'trapezoidWall') {
           expect(geometry.index, shape).toBeNull()
         } else {
           expect(geometry.index?.count ?? 0, shape).toBeGreaterThan(0)
@@ -126,6 +130,40 @@ describe('A4 几何创建与估算一致性', () => {
       ],
     } as PrimitiveGeometry)
     expect(triangleCount(skipped)).toBe(8)
+    skipped.dispose()
+  })
+
+  it('梯形墙洞口沿 Z 贯通，越界洞口按无洞实体处理', () => {
+    const params = { width: 4, topWidth: 2, height: 3, depth: 0.4, uvRotation: 0 }
+    const pierced = createPrimitiveGeometryObject({
+      kind: 'primitive',
+      shape: 'trapezoidWall',
+      params,
+      openings: [
+        { id: 'op_a', kind: 'window', shape: 'rect', x: 2, y: 1, width: 0.8, height: 0.8 },
+      ],
+    } as PrimitiveGeometry)
+    expect(pierced.index).toBeNull()
+    expect(triangleCount(pierced)).toBeGreaterThan(12)
+    expect(triangleCount(pierced)).toBeLessThanOrEqual(
+      estimateTriangles('trapezoidWall', params, { openingCount: 1 }).triangles,
+    )
+    const box = pierced.boundingBox!
+    expect(box.max.x - box.min.x).toBeCloseTo(4)
+    expect(box.max.y - box.min.y).toBeCloseTo(3)
+    expect(box.max.z - box.min.z).toBeCloseTo(0.4)
+    pierced.dispose()
+
+    // x=0.4 处斜边只有 0.6 高，洞口顶部 1.7 越界，按无洞实体处理
+    const skipped = createPrimitiveGeometryObject({
+      kind: 'primitive',
+      shape: 'trapezoidWall',
+      params,
+      openings: [
+        { id: 'op_b', kind: 'window', shape: 'rect', x: 0.4, y: 1.2, width: 0.3, height: 0.5 },
+      ],
+    } as PrimitiveGeometry)
+    expect(triangleCount(skipped)).toBe(12)
     skipped.dispose()
   })
 

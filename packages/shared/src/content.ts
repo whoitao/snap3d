@@ -65,6 +65,7 @@ export const PRIMITIVE_SHAPES = [
   'plane',
   'capsule',
   'roundedBox',
+  'trapezoidWall',
 ] as const
 
 export type PrimitiveShape = (typeof PRIMITIVE_SHAPES)[number]
@@ -81,6 +82,16 @@ export const wedgeParamsSchema = z.strictObject({
   height: positiveSize.default(1),
   depth: positiveSize.default(1),
   /** 纹理角度（度）：UV 绕面中心旋转，用于让砖缝贴合斜面。 */
+  uvRotation: z.number().min(-180).max(180).default(0),
+})
+
+/** 等腰梯形墙：上窄下宽，用于堤坝、挡土墙、装饰斜边墙。 */
+export const trapezoidWallParamsSchema = z.strictObject({
+  width: positiveSize.default(4),
+  /** 顶边宽度；大于底宽时按底宽处理，保证截面始终是梯形。 */
+  topWidth: positiveSize.default(2.4),
+  height: positiveSize.default(2.5),
+  depth: positiveSize.default(0.2),
   uvRotation: z.number().min(-180).max(180).default(0),
 })
 
@@ -145,6 +156,13 @@ const primitiveGeometryBaseSchema = z.discriminatedUnion('shape', [
   }),
   z.strictObject({
     kind: z.literal('primitive').default('primitive'),
+    shape: z.literal('trapezoidWall'),
+    params: trapezoidWallParamsSchema,
+    /** 梯形墙洞口：同样沿厚度方向贯通，复用墙体洞口模型，仅支持窗。 */
+    openings: z.lazy(() => z.array(wallOpeningSchema).max(WALL_OPENING_MAX).default([])),
+  }),
+  z.strictObject({
+    kind: z.literal('primitive').default('primitive'),
     shape: z.literal('sphere'),
     params: sphereParamsSchema,
   }),
@@ -180,14 +198,20 @@ const primitiveGeometryBaseSchema = z.discriminatedUnion('shape', [
   }),
 ])
 
-/** 三角墙洞口依赖自身宽高，必须在三角形内部；与墙体一样在 schema 层兜住。 */
+/** 三角墙/梯形墙的洞口依赖自身轮廓，必须落在形状内部；与墙体一样在 schema 层兜住。 */
 export const primitiveGeometrySchema = primitiveGeometryBaseSchema.superRefine((geometry, ctx) => {
-  if (geometry.shape !== 'wedge') return
-  for (const issue of validateWedgeOpenings(
-    geometry.params.width,
-    geometry.params.height,
-    geometry.openings,
-  )) {
+  const issues =
+    geometry.shape === 'wedge'
+      ? validateWedgeOpenings(geometry.params.width, geometry.params.height, geometry.openings)
+      : geometry.shape === 'trapezoidWall'
+        ? validateTrapezoidWallOpenings(
+            geometry.params.width,
+            geometry.params.topWidth,
+            geometry.params.height,
+            geometry.openings,
+          )
+        : []
+  for (const issue of issues) {
     ctx.addIssue({
       code: 'custom',
       message: issue.message,
@@ -208,6 +232,7 @@ export const DEFAULT_PRIMITIVE_PARAMS: Record<PrimitiveShape, Record<string, num
   plane: { width: 1, height: 1 },
   capsule: { radius: 0.3, length: 0.6, capSegments: 8, radialSegments: 16 },
   roundedBox: { width: 1, height: 1, depth: 1, radius: 0.08, segments: 4 },
+  trapezoidWall: { width: 4, topWidth: 2.4, height: 2.5, depth: 0.2, uvRotation: 0 },
 }
 
 // —— 程序化曲面（D8）：v3 增量几何，与 9 种 primitive 并列 ——
@@ -701,6 +726,127 @@ export function fitWedgeOpenings(
   return result
 }
 
+/**
+ * 等腰梯形墙在 x 处的可用高度：两侧斜边从底边 (0,0)/(width,0) 收到顶边
+ * ((width−topWidth)/2, height)/((width+topWidth)/2, height)，中间段恒为 height。
+ */
+function trapezoidCeiling(x: number, width: number, topWidth: number, height: number): number {
+  const top = Math.min(topWidth, width)
+  const slant = (width - top) / 2
+  if (!(height > 0)) return 0
+  if (!(slant > 1e-6)) return x >= 0 && x <= width ? height : 0
+  if (x <= 0 || x >= width) return 0
+  const ratio = x < slant ? x / slant : x > width - slant ? (width - x) / slant : 1
+  return Math.max(0, Math.min(1, ratio)) * height
+}
+
+function trapezoidOpeningCeiling(
+  opening: Pick<WallOpening, 'x' | 'width'>,
+  width: number,
+  topWidth: number,
+  height: number,
+): number {
+  return Math.min(
+    trapezoidCeiling(opening.x - opening.width / 2, width, topWidth, height),
+    trapezoidCeiling(opening.x, width, topWidth, height),
+    trapezoidCeiling(opening.x + opening.width / 2, width, topWidth, height),
+  )
+}
+
+/** 梯形墙洞口：矩形墙规则 + 必须落在梯形内部；门洞由墙体承担，这里不支持。 */
+export function validateTrapezoidWallOpenings(
+  width: number,
+  topWidth: number,
+  height: number,
+  openings: readonly Pick<WallOpening, 'id' | 'kind' | 'shape' | 'x' | 'y' | 'width' | 'height'>[],
+): WallOpeningIssue[] {
+  const issues = validateWallOpenings(width, height, openings)
+  openings.forEach((opening, index) => {
+    if (opening.kind === 'door') {
+      issues.push({
+        code: 'door_unsupported',
+        openingIndex: index,
+        openingId: opening.id,
+        message: '梯形墙洞口仅支持窗，落地门洞请使用墙体几何',
+      })
+      return
+    }
+    const top = opening.y + wallOpeningHeight(opening)
+    if (
+      top >
+      trapezoidOpeningCeiling(opening, width, topWidth, height) - WALL_OPENING_MARGIN + 1e-6
+    ) {
+      issues.push({
+        code: 'out_of_bounds',
+        openingIndex: index,
+        openingId: opening.id,
+        message: '洞口超出梯形墙的斜边范围',
+      })
+    }
+  })
+  return issues
+}
+
+/** 梯形墙洞口兜底：先按矩形收进墙体，再压到斜边以内；放不下的直接丢弃。 */
+export function fitTrapezoidWallOpenings(
+  width: number,
+  topWidth: number,
+  height: number,
+  openings: readonly WallOpening[],
+): WallOpening[] {
+  const fitted = fitWallOpenings(
+    width,
+    height,
+    openings.filter((opening) => opening.kind !== 'door'),
+  )
+  const result: WallOpening[] = []
+  for (const opening of fitted) {
+    const available =
+      trapezoidOpeningCeiling(opening, width, topWidth, height) - WALL_OPENING_MARGIN - opening.y
+    const heightNext = Math.min(wallOpeningHeight(opening), available)
+    if (heightNext < WALL_OPENING_MIN_SIZE) continue
+
+    if (opening.shape === 'circle') {
+      const diameter = roundOpening(
+        Math.max(WALL_OPENING_MIN_SIZE, Math.min(opening.width, heightNext)),
+      )
+      result.push({ ...opening, width: diameter, height: diameter })
+      continue
+    }
+
+    let widthNext = opening.width
+    if (opening.shape === 'arch' && widthNext / 2 > heightNext) widthNext = heightNext * 2
+    result.push({
+      ...opening,
+      width: roundOpening(Math.max(WALL_OPENING_MIN_SIZE, widthNext)),
+      height: roundOpening(heightNext),
+    })
+  }
+  return result
+}
+
+/**
+ * 洞口可用的顶部高度（距底边）：矩形墙恒为 height，
+ * 三角墙按顶点收敛，梯形墙按顶宽收敛。x 为距左端距离。
+ */
+export function wallProfileCeiling(
+  geometry: WallGeometry | WedgeGeometry | TrapezoidWallGeometry,
+  x: number,
+): number {
+  if (geometry.shape === 'wedge') {
+    return wedgeCeiling(x, geometry.params.width, geometry.params.height)
+  }
+  if (geometry.shape === 'trapezoidWall') {
+    return trapezoidCeiling(
+      x,
+      geometry.params.width,
+      geometry.params.topWidth,
+      geometry.params.height,
+    )
+  }
+  return geometry.params.height
+}
+
 const proceduralGeometryBaseSchema = z.discriminatedUnion('shape', [
   z.strictObject({
     kind: z.literal('procedural').default('procedural'),
@@ -895,9 +1041,23 @@ export function isWedgeGeometry(value: unknown): value is WedgeGeometry {
   )
 }
 
-/** 墙体与三角墙共用洞口编辑：参数都含 width/height，且都有 openings。 */
-export function hasWallOpenings(value: unknown): value is WallGeometry | WedgeGeometry {
-  return isWallGeometry(value) || isWedgeGeometry(value)
+export type TrapezoidWallGeometry = Extract<PrimitiveGeometry, { shape: 'trapezoidWall' }>
+
+export function isTrapezoidWallGeometry(value: unknown): value is TrapezoidWallGeometry {
+  if (!value || typeof value !== 'object') return false
+  const geometry = value as { kind?: unknown; shape?: unknown; openings?: unknown }
+  return (
+    geometry.kind === 'primitive' &&
+    geometry.shape === 'trapezoidWall' &&
+    Array.isArray(geometry.openings)
+  )
+}
+
+/** 墙体、三角墙与梯形墙共用洞口编辑：参数都含 width/height，且都有 openings。 */
+export function hasWallOpenings(
+  value: unknown,
+): value is WallGeometry | WedgeGeometry | TrapezoidWallGeometry {
+  return isWallGeometry(value) || isWedgeGeometry(value) || isTrapezoidWallGeometry(value)
 }
 
 export type ProceduralGeometry = z.infer<typeof proceduralGeometrySchema>

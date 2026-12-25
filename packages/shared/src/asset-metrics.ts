@@ -203,6 +203,17 @@ function support(geometry: PrimitiveGeometry | ProceduralGeometry, d: Vec3): num
       const tube = param(p, 'tube', defaults.tube)
       return ring * Math.hypot(dx, dy) + tube * length
     }
+    case 'trapezoidWall': {
+      const hx = param(p, 'width', defaults.width) / 2
+      const htx = Math.min(param(p, 'topWidth', defaults.topWidth), hx * 2) / 2
+      const hy = param(p, 'height', defaults.height) / 2
+      const hz = param(p, 'depth', defaults.depth) / 2
+      // 梯形截面顶点：底边 (±hx, -hy)、顶边 (±htx, +hy)，沿 Z 挤出。
+      return (
+        Math.max(hx * dx - hy * dy, -hx * dx - hy * dy, htx * dx + hy * dy, -htx * dx + hy * dy) +
+        hz * Math.abs(dz)
+      )
+    }
   }
 }
 

@@ -309,6 +309,7 @@ const ptBR: AdminMessages = {
   assetShapePlane: 'Plano',
   assetShapeCapsule: 'Cápsula',
   assetShapeRoundedBox: 'Caixa arredondada',
+  assetShapeTrapezoidWall: 'Parede trapezoidal',
   assetFastenerPartTypeLabel: 'Tipo de fixador',
   assetFastenerHeadTypeLabel: 'Tipo de cabeça',
   assetFastenerThreadGradeLabel: 'Classe da rosca',
@@ -345,6 +346,8 @@ const ptBR: AdminMessages = {
     'Cápsula com extremidades hemisféricas para corrimãos e peças acolchoadas.',
   geometryPrimitiveRoundedBoxDesc:
     'Caixa arredondada para móveis, carcaças e bancadas de bordas suaves.',
+  geometryPrimitiveTrapezoidWallDesc:
+    'Parede trapezoidal isósceles que estreita no topo: barragens, muros de contenção e paredes inclinadas.',
   geometrySurfaceHyperbolicParaboloid: 'Paraboloide hiperbólico',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Superfície em sela tecida por duas famílias de parábolas, ideal para coberturas e esculturas.',

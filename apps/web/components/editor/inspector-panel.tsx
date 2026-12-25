@@ -26,15 +26,17 @@ import {
   formatWebMessage,
   fitWallOpenings,
   fitWedgeOpenings,
+  fitTrapezoidWallOpenings,
   wallOpeningHeight,
   visibleFastenerParamKeys,
   validateWallOpenings,
   validateWedgeOpenings,
+  validateTrapezoidWallOpenings,
+  wallProfileCeiling,
   fastenerPlanFromGeometry,
   getGeometryDefinition,
   hasWallOpenings,
   isSweepGeometry,
-  isWedgeGeometry,
   type AssetPresetView,
   type EditableGeometry,
   type FastenerHeadType,
@@ -50,6 +52,7 @@ import {
   type SweepGeometry,
   type TextureChannel,
   type TextureTransform,
+  type TrapezoidWallGeometry,
   type WallGeometry,
   type WallOpening,
   type WedgeGeometry,
@@ -175,6 +178,7 @@ const DEFAULT_AUTO_DOOR: AutoDoorConfig = {
 /** 长度类几何参数：属性面板按 displayUnit 换算，旋转/缩放/段数不换算。 */
 const DISPLAY_LENGTH_PARAM_KEYS = new Set([
   'width',
+  'topWidth',
   'height',
   'depth',
   'radius',
@@ -2862,12 +2866,12 @@ function isGeometryResettable(geometry: EditableGeometry | ModelGeometry): boole
 }
 
 function nextWallOpening(
-  geometry: WallGeometry | WedgeGeometry,
+  geometry: WallGeometry | WedgeGeometry | TrapezoidWallGeometry,
   kind: WallOpening['kind'] = 'window',
 ): WallOpening | null {
-  const wedge = isWedgeGeometry(geometry)
-  // 三角墙只有窗洞：落地门洞需要墙体几何的底部缺口
-  if (wedge && kind === 'door') return null
+  // 三角墙 / 梯形墙只有窗洞：落地门洞需要墙体几何的底部缺口
+  const profileWall = geometry.shape === 'wedge' || geometry.shape === 'trapezoidWall'
+  if (profileWall && kind === 'door') return null
 
   const wallWidth = geometry.params.width
   const wallHeight = geometry.params.height
@@ -2882,13 +2886,7 @@ function nextWallOpening(
   const maxX = Math.max(minX, wallWidth - margin - width / 2)
   const step = width + WALL_OPENING_MIN_GAP
 
-  const ceiling = (candidateX: number): number => {
-    if (!wedge) return wallHeight
-    const halfWidth = wallWidth / 2
-    const ratio =
-      candidateX <= halfWidth ? candidateX / halfWidth : (wallWidth - candidateX) / halfWidth
-    return Math.max(0, Math.min(1, ratio)) * wallHeight
-  }
+  const ceiling = (candidateX: number): number => wallProfileCeiling(geometry, candidateX)
 
   const make = (x: number, nextHeight: number, y: number): WallOpening => ({
     id: `op_${Math.random().toString(36).slice(2, 10)}`,
@@ -2928,8 +2926,42 @@ function nextWallOpening(
   return place(fallbackX)
 }
 
-/** 墙体 / 三角墙的门窗洞编辑；多选时由外层隐藏，避免批量写入不同几何的洞。 */
-function WallOpeningsEditor<G extends WallGeometry | WedgeGeometry>({
+/** 尺寸变化后把洞口收进新轮廓；返回 null 表示该几何没有洞口需要兜底。 */
+function fitOpeningsAfterResize(
+  geometry: EditableGeometry,
+  nextParams: Record<string, number>,
+): EditableGeometry | null {
+  if (!hasWallOpenings(geometry)) return null
+  if (geometry.shape === 'wedge') {
+    return {
+      ...geometry,
+      params: nextParams as WedgeGeometry['params'],
+      openings: fitWedgeOpenings(nextParams.width, nextParams.height, geometry.openings),
+    }
+  }
+  if (geometry.shape === 'trapezoidWall') {
+    const topWidth =
+      typeof nextParams.topWidth === 'number' ? nextParams.topWidth : geometry.params.topWidth
+    return {
+      ...geometry,
+      params: nextParams as TrapezoidWallGeometry['params'],
+      openings: fitTrapezoidWallOpenings(
+        nextParams.width,
+        topWidth,
+        nextParams.height,
+        geometry.openings,
+      ),
+    }
+  }
+  return {
+    ...geometry,
+    params: nextParams as WallGeometry['params'],
+    openings: fitWallOpenings(nextParams.width, nextParams.height, geometry.openings),
+  }
+}
+
+/** 墙体 / 三角墙 / 梯形墙的门窗洞编辑；多选时由外层隐藏，避免批量写入不同几何的洞。 */
+function WallOpeningsEditor<G extends WallGeometry | WedgeGeometry | TrapezoidWallGeometry>({
   geometry,
   displayFactor,
   onChange,
@@ -2939,16 +2971,28 @@ function WallOpeningsEditor<G extends WallGeometry | WedgeGeometry>({
   onChange: (next: G, options?: { record?: boolean }) => void
 }) {
   const { messages } = useWebPreferences()
-  const wedge = isWedgeGeometry(geometry)
-  const validate = wedge ? validateWedgeOpenings : validateWallOpenings
-  const fit = wedge ? fitWedgeOpenings : fitWallOpenings
+  // 三角墙 / 梯形墙的洞口沿各自轮廓收敛，且都不支持落地门洞。
+  const profileWall = geometry.shape === 'wedge' || geometry.shape === 'trapezoidWall'
+  const topWidth = geometry.shape === 'trapezoidWall' ? geometry.params.topWidth : 0
+  const validate = (width: number, height: number, openings: readonly WallOpening[]) =>
+    geometry.shape === 'wedge'
+      ? validateWedgeOpenings(width, height, openings)
+      : geometry.shape === 'trapezoidWall'
+        ? validateTrapezoidWallOpenings(width, topWidth, height, openings)
+        : validateWallOpenings(width, height, openings)
+  const fit = (width: number, height: number, openings: readonly WallOpening[]) =>
+    geometry.shape === 'wedge'
+      ? fitWedgeOpenings(width, height, openings)
+      : geometry.shape === 'trapezoidWall'
+        ? fitTrapezoidWallOpenings(width, topWidth, height, openings)
+        : fitWallOpenings(width, height, openings)
   const issues = validate(geometry.params.width, geometry.params.height, geometry.openings)
   const invalidIds = new Set(
     issues.map((issue) => issue.openingId).filter((id): id is string => Boolean(id)),
   )
   const limitReached = geometry.openings.length >= WALL_OPENING_MAX
   const canAddWindow = !limitReached && nextWallOpening(geometry, 'window') !== null
-  const canAddDoor = !wedge && !limitReached && nextWallOpening(geometry, 'door') !== null
+  const canAddDoor = !profileWall && !limitReached && nextWallOpening(geometry, 'door') !== null
 
   const updateOpening = (id: string, patch: Partial<WallOpening>) => {
     onChange(
@@ -2988,7 +3032,7 @@ function WallOpeningsEditor<G extends WallGeometry | WedgeGeometry>({
           >
             <AppWindow size={12} aria-hidden="true" />
           </button>
-          {!wedge && (
+          {!profileWall && (
             <button
               type="button"
               className="icon-button tiny"
@@ -3069,7 +3113,9 @@ function WallOpeningsEditor<G extends WallGeometry | WedgeGeometry>({
                     ariaLabel={messages.editorWallKind}
                     options={[
                       { value: 'window', label: messages.editorWallKindWindow },
-                      ...(wedge ? [] : [{ value: 'door', label: messages.editorWallKindDoor }]),
+                      ...(profileWall
+                        ? []
+                        : [{ value: 'door', label: messages.editorWallKindDoor }]),
                     ]}
                     onChange={(value) => {
                       if (value === 'door') {
@@ -3596,6 +3642,7 @@ function InspectorBlock({
 
 const PARAM_LABEL_KEYS: Record<string, keyof ReturnType<typeof useWebPreferences>['messages']> = {
   width: 'editorParamWidth',
+  topWidth: 'editorParamTopWidth',
   height: 'editorParamHeight',
   depth: 'editorParamDepth',
   radius: 'editorParamRadius',
@@ -4687,38 +4734,14 @@ function MultiNodeInspector({
                           const params = node.geometry.params as Record<string, number>
                           const geometry = node.geometry as EditableGeometry
                           const nextParams = { ...params, [field.key]: stored }
-                          if (
-                            (field.key === 'width' || field.key === 'height') &&
-                            hasWallOpenings(geometry)
-                          ) {
-                            // 墙体/三角墙缩小后把洞口收进新范围，避免留下无法保存的非法草稿。
-                            if (isWedgeGeometry(geometry)) {
-                              return {
-                                ...node,
-                                geometry: {
-                                  ...geometry,
-                                  params: nextParams as WedgeGeometry['params'],
-                                  openings: fitWedgeOpenings(
-                                    nextParams.width,
-                                    nextParams.height,
-                                    geometry.openings,
-                                  ),
-                                },
-                              }
-                            }
-                            return {
-                              ...node,
-                              geometry: {
-                                ...geometry,
-                                params: nextParams as WallGeometry['params'],
-                                openings: fitWallOpenings(
-                                  nextParams.width,
-                                  nextParams.height,
-                                  geometry.openings,
-                                ),
-                              },
-                            }
-                          }
+                          const fitted =
+                            field.key === 'width' ||
+                            field.key === 'height' ||
+                            field.key === 'topWidth'
+                              ? fitOpeningsAfterResize(geometry, nextParams)
+                              : null
+                          // 墙体/三角墙/梯形墙缩小后把洞口收进新范围，避免留下无法保存的非法草稿。
+                          if (fitted) return { ...node, geometry: fitted }
                           return {
                             ...node,
                             geometry: {
@@ -4733,7 +4756,7 @@ function MultiNodeInspector({
                   />
                 )
               })}
-              {(shape === 'wall' || shape === 'wedge') &&
+              {(shape === 'wall' || shape === 'wedge' || shape === 'trapezoidWall') &&
                 meshNodes.length === 1 &&
                 hasWallOpenings(firstMeshGeometry) && (
                   <WallOpeningsEditor
@@ -5806,12 +5829,22 @@ export function InspectorPanel({
                             onChange={(next) => {
                               const stored = lengthField ? roundLength(next / factor) : next
                               const nextParams = { ...params, [field.key]: stored }
+                              const fitted =
+                                field.key === 'width' ||
+                                field.key === 'height' ||
+                                field.key === 'topWidth'
+                                  ? fitOpeningsAfterResize(
+                                      node.geometry as EditableGeometry,
+                                      nextParams,
+                                    )
+                                  : null
                               setGeometry(
                                 node.id,
-                                {
-                                  ...(node.geometry as EditableGeometry),
-                                  params: nextParams,
-                                } as EditableGeometry,
+                                fitted ??
+                                  ({
+                                    ...(node.geometry as EditableGeometry),
+                                    params: nextParams,
+                                  } as EditableGeometry),
                                 { record: false },
                               )
                             }}

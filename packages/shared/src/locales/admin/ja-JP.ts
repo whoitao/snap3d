@@ -306,6 +306,7 @@ const jaJP: AdminMessages = {
   assetShapePlane: '平面',
   assetShapeCapsule: 'カプセル',
   assetShapeRoundedBox: '角丸ボックス',
+  assetShapeTrapezoidWall: '台形の壁',
   assetFastenerPartTypeLabel: '締結具タイプ',
   assetFastenerHeadTypeLabel: '頭部タイプ',
   assetFastenerThreadGradeLabel: 'ねじ精度',
@@ -339,6 +340,8 @@ const jaJP: AdminMessages = {
   geometryPrimitivePlaneDesc: '片面の矩形平面。床、背景パネル、看板に適しています。',
   geometryPrimitiveCapsuleDesc: '両端が半球のカプセル。手すりやクッション部材に適しています。',
   geometryPrimitiveRoundedBoxDesc: '角丸の直方体。家具、機器筐体、柔らかな天板に適しています。',
+  geometryPrimitiveTrapezoidWallDesc:
+    '上辺が狭い等脚台形の壁。堤防、擁壁、斜辺の装飾壁に適しています。',
   geometrySurfaceHyperbolicParaboloid: '双曲放物面',
   geometrySurfaceHyperbolicParaboloidDesc:
     '2 方向の放物線で編まれた鞍型の曲面。屋根や彫刻に適しています。',

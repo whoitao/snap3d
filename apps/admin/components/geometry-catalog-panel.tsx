@@ -36,6 +36,7 @@ const PRIMITIVE_NAME_KEYS: Record<PrimitiveShape, AdminMessageKey> = {
   plane: 'assetShapePlane',
   capsule: 'assetShapeCapsule',
   roundedBox: 'assetShapeRoundedBox',
+  trapezoidWall: 'assetShapeTrapezoidWall',
 }
 
 const PRIMITIVE_DESCRIPTION_KEYS: Record<PrimitiveShape, AdminMessageKey> = {
@@ -48,6 +49,7 @@ const PRIMITIVE_DESCRIPTION_KEYS: Record<PrimitiveShape, AdminMessageKey> = {
   plane: 'geometryPrimitivePlaneDesc',
   capsule: 'geometryPrimitiveCapsuleDesc',
   roundedBox: 'geometryPrimitiveRoundedBoxDesc',
+  trapezoidWall: 'geometryPrimitiveTrapezoidWallDesc',
 }
 
 const PROCEDURAL_NAME_KEYS: Record<ProceduralShape, AdminMessageKey> = {

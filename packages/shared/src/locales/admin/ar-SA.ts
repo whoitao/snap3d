@@ -321,6 +321,7 @@ const arSA: AdminMessages = {
   assetShapePlane: 'مستوى',
   assetShapeCapsule: 'كبسولة',
   assetShapeRoundedBox: 'مكعب مستدير',
+  assetShapeTrapezoidWall: 'جدار شبه منحرف',
   assetFastenerPartTypeLabel: 'نوع المثبت',
   assetFastenerHeadTypeLabel: 'نوع الرأس',
   assetFastenerThreadGradeLabel: 'دقة السن',
@@ -355,6 +356,8 @@ const arSA: AdminMessages = {
   geometryPrimitiveCapsuleDesc: 'كبسولة بنهايتين نصف كرويتين للدرابزين والقطع المبطنة.',
   geometryPrimitiveRoundedBoxDesc:
     'متوازي مستطيلات بحواف مستديرة للأثاث وهياكل الأجهزة وأسطح العمل الناعمة.',
+  geometryPrimitiveTrapezoidWallDesc:
+    'جدار شبه منحرف متساوي الساقين يضيق نحو الأعلى، مناسب للسدود والجدران الساندة والجدران المائلة.',
   geometrySurfaceHyperbolicParaboloid: 'القطع المكافئ الزائدي',
   geometrySurfaceHyperbolicParaboloidDesc:
     'سطح سرجي من عائلتين من القطوع المكافئة، مناسب للمظلات والمنحوتات.',

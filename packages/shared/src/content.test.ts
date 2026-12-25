@@ -10,8 +10,10 @@ import {
   environmentConfigSchema,
   fitWallOpenings,
   fitWedgeOpenings,
+  fitTrapezoidWallOpenings,
   validateWallOpenings,
   validateWedgeOpenings,
+  validateTrapezoidWallOpenings,
   materialParamsSchema,
   projectTypeConfigSchema,
   updateAssetPresetBodySchema,
@@ -338,6 +340,35 @@ describe('墙体洞口兜底', () => {
     expect(fitted).toBeDefined()
     // x=1.2 处可用 1.8，减去 5cm 边距后洞口顶部不超过 1.75
     expect(fitted!.y + fitted!.height).toBeLessThanOrEqual(1.75)
+  })
+
+  it('梯形墙洞口必须落在斜边以内', () => {
+    // 底宽 4、顶宽 2、高 3：x∈[1,3] 可用满高，x=0.6 处只有 1.8
+    const center = windowAt(2, 1, 0.6, 0.8)
+    expect(validateTrapezoidWallOpenings(4, 2, 3, [center])).toHaveLength(0)
+
+    const nearEdge = windowAt(0.6, 1, 0.4, 0.5)
+    expect(
+      validateTrapezoidWallOpenings(4, 2, 3, [nearEdge]).some(
+        (issue) => issue.code === 'out_of_bounds',
+      ),
+    ).toBe(true)
+  })
+
+  it('梯形墙洞口只支持窗，兜底压到斜边内并丢弃门洞', () => {
+    const door: WallOpening = { ...windowAt(2, 0, 0.6, 1.4), kind: 'door' }
+    expect(
+      validateTrapezoidWallOpenings(4, 2, 3, [door]).some(
+        (issue) => issue.code === 'door_unsupported',
+      ),
+    ).toBe(true)
+    expect(fitTrapezoidWallOpenings(4, 2, 3, [door])).toHaveLength(0)
+
+    const tall = windowAt(0.9, 0.2, 0.4, 2.6)
+    const [fitted] = fitTrapezoidWallOpenings(4, 2, 3, [tall])
+    expect(fitted).toBeDefined()
+    // 洞口左边缘 0.7 处可用高度 2.1，再减 5 cm 边距
+    expect(fitted!.y + fitted!.height).toBeCloseTo(2.05)
   })
 
   it('圆形窗洞高度跟随直径，并同时受墙宽与墙高限制', () => {

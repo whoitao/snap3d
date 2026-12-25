@@ -109,6 +109,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
     plane: messages.editorPrimitivePlane,
     capsule: messages.editorPrimitiveCapsule,
     roundedBox: messages.editorPrimitiveRoundedBox,
+    trapezoidWall: messages.editorPrimitiveTrapezoidWall,
   }
 
   const proceduralLabels: Record<ProceduralShape, string> = {

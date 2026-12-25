@@ -315,6 +315,7 @@ const frFR: AdminMessages = {
   assetShapePlane: 'Plan',
   assetShapeCapsule: 'Capsule',
   assetShapeRoundedBox: 'Boîte arrondie',
+  assetShapeTrapezoidWall: 'Mur trapézoïdal',
   assetFastenerPartTypeLabel: 'Type de fixation',
   assetFastenerHeadTypeLabel: 'Type de tête',
   assetFastenerThreadGradeLabel: 'Qualité de filetage',
@@ -352,6 +353,8 @@ const frFR: AdminMessages = {
     'Capsule à extrémités hémisphériques pour mains courantes et pièces rembourrées.',
   geometryPrimitiveRoundedBoxDesc:
     'Boîte arrondie pour meubles, boîtiers d’appareils et plans adoucis.',
+  geometryPrimitiveTrapezoidWallDesc:
+    'Mur trapézoïdal isocèle qui se resserre vers le haut : digues, murs de soutènement et parois biseautées.',
   geometrySurfaceHyperbolicParaboloid: 'Paraboloïde hyperbolique',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Surface en selle tissée par deux familles de paraboles, adaptée aux auvents et sculptures.',

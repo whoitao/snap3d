@@ -36,7 +36,12 @@ import {
   type SceneTransform,
   type SceneV3,
 } from '@snap3d/scene'
-import { getGeometryDefinition, hasWallOpenings, type EditableGeometry } from '@snap3d/shared'
+import {
+  getGeometryDefinition,
+  hasWallOpenings,
+  wallProfileCeiling,
+  type EditableGeometry,
+} from '@snap3d/shared'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 
@@ -1731,7 +1736,9 @@ function WallOpeningHandle({
     const halfWidth = geometry.params.width / 2
     const halfHeight = geometry.params.height / 2
     const halfThickness =
-      (geometry.shape === 'wedge' ? geometry.params.depth : geometry.params.thickness) / 2
+      (geometry.shape === 'wedge' || geometry.shape === 'trapezoidWall'
+        ? geometry.params.depth
+        : geometry.params.thickness) / 2
     return new THREE.Vector3(
       target.x - halfWidth,
       target.y + target.height / 2 - halfHeight,
@@ -1796,12 +1803,8 @@ function WallOpeningHandle({
       const x = clamp(round(local.x + halfWidth), minX, maxX)
       const rawBottom = local.y + halfHeight - current.height / 2
       const minY = 0.05
-      // 三角墙的可用高度随 x 变化：取洞口左右边缘与中点三处的最低值
-      const ceilingAt = (px: number) => {
-        if (wall.shape !== 'wedge') return wallHeight
-        const ratio = px <= halfWidth ? px / halfWidth : (wallWidth - px) / halfWidth
-        return Math.max(0, Math.min(1, ratio)) * wallHeight
-      }
+      // 三角墙 / 梯形墙的可用高度随 x 变化：取洞口左右边缘与中点三处的最低值
+      const ceilingAt = (px: number) => wallProfileCeiling(wall, px)
       const maxTop =
         Math.min(ceilingAt(x - current.width / 2), ceilingAt(x), ceilingAt(x + current.width / 2)) -
         0.05

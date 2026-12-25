@@ -44,6 +44,7 @@ export type GeometryConstructorName =
   | 'PlaneGeometry'
   | 'CapsuleGeometry'
   | 'RoundedBoxGeometry'
+  | 'TrapezoidWallGeometry'
 
 export interface GeometryParamDefinition {
   key: string
@@ -427,6 +428,36 @@ export const GEOMETRY_DEFS = {
     estimate: (params) => {
       const s = countOr(params, 'segments', DEFAULT_BY_SHAPE.roundedBox.segments)
       return exact(12 * (2 * s + 1) ** 2)
+    },
+  },
+  trapezoidWall: {
+    kind: 'primitive',
+    shape: 'trapezoidWall',
+    label: 'trapezoidWall',
+    params: [
+      lengthParam('width', DEFAULT_BY_SHAPE.trapezoidWall.width),
+      lengthParam('topWidth', DEFAULT_BY_SHAPE.trapezoidWall.topWidth),
+      lengthParam('height', DEFAULT_BY_SHAPE.trapezoidWall.height),
+      lengthParam('depth', DEFAULT_BY_SHAPE.trapezoidWall.depth),
+      angleParam('uvRotation', 0, -180, 180),
+    ],
+    defaults: DEFAULT_BY_SHAPE.trapezoidWall,
+    geometryArgs: (params) => ({
+      constructor: 'TrapezoidWallGeometry',
+      args: [params.width, params.topWidth, params.height, params.depth, params.uvRotation ?? 0],
+    }),
+    groundOffset: (params) => params.height / 2,
+    edgeHighlight: true,
+    // 无洞口：2 个梯形端面（各 2 三角形）+ 4 个侧面四边形（各 2）= 12。
+    // 有洞口：沿用墙体的上界公式。
+    estimate: (_params, fields) => {
+      const openings = Math.min(
+        WALL_OPENING_MAX,
+        Math.max(0, Math.floor(fields?.openingCount ?? 0)),
+      )
+      if (openings === 0) return exact(12)
+      const arches = Math.min(openings * 2, Math.max(0, Math.floor(fields?.archOpeningCount ?? 0)))
+      return { triangles: 12 + 20 * openings + 4 * 16 * arches, source: 'estimate' }
     },
   },
 } satisfies Record<PrimitiveShape, PrimitiveGeometryDefinition>

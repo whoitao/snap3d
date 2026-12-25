@@ -308,6 +308,7 @@ const deDE: AdminMessages = {
   assetShapePlane: 'Ebene',
   assetShapeCapsule: 'Kapsel',
   assetShapeRoundedBox: 'Abgerundeter Würfel',
+  assetShapeTrapezoidWall: 'Trapezwand',
   assetFastenerPartTypeLabel: 'Befestigungstyp',
   assetFastenerHeadTypeLabel: 'Kopfform',
   assetFastenerThreadGradeLabel: 'Gewindegüte',
@@ -343,6 +344,8 @@ const deDE: AdminMessages = {
   geometryPrimitiveCapsuleDesc: 'Kapsel mit Halbkugelenden für Handläufe und gepolsterte Teile.',
   geometryPrimitiveRoundedBoxDesc:
     'Abgerundeter Quader für Möbel, Gerätegehäuse und weiche Kanten.',
+  geometryPrimitiveTrapezoidWallDesc:
+    'Gleichschenklige Trapezwand, die sich nach oben verjüngt – für Dämme, Stützmauern und schräge Zierwände.',
   geometrySurfaceHyperbolicParaboloid: 'Hyperbolisches Paraboloid',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Sattelfläche aus zwei Parabelscharen, geeignet für Dächer und Skulpturen.',

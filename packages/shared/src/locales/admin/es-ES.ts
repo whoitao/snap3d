@@ -313,6 +313,7 @@ const esES: AdminMessages = {
   assetShapePlane: 'Plano',
   assetShapeCapsule: 'Cápsula',
   assetShapeRoundedBox: 'Caja redondeada',
+  assetShapeTrapezoidWall: 'Muro trapezoidal',
   assetFastenerPartTypeLabel: 'Tipo de tornillo',
   assetFastenerHeadTypeLabel: 'Tipo de cabeza',
   assetFastenerThreadGradeLabel: 'Calidad de rosca',
@@ -349,6 +350,8 @@ const esES: AdminMessages = {
     'Cápsula con extremos semiesféricos para pasamanos y piezas acolchadas.',
   geometryPrimitiveRoundedBoxDesc:
     'Caja redondeada para muebles, carcasas y encimeras de bordes suaves.',
+  geometryPrimitiveTrapezoidWallDesc:
+    'Muro trapezoidal isósceles que se estrecha hacia arriba: presas, muros de contención y paramentos inclinados.',
   geometrySurfaceHyperbolicParaboloid: 'Paraboloide hiperbólico',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Superficie en silla tejida por dos familias de parábolas, útil para cubiertas y esculturas.',

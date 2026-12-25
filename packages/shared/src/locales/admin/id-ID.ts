@@ -307,6 +307,7 @@ const idID: AdminMessages = {
   assetShapePlane: 'Bidang',
   assetShapeCapsule: 'Kapsul',
   assetShapeRoundedBox: 'Kotak membulat',
+  assetShapeTrapezoidWall: 'Dinding trapesium',
   assetFastenerPartTypeLabel: 'Jenis pengikat',
   assetFastenerHeadTypeLabel: 'Jenis kepala',
   assetFastenerThreadGradeLabel: 'Tingkat ulir',
@@ -343,6 +344,8 @@ const idID: AdminMessages = {
     'Kapsul dengan ujung setengah bola untuk pegangan dan bagian berlapis.',
   geometryPrimitiveRoundedBoxDesc:
     'Balok bersudut bulat untuk furnitur, cangkang perangkat, dan meja bertepi lembut.',
+  geometryPrimitiveTrapezoidWallDesc:
+    'Dinding trapesium sama kaki yang menyempit ke atas, cocok untuk bendungan, dinding penahan, dan dinding miring.',
   geometrySurfaceHyperbolicParaboloid: 'Paraboloida hiperbolik',
   geometrySurfaceHyperbolicParaboloidDesc:
     'Permukaan pelana dari dua keluarga parabola, cocok untuk kanopi dan patung.',
