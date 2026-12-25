@@ -371,8 +371,8 @@ export function EditorCanvas({ scene, environments, gridStep, onDrop }: EditorCa
         {gridVisible && (
           <gridHelper
             args={[
-              20,
-              Math.min(200, Math.max(10, Math.round(20 / Math.max(gridStep, 0.1)))),
+              50,
+              Math.min(200, Math.max(10, Math.round(50 / Math.max(gridStep, 0.1)))),
               '#3a4a5a',
               '#22303c',
             ]}

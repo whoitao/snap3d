@@ -4619,7 +4619,8 @@ html[data-theme='dark'] .download-badge {
   flex-direction: column;
   gap: 6px;
   width: 232px;
-  max-height: min(420px, calc(100% - 60px));
+  /* 父级只有工具条高度，不能用 100% 计算菜单高度，否则内容会被压到仅剩标题。 */
+  max-height: min(420px, calc(100dvh - 80px));
   overflow: auto;
   padding: 10px;
   border: 1px solid var(--s3d-border);
