@@ -4012,6 +4012,25 @@ function EnvironmentForm({
         </div>
       </section>
 
+      <InspectorBlock title={messages.editorLightGroundColor}>
+        <label className="field environment-color-field">
+          <TruncatedText text={messages.editorLightGroundColor} />
+          <input
+            type="color"
+            value={scene.rendering.ground.color}
+            onChange={(event) =>
+              setRendering(
+                {
+                  ...scene.rendering,
+                  ground: { ...scene.rendering.ground, color: event.target.value },
+                },
+                { record: false },
+              )
+            }
+          />
+        </label>
+      </InspectorBlock>
+
       <InspectorBlock
         title={messages.editorRenderShadows}
         action={
