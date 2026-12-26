@@ -1,4 +1,4 @@
-import type { WallGeometry } from '@snap3d/shared'
+import type { CylinderWallGeometry, WallGeometry } from '@snap3d/shared'
 import {
   createDefaultScene,
   createIdentityTransform,
@@ -10,6 +10,7 @@ import * as THREE from 'three'
 
 import {
   buildWalkWorld,
+  cylinderWallCollisionLocalBoxes,
   hasWalkGround,
   modelBoxKey,
   resolveWalkStep,
@@ -265,6 +266,79 @@ describe('墙体门洞碰撞', () => {
     )
     expect(fullHeight).toHaveLength(2)
     expect(fullHeight.every((box) => box.max.y - box.min.y === 3)).toBe(true)
+  })
+})
+
+describe('圆柱墙（弧形墙）碰撞', () => {
+  const createCylinderWall = (
+    id: string,
+    position: [number, number, number],
+    openings: Array<{
+      id: string
+      kind: 'window' | 'door'
+      shape: 'rect' | 'arch'
+      x: number
+      y: number
+      width: number
+      height: number
+    }> = [],
+    arcAngle = 360,
+  ): Extract<SceneNode, { type: 'mesh' }> => ({
+    id,
+    type: 'mesh',
+    name: id,
+    parentId: null,
+    transform: createIdentityTransform(position),
+    geometry: {
+      kind: 'primitive',
+      shape: 'cylinderWall',
+      params: { radius: 2.5, height: 3, thickness: 0.2, arcAngle, archSegments: 16 },
+      openings,
+    },
+    materialId: null,
+    castShadow: false,
+    receiveShadow: false,
+    visible: true,
+    locked: false,
+  })
+
+  it('整圈弧形墙只留厚度环带，内部空间可以进入', () => {
+    const node = createCylinderWall('n_cyl', [0, 1.5, 0])
+    const boxes = cylinderWallCollisionLocalBoxes(node.geometry as CylinderWallGeometry)
+    expect(boxes.length).toBeGreaterThan(1)
+
+    const world = buildWalkWorld(sceneWith([node]))
+    // 圆心与内部（半径 1.5 m）可站立。
+    expect(walkBlockedAt(world.boxes, 0, 0, 0)).toBe(false)
+    expect(walkBlockedAt(world.boxes, 0, 1.5, 0)).toBe(false)
+    // 墙体所在半径仍阻挡。
+    expect(walkBlockedAt(world.boxes, 0, 2.5, 0)).toBe(true)
+    expect(walkBlockedAt(world.boxes, 2.5, 0, 0)).toBe(true)
+  })
+
+  it('落地门洞可以穿过，其它角度仍被弧形墙挡住', () => {
+    // 门洞 x 为中面弧长中点；半径 2.5、整圆时中点对应 +Z 方向。
+    const arcLength = 2.5 * Math.PI * 2
+    const node = createCylinderWall(
+      'n_cyl',
+      [0, 1.5, 0],
+      [
+        {
+          id: 'd1',
+          kind: 'door',
+          shape: 'rect',
+          x: arcLength / 2,
+          y: 0,
+          width: 1.2,
+          height: 2.1,
+        },
+      ],
+    )
+    const world = buildWalkWorld(sceneWith([node]))
+    // 门洞中心（+Z 方向）：过梁在 2.1 m 以上，不挡身体。
+    expect(walkBlockedAt(world.boxes, 0, 2.5, 0)).toBe(false)
+    // 离开门洞角度后仍阻挡。
+    expect(walkBlockedAt(world.boxes, 2.5, 0, 0)).toBe(true)
   })
 })
 

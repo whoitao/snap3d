@@ -1,4 +1,10 @@
-import { isWallGeometry, type WallGeometry } from '@snap3d/shared'
+import {
+  cylinderWallSegments,
+  isCylinderWallGeometry,
+  isWallGeometry,
+  type CylinderWallGeometry,
+  type WallGeometry,
+} from '@snap3d/shared'
 import {
   acquireCachedGeometry,
   collectBooleanOperandIds,
@@ -137,6 +143,109 @@ export function wallCollisionLocalBoxes(geometry: WallGeometry): THREE.Box3[] {
   return boxes
 }
 
+/** 环带扇区（inner..outer、角度 from..to）在 XZ 上的轴对齐包围盒。 */
+function cylinderSectorBox(
+  from: number,
+  to: number,
+  inner: number,
+  outer: number,
+  minY: number,
+  maxY: number,
+): THREE.Box3 {
+  const angles = [from, to]
+  // 扇区跨过 0/±90/180/270° 时，轴向极值落在中间角度而非端点。
+  for (let quarter = -Math.PI * 2; quarter <= Math.PI * 2; quarter += Math.PI / 2) {
+    if (quarter > from && quarter < to) angles.push(quarter)
+  }
+  let minX = Infinity
+  let maxX = -Infinity
+  let minZ = Infinity
+  let maxZ = -Infinity
+  for (const angle of angles) {
+    for (const ring of [inner, outer]) {
+      const x = ring * Math.sin(angle)
+      const z = ring * Math.cos(angle)
+      if (x < minX) minX = x
+      if (x > maxX) maxX = x
+      if (z < minZ) minZ = z
+      if (z > maxZ) maxZ = z
+    }
+  }
+  return new THREE.Box3(new THREE.Vector3(minX, minY, minZ), new THREE.Vector3(maxX, maxY, maxZ))
+}
+
+/**
+ * 圆柱墙（弧形墙）的本地碰撞盒：按弧长切片，只保留墙体厚度那一圈环带，
+ * 因此弧形墙围出来的内部空间可以走进去，而不是被整块 AABB 填实。
+ * 洞口规则沿用矩形墙：窗洞仍按整面阻挡，落地门洞在弧长上切开，
+ * 通高门洞整段通行，未通高只保留门上方过梁。
+ */
+export function cylinderWallCollisionLocalBoxes(geometry: CylinderWallGeometry): THREE.Box3[] {
+  const radius = geometry.params.radius
+  const height = geometry.params.height
+  const thickness = geometry.params.thickness
+  if (!(radius > 0) || !(height > 0) || !(thickness > 0)) return []
+
+  const angle = Math.min(360, Math.max(15, geometry.params.arcAngle))
+  const total = (angle * Math.PI) / 180
+  // 与 bendToCylinder 保持一致：整圆留一道极窄缝隙。
+  const arc = Math.min(total, Math.PI * 2 - 0.0005)
+  const arcLength = radius * total
+  const halfHeight = height / 2
+  const inner = Math.max(0, radius - thickness / 2)
+  const outer = radius + thickness / 2
+  const epsilon = 1e-4
+
+  // 展开平面 x ∈ [-arcLength/2, arcLength/2] 与角度互转，公式同几何弯曲。
+  const phiOf = (flatX: number) => (flatX / radius) * (arc / total)
+  const toFlat = (x: number) => x - arcLength / 2
+
+  const doors = geometry.openings
+    .filter((opening) => {
+      if (opening.kind !== 'door' || Math.abs(opening.y) > epsilon) return false
+      if (!(opening.width > 0) || !(opening.height > 0)) return false
+      if (opening.y + opening.height > height + epsilon) return false
+      const left = opening.x - opening.width / 2
+      const right = opening.x + opening.width / 2
+      return left > epsilon && right < arcLength - epsilon
+    })
+    .map((opening) => ({
+      start: phiOf(toFlat(opening.x - opening.width / 2)),
+      end: phiOf(toFlat(opening.x + opening.width / 2)),
+      top: opening.height - halfHeight,
+    }))
+    .sort((a, b) => a.start - b.start)
+
+  const startAngle = -arc / 2
+  const endAngle = arc / 2
+  const cuts = [startAngle, endAngle]
+  for (const door of doors) {
+    cuts.push(Math.max(startAngle, door.start), Math.min(endAngle, door.end))
+  }
+  cuts.sort((a, b) => a - b)
+
+  const slices = cylinderWallSegments(angle)
+  const boxes: THREE.Box3[] = []
+  for (let index = 0; index < cuts.length - 1; index += 1) {
+    const from = cuts[index]!
+    const to = cuts[index + 1]!
+    if (to - from <= epsilon) continue
+    const covered = doors.find((door) => door.start <= from + epsilon && door.end >= to - epsilon)
+    let minY = -halfHeight
+    if (covered) {
+      if (covered.top >= halfHeight - epsilon) continue
+      minY = covered.top
+    }
+    const step = (to - from) / slices
+    for (let slice = 0; slice < slices; slice += 1) {
+      const sliceFrom = from + step * slice
+      const sliceTo = slice === slices - 1 ? to : from + step * (slice + 1)
+      boxes.push(cylinderSectorBox(sliceFrom, sliceTo, inner, outer, minY, halfHeight))
+    }
+  }
+  return boxes
+}
+
 /**
  * 把场景树展开成世界包围盒。
  * - 组/网格层级在这里烘焙，隐藏节点（含父级隐藏）整体跳过；
@@ -181,9 +290,12 @@ export function buildWalkWorld(
     const visible = parentVisible && node.visible
 
     if (node.type === 'mesh' && visible && !excludeNodeIds?.has(node.id)) {
-      if (isWallGeometry(node.geometry)) {
-        // 整面墙一个 AABB 会把门洞也堵死；按门洞切成墙垛/过梁。
-        for (const local of wallCollisionLocalBoxes(node.geometry)) {
+      if (isWallGeometry(node.geometry) || isCylinderWallGeometry(node.geometry)) {
+        // 整面墙 / 圆柱墙一个 AABB 会把洞口或弧形内部堵死，按墙体规则切成小块。
+        const parts = isWallGeometry(node.geometry)
+          ? wallCollisionLocalBoxes(node.geometry)
+          : cylinderWallCollisionLocalBoxes(node.geometry)
+        for (const local of parts) {
           const box = local.applyMatrix4(world)
           boxes.push({
             min: [box.min.x, box.min.y, box.min.z],
