@@ -10,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 与 apps/api/testdata/contract/node-baseline.json 的 passwordVector 一致。
+// 与 apps/goapi/testdata/contract/node-baseline.json 的 passwordVector 一致。
 const fixturePassword = "Password123"
 const fixturePasswordHash = "scrypt$AAECAwQFBgcICQoLDA0ODw$vYioTEhYod5v9X8hDQjS1mAwc4NmTWW12sKXpvaGnlEVK9nq2b4PmAHOYUu6EViM_CX0Zi4A1bq2yoCm1Iqgog"
 

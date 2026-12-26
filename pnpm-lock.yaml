@@ -261,52 +261,6 @@ importers:
         specifier: 5.7.3
         version: 5.7.3
 
-  apps/api:
-    dependencies:
-      '@hono/node-server':
-        specifier: 2.1.9
-        version: 2.1.9(hono@4.13.19)
-      '@snap3d/db':
-        specifier: workspace:*
-        version: link:../../packages/db
-      '@snap3d/scene':
-        specifier: workspace:*
-        version: link:../../packages/scene
-      '@snap3d/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
-      drizzle-orm:
-        specifier: 0.45.4
-        version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
-      hono:
-        specifier: 4.13.19
-        version: 4.13.19
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@snap3d/config':
-        specifier: workspace:*
-        version: link:../../packages/config
-      '@types/node':
-        specifier: 24.19.2
-        version: 24.19.2
-      eslint:
-        specifier: 9.39.5
-        version: 9.39.5(jiti@1.21.7)(supports-color@7.2.0)
-      tsup:
-        specifier: 8.5.1
-        version: 8.5.1(jiti@1.21.7)(postcss@8.5.34)(supports-color@7.2.0)(tsx@4.23.15)(typescript@5.7.3)(yaml@2.9.1)
-      tsx:
-        specifier: 4.23.15
-        version: 4.23.15
-      typescript:
-        specifier: 5.7.3
-        version: 5.7.3
-      vitest:
-        specifier: 3.2.7
-        version: 3.2.7(@types/node@24.19.2)(jiti@1.21.7)(supports-color@7.2.0)(tsx@4.23.15)(yaml@2.9.1)
-
   apps/desktop:
     devDependencies:
       '@tauri-apps/cli':

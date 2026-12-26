@@ -273,7 +273,7 @@ func templateRequestBody(t *testing.T) string {
 }
 
 func TestNodeP5Golden(t *testing.T) {
-	data, err := os.ReadFile("../../../api/testdata/contract/node-baseline.json")
+	data, err := os.ReadFile("../../testdata/contract/node-baseline.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,8 +1,8 @@
 # Snap3D Go API 重构与迁移方案
 
-- 状态：P0–P5 已完成，P6 整体切换待实施
+- 状态：P0–P6 已完成，`apps/api` 已下线删除
 - 整理日期：2026-12-25
-- 现有服务：`apps/api`
+- 原服务：`apps/api`（已删除，仅保留在版本控制历史中）
 - 目标服务：`apps/goapi`
 - 参考实现：`oceancyber/apps/goapi`
 
@@ -502,7 +502,7 @@ Scene fixtures 至少覆盖：
 | P3：Auth 与基础 Admin（已完成） | 注册登录、双会话、个人资料、改密、API Key、用户/角色/审计、语言管理                           | 旧 Session 可直接访问 Go；旧密码可登录；RBAC/CSRF 矩阵通过               |
 | P4：后台内容（已完成）          | 项目类型、素材、材质、环境、灯光、翻译、缩略图任务、Admin 图片上传                            | CRUD、字段级权限、翻译回退、审计及 Storage 回滚一致                      |
 | P5：核心 Scene 与模型（已完成） | 项目、版本、发布分享、场景模板、用户素材、用户上传、asset-models                              | Scene/模型 golden tests 全通过；保存冲突、恢复、发布、配额及上传补偿通过 |
-| P6：整体切换                    | Web/Admin 全量回归，入口统一切到 Go，保留 Node 回滚能力                                       | 117 接口均有 Go 实现和测试，无前端契约差异                               |
+| P6：整体切换（已完成）          | Web/Admin/Desktop 入口统一切到 Go，删除 `apps/api` 与 Node 回滚后端                           | 117 接口均有 Go 实现和测试，契约 fixture 已迁入 goapi，全量验证通过      |
 
 P1 已于 2026-12-25 完成以下交付：
 
@@ -548,6 +548,13 @@ P5 已于 2026-12-26 完成以下交付：
 - 配置补齐 `MODEL_STORAGE_BUCKET`、`S3D_MAX_PROJECTS`、`SNAP3D_FEATURE_SCENE_V3`；路由白名单扩展至 P5。新增 Scene/模型关键 golden、项目/上传/权限/冲突测试，并直接重放同一份 Node `node-baseline.json` 的 6 个 P5 场景。
 - 已通过 `go test -race ./...`、`go vet ./...`、`go build ./...`、实际进程冒烟、workspace `pnpm test`、`pnpm typecheck` 和 `pnpm lint`。冒烟确认 health/meta 正常，P5 用户与 Admin 路由未认证均返回 401。
 - 真实 PostgreSQL/Storage 的全量 Node/Go 差分、完整前端流程和生产入口切换仍属于 P6 验收；本阶段未执行这些操作，也未修改数据库 Schema 或删除 Node 后端。
+
+P6 已于 2026-12-26 完成收尾：
+
+- Web/Admin/Desktop 入口与 `NEXT_PUBLIC_S3D_CLIENT_API_BASE_URL` 均指向 Go 服务，Node `apps/api` 的所有路由已无运行时消费方。
+- Node 契约基线 `node-baseline.json` 迁移至 `apps/goapi/testdata/contract/`，4 个 Go 契约测试改为读取 Go 自有 fixture，不再依赖 `apps/api`。
+- 删除 `apps/api` 包并同步移除 workspace 与 `pnpm-lock.yaml` importer；`pnpm install --frozen-lockfile`、`go test ./...` 均通过。
+- Node 回滚后端随 `apps/api` 一并下线；如需回滚，以版本控制历史为准，不再保留双跑入口。
 
 P4 中依赖完整模型解析的 `asset-models`，以及依赖 Scene 校验的 `scene-templates`，已在 P5 接入。
 

@@ -35,7 +35,7 @@ type fixtureCase struct {
 
 // TestNodeFoundationGolden 直接重放 P0 的同一份 Node 基线，避免维护两份预期。
 func TestNodeFoundationGolden(t *testing.T) {
-	data, err := os.ReadFile("../../../api/testdata/contract/node-baseline.json")
+	data, err := os.ReadFile("../../testdata/contract/node-baseline.json")
 	if err != nil {
 		t.Fatalf("read Node fixture: %v", err)
 	}

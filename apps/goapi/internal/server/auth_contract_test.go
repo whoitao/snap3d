@@ -143,7 +143,7 @@ func hasCookie(cookies []string, name string) bool {
 }
 
 func TestAuthSessionGoldenReplay(t *testing.T) {
-	data, err := os.ReadFile("../../../api/testdata/contract/node-baseline.json")
+	data, err := os.ReadFile("../../testdata/contract/node-baseline.json")
 	if err != nil {
 		t.Fatalf("read Node fixture: %v", err)
 	}
