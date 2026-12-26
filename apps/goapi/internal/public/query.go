@@ -38,6 +38,13 @@ func ParseLibraryQuery(values url.Values) (LibraryQuery, string) {
 		}
 		query.Limit = limit
 	}
+	if raw, ok := firstValue(values, "offset"); ok {
+		offset, message := parseOffset(raw)
+		if message != "" {
+			return query, message
+		}
+		query.Offset = offset
+	}
 	if raw, ok := firstValue(values, "supports"); ok {
 		parts := strings.Split(raw, ",")
 		for _, part := range parts {
@@ -54,7 +61,7 @@ func ParseLibraryQuery(values url.Values) (LibraryQuery, string) {
 			return query, "Too small: expected array to have >=1 items"
 		}
 	}
-	if message := rejectUnknownKeys(values, "projectTypeId", "category", "q", "locale", "limit", "supports"); message != "" {
+	if message := rejectUnknownKeys(values, "projectTypeId", "category", "q", "locale", "limit", "offset", "supports"); message != "" {
 		return query, message
 	}
 	return query, ""
@@ -127,6 +134,24 @@ func parseLimit(raw string) (int, string) {
 	}
 	if value < 1 {
 		return 0, "Too small: expected number to be >=1"
+	}
+	if math.Trunc(value) != value {
+		return 0, "Invalid input: expected int, received number"
+	}
+	return int(value), ""
+}
+
+func parseOffset(raw string) (int, string) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return 0, ""
+	}
+	value, err := strconv.ParseFloat(trimmed, 64)
+	if err != nil || math.IsNaN(value) {
+		return 0, "Invalid input: expected number, received NaN"
+	}
+	if math.IsInf(value, 0) || value < 0 {
+		return 0, "Too small: expected number to be >=0"
 	}
 	if math.Trunc(value) != value {
 		return 0, "Invalid input: expected int, received number"

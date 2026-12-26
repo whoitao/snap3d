@@ -43,6 +43,19 @@ func TestParseLimitMatchesZodCoercion(t *testing.T) {
 	}
 }
 
+func TestParseLibraryQueryOffset(t *testing.T) {
+	query, message := ParseLibraryQuery(url.Values{"offset": {"120"}})
+	if message != "" || query.Offset != 120 {
+		t.Fatalf("offset = %d, message = %q", query.Offset, message)
+	}
+	if _, message := ParseLibraryQuery(url.Values{"offset": {"-1"}}); message != "Too small: expected number to be >=0" {
+		t.Fatalf("negative offset message = %q", message)
+	}
+	if _, message := ParseLibraryQuery(url.Values{"offset": {"1.5"}}); message != "Invalid input: expected int, received number" {
+		t.Fatalf("float offset message = %q", message)
+	}
+}
+
 func TestQueryValidationReturnsFieldErrorBeforeUnknownKey(t *testing.T) {
 	_, message := ParseLibraryQuery(url.Values{"unknown": {"x"}, "limit": {"0"}})
 	if message != "Too small: expected number to be >=1" {

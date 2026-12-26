@@ -44,8 +44,8 @@ func (s *PGStore) ListPublicAssets(ctx context.Context, query LibraryQuery, loca
 		condition := catalogSearchCondition(&args, "%"+normalizeCatalogSearch(query.Q)+"%", "a", "asset_preset_translations", "asset_preset_id", []string{"a.key", "a.category"}, true)
 		conditions = append(conditions, condition)
 	}
-	args = append(args, query.Limit)
-	sql := fmt.Sprintf(`select a.id::text, a.key, a.project_type_id::text, a.category, a.kind, a.geometry, a.material_id::text, a.thumbnail_url, a.triangle_count, a.family_key, a.variant_params, a.tags, a.sort_order from asset_presets a where %s order by a.sort_order, a.key limit $%d`, strings.Join(conditions, " and "), len(args))
+	args = append(args, query.Limit, query.Offset)
+	sql := fmt.Sprintf(`select a.id::text, a.key, a.project_type_id::text, a.category, a.kind, a.geometry, a.material_id::text, a.thumbnail_url, a.triangle_count, a.family_key, a.variant_params, a.tags, a.sort_order from asset_presets a where %s order by a.sort_order, a.key limit $%d offset $%d`, strings.Join(conditions, " and "), len(args)-1, len(args))
 	rows, err := s.pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err

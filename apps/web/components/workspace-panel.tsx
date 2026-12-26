@@ -19,7 +19,7 @@ import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
 import { Toast } from '@/components/toast'
 import { TruncatedText } from '@/components/truncated-text'
-import { ApiError, apiFetch } from '@/lib/api'
+import { ApiError, apiFetch, cachedFetch } from '@/lib/api'
 import { onDesktopMenu } from '@/lib/desktop-bridge'
 import { clearPendingGuestProject, loadPendingGuestProject } from '@/lib/editor-storage'
 import { DEFAULT_PROJECT_TYPE_COOKIE, readClientCookie } from '@/lib/preferences'
@@ -186,7 +186,7 @@ export function WorkspacePanel() {
 
     void (async () => {
       try {
-        const data = await apiFetch<{ items: PublicProjectType[] }>('/v1/project-types')
+        const data = await cachedFetch<{ items: PublicProjectType[] }>('/v1/project-types', 300_000)
         if (cancelled) return
 
         setTypes(data.items)

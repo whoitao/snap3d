@@ -34,9 +34,30 @@ const hasPublicApiUrl = Boolean(process.env.NEXT_PUBLIC_S3D_CLIENT_API_BASE_URL)
 const webBuild =
   process.env.NEXT_PUBLIC_S3D_WEB_BUILD || process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'dev'
 
+/**
+ * next/image 远程图片白名单：内容与项目缩略图存放在 Supabase Storage，
+ * 只放行配置的 Supabase 主机，避免把所有远程域名都开放给图片优化器。
+ */
+const imageRemotePatterns: { protocol: 'http' | 'https'; hostname: string }[] = []
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+if (supabaseUrl) {
+  try {
+    const parsed = new URL(supabaseUrl)
+    imageRemotePatterns.push({
+      protocol: parsed.protocol.replace(':', '') as 'http' | 'https',
+      hostname: parsed.hostname,
+    })
+  } catch {
+    // 非法 URL 时忽略，退化为仅同源图片。
+  }
+}
+
 const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_S3D_WEB_BUILD: webBuild,
+  },
+  images: {
+    remotePatterns: imageRemotePatterns,
   },
   transpilePackages: ['@snap3d/shared', '@snap3d/scene', '@snap3d/ui'],
   // /docs 在服务端读取 Markdown，部署时需把 docs 目录一并打进产物。

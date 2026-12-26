@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
-import { apiFetch } from '@/lib/api'
+import { cachedFetch } from '@/lib/api'
 import { THEME_MODES, type ThemeMode } from '@/lib/preferences'
 
 interface LanguageOption {
@@ -35,7 +35,7 @@ export function AppearanceControls({ variant = 'header' }: AppearanceControlsPro
   useEffect(() => {
     let active = true
 
-    apiFetch<{ items: LanguageView[] }>('/v1/languages')
+    cachedFetch<{ items: LanguageView[] }>('/v1/languages', 300_000)
       .then((data) => {
         if (!active) return
         const options = data.items

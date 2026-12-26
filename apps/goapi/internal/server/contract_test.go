@@ -114,9 +114,9 @@ func TestNodeFoundationGolden(t *testing.T) {
 func TestRegisteredRoutesMatchP1ToP5Scope(t *testing.T) {
 	readOnly := []string{
 		"/health", "/healthz", "/readyz", "/v1/meta",
-		"/v1/languages", "/v1/project-types",
+		"/v1/languages", "/v1/project-types", "/v1/meta/bootstrap",
 		"/v1/library/assets", "/v1/library/materials",
-		"/v1/library/environments", "/v1/library/lights",
+		"/v1/library/environments", "/v1/library/lights", "/v1/library/catalog",
 		"/v1/library/models/:id", "/v1/templates",
 		"/v1/showcase/featured", "/v1/showcase/:slug",
 		"/v1/showcase/share/:token/status", "/v1/showcase/share/:token",
@@ -198,7 +198,33 @@ func TestRegisteredRoutesMatchP1ToP5Scope(t *testing.T) {
 			t.Errorf("未预期的路由: %s", key)
 		}
 	}
-	if len(actual) != len(expected) || len(actual) != 135 {
-		t.Fatalf("路由数量 = %d, expected = %d, want 135", len(actual), len(expected))
+	if len(actual) != len(expected) || len(actual) != 139 {
+		t.Fatalf("路由数量 = %d, expected = %d, want 139", len(actual), len(expected))
+	}
+}
+
+// 公开只读接口必须声明 CDN 缓存；动态接口与元信息不缓存。
+func TestPublicReadOnlyRoutesSetCacheControl(t *testing.T) {
+	router := NewRouter(Options{})
+
+	cacheable := map[string]string{
+		"/v1/languages":       "public, s-maxage=300, stale-while-revalidate=300",
+		"/v1/project-types":   "public, s-maxage=300, stale-while-revalidate=300",
+		"/v1/meta/bootstrap":  "public, s-maxage=300, stale-while-revalidate=300",
+		"/v1/library/assets":  "public, s-maxage=60, stale-while-revalidate=300",
+		"/v1/library/catalog": "public, s-maxage=60, stale-while-revalidate=300",
+	}
+	for path, want := range cacheable {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if got := rec.Header().Get("Cache-Control"); got != want {
+			t.Errorf("%s Cache-Control = %q, want %q", path, got, want)
+		}
+	}
+
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/meta", nil))
+	if got := rec.Header().Get("Cache-Control"); got != "" {
+		t.Errorf("/v1/meta Cache-Control = %q, want empty", got)
 	}
 }

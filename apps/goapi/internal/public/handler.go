@@ -2,6 +2,7 @@ package public
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"regexp"
@@ -40,25 +41,43 @@ func NewHandler(content ContentStore, models ModelStore, audits AuditStore, now 
 
 func (h *Handler) Register(router *gin.Engine) {
 	routes := []struct {
-		path    string
-		handler gin.HandlerFunc
+		path         string
+		handler      gin.HandlerFunc
+		cacheSeconds int
 	}{
-		{path: "/v1/languages", handler: h.languages},
-		{path: "/v1/project-types", handler: h.projectTypes},
-		{path: "/v1/library/assets", handler: h.assets},
-		{path: "/v1/library/materials", handler: h.materials},
-		{path: "/v1/library/environments", handler: h.environments},
-		{path: "/v1/library/lights", handler: h.lights},
-		{path: "/v1/templates", handler: h.templates},
-		{path: "/v1/showcase/featured", handler: h.featured},
+		{path: "/v1/languages", handler: h.languages, cacheSeconds: 300},
+		{path: "/v1/meta/bootstrap", handler: h.bootstrap, cacheSeconds: 300},
+		{path: "/v1/project-types", handler: h.projectTypes, cacheSeconds: 300},
+		{path: "/v1/library/assets", handler: h.assets, cacheSeconds: 60},
+		{path: "/v1/library/materials", handler: h.materials, cacheSeconds: 60},
+		{path: "/v1/library/environments", handler: h.environments, cacheSeconds: 60},
+		{path: "/v1/library/lights", handler: h.lights, cacheSeconds: 60},
+		{path: "/v1/library/catalog", handler: h.catalog, cacheSeconds: 60},
+		{path: "/v1/templates", handler: h.templates, cacheSeconds: 60},
+		{path: "/v1/showcase/featured", handler: h.featured, cacheSeconds: 60},
 		{path: "/v1/showcase/share/:token/status", handler: h.shareStatus},
 		{path: "/v1/showcase/share/:token", handler: h.share},
 		{path: "/v1/showcase/:slug", handler: h.showcase},
 		{path: "/v1/library/models/:id", handler: h.model},
 	}
 	for _, route := range routes {
-		router.GET(route.path, route.handler)
-		router.HEAD(route.path, route.handler)
+		handlers := make([]gin.HandlerFunc, 0, 2)
+		if route.cacheSeconds > 0 {
+			handlers = append(handlers, cacheControl(route.cacheSeconds))
+		}
+		handlers = append(handlers, route.handler)
+		router.GET(route.path, handlers...)
+		router.HEAD(route.path, handlers...)
+	}
+}
+
+// cacheControl 给公开只读接口加 CDN 缓存：s-maxage 控制边缘缓存秒数，
+// stale-while-revalidate 允许在后台刷新期间继续返回旧数据。
+func cacheControl(seconds int) gin.HandlerFunc {
+	value := fmt.Sprintf("public, s-maxage=%d, stale-while-revalidate=300", seconds)
+	return func(c *gin.Context) {
+		c.Header("Cache-Control", value)
+		c.Next()
 	}
 }
 
@@ -94,6 +113,77 @@ func (h *Handler) projectTypes(c *gin.Context) {
 		return
 	}
 	h.ok(c, listData(items, locale))
+}
+
+// bootstrap 聚合首屏需要的语言与项目类型，减少前端并发请求。
+func (h *Handler) bootstrap(c *gin.Context) {
+	query, message := ParseLibraryQuery(c.Request.URL.Query())
+	if message != "" {
+		h.fail(c, response.CodeValidationFailed, http.StatusBadRequest, message)
+		return
+	}
+	locale, err := h.readLocale(c, query.Locale)
+	if err != nil {
+		h.internalError(c, err)
+		return
+	}
+	languages, err := h.listLanguages(c)
+	if err != nil {
+		h.internalError(c, err)
+		return
+	}
+	enabled := make([]Language, 0, len(languages))
+	for _, language := range languages {
+		if language.IsEnabled {
+			enabled = append(enabled, language)
+		}
+	}
+	projectTypes, err := h.content.ListPublicProjectTypes(c.Request.Context(), locale)
+	if err != nil {
+		h.internalError(c, err)
+		return
+	}
+	h.ok(c, gin.H{
+		"languages":    enabled,
+		"projectTypes": projectTypes,
+		"locale":       locale,
+	})
+}
+
+// catalog 把编辑器素材页签需要的材质、环境、灯光与素材合并成一次请求。
+func (h *Handler) catalog(c *gin.Context) {
+	query, locale, ok := h.readLibraryRequest(c)
+	if !ok {
+		return
+	}
+	ctx := c.Request.Context()
+	materials, err := h.content.ListPublicMaterials(ctx, query, locale)
+	if err != nil {
+		h.internalError(c, err)
+		return
+	}
+	environments, err := h.content.ListPublicEnvironments(ctx, query, locale)
+	if err != nil {
+		h.internalError(c, err)
+		return
+	}
+	lights, err := h.content.ListPublicLights(ctx, query, locale)
+	if err != nil {
+		h.internalError(c, err)
+		return
+	}
+	assets, err := h.content.ListPublicAssets(ctx, query, locale)
+	if err != nil {
+		h.internalError(c, err)
+		return
+	}
+	h.ok(c, gin.H{
+		"materials":    materials,
+		"environments": environments,
+		"lights":       lights,
+		"assets":       assets,
+		"locale":       locale,
+	})
 }
 
 func (h *Handler) assets(c *gin.Context) {

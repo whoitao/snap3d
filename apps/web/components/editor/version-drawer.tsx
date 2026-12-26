@@ -18,6 +18,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
+import Image from 'next/image'
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
@@ -53,7 +54,14 @@ function VersionThumbnail({
   return (
     <span className={`version-thumb${large ? ' version-thumb-large' : ''}`} aria-hidden="true">
       {url && !failed ? (
-        <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+        <Image
+          src={url}
+          alt=""
+          width={large ? 72 : 56}
+          height={large ? 72 : 56}
+          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+          onError={() => setFailed(true)}
+        />
       ) : (
         <>
           <ImageOff size={large ? 20 : 16} />

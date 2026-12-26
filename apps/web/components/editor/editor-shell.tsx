@@ -83,7 +83,7 @@ import { SceneCapabilityGate } from '@/components/scene-capability-gate'
 import { SceneVersionGate } from '@/components/scene-version-gate'
 import { Toast } from '@/components/toast'
 import { TruncatedText } from '@/components/truncated-text'
-import { ApiError, apiFetch, apiUrl, buildWriteHeaders } from '@/lib/api'
+import { ApiError, apiFetch, apiUrl, buildWriteHeaders, cachedFetch } from '@/lib/api'
 import { onDesktopMenu, recordRecentProject, revealInFolder, saveBlob } from '@/lib/desktop-bridge'
 import {
   clearLocalDraft,
@@ -158,7 +158,12 @@ const HIERARCHY_MIN_WIDTH = 176
 const HIERARCHY_MAX_WIDTH = 320
 const INSPECTOR_WIDTH = 270
 const DOCK_STRIP_WIDTH = 40
-const AUTO_CLOUD_INTERVAL_MS = 10_000
+const AUTO_CLOUD_DEBOUNCE_MS = 2_000
+/** 公共目录数据缓存：项目类型变动少，素材目录更新更频繁。 */
+const META_CACHE_TTL_MS = 300_000
+const CATALOG_CACHE_TTL_MS = 60_000
+/** 素材分页大小：首屏只取一页，其余在素材页签内懒加载。 */
+const ASSET_PAGE_SIZE = 120
 
 /** 保存/导出按项目类型配置校验，不能落回 parseSceneV3 写死的默认上限。 */
 function writeLimitsFor(type: PublicProjectType | null): SceneValidationLimits | undefined {
@@ -216,6 +221,9 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const futureLength = useEditorStore((state) => state.future.length)
 
   const [library, setLibrary] = useState<LibraryData | null>(null)
+  /** 素材列表分页状态：首屏一页，滚到底部再懒加载下一页。 */
+  const [assetsHasMore, setAssetsHasMore] = useState(false)
+  const [assetsLoadingMore, setAssetsLoadingMore] = useState(false)
   const [loadError, setLoadError] = useState('')
   /** Q1 硬门槛：服务端/本地草稿版本高于当前客户端时阻断编辑器。 */
   const [versionGate, setVersionGate] = useState<SceneVersionGateInfo | null>(null)
@@ -408,16 +416,15 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     void (async () => {
       try {
         const query = `projectTypeId=${encodeURIComponent(project.projectTypeId)}`
-        const [
-          typesResult,
-          assetsResult,
-          myAssetsResult,
-          materialsResult,
-          environmentsResult,
-          lightsResult,
-        ] = await Promise.all([
-          apiFetch<{ items: PublicProjectType[] }>('/v1/project-types'),
-          apiFetch<{ items: PublicAssetPreset[] }>(`/v1/library/assets?${query}&limit=200`),
+        // 首屏并发从 6 个收敛为 3 个：项目类型 + 目录聚合 + 我的素材。
+        const [typesResult, catalogResult, myAssetsResult] = await Promise.all([
+          cachedFetch<{ items: PublicProjectType[] }>('/v1/project-types', META_CACHE_TTL_MS),
+          cachedFetch<{
+            assets: PublicAssetPreset[]
+            materials: PublicMaterial[]
+            environments: PublicEnvironment[]
+            lights: PublicLight[]
+          }>(`/v1/library/catalog?${query}&limit=${ASSET_PAGE_SIZE}`, CATALOG_CACHE_TTL_MS),
           isGuest
             ? Promise.resolve({ items: [] as AssetPresetView[] })
             : apiFetch<{ items: AssetPresetView[] }>(
@@ -426,10 +433,11 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
                 console.error('[snap3d-web] load own assets failed', caught)
                 return { items: [] as AssetPresetView[] }
               }),
-          apiFetch<{ items: PublicMaterial[] }>(`/v1/library/materials?${query}`),
-          apiFetch<{ items: PublicEnvironment[] }>(`/v1/library/environments?${query}`),
-          apiFetch<{ items: PublicLight[] }>(`/v1/library/lights?${query}`),
         ])
+        const assetsResult = { items: catalogResult.assets }
+        const materialsResult = { items: catalogResult.materials }
+        const environmentsResult = { items: catalogResult.environments }
+        const lightsResult = { items: catalogResult.lights }
 
         if (cancelled) return
 
@@ -531,6 +539,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           environments: environmentsResult.items,
           lights: lightsResult.items,
         })
+        setAssetsHasMore(assetsResult.items.length === ASSET_PAGE_SIZE)
         readyProjectIdRef.current = project.id
       } catch (caught) {
         if (!cancelled) {
@@ -693,20 +702,38 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     saveCloudRef.current = saveCloud
   }, [saveCloud])
 
-  // 云端自动保存：每 10s 检查一次未保存修改并静默同步，打通多浏览器一致。
+  // 云端自动保存：停止编辑 2s 后静默同步（防抖），替代固定 10s 轮询。
   // 冲突期间暂停，避免反复 409；等用户点三个选项之一后 conflict=false 再恢复。
   useEffect(() => {
     if (isGuest || conflict) return
 
-    const timer = window.setInterval(() => {
+    let timer: number | undefined
+    const run = () => {
+      timer = undefined
       if (readyProjectIdRef.current !== project.id) return
-      // 缩小保护命中后暂停自动保存，避免每 10s 重复撞 409。
-      if (autoSavePausedRef.current) return
-      if (!useEditorStore.getState().dirty || savingRef.current) return
+      // 缩小保护命中后暂停自动保存，避免重复撞 409。
+      if (autoSavePausedRef.current || savingRef.current) return
+      if (!useEditorStore.getState().dirty) return
       void saveCloudRef.current(false, 'auto')
-    }, AUTO_CLOUD_INTERVAL_MS)
+    }
+    const schedule = () => {
+      if (readyProjectIdRef.current !== project.id) return
+      if (autoSavePausedRef.current) return
+      if (!useEditorStore.getState().dirty) return
+      if (timer) window.clearTimeout(timer)
+      timer = window.setTimeout(run, AUTO_CLOUD_DEBOUNCE_MS)
+    }
 
-    return () => window.clearInterval(timer)
+    // 每次场景或脏标记变化都重置计时器，只有停手后才落盘。
+    const unsubscribe = useEditorStore.subscribe((state, prev) => {
+      if (state.scene !== prev.scene || state.dirty !== prev.dirty) schedule()
+    })
+    schedule()
+
+    return () => {
+      unsubscribe()
+      if (timer) window.clearTimeout(timer)
+    }
   }, [conflict, isGuest, project.id])
 
   // 离开页面前尽力 flush 一次云端（keepalive 确保请求发出），同时保留本地草稿兜底。
@@ -1258,6 +1285,28 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     },
     [messages.editorSaveAsAssetSuccess],
   )
+
+  /** P1-2：素材分页懒加载，滚动到底部追加下一页。 */
+  const loadMoreAssets = useCallback(async () => {
+    if (!library || assetsLoadingMore || !assetsHasMore) return
+    setAssetsLoadingMore(true)
+    try {
+      const query = `projectTypeId=${encodeURIComponent(project.projectTypeId)}`
+      const offset = library.assets.length
+      const page = await cachedFetch<{ items: PublicAssetPreset[] }>(
+        `/v1/library/assets?${query}&limit=${ASSET_PAGE_SIZE}&offset=${offset}`,
+        CATALOG_CACHE_TTL_MS,
+      )
+      setLibrary((current) =>
+        current ? { ...current, assets: [...current.assets, ...page.items] } : current,
+      )
+      setAssetsHasMore(page.items.length === ASSET_PAGE_SIZE)
+    } catch {
+      // 加载更多失败时保留现有列表，用户可再次触发。
+    } finally {
+      setAssetsLoadingMore(false)
+    }
+  }, [assetsHasMore, assetsLoadingMore, library, project.projectTypeId])
 
   const addLight = useCallback(
     (light: PublicLight, position: [number, number, number] = [0, 2, 0]) => {
@@ -2013,6 +2062,9 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           scene={scene}
           selectedNode={selectedNode}
           assets={library.assets}
+          assetsHasMore={assetsHasMore}
+          assetsLoadingMore={assetsLoadingMore}
+          onLoadMoreAssets={() => void loadMoreAssets()}
           myAssets={library.myAssets}
           materials={library.materials}
           environments={library.environments}

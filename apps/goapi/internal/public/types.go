@@ -22,6 +22,7 @@ type LibraryQuery struct {
 	Q             string
 	Locale        string
 	Limit         int
+	Offset        int
 	Supports      []string
 }
 

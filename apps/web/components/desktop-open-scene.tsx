@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
-import { ApiError, apiFetch } from '@/lib/api'
+import { ApiError, apiFetch, cachedFetch } from '@/lib/api'
 import {
   getDesktopBridge,
   onDesktopMenu,
@@ -103,7 +103,7 @@ export function DesktopOpenScene() {
     setBusy(true)
     setError('')
     try {
-      const types = await apiFetch<{ items: PublicProjectType[] }>('/v1/project-types')
+      const types = await cachedFetch<{ items: PublicProjectType[] }>('/v1/project-types', 300_000)
       const type = types.items.find((item) => item.code === parsed.file.projectType)
       if (!type) {
         setError(

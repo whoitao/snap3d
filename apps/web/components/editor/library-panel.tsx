@@ -14,7 +14,8 @@ import {
 } from '@snap3d/shared'
 import type { Scene, SceneNode } from '@snap3d/scene'
 import { ChevronDown, ChevronLeft, HelpCircle, Spline, Upload } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import Image from 'next/image'
+import { useMemo, useState, useEffect, useRef } from 'react'
 
 import { useWebPreferences } from '@/components/preferences-provider'
 import { FieldHelp } from '@/components/field-help'
@@ -30,6 +31,10 @@ export interface LibraryPanelProps {
   scene: Scene
   selectedNode: SceneNode | null
   assets: PublicAssetPreset[]
+  /** P1-2：素材分页懒加载状态与触发回调。 */
+  assetsHasMore?: boolean
+  assetsLoadingMore?: boolean
+  onLoadMoreAssets?: () => void
   /** C1a：本人提交的素材（含待审/驳回），仅在本人的编辑器里出现。 */
   myAssets: AssetPresetView[]
   materials: PublicMaterial[]
@@ -95,6 +100,26 @@ export function LibraryPanel(props: LibraryPanelProps) {
   const [query, setQuery] = useState('')
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({})
   const tab = props.tab
+  const { assetsHasMore, assetsLoadingMore, onLoadMoreAssets } = props
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const assetSentinelRef = useRef<HTMLDivElement>(null)
+
+  // 素材页签滚动到底部时懒加载下一页；本页未取满时不会触发。
+  useEffect(() => {
+    if (tab !== 'assets' || !assetsHasMore) return
+    const sentinel = assetSentinelRef.current
+    if (!sentinel) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting) && !assetsLoadingMore) {
+          onLoadMoreAssets?.()
+        }
+      },
+      { root: bodyRef.current, rootMargin: '120px' },
+    )
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [tab, assetsHasMore, assetsLoadingMore, onLoadMoreAssets])
 
   const toggleSection = (key: string) => {
     setCollapsedSections((current) => ({ ...current, [key]: !current[key] }))
@@ -274,7 +299,7 @@ export function LibraryPanel(props: LibraryPanelProps) {
         ))}
       </div>
 
-      <div className="editor-library-body">
+      <div className="editor-library-body" ref={bodyRef}>
         {(tab === 'primitives' || tab === 'assets' || tab === 'materials' || tab === 'scene') && (
           <input
             type="search"
@@ -401,7 +426,12 @@ export function LibraryPanel(props: LibraryPanelProps) {
                         title={messages.editorDragHint}
                       >
                         {asset.thumbnailUrl ? (
-                          <img src={storageUrl(asset.thumbnailUrl) ?? ''} alt="" />
+                          <Image
+                            src={storageUrl(asset.thumbnailUrl) ?? ''}
+                            alt=""
+                            width={32}
+                            height={32}
+                          />
                         ) : (
                           <span className="asset-thumb" />
                         )}
@@ -453,7 +483,12 @@ export function LibraryPanel(props: LibraryPanelProps) {
                       title={messages.editorDragHint}
                     >
                       {asset.thumbnailUrl ? (
-                        <img src={storageUrl(asset.thumbnailUrl) ?? ''} alt="" />
+                        <Image
+                          src={storageUrl(asset.thumbnailUrl) ?? ''}
+                          alt=""
+                          width={32}
+                          height={32}
+                        />
                       ) : (
                         <span className="asset-thumb" />
                       )}
@@ -467,6 +502,16 @@ export function LibraryPanel(props: LibraryPanelProps) {
               )}
             </div>
           ))}
+
+        {tab === 'assets' && props.assetsHasMore && (
+          <div ref={assetSentinelRef} aria-hidden="true" style={{ minHeight: 1 }}>
+            {props.assetsLoadingMore ? (
+              <span className="muted" style={{ display: 'block', padding: '8px 12px' }}>
+                {messages.loading}
+              </span>
+            ) : null}
+          </div>
+        )}
 
         {tab === 'materials' &&
           (filteredMaterials.length === 0 ? (

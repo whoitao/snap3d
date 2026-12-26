@@ -77,6 +77,27 @@ export function buildWriteHeaders(): Headers {
   return headers
 }
 
+/*
+ * 公共只读接口的轻量内存缓存：同一 path 在 ttl 内直接复用结果，
+ * 减少编辑器首屏 / 列表页之间的重复请求。写操作仍走 apiFetch（no-store）。
+ */
+interface CachedEntry {
+  expiresAt: number
+  data: unknown
+}
+
+const readCache = new Map<string, CachedEntry>()
+
+export async function cachedFetch<T>(path: string, ttlMs = 60_000): Promise<T> {
+  const hit = readCache.get(path)
+  if (hit && hit.expiresAt > Date.now()) {
+    return hit.data as T
+  }
+  const data = await apiFetch<T>(path)
+  readCache.set(path, { expiresAt: Date.now() + ttlMs, data })
+  return data
+}
+
 /**
  * 统一请求封装：带 Cookie、写操作自动附带 CSRF 头，并按统一响应解包。
  * 401 时回登录页并保留来源；登录 / 注册页自身保留错误提示。

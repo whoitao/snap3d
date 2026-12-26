@@ -15,7 +15,7 @@ import { FieldHelp } from '@/components/field-help'
 import { useWebPreferences } from '@/components/preferences-provider'
 import { SelectField } from '@/components/select-field'
 import { Toast } from '@/components/toast'
-import { ApiError, apiFetch } from '@/lib/api'
+import { ApiError, apiFetch, cachedFetch } from '@/lib/api'
 import { AvatarUploadValidationError, uploadAvatar } from '@/lib/avatar-upload'
 import {
   DEFAULT_PROJECT_TYPE_COOKIE,
@@ -97,40 +97,27 @@ export function UserPanel({ user }: UserPanelProps) {
   }
 
   useEffect(() => {
-    let active = true
+    let cancelled = false
 
-    void apiFetch<{ items: LanguageView[] }>('/v1/languages')
+    // 语言 + 项目类型合并为一次 bootstrap 请求。
+    void cachedFetch<{ languages: LanguageView[]; projectTypes: PublicProjectType[] }>(
+      '/v1/meta/bootstrap',
+      300_000,
+    )
       .then((data) => {
-        if (!active) return
-        const options = data.items
+        if (cancelled) return
+        const options = data.languages
           .filter((language) => language.isEnabled)
           .map((language) => ({ value: language.code, label: language.nativeName }))
         if (options.length > 0) setLanguages(options)
+
+        setTypes(data.projectTypes)
+        const preferred = readClientCookie(DEFAULT_PROJECT_TYPE_COOKIE)
+        setDefaultType(data.projectTypes.find((item) => item.id === preferred)?.id ?? '')
       })
       .catch(() => {
-        // 加载失败时保留内置语言兜底选项。
+        // 加载失败时保留内置语言兜底，且不阻断设置页其他能力。
       })
-
-    return () => {
-      active = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let cancelled = false
-
-    void (async () => {
-      try {
-        const data = await apiFetch<{ items: PublicProjectType[] }>('/v1/project-types')
-        if (cancelled) return
-
-        setTypes(data.items)
-        const preferred = readClientCookie(DEFAULT_PROJECT_TYPE_COOKIE)
-        setDefaultType(data.items.find((item) => item.id === preferred)?.id ?? '')
-      } catch {
-        // 项目类型读取失败不阻断设置页其他能力。
-      }
-    })()
 
     return () => {
       cancelled = true
