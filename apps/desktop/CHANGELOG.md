@@ -1,5 +1,11 @@
 # @snap3d/desktop
 
+## 0.1.3
+
+### Patch Changes
+
+- Re-release the desktop shell with refreshed signed macOS (Universal) and Windows builds.
+
 ## 0.1.2
 
 ### Patch Changes
