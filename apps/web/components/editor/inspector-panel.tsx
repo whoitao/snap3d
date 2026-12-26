@@ -3114,6 +3114,9 @@ function WallOpeningsEditor<
           {geometry.openings.map((opening, index) => {
             const margin = WALL_OPENING_MARGIN
             const isDoor = opening.kind === 'door'
+            const openingNumber =
+              geometry.openings.slice(0, index).filter((item) => item.kind === opening.kind)
+                .length + 1
             const minX = margin + opening.width / 2
             const maxX = Math.max(minX, wallWidth - margin - opening.width / 2)
             const maxSill = Math.max(
@@ -3148,60 +3151,10 @@ function WallOpeningsEditor<
                 <header>
                   <span className="wall-opening-title">
                     <strong>
-                      {messages.editorWallOpening} {index + 1}
+                      {isDoor ? messages.editorWallKindDoor : messages.editorWallKindWindow}{' '}
+                      {openingNumber}
                     </strong>
-                    <button
-                      type="button"
-                      className="icon-button tiny danger"
-                      title={messages.editorWallDeleteOpening}
-                      aria-label={messages.editorWallDeleteOpening}
-                      onClick={() =>
-                        onChange({
-                          ...geometry,
-                          openings: geometry.openings.filter((item) => item.id !== opening.id),
-                        })
-                      }
-                    >
-                      <Trash2 size={12} aria-hidden="true" />
-                    </button>
                   </span>
-                  <SelectField
-                    value={opening.kind}
-                    ariaLabel={messages.editorWallKind}
-                    options={[
-                      { value: 'window', label: messages.editorWallKindWindow },
-                      ...(profileWall
-                        ? []
-                        : [{ value: 'door', label: messages.editorWallKindDoor }]),
-                    ]}
-                    onChange={(value) => {
-                      if (value === 'door') {
-                        const maxDoorHeight = Math.max(
-                          WALL_OPENING_MIN_SIZE,
-                          geometry.params.height,
-                        )
-                        updateOpening(opening.id, {
-                          kind: 'door',
-                          y: 0,
-                          // 圆形仅支持窗，切到门洞时退回矩形
-                          shape: opening.shape === 'circle' ? 'rect' : opening.shape,
-                          height: roundLength(Math.min(wallOpeningHeight(opening), maxDoorHeight)),
-                        })
-                      } else {
-                        const y =
-                          opening.y > WALL_OPENING_MARGIN
-                            ? opening.y
-                            : Math.min(
-                                0.9,
-                                Math.max(
-                                  WALL_OPENING_MARGIN,
-                                  geometry.params.height - WALL_OPENING_MARGIN - opening.height,
-                                ),
-                              )
-                        updateOpening(opening.id, { kind: 'window', y: roundLength(y) })
-                      }
-                    }}
-                  />
                   <SelectField
                     value={opening.shape}
                     ariaLabel={messages.editorWallShape}
@@ -3245,6 +3198,45 @@ function WallOpeningsEditor<
                       })
                     }}
                   />
+                  <div className="wall-opening-card-actions">
+                    <button
+                      type="button"
+                      className="icon-button tiny"
+                      title={messages.editorDuplicateNode}
+                      aria-label={messages.editorDuplicateNode}
+                      disabled={limitReached}
+                      onClick={() => {
+                        const duplicated: WallOpening = {
+                          ...opening,
+                          id: `op_${Math.random().toString(36).slice(2, 10)}`,
+                        }
+                        onChange({
+                          ...geometry,
+                          openings: [
+                            ...geometry.openings.slice(0, index + 1),
+                            duplicated,
+                            ...geometry.openings.slice(index + 1),
+                          ],
+                        })
+                      }}
+                    >
+                      <Copy size={12} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button tiny danger"
+                      title={messages.editorWallDeleteOpening}
+                      aria-label={messages.editorWallDeleteOpening}
+                      onClick={() =>
+                        onChange({
+                          ...geometry,
+                          openings: geometry.openings.filter((item) => item.id !== opening.id),
+                        })
+                      }
+                    >
+                      <Trash2 size={12} aria-hidden="true" />
+                    </button>
+                  </div>
                 </header>
                 <div className="wall-opening-grid">
                   <NumberField

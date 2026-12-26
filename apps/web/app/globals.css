@@ -6199,9 +6199,16 @@ html[data-theme='dark'] .download-badge {
   white-space: nowrap;
 }
 
-.wall-opening-title .icon-button {
+.wall-opening-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wall-opening-card-actions .icon-button {
   flex: none;
-  margin-inline-start: auto;
 }
 
 .wall-opening-card header .select-field {
