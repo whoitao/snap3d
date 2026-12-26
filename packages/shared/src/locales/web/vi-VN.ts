@@ -678,7 +678,7 @@ const viVN: WebMessages = {
   editorImportDone: 'Đã nhập mô hình',
   editorImportFailed: 'Nhập mô hình thất bại',
   editorImportFormatError: 'Định dạng tệp không được hỗ trợ',
-  editorImportSizeError: 'Tệp vượt quá giới hạn 25 MB',
+  editorImportSizeError: 'Tệp vượt quá giới hạn 4 MB',
   editorImportGuest: 'Đăng nhập để tải lên và nhập mô hình.',
   editorImportMaterialStrategy: 'Chiến lược vật liệu',
   editorImportKeepMaterials: 'Giữ tham số vật liệu đã nhập',

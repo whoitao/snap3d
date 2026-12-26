@@ -683,7 +683,7 @@ const ruRU: WebMessages = {
   editorImportDone: 'Модель импортирована',
   editorImportFailed: 'Не удалось импортировать модель',
   editorImportFormatError: 'Неподдерживаемый формат файла',
-  editorImportSizeError: 'Файл превышает лимит 25 МБ',
+  editorImportSizeError: 'Файл превышает лимит 4 МБ',
   editorImportGuest: 'Войдите, чтобы загружать и импортировать модели.',
   editorImportMaterialStrategy: 'Стратегия материалов',
   editorImportKeepMaterials: 'Сохранить параметры импортированных материалов',

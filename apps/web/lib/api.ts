@@ -61,6 +61,22 @@ function readCsrfToken(): string | null {
   return entry ? decodeURIComponent(entry.slice(CSRF_COOKIE_NAME.length + 1)) : null
 }
 
+/** 浏览器侧 API 绝对地址；页面卸载等场景需要绕过同源假设时使用。 */
+export function apiUrl(path: string): string {
+  return `${API_BASE_URL}${path}`
+}
+
+/** 写请求所需的公共头：语言、场景能力、CSRF；与 apiFetch 保持同一套语义。 */
+export function buildWriteHeaders(): Headers {
+  const headers = new Headers({ 'Content-Type': 'application/json' })
+  headers.set('Accept-Language', readClientLocale())
+  const capabilities = formatClientCapabilities(CURRENT_CLIENT_SCENE_CAPABILITIES)
+  if (capabilities) headers.set(CLIENT_CAPABILITIES_HEADER, capabilities)
+  const token = readCsrfToken()
+  if (token) headers.set('X-CSRF-Token', token)
+  return headers
+}
+
 /**
  * 统一请求封装：带 Cookie、写操作自动附带 CSRF 头，并按统一响应解包。
  * 401 时回登录页并保留来源；登录 / 注册页自身保留错误提示。

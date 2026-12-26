@@ -1,6 +1,6 @@
 import {
+  MODEL_IMPORT_MAX_BYTES,
   MODEL_MAX_TRIANGLES,
-  MODEL_UPLOAD_MAX_BYTES,
   ModelValidationError,
   inspectModelBytes,
   type ModelErrorCode,
@@ -352,10 +352,10 @@ function assertFbxBytes(bytes: Uint8Array): void {
   if (bytes.byteLength === 0) {
     throw new ModelImportError('damaged', '模型文件为空')
   }
-  if (bytes.byteLength > MODEL_UPLOAD_MAX_BYTES) {
+  if (bytes.byteLength > MODEL_IMPORT_MAX_BYTES) {
     throw new ModelImportError(
       'too_large',
-      `FBX 文件超过上限 ${Math.round(MODEL_UPLOAD_MAX_BYTES / 1024 / 1024)} MB`,
+      `FBX 文件超过上限 ${Math.round(MODEL_IMPORT_MAX_BYTES / 1024 / 1024)} MB`,
     )
   }
   const head = new TextDecoder('latin1').decode(bytes.subarray(0, 64))

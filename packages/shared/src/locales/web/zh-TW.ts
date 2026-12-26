@@ -653,7 +653,7 @@ const zhTW: WebMessages = {
   editorImportDone: '模型已匯入',
   editorImportFailed: '模型匯入失敗',
   editorImportFormatError: '不支援的檔案格式',
-  editorImportSizeError: '檔案超過 25 MB 上限',
+  editorImportSizeError: '檔案超過 4 MB 上限',
   editorImportGuest: '登入後可以上傳並匯入模型。',
   editorImportMaterialStrategy: '材質策略',
   editorImportKeepMaterials: '保留匯入材質參數',

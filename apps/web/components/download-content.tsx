@@ -33,12 +33,15 @@ export function DownloadContent({ messages }: { messages: WebMessages }) {
   }, [])
 
   useEffect(() => {
-    const controller = new AbortController()
+    // 用取消标记代替 AbortController：React 开发模式会挂载两次，
+    // abort 在途请求会被 Next 的 fetch 插桩报成 unhandledRejection（dev overlay 红框）。
+    let cancelled = false
     setStatus('loading')
     setRelease(null)
 
-    fetch('/desktop/releases.json', { cache: 'no-store', signal: controller.signal })
+    fetch('/desktop/releases.json', { cache: 'no-store' })
       .then(async (response) => {
+        if (cancelled) return
         if (response.status === 404) {
           setStatus('empty')
           return
@@ -48,6 +51,7 @@ export function DownloadContent({ messages }: { messages: WebMessages }) {
           return
         }
         const parsed = parseDesktopRelease(await response.json().catch(() => null))
+        if (cancelled) return
         if (parsed) {
           setRelease(parsed)
           setStatus('ready')
@@ -56,10 +60,12 @@ export function DownloadContent({ messages }: { messages: WebMessages }) {
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted) setStatus('error')
+        if (!cancelled) setStatus('error')
       })
 
-    return () => controller.abort()
+    return () => {
+      cancelled = true
+    }
   }, [attempt])
 
   const platformName = platform === 'macos' ? 'macOS' : platform === 'windows' ? 'Windows' : ''

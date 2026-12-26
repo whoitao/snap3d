@@ -677,7 +677,7 @@ const jaJP: WebMessages = {
   editorImportDone: 'モデルを読み込みました',
   editorImportFailed: 'モデルの読み込みに失敗しました',
   editorImportFormatError: 'サポートされていないファイル形式です',
-  editorImportSizeError: 'ファイルが 25 MB の上限を超えています',
+  editorImportSizeError: 'ファイルが 4 MB の上限を超えています',
   editorImportGuest: 'モデルをアップロードして読み込むにはサインインしてください。',
   editorImportMaterialStrategy: 'マテリアル戦略',
   editorImportKeepMaterials: '読み込んだマテリアルパラメータを保持',

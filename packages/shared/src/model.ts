@@ -16,7 +16,13 @@ export type ModelFormat = (typeof MODEL_FORMATS)[number]
 export const MODEL_STATUSES = ['ready', 'missing', 'failed'] as const
 export type ModelStatus = (typeof MODEL_STATUSES)[number]
 
-export const MODEL_UPLOAD_MAX_BYTES = 25 * 1024 * 1024
+/**
+ * 服务端上传上限。受托管平台请求体限制约束（Vercel Function 为 4.5 MB），
+ * 4 MB 为 multipart 边界与其余表单字段留出余量。
+ */
+export const MODEL_UPLOAD_MAX_BYTES = 4 * 1024 * 1024
+/** 编辑器本地导入（FBX）上限：不经服务端上传，不受平台请求体限制。 */
+export const MODEL_IMPORT_MAX_BYTES = 25 * 1024 * 1024
 export const MODEL_QUOTA_MAX_FILES = 50
 export const MODEL_QUOTA_MAX_BYTES = 100 * 1024 * 1024
 export const MODEL_MAX_TRIANGLES = 150_000

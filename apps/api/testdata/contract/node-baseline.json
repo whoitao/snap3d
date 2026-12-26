@@ -1,0 +1,404 @@
+{
+  "version": 1,
+  "clock": "2025-12-25T00:00:00.000Z",
+  "sessionSecret": "snap3d-contract-secret",
+  "passwordVector": {
+    "password": "Password123",
+    "hash": "scrypt$AAECAwQFBgcICQoLDA0ODw$vYioTEhYod5v9X8hDQjS1mAwc4NmTWW12sKXpvaGnlEVK9nq2b4PmAHOYUu6EViM_CX0Zi4A1bq2yoCm1Iqgog"
+  },
+  "cases": [
+    {
+      "name": "healthz includes stable envelope and request id",
+      "scenario": "foundation",
+      "method": "GET",
+      "path": "/healthz",
+      "headers": {
+        "x-request-id": "contract-health"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "x-request-id": "contract-health"
+        },
+        "absentHeaders": [
+          "x-content-type-options",
+          "x-frame-options",
+          "referrer-policy",
+          "permissions-policy"
+        ],
+        "body": {
+          "code": 0,
+          "message": "success",
+          "data": {
+            "status": "ok",
+            "service": "snap3d-api",
+            "version": "0.1.0",
+            "uptimeSeconds": 5
+          },
+          "timestamp": 1766620800000
+        }
+      }
+    },
+    {
+      "name": "meta keeps workspace package shape",
+      "scenario": "foundation",
+      "method": "GET",
+      "path": "/v1/meta",
+      "headers": {},
+      "expected": {
+        "status": 200,
+        "headers": {
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "referrer-policy": "strict-origin-when-cross-origin",
+          "permissions-policy": "camera=(), microphone=(), geolocation=()",
+          "content-security-policy": "default-src 'self'; img-src 'self' data: https:; connect-src 'self' https:; style-src 'self' 'unsafe-inline'"
+        },
+        "body": {
+          "code": 0,
+          "message": "success",
+          "data": {
+            "service": "snap3d-api",
+            "version": "0.1.0",
+            "apps": [
+              { "name": "admin", "port": 3000 },
+              { "name": "api", "port": 6037 },
+              { "name": "web", "port": 3002 }
+            ],
+            "packages": ["config", "db", "shared", "ui"]
+          },
+          "timestamp": 1766620800000
+        }
+      }
+    },
+    {
+      "name": "unknown route uses localized null-data error envelope",
+      "scenario": "foundation",
+      "method": "GET",
+      "path": "/v1/unknown",
+      "headers": {
+        "accept-language": "en-US"
+      },
+      "expected": {
+        "status": 404,
+        "headers": {},
+        "body": {
+          "code": 40400,
+          "message": "The requested resource was not found",
+          "data": null,
+          "timestamp": 1766620800000
+        }
+      }
+    },
+    {
+      "name": "legacy web Session token remains readable",
+      "scenario": "auth-session",
+      "method": "GET",
+      "path": "/v1/auth/session?audience=web",
+      "headers": {
+        "cookie": "s3d_user_session=eyJzdWIiOiIyMjIyMjIyMi0yMjIyLTQyMjItODIyMi0yMjIyMjIyMjIyMjIiLCJlbWFpbCI6InVzZXJAc25hcDNkLmxvY2FsIiwiYXVkIjoid2ViIiwiZXhwIjoxNzY2NzA3MjAwMDAwfQ.7w3ThwTMnHjmkLH1WXAgulA9Ab7U1FUskF38OuJa2Vg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": {
+          "code": 0,
+          "message": "success",
+          "data": {
+            "user": {
+              "id": "22222222-2222-4222-8222-222222222222",
+              "email": "user@snap3d.local",
+              "username": "web_user",
+              "displayName": "Web User",
+              "avatarUrl": null,
+              "roleCode": "user",
+              "roleName": "User",
+              "permissions": [],
+              "maxProjects": 50,
+              "preferredLocale": "zh-CN",
+              "isActive": true
+            },
+            "audience": "web"
+          },
+          "timestamp": 1766620800000
+        }
+      }
+    },
+    {
+      "name": "web mutation without CSRF is forbidden after Session validation",
+      "scenario": "auth-session",
+      "method": "PATCH",
+      "path": "/v1/auth/profile",
+      "headers": {
+        "cookie": "s3d_user_session=eyJzdWIiOiIyMjIyMjIyMi0yMjIyLTQyMjItODIyMi0yMjIyMjIyMjIyMjIiLCJlbWFpbCI6InVzZXJAc25hcDNkLmxvY2FsIiwiYXVkIjoid2ViIiwiZXhwIjoxNzY2NzA3MjAwMDAwfQ.7w3ThwTMnHjmkLH1WXAgulA9Ab7U1FUskF38OuJa2Vg"
+      },
+      "body": { "displayName": "Changed" },
+      "expected": {
+        "status": 403,
+        "headers": {},
+        "body": {
+          "code": 40300,
+          "message": "没有权限执行该操作",
+          "data": null,
+          "timestamp": 1766620800000
+        }
+      }
+    },
+    {
+      "name": "project save without If-Match returns revision conflict before update",
+      "scenario": "project-save",
+      "method": "PATCH",
+      "path": "/v1/projects/33333333-3333-4333-8333-333333333333",
+      "headers": {
+        "cookie": "s3d_user_session=eyJzdWIiOiIyMjIyMjIyMi0yMjIyLTQyMjItODIyMi0yMjIyMjIyMjIyMjIiLCJlbWFpbCI6InVzZXJAc25hcDNkLmxvY2FsIiwiYXVkIjoid2ViIiwiZXhwIjoxNzY2NzA3MjAwMDAwfQ.7w3ThwTMnHjmkLH1WXAgulA9Ab7U1FUskF38OuJa2Vg; s3d_user_csrf=csrf-token",
+        "x-csrf-token": "csrf-token"
+      },
+      "body": { "name": "Ignored" },
+      "expected": {
+        "status": 409,
+        "headers": {},
+        "body": {
+          "code": 40904,
+          "message": "项目已被更新，请刷新后重试",
+          "data": null,
+          "timestamp": 1766620800000
+        }
+      }
+    },
+    {
+      "name": "project save accepts quoted weak If-Match revision",
+      "scenario": "project-save",
+      "method": "PATCH",
+      "path": "/v1/projects/33333333-3333-4333-8333-333333333333",
+      "headers": {
+        "cookie": "s3d_user_session=eyJzdWIiOiIyMjIyMjIyMi0yMjIyLTQyMjItODIyMi0yMjIyMjIyMjIyMjIiLCJlbWFpbCI6InVzZXJAc25hcDNkLmxvY2FsIiwiYXVkIjoid2ViIiwiZXhwIjoxNzY2NzA3MjAwMDAwfQ.7w3ThwTMnHjmkLH1WXAgulA9Ab7U1FUskF38OuJa2Vg; s3d_user_csrf=csrf-token",
+        "x-csrf-token": "csrf-token",
+        "if-match": "W/\"7\""
+      },
+      "body": { "name": "Renamed" },
+      "expected": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "code": 0,
+          "message": "success",
+          "data": {
+            "id": "33333333-3333-4333-8333-333333333333",
+            "name": "Renamed",
+            "description": null,
+            "projectTypeId": "44444444-4444-4444-8444-444444444444",
+            "projectTypeCode": "interior",
+            "projectTypeName": "Interior",
+            "status": "draft",
+            "visibility": "private",
+            "thumbnailUrl": null,
+            "revision": 7,
+            "lastSavedAt": "2025-12-24T00:00:00.000Z",
+            "createdAt": "2025-12-01T00:00:00.000Z",
+            "updatedAt": "2025-12-24T00:00:00.000Z",
+            "ownerId": "22222222-2222-4222-8222-222222222222",
+            "schemaVersion": 2,
+            "scene": { "schemaVersion": 2, "nodes": [] }
+          },
+          "timestamp": 1766620800000
+        }
+      }
+    },
+    {
+      "name": "public project types fall back to enabled Accept-Language",
+      "scenario": "public-locale",
+      "method": "GET",
+      "path": "/v1/project-types",
+      "headers": {
+        "accept-language": "en-US,en;q=0.8"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "code": 0,
+          "message": "success",
+          "data": { "items": [], "locale": "en-US" },
+          "timestamp": 1766620800000
+        }
+      }
+    },
+    {
+      "name": "public explicit locale overrides Accept-Language",
+      "scenario": "public-locale",
+      "method": "GET",
+      "path": "/v1/project-types?locale=zh-CN",
+      "headers": {
+        "accept-language": "en-US"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "code": 0,
+          "message": "success",
+          "data": { "items": [], "locale": "zh-CN" },
+          "timestamp": 1766620800000
+        }
+      }
+    },
+    {
+      "name": "revoked share status returns 410 without reading showcase or writing audit",
+      "scenario": "share-revoked",
+      "method": "GET",
+      "path": "/v1/showcase/share/abcdefgh_1234567/status",
+      "headers": {},
+      "expected": {
+        "status": 410,
+        "headers": {},
+        "body": {
+          "code": 41000,
+          "message": "分享链接已撤销或过期",
+          "data": null,
+          "timestamp": 1766620800000
+        }
+      }
+    },
+    {
+      "name": "missing share status remains 404",
+      "scenario": "share-missing",
+      "method": "GET",
+      "path": "/v1/showcase/share/abcdefgh_1234567/status",
+      "headers": {},
+      "expected": {
+        "status": 404,
+        "headers": {},
+        "body": {
+          "code": 40400,
+          "message": "请求的资源不存在",
+          "data": null,
+          "timestamp": 1766620800000
+        }
+      }
+    },
+    {
+      "name": "valid share status is lightweight and side-effect free",
+      "scenario": "share-ok",
+      "method": "GET",
+      "path": "/v1/showcase/share/abcdefgh_1234567/status",
+      "headers": {},
+      "expected": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "code": 0,
+          "message": "success",
+          "data": { "status": "ok" },
+          "timestamp": 1766620800000
+        }
+      }
+    },
+    {
+      "name": "duplicate Admin project list uses locale and pagination contract",
+      "scenario": "admin-project-list",
+      "method": "GET",
+      "path": "/v1/admin/projects?page=2&limit=5",
+      "headers": {
+        "accept-language": "en-US",
+        "cookie": "s3d_admin_session=eyJzdWIiOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJlbWFpbCI6ImFkbWluQHNuYXAzZC5sb2NhbCIsImF1ZCI6ImFkbWluIiwiZXhwIjoxNzY2NzA3MjAwMDAwfQ.r3m-31b-oZcUcDmf6XEsgFudOijBHZGYqUkttVY3eNE"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "code": 0,
+          "message": "success",
+          "data": {
+            "items": [],
+            "pagination": { "page": 2, "limit": 5, "total": 0, "totalPages": 0 }
+          },
+          "timestamp": 1766620800000
+        }
+      }
+    },
+    {
+      "name": "Admin project list currently rejects explicit locale in strict query schema",
+      "scenario": "admin-project-list-invalid-locale",
+      "method": "GET",
+      "path": "/v1/admin/projects?locale=en-US",
+      "headers": {
+        "cookie": "s3d_admin_session=eyJzdWIiOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJlbWFpbCI6ImFkbWluQHNuYXAzZC5sb2NhbCIsImF1ZCI6ImFkbWluIiwiZXhwIjoxNzY2NzA3MjAwMDAwfQ.r3m-31b-oZcUcDmf6XEsgFudOijBHZGYqUkttVY3eNE"
+      },
+      "expected": {
+        "status": 400,
+        "headers": {},
+        "body": {
+          "code": 40001,
+          "message": "Unrecognized key: \"locale\"",
+          "data": null,
+          "timestamp": 1766620800000
+        }
+      }
+    },
+    {
+      "name": "duplicate Admin unpublish accepts reason but keeps first-handler audit metadata",
+      "scenario": "admin-unpublish",
+      "method": "POST",
+      "path": "/v1/admin/projects/55555555-5555-4555-8555-555555555555/unpublish",
+      "headers": {
+        "cookie": "s3d_admin_session=eyJzdWIiOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJlbWFpbCI6ImFkbWluQHNuYXAzZC5sb2NhbCIsImF1ZCI6ImFkbWluIiwiZXhwIjoxNzY2NzA3MjAwMDAwfQ.r3m-31b-oZcUcDmf6XEsgFudOijBHZGYqUkttVY3eNE; s3d_admin_csrf=csrf-token",
+        "x-csrf-token": "csrf-token"
+      },
+      "body": { "reason": "policy violation" },
+      "expected": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "code": 0,
+          "message": "success",
+          "data": {
+            "id": "55555555-5555-4555-8555-555555555555",
+            "name": "Moderated project",
+            "description": null,
+            "ownerId": "22222222-2222-4222-8222-222222222222",
+            "ownerEmail": "user@snap3d.local",
+            "ownerDisplayName": "Web User",
+            "projectTypeId": "44444444-4444-4444-8444-444444444444",
+            "projectTypeCode": "interior",
+            "projectTypeName": "Interior",
+            "status": "archived",
+            "visibility": "private",
+            "slug": "moderated-project",
+            "thumbnailUrl": null,
+            "revision": 3,
+            "featured": false,
+            "featuredSort": 0,
+            "publishedAt": "2025-12-20T00:00:00.000Z",
+            "lastSavedAt": "2025-12-20T00:00:00.000Z",
+            "createdAt": "2025-12-01T00:00:00.000Z",
+            "updatedAt": "2025-12-25T00:00:00.000Z"
+          },
+          "timestamp": 1766620800000
+        }
+      }
+    },
+    {
+      "name": "duplicate Admin unpublish invalid id is 404 from first registration",
+      "scenario": "admin-unpublish-invalid-id",
+      "method": "POST",
+      "path": "/v1/admin/projects/not-a-uuid/unpublish",
+      "headers": {
+        "cookie": "s3d_admin_session=eyJzdWIiOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJlbWFpbCI6ImFkbWluQHNuYXAzZC5sb2NhbCIsImF1ZCI6ImFkbWluIiwiZXhwIjoxNzY2NzA3MjAwMDAwfQ.r3m-31b-oZcUcDmf6XEsgFudOijBHZGYqUkttVY3eNE; s3d_admin_csrf=csrf-token",
+        "x-csrf-token": "csrf-token"
+      },
+      "body": {},
+      "expected": {
+        "status": 404,
+        "headers": {},
+        "body": {
+          "code": 40400,
+          "message": "请求的资源不存在",
+          "data": null,
+          "timestamp": 1766620800000
+        }
+      }
+    }
+  ]
+}

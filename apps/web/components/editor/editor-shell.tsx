@@ -83,7 +83,7 @@ import { SceneCapabilityGate } from '@/components/scene-capability-gate'
 import { SceneVersionGate } from '@/components/scene-version-gate'
 import { Toast } from '@/components/toast'
 import { TruncatedText } from '@/components/truncated-text'
-import { ApiError, apiFetch } from '@/lib/api'
+import { ApiError, apiFetch, apiUrl, buildWriteHeaders } from '@/lib/api'
 import { onDesktopMenu, recordRecentProject, revealInFolder, saveBlob } from '@/lib/desktop-bridge'
 import {
   clearLocalDraft,
@@ -728,19 +728,27 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         } catch {
           return
         }
-        const url = `${location.origin}/v1/projects/${project.id}`
-        void fetch(url, {
-          method: 'PUT',
-          keepalive: true,
-          headers: {
-            'Content-Type': 'application/json',
-            'If-Match': String(revisionRef.current),
-          },
-          body: JSON.stringify({
-            name: projectName.trim() || project.name,
-            scene: sceneToSave,
-          }),
+        const url = apiUrl(`/v1/projects/${project.id}`)
+        const headers = buildWriteHeaders()
+        headers.set('If-Match', String(revisionRef.current))
+        const payload = JSON.stringify({
+          name: projectName.trim() || project.name,
+          scene: sceneToSave,
         })
+        const init: RequestInit = {
+          method: 'PUT',
+          credentials: 'include',
+          headers,
+          body: payload,
+        }
+        // keepalive 请求体上限 64KiB：放得下才用，大场景退回普通请求（本地草稿仍兜底）。
+        if (new TextEncoder().encode(payload).byteLength <= 60 * 1024) {
+          void fetch(url, { ...init, keepalive: true }).catch(() =>
+            fetch(url, init).catch(() => undefined),
+          )
+        } else {
+          void fetch(url, init).catch(() => undefined)
+        }
       }
     }
 

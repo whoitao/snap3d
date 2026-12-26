@@ -682,7 +682,7 @@ const idID: WebMessages = {
   editorImportDone: 'Model diimpor',
   editorImportFailed: 'Impor model gagal',
   editorImportFormatError: 'Format file tidak didukung',
-  editorImportSizeError: 'File melebihi batas 25 MB',
+  editorImportSizeError: 'File melebihi batas 4 MB',
   editorImportGuest: 'Masuk untuk mengunggah dan mengimpor model.',
   editorImportMaterialStrategy: 'Strategi material',
   editorImportKeepMaterials: 'Pertahankan parameter material yang diimpor',

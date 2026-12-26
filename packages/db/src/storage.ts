@@ -4,6 +4,7 @@ import {
   MODEL_EXTENSIONS,
   MODEL_MIME_TYPES,
   MODEL_STORAGE_BUCKET,
+  MODEL_UPLOAD_MAX_BYTES,
   type ModelFormat,
 } from '@snap3d/shared'
 
@@ -208,7 +209,7 @@ async function ensureBucket(
 /** 确保模型公开桶存在；上传前由 API 调用，失败不阻塞旧图片桶。 */
 export async function ensureModelStorageBucket(): Promise<string> {
   const config = readModelStorageConfig()
-  await ensureBucket(config, config.bucket, 25 * 1024 * 1024, MODEL_ALLOWED_MIME_TYPES)
+  await ensureBucket(config, config.bucket, MODEL_UPLOAD_MAX_BYTES, MODEL_ALLOWED_MIME_TYPES)
   return config.bucket
 }
 
@@ -220,7 +221,7 @@ export async function uploadProjectModel(
 ): Promise<{ bucket: string; path: string }> {
   if (!PROJECT_ID_PATTERN.test(projectId)) throw new Error(`非法的项目 ID：${projectId}`)
   const config = readModelStorageConfig()
-  await ensureBucket(config, config.bucket, 25 * 1024 * 1024, MODEL_ALLOWED_MIME_TYPES)
+  await ensureBucket(config, config.bucket, MODEL_UPLOAD_MAX_BYTES, MODEL_ALLOWED_MIME_TYPES)
   const path = `models/projects/${projectId}/${randomUUID()}.${MODEL_EXTENSIONS[format]}`
   const response = await fetch(
     `${config.url}/storage/v1/object/${encodeURIComponent(config.bucket)}/${path}`,
@@ -247,7 +248,7 @@ export async function uploadAssetModel(
   format: ModelFormat,
 ): Promise<{ bucket: string; path: string }> {
   const config = readModelStorageConfig()
-  await ensureBucket(config, config.bucket, 25 * 1024 * 1024, MODEL_ALLOWED_MIME_TYPES)
+  await ensureBucket(config, config.bucket, MODEL_UPLOAD_MAX_BYTES, MODEL_ALLOWED_MIME_TYPES)
   const path = `models/assets/${randomUUID()}.${MODEL_EXTENSIONS[format]}`
   const response = await fetch(
     `${config.url}/storage/v1/object/${encodeURIComponent(config.bucket)}/${path}`,

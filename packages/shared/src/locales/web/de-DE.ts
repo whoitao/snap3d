@@ -688,7 +688,7 @@ const deDE: WebMessages = {
   editorImportDone: 'Modell importiert',
   editorImportFailed: 'Modellimport fehlgeschlagen',
   editorImportFormatError: 'Nicht unterstütztes Dateiformat',
-  editorImportSizeError: 'Datei überschreitet das Limit von 25 MB',
+  editorImportSizeError: 'Datei überschreitet das Limit von 4 MB',
   editorImportGuest: 'Melde dich an, um Modelle hochzuladen und zu importieren.',
   editorImportMaterialStrategy: 'Materialstrategie',
   editorImportKeepMaterials: 'Importierte Materialparameter beibehalten',

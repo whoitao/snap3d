@@ -75,7 +75,7 @@ function readOptionalText(value: FormDataEntryValue | null): string | null {
  * C1.3：模型素材台账。
  *
  * - multipart 上传 GLB/glTF/OBJ/STL，服务端重新解析，不信任客户端统计；
- * - 单文件 25 MB、150k 三角面、50 mesh，超限 422 且不落库；
+ * - 单文件 4 MB、150k 三角面、50 mesh，超限 422 且不落库；
  * - 上传成功后按 manifest 自动生成 composite 素材草稿（每个 mesh 一个节点）；
  * - 与项目私有 `project_models` 完全隔离，配额与清理逻辑不受影响。
  */
@@ -139,8 +139,8 @@ export function createAssetModelRouter(options: AssetModelRouteOptions) {
       })
     }
     if (file.size > MODEL_UPLOAD_MAX_BYTES) {
-      return fail(c, ERROR_CODES.VALIDATION_FAILED, 422, '模型不能超过 25 MB', {
-        file: '模型不能超过 25 MB',
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 422, '模型不能超过 4 MB', {
+        file: '模型不能超过 4 MB',
       })
     }
 

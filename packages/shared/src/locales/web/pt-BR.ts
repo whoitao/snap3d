@@ -684,7 +684,7 @@ const ptBR: WebMessages = {
   editorImportDone: 'Modelo importado',
   editorImportFailed: 'Falha ao importar o modelo',
   editorImportFormatError: 'Formato de arquivo não suportado',
-  editorImportSizeError: 'O arquivo excede o limite de 25 MB',
+  editorImportSizeError: 'O arquivo excede o limite de 4 MB',
   editorImportGuest: 'Entre para enviar e importar modelos.',
   editorImportMaterialStrategy: 'Estratégia de materiais',
   editorImportKeepMaterials: 'Manter parâmetros de material importados',

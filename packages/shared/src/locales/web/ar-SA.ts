@@ -676,7 +676,7 @@ const arSA: WebMessages = {
   editorImportDone: 'تم استيراد النموذج',
   editorImportFailed: 'فشل استيراد النموذج',
   editorImportFormatError: 'صيغة ملف غير مدعومة',
-  editorImportSizeError: 'يتجاوز الملف حد 25 ميغابايت',
+  editorImportSizeError: 'يتجاوز الملف حد 4 ميغابايت',
   editorImportGuest: 'سجّل الدخول لرفع النماذج واستيرادها.',
   editorImportMaterialStrategy: 'استراتيجية المواد',
   editorImportKeepMaterials: 'الاحتفاظ بمعاملات المواد المستوردة',

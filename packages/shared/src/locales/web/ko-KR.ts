@@ -674,7 +674,7 @@ const koKR: WebMessages = {
   editorImportDone: '모델을 가져왔습니다',
   editorImportFailed: '모델 가져오기 실패',
   editorImportFormatError: '지원하지 않는 파일 형식',
-  editorImportSizeError: '파일이 25MB 제한을 초과합니다',
+  editorImportSizeError: '파일이 4MB 제한을 초과합니다',
   editorImportGuest: '모델을 업로드하고 가져오려면 로그인하세요.',
   editorImportMaterialStrategy: '재질 전략',
   editorImportKeepMaterials: '가져온 재질 매개변수 유지',

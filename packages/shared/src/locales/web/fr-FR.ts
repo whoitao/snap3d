@@ -692,7 +692,7 @@ const frFR: WebMessages = {
   editorImportDone: 'Modèle importé',
   editorImportFailed: 'Échec de l’importation du modèle',
   editorImportFormatError: 'Format de fichier non pris en charge',
-  editorImportSizeError: 'Le fichier dépasse la limite de 25 Mo',
+  editorImportSizeError: 'Le fichier dépasse la limite de 4 Mo',
   editorImportGuest: 'Connectez-vous pour importer des modèles.',
   editorImportMaterialStrategy: 'Stratégie de matériaux',
   editorImportKeepMaterials: 'Conserver les paramètres de matériau importés',

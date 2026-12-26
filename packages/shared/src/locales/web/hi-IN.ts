@@ -676,7 +676,7 @@ const hiIN: WebMessages = {
   editorImportDone: 'मॉडल आयात हो गया',
   editorImportFailed: 'मॉडल आयात विफल',
   editorImportFormatError: 'असमर्थित फ़ाइल फ़ॉर्मैट',
-  editorImportSizeError: 'फ़ाइल 25 MB सीमा से अधिक है',
+  editorImportSizeError: 'फ़ाइल 4 MB सीमा से अधिक है',
   editorImportGuest: 'मॉडल अपलोड और आयात करने के लिए साइन इन करें।',
   editorImportMaterialStrategy: 'सामग्री रणनीति',
   editorImportKeepMaterials: 'आयातित सामग्री पैरामीटर रखें',

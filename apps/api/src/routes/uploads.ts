@@ -199,7 +199,7 @@ export function createUploadRouter(options: UploadRouteOptions) {
 
   /**
    * D12.1/D12.3：导入模型上传。
-   * - 单文件 25MB，每项目 50 个 / 100MB，单模型 150k 三角面；
+   * - 单文件 4MB，每项目 50 个 / 100MB，单模型 150k 三角面；
    * - 服务端重新解析/校验，不信任客户端统计；损坏、压缩、外链、动画模型直接拒绝；
    * - 先上传对象再落库，落库失败时按路径回滚，避免无台账孤儿文件。
    */
@@ -233,8 +233,8 @@ export function createUploadRouter(options: UploadRouteOptions) {
       })
     }
     if (file.size > MODEL_UPLOAD_MAX_BYTES) {
-      return fail(c, ERROR_CODES.VALIDATION_FAILED, 413, '模型不能超过 25 MB', {
-        file: '模型不能超过 25 MB',
+      return fail(c, ERROR_CODES.VALIDATION_FAILED, 413, '模型不能超过 4 MB', {
+        file: '模型不能超过 4 MB',
       })
     }
 

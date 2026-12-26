@@ -687,7 +687,7 @@ const esES: WebMessages = {
   editorImportDone: 'Modelo importado',
   editorImportFailed: 'Error al importar el modelo',
   editorImportFormatError: 'Formato de archivo no compatible',
-  editorImportSizeError: 'El archivo supera el límite de 25 MB',
+  editorImportSizeError: 'El archivo supera el límite de 4 MB',
   editorImportGuest: 'Inicia sesión para subir e importar modelos.',
   editorImportMaterialStrategy: 'Estrategia de materiales',
   editorImportKeepMaterials: 'Conservar los parámetros de material importados',
