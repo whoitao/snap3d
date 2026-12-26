@@ -9,6 +9,10 @@ import (
 	domain "github.com/whoitao/snap3d/apps/goapi/internal/scene"
 )
 
+// clientCapabilitiesHeader 必须与 packages/scene 的 CLIENT_CAPABILITIES_HEADER 一致。
+// HTTP 头名大小写不敏感，但多一个 -Scene- 就会读不到客户端的声明。
+const clientCapabilitiesHeader = "X-Snap3D-Capabilities"
+
 type sceneCheck struct {
 	Status  int
 	Code    int
@@ -44,7 +48,7 @@ func checkSceneCapabilities(c *gin.Context, raw json.RawMessage) *sceneCheck {
 	if len(raw) == 0 {
 		return nil
 	}
-	return adaptSceneFailure(domain.RejectMissingCapabilities(raw, c.GetHeader("X-Snap3d-Scene-Capabilities")))
+	return adaptSceneFailure(domain.RejectMissingCapabilities(raw, c.GetHeader(clientCapabilitiesHeader)))
 }
 
 func sceneVersionGate(raw json.RawMessage, target int) *versionGate {

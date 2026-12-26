@@ -662,7 +662,9 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           return false
         }
 
-        if (caught instanceof ApiError && caught.status === 409) {
+        // 只有 REVISION_MISMATCH 才是版本冲突；40906（能力不足）等其它 409
+        // 走下方错误提示，避免误弹「云端版本已更新」冲突横幅。
+        if (caught instanceof ApiError && caught.code === ERROR_CODES.REVISION_MISMATCH) {
           let latestRev: number | null = null
           try {
             const latest = await apiFetch<ProjectDetail>(`/v1/projects/${project.id}`)
