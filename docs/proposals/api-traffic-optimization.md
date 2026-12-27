@@ -248,7 +248,7 @@
 
 | 接口 | `s-maxage` | `stale-while-revalidate` | 说明 |
 | --- | --- | --- | --- |
-| `/v1/languages`、`/v1/meta/bootstrap`、`/v1/project-types` | 300s | 300s | 变更极少，后台修改最多延迟约 5 分钟 |
+| `/v1/languages`、`/v1/meta/bootstrap`、`/v1/project-types` | 1800s | 300s | 变更极少，后台修改最多延迟约 30 分钟 |
 | `/v1/library/assets`、`materials`、`environments`、`lights`、`catalog` | 60s | 60~300s | 公开目录；与现有 60s 一致 |
 | `/v1/templates` | 60s | 60~300s | 模板场景随响应返回，命中缓存收益大 |
 | `/v1/showcase/featured` | 60s | 300s | 需确认下架/精选变更的可接受延迟 |

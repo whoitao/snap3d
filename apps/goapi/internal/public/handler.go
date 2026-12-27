@@ -47,9 +47,9 @@ func (h *Handler) Register(router *gin.Engine) {
 		requireLocale bool
 		noStore       bool
 	}{
-		{path: "/v1/languages", handler: h.languages, cacheSeconds: 300},
-		{path: "/v1/meta/bootstrap", handler: h.bootstrap, cacheSeconds: 300, requireLocale: true},
-		{path: "/v1/project-types", handler: h.projectTypes, cacheSeconds: 300, requireLocale: true},
+		{path: "/v1/languages", handler: h.languages, cacheSeconds: 1800},
+		{path: "/v1/meta/bootstrap", handler: h.bootstrap, cacheSeconds: 1800, requireLocale: true},
+		{path: "/v1/project-types", handler: h.projectTypes, cacheSeconds: 1800, requireLocale: true},
 		{path: "/v1/library/assets", handler: h.assets, cacheSeconds: 60, requireLocale: true},
 		{path: "/v1/library/materials", handler: h.materials, cacheSeconds: 60, requireLocale: true},
 		{path: "/v1/library/environments", handler: h.environments, cacheSeconds: 60, requireLocale: true},

@@ -218,9 +218,9 @@ func TestPublicReadOnlyRoutesSetCacheControl(t *testing.T) {
 	router := publicRouter(store)
 
 	cacheable := map[string]string{
-		"/v1/languages":                     "public, s-maxage=300, stale-while-revalidate=300",
-		"/v1/project-types?locale=zh-CN":    "public, s-maxage=300, stale-while-revalidate=300",
-		"/v1/meta/bootstrap?locale=zh-CN":   "public, s-maxage=300, stale-while-revalidate=300",
+		"/v1/languages":                     "public, s-maxage=1800, stale-while-revalidate=300",
+		"/v1/project-types?locale=zh-CN":    "public, s-maxage=1800, stale-while-revalidate=300",
+		"/v1/meta/bootstrap?locale=zh-CN":   "public, s-maxage=1800, stale-while-revalidate=300",
 		"/v1/library/assets?locale=zh-CN":   "public, s-maxage=60, stale-while-revalidate=300",
 		"/v1/library/catalog?locale=zh-CN":  "public, s-maxage=60, stale-while-revalidate=300",
 		"/v1/templates?locale=zh-CN":        "public, s-maxage=60, stale-while-revalidate=300",
