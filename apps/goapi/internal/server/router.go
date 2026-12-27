@@ -158,6 +158,7 @@ func NewRouter(options Options) *gin.Engine {
 
 	router.Use(middleware.CORS([]string{options.AdminOrigin, options.WebOrigin}))
 	router.Use(middleware.SecurityHeaders())
+	router.Use(middleware.DecompressRequest(options.Now))
 
 	metaHandler := func(c *gin.Context) {
 		c.JSON(http.StatusOK, response.OKAt(metaData{

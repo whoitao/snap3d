@@ -137,6 +137,27 @@ export interface ApiFetchOptions extends RequestInit {
   redirectOnUnauthorized?: boolean
 }
 
+const COMPRESS_BODY_THRESHOLD = 16 * 1024
+
+async function compressJsonBody(
+  body: BodyInit | null | undefined,
+  headers: Headers,
+): Promise<BodyInit | null | undefined> {
+  if (typeof body !== 'string' || body.length < COMPRESS_BODY_THRESHOLD) return body
+  if (headers.has('Content-Encoding')) return body
+  if (headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json')
+    return body
+  if (typeof CompressionStream === 'undefined' || typeof Response === 'undefined') return body
+  try {
+    const stream = new Blob([body]).stream().pipeThrough(new CompressionStream('gzip'))
+    const compressed = await new Response(stream).arrayBuffer()
+    headers.set('Content-Encoding', 'gzip')
+    return compressed
+  } catch {
+    return body
+  }
+}
+
 export async function apiFetch<T>(path: string, init: ApiFetchOptions = {}): Promise<T> {
   const { redirectOnUnauthorized = true, ...requestInit } = init
   const method = (requestInit.method ?? 'GET').toUpperCase()
@@ -147,6 +168,9 @@ export async function apiFetch<T>(path: string, init: ApiFetchOptions = {}): Pro
   if (requestInit.body && !(requestInit.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
+
+  // P2：大 JSON 请求体（场景保存）用 gzip 压缩上传，降低入站流量；服务端兼容未压缩请求。
+  const requestBody = await compressJsonBody(requestInit.body, headers)
 
   // M0-3：声明客户端理解的场景能力；为空时不发头，服务端按“旧客户端”处理。
   const capabilities = formatClientCapabilities(CURRENT_CLIENT_SCENE_CAPABILITIES)
@@ -169,6 +193,7 @@ export async function apiFetch<T>(path: string, init: ApiFetchOptions = {}): Pro
       ...requestInit,
       method,
       headers,
+      body: requestBody,
       credentials: 'include',
       cache: 'no-store',
       signal: requestInit.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),

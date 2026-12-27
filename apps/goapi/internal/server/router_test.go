@@ -171,7 +171,7 @@ func TestCORSAndSecurityHeaders(t *testing.T) {
 		"Access-Control-Allow-Origin":      "https://web.example.com",
 		"Access-Control-Allow-Credentials": "true",
 		"Access-Control-Allow-Methods":     "GET,POST,PUT,PATCH,DELETE,OPTIONS",
-		"Access-Control-Allow-Headers":     "Content-Type,X-CSRF-Token,X-Request-Id,X-Snap3D-Capabilities,Authorization,If-Match",
+		"Access-Control-Allow-Headers":     "Content-Type,Content-Encoding,X-CSRF-Token,X-Request-Id,X-Snap3D-Capabilities,Authorization,If-Match",
 		"Access-Control-Expose-Headers":    "X-Request-Id,Retry-After",
 		"Access-Control-Max-Age":           "600",
 	}

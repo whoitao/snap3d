@@ -1,8 +1,11 @@
 package middleware
 
 import (
+	"bufio"
+	"compress/gzip"
 	"crypto/rand"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"regexp"
@@ -68,7 +71,7 @@ func CORS(allowedOrigins []string) gin.HandlerFunc {
 			headers.Add("Vary", "Origin")
 			headers.Set("Access-Control-Max-Age", "600")
 			headers.Set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS")
-			headers.Set("Access-Control-Allow-Headers", "Content-Type,X-CSRF-Token,X-Request-Id,X-Snap3D-Capabilities,Authorization,If-Match")
+			headers.Set("Access-Control-Allow-Headers", "Content-Type,Content-Encoding,X-CSRF-Token,X-Request-Id,X-Snap3D-Capabilities,Authorization,If-Match")
 			headers.Add("Vary", "Access-Control-Request-Headers")
 			c.AbortWithStatus(http.StatusNoContent)
 			return
@@ -129,4 +132,63 @@ func (w *headResponseWriter) Write(data []byte) (int, error) {
 func (w *headResponseWriter) WriteString(data string) (int, error) {
 	w.WriteHeaderNow()
 	return len(data), nil
+}
+
+// DecompressRequest 解压 gzip 请求体（大场景保存请求压缩后上传，降低入站流量）。
+// 仅处理 /v1/* 的写请求；不支持的 Content-Encoding 返回 415。
+// 若请求体已被边缘代理解压（不再是 gzip 魔数）则直接透传，避免重复解压失败。
+func DecompressRequest(now func() time.Time) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		encoding := strings.ToLower(strings.TrimSpace(c.GetHeader("Content-Encoding")))
+		if encoding == "" || encoding == "identity" ||
+			!strings.HasPrefix(c.Request.URL.Path, "/v1/") ||
+			c.Request.Body == nil || c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead {
+			c.Next()
+			return
+		}
+		if encoding != "gzip" {
+			c.AbortWithStatusJSON(http.StatusUnsupportedMediaType, response.LocalizedFailAt(
+				response.CodeUnsupportedFormat,
+				c.GetHeader("Accept-Language"),
+				nil,
+				now(),
+			))
+			return
+		}
+
+		buffered := bufio.NewReader(c.Request.Body)
+		magic, peekErr := buffered.Peek(2)
+		if len(magic) < 2 || magic[0] != 0x1f || magic[1] != 0x8b {
+			// 已被代理解压或空请求体：按原文交给业务层校验。
+			c.Request.Body = io.NopCloser(buffered)
+			c.Next()
+			return
+		}
+		reader, err := gzip.NewReader(buffered)
+		if err != nil {
+			c.AbortWithStatusJSON(http.StatusBadRequest, response.LocalizedFailAt(
+				response.CodeValidationFailed,
+				c.GetHeader("Accept-Language"),
+				nil,
+				now(),
+			))
+			return
+		}
+		_ = peekErr
+		c.Request.Body = &decompressedBody{Reader: reader, close: c.Request.Body.Close}
+		c.Request.ContentLength = -1
+		c.Request.Header.Del("Content-Encoding")
+		c.Request.Header.Del("Content-Length")
+		c.Next()
+	}
+}
+
+type decompressedBody struct {
+	io.Reader
+	close func() error
+}
+
+func (b *decompressedBody) Close() error {
+	_ = b.close()
+	return nil
 }
