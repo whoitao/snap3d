@@ -37,12 +37,15 @@ const GUEST_SCENE_SEED = 'bike-2026-12-08'
 
 /** 免登录模板编辑器：打开即进入模板场景，作品只保存在当前浏览器。 */
 export default async function NewEditorPage({ searchParams }: NewEditorPageProps) {
-  const [{ type }, session, preferences, result] = await Promise.all([
+  const [{ type }, session, preferences] = await Promise.all([
     searchParams,
     getWebSession(),
     getWebPreferences(),
-    serverApiFetch<{ items: PublicProjectType[] }>('/v1/project-types'),
   ])
+  const localeQuery = `locale=${encodeURIComponent(preferences.locale)}`
+  const result = await serverApiFetch<{ items: PublicProjectType[] }>(
+    `/v1/project-types?${localeQuery}`,
+  )
   const messages = getWebMessages(preferences.locale)
 
   const types = result.data?.items ?? []
@@ -60,12 +63,12 @@ export default async function NewEditorPage({ searchParams }: NewEditorPageProps
   const [assets, templates] = await Promise.all([
     projectType.code === 'interior'
       ? serverApiFetch<{ items: PublicAssetPreset[] }>(
-          `/v1/library/assets?projectTypeId=${encodeURIComponent(projectType.id)}&limit=200`,
+          `/v1/library/assets?projectTypeId=${encodeURIComponent(projectType.id)}&limit=200&${localeQuery}`,
         ).then((result) => result.data?.items ?? [])
       : Promise.resolve([]),
     // C1.5：新建起点优先读模板表；接口失败时 items 为空，自动回退代码模板。
     serverApiFetch<{ items: PublicSceneTemplate[] }>(
-      `/v1/templates?projectTypeId=${encodeURIComponent(projectType.id)}&locale=${encodeURIComponent(preferences.locale)}`,
+      `/v1/templates?projectTypeId=${encodeURIComponent(projectType.id)}&${localeQuery}`,
     ).then((result) => result.data?.items ?? []),
   ])
 

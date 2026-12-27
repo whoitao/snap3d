@@ -15,7 +15,7 @@ func (h *Handler) uploadThumbnail(c *gin.Context) {
 		fail(c, h.now, http.StatusNotFound, response.CodeNotFound, "", nil, nil)
 		return
 	}
-	project, err := h.store.Find(c.Request.Context(), id, h.user(c).ID)
+	project, err := h.store.FindMeta(c.Request.Context(), id, h.user(c).ID)
 	if err != nil {
 		internal(c, h.now, err)
 		return
@@ -137,7 +137,7 @@ func (h *Handler) publishProject(c *gin.Context) {
 		fail(c, h.now, http.StatusConflict, response.CodeInvalidState, "发布需要至少 1 个可见网格对象", map[string]string{"scene": "请先添加并显示至少一个网格对象"}, nil)
 		return
 	}
-	published, err := h.store.Publish(c.Request.Context(), id, user.ID, input.Visibility, input.ThumbnailURL, input.ThumbnailSet)
+	published, err := h.store.Publish(c.Request.Context(), project, user.ID, input.Visibility, input.ThumbnailURL, input.ThumbnailSet)
 	if err != nil {
 		compensate()
 		internal(c, h.now, err)

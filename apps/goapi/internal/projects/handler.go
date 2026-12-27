@@ -68,6 +68,7 @@ func (h *Handler) Register(engine *gin.Engine) {
 	web.POST("/projects", h.createProject)
 	web.POST("/projects/:id/copy", h.copyProject)
 	web.GET("/projects/:id", h.getProject)
+	web.GET("/projects/:id/meta", h.getProjectMeta)
 	web.PATCH("/projects/:id", h.saveProject)
 	web.PUT("/projects/:id", h.saveProject)
 	web.DELETE("/projects/:id", h.deleteProject)

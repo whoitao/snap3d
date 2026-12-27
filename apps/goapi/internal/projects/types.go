@@ -19,11 +19,25 @@ type ProjectSummary struct {
 	ShareURL        any     `json:"shareUrl,omitempty"`
 }
 
+type ProjectMeta struct {
+	ProjectSummary
+	OwnerID       string `json:"ownerId"`
+	SchemaVersion int    `json:"schemaVersion"`
+}
+
 type Project struct {
 	ProjectSummary
 	OwnerID       string          `json:"ownerId"`
 	SchemaVersion int             `json:"schemaVersion"`
 	Scene         json.RawMessage `json:"scene"`
+}
+
+type ProjectSaveResult struct {
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	Revision    int     `json:"revision"`
+	LastSavedAt *string `json:"lastSavedAt"`
+	UpdatedAt   string  `json:"updatedAt"`
 }
 
 type CreateInput struct {
@@ -49,7 +63,7 @@ type ListQuery struct {
 }
 
 type SaveResult struct {
-	Project       *Project
+	Project       *ProjectSaveResult
 	BackupVersion *int
 	Reason        string
 	ExistingNodes int

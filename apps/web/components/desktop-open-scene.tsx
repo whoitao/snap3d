@@ -1,6 +1,6 @@
 'use client'
 
-import { formatWebMessage, type ProjectDetail, type PublicProjectType } from '@snap3d/shared'
+import { formatWebMessage, type ProjectSummary, type PublicProjectType } from '@snap3d/shared'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -114,7 +114,7 @@ export function DesktopOpenScene() {
         return
       }
 
-      const created = await apiFetch<ProjectDetail>('/v1/projects', {
+      const created = await apiFetch<ProjectSummary>('/v1/projects', {
         method: 'POST',
         body: JSON.stringify({
           name: parsed.file.name,

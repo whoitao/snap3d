@@ -197,10 +197,7 @@
             "revision": 7,
             "lastSavedAt": "2025-12-24T00:00:00.000Z",
             "createdAt": "2025-12-01T00:00:00.000Z",
-            "updatedAt": "2025-12-24T00:00:00.000Z",
-            "ownerId": "22222222-2222-4222-8222-222222222222",
-            "schemaVersion": 2,
-            "scene": { "schemaVersion": 2, "nodes": [] }
+            "updatedAt": "2025-12-24T00:00:00.000Z"
           },
           "timestamp": 1766620800000
         }

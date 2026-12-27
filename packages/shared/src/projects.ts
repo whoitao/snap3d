@@ -84,6 +84,17 @@ export const updateProjectBodySchema = z
 
 export type UpdateProjectBody = z.infer<typeof updateProjectBodySchema>
 
+/** 保存场景成功后的最小响应；完整详情按需走 `GET /v1/projects/:id`。 */
+export const saveProjectResultSchema = z.strictObject({
+  id: z.string().uuid(),
+  name: z.string(),
+  revision: z.number().int(),
+  lastSavedAt: z.string().nullable(),
+  updatedAt: z.string(),
+})
+
+export type SaveProjectResult = z.infer<typeof saveProjectResultSchema>
+
 /** 空项目场景占位；首次进入编辑器后由客户端写入完整 Scene v2 结构。 */
 export const EMPTY_PROJECT_SCENE: Record<string, unknown> = { schemaVersion: 2, nodes: [] }
 
@@ -162,7 +173,7 @@ export const updateProjectShareBodySchema = z
 export type UpdateProjectShareBody = z.infer<typeof updateProjectShareBodySchema>
 
 export const publishProjectResultSchema = z.strictObject({
-  project: projectDetailSchema,
+  project: projectSummarySchema,
   share: projectShareViewSchema,
   showcaseUrl: z.string(),
   /** D13.7：本次发布计入的模型卷宗统计。 */

@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/whoitao/snap3d/apps/goapi/internal/public"
 )
 
 type fixtureFile struct {
@@ -144,7 +146,7 @@ func TestRegisteredRoutesMatchP1ToP5Scope(t *testing.T) {
 			"/v1/admin/project-types/:id/translations", "/v1/admin/library/assets/:id/translations",
 			"/v1/admin/library/materials/:id/translations", "/v1/admin/library/environments/:id/translations",
 			"/v1/admin/library/lights/:id/translations", "/v1/admin/scene-templates/:id/translations",
-			"/v1/projects", "/v1/projects/:id", "/v1/projects/:id/shares", "/v1/projects/:id/versions",
+			"/v1/projects", "/v1/projects/:id", "/v1/projects/:id/meta", "/v1/projects/:id/shares", "/v1/projects/:id/versions",
 			"/v1/projects/:id/versions/:versionId", "/v1/library/my-assets", "/v1/admin/scene-templates",
 			"/v1/admin/asset-models", "/v1/admin/models", "/v1/admin/projects", "/v1/admin/projects/:id",
 			"/v1/admin/stats/showcase",
@@ -199,31 +201,70 @@ func TestRegisteredRoutesMatchP1ToP5Scope(t *testing.T) {
 			t.Errorf("未预期的路由: %s", key)
 		}
 	}
-	if len(actual) != len(expected) || len(actual) != 141 {
-		t.Fatalf("路由数量 = %d, expected = %d, want 141", len(actual), len(expected))
+	if len(actual) != len(expected) || len(actual) != 142 {
+		t.Fatalf("路由数量 = %d, expected = %d, want 142", len(actual), len(expected))
 	}
 }
 
 // 公开只读接口必须声明 CDN 缓存；动态接口与元信息不缓存。
 func TestPublicReadOnlyRoutesSetCacheControl(t *testing.T) {
-	router := NewRouter(Options{})
+	store := &fakePublicStore{
+		languages: contractLanguages(),
+		showcase:  &public.PublicShowcase{ID: "project-1", Slug: "demo"},
+		assetModel: &public.ModelManifest{
+			ID: testModelID,
+		},
+	}
+	router := publicRouter(store)
 
 	cacheable := map[string]string{
-		"/v1/languages":       "public, s-maxage=300, stale-while-revalidate=300",
-		"/v1/project-types":   "public, s-maxage=300, stale-while-revalidate=300",
-		"/v1/meta/bootstrap":  "public, s-maxage=300, stale-while-revalidate=300",
-		"/v1/library/assets":  "public, s-maxage=60, stale-while-revalidate=300",
-		"/v1/library/catalog": "public, s-maxage=60, stale-while-revalidate=300",
+		"/v1/languages":                     "public, s-maxage=300, stale-while-revalidate=300",
+		"/v1/project-types?locale=zh-CN":    "public, s-maxage=300, stale-while-revalidate=300",
+		"/v1/meta/bootstrap?locale=zh-CN":   "public, s-maxage=300, stale-while-revalidate=300",
+		"/v1/library/assets?locale=zh-CN":   "public, s-maxage=60, stale-while-revalidate=300",
+		"/v1/library/catalog?locale=zh-CN":  "public, s-maxage=60, stale-while-revalidate=300",
+		"/v1/templates?locale=zh-CN":        "public, s-maxage=60, stale-while-revalidate=300",
+		"/v1/showcase/featured":             "public, s-maxage=60, stale-while-revalidate=300",
+		"/v1/showcase/demo?locale=zh-CN":    "public, s-maxage=60, stale-while-revalidate=300",
+		"/v1/library/models/" + testModelID: "public, s-maxage=60, stale-while-revalidate=300",
 	}
 	for path, want := range cacheable {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s status = %d, body=%s", path, rec.Code, rec.Body.String())
+			continue
+		}
 		if got := rec.Header().Get("Cache-Control"); got != want {
 			t.Errorf("%s Cache-Control = %q, want %q", path, got, want)
 		}
+		if got := rec.Header().Get("Vercel-CDN-Cache-Control"); got != want {
+			t.Errorf("%s Vercel-CDN-Cache-Control = %q, want %q", path, got, want)
+		}
 	}
 
+	// 缺 locale 的兼容响应允许 200，但禁止 CDN 缓存，避免串语言。
 	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/project-types", nil))
+	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" || rec.Header().Get("Vercel-CDN-Cache-Control") != "no-store" {
+		t.Errorf("missing locale status=%d headers=%v", rec.Code, rec.Header())
+	}
+
+	// 非 200 不缓存。
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/showcase/Invalid_Slug?locale=zh-CN", nil))
+	if rec.Code != http.StatusNotFound || rec.Header().Get("Cache-Control") != "no-store" || rec.Header().Get("Vercel-CDN-Cache-Control") != "no-store" {
+		t.Errorf("missing showcase status=%d headers=%v", rec.Code, rec.Header())
+	}
+
+	// 分享状态/内容保持 no-store，撤销需立即生效。
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/showcase/share/"+testShareToken+"/status", nil))
+	if rec.Header().Get("Cache-Control") != "no-store" || rec.Header().Get("Vercel-CDN-Cache-Control") != "no-store" {
+		t.Errorf("share status headers=%v", rec.Header())
+	}
+
+	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/meta", nil))
 	if got := rec.Header().Get("Cache-Control"); got != "" {
 		t.Errorf("/v1/meta Cache-Control = %q, want empty", got)

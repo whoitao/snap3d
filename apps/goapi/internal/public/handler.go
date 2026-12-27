@@ -41,29 +41,34 @@ func NewHandler(content ContentStore, models ModelStore, audits AuditStore, now 
 
 func (h *Handler) Register(router *gin.Engine) {
 	routes := []struct {
-		path         string
-		handler      gin.HandlerFunc
-		cacheSeconds int
+		path          string
+		handler       gin.HandlerFunc
+		cacheSeconds  int
+		requireLocale bool
+		noStore       bool
 	}{
 		{path: "/v1/languages", handler: h.languages, cacheSeconds: 300},
-		{path: "/v1/meta/bootstrap", handler: h.bootstrap, cacheSeconds: 300},
-		{path: "/v1/project-types", handler: h.projectTypes, cacheSeconds: 300},
-		{path: "/v1/library/assets", handler: h.assets, cacheSeconds: 60},
-		{path: "/v1/library/materials", handler: h.materials, cacheSeconds: 60},
-		{path: "/v1/library/environments", handler: h.environments, cacheSeconds: 60},
-		{path: "/v1/library/lights", handler: h.lights, cacheSeconds: 60},
-		{path: "/v1/library/catalog", handler: h.catalog, cacheSeconds: 60},
-		{path: "/v1/templates", handler: h.templates, cacheSeconds: 60},
+		{path: "/v1/meta/bootstrap", handler: h.bootstrap, cacheSeconds: 300, requireLocale: true},
+		{path: "/v1/project-types", handler: h.projectTypes, cacheSeconds: 300, requireLocale: true},
+		{path: "/v1/library/assets", handler: h.assets, cacheSeconds: 60, requireLocale: true},
+		{path: "/v1/library/materials", handler: h.materials, cacheSeconds: 60, requireLocale: true},
+		{path: "/v1/library/environments", handler: h.environments, cacheSeconds: 60, requireLocale: true},
+		{path: "/v1/library/lights", handler: h.lights, cacheSeconds: 60, requireLocale: true},
+		{path: "/v1/library/catalog", handler: h.catalog, cacheSeconds: 60, requireLocale: true},
+		{path: "/v1/templates", handler: h.templates, cacheSeconds: 60, requireLocale: true},
 		{path: "/v1/showcase/featured", handler: h.featured, cacheSeconds: 60},
-		{path: "/v1/showcase/share/:token/status", handler: h.shareStatus},
-		{path: "/v1/showcase/share/:token", handler: h.share},
-		{path: "/v1/showcase/:slug", handler: h.showcase},
-		{path: "/v1/library/models/:id", handler: h.model},
+		{path: "/v1/showcase/share/:token/status", handler: h.shareStatus, noStore: true},
+		{path: "/v1/showcase/share/:token", handler: h.share, noStore: true},
+		{path: "/v1/showcase/:slug", handler: h.showcase, cacheSeconds: 60, requireLocale: true},
+		{path: "/v1/library/models/:id", handler: h.model, cacheSeconds: 60},
 	}
 	for _, route := range routes {
-		handlers := make([]gin.HandlerFunc, 0, 2)
-		if route.cacheSeconds > 0 {
-			handlers = append(handlers, cacheControl(route.cacheSeconds))
+		handlers := make([]gin.HandlerFunc, 0, 3)
+		handlers = append(handlers, requestMetaCache())
+		if route.noStore {
+			handlers = append(handlers, noStoreCache())
+		} else if route.cacheSeconds > 0 {
+			handlers = append(handlers, publicCache(route.cacheSeconds, route.requireLocale))
 		}
 		handlers = append(handlers, route.handler)
 		router.GET(route.path, handlers...)
@@ -71,14 +76,63 @@ func (h *Handler) Register(router *gin.Engine) {
 	}
 }
 
-// cacheControl 给公开只读接口加 CDN 缓存：s-maxage 控制边缘缓存秒数，
+// publicCache 给公开只读接口加 CDN 缓存：s-maxage 控制边缘缓存秒数，
 // stale-while-revalidate 允许在后台刷新期间继续返回旧数据。
-func cacheControl(seconds int) gin.HandlerFunc {
+// 仅对成功 200 且（依赖语言的路由）URL 带 locale 时缓存；其它响应一律 no-store。
+func publicCache(seconds int, requireLocale bool) gin.HandlerFunc {
 	value := fmt.Sprintf("public, s-maxage=%d, stale-while-revalidate=300", seconds)
 	return func(c *gin.Context) {
-		c.Header("Cache-Control", value)
+		cacheable := !requireLocale || strings.TrimSpace(c.Query("locale")) != ""
+		c.Writer = &cacheResponseWriter{ResponseWriter: c.Writer, cacheable: cacheable, value: value}
 		c.Next()
 	}
+}
+
+func noStoreCache() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		setNoStore(c.Writer.Header())
+		c.Next()
+	}
+}
+
+func setNoStore(header http.Header) {
+	header.Set("Cache-Control", "no-store")
+	header.Set("Vercel-CDN-Cache-Control", "no-store")
+}
+
+type cacheResponseWriter struct {
+	gin.ResponseWriter
+	cacheable bool
+	value     string
+	decided   bool
+}
+
+func (w *cacheResponseWriter) apply() {
+	if w.decided {
+		return
+	}
+	w.decided = true
+	if w.cacheable && w.Status() == http.StatusOK {
+		w.Header().Set("Cache-Control", w.value)
+		w.Header().Set("Vercel-CDN-Cache-Control", w.value)
+		return
+	}
+	setNoStore(w.Header())
+}
+
+func (w *cacheResponseWriter) WriteHeaderNow() {
+	w.apply()
+	w.ResponseWriter.WriteHeaderNow()
+}
+
+func (w *cacheResponseWriter) Write(data []byte) (int, error) {
+	w.apply()
+	return w.ResponseWriter.Write(data)
+}
+
+func (w *cacheResponseWriter) WriteString(data string) (int, error) {
+	w.apply()
+	return w.ResponseWriter.WriteString(data)
 }
 
 func (h *Handler) languages(c *gin.Context) {

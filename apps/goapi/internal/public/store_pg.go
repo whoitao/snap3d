@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -28,9 +29,36 @@ func NewPGStore(pool *pgxpool.Pool, now func() time.Time) *PGStore {
 	return &PGStore{pool: pool, now: now}
 }
 
+type requestCacheKey struct{}
+
+type requestMeta struct {
+	languages       []Language
+	languagesLoaded bool
+	defaultLocale   *string
+	configs         map[string]json.RawMessage
+	configLoaded    map[string]bool
+}
+
+func requestMetaCache() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		meta := &requestMeta{configs: map[string]json.RawMessage{}, configLoaded: map[string]bool{}}
+		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), requestCacheKey{}, meta))
+		c.Next()
+	}
+}
+
+func metaFromContext(ctx context.Context) *requestMeta {
+	meta, _ := ctx.Value(requestCacheKey{}).(*requestMeta)
+	return meta
+}
+
 func (s *PGStore) ListLanguages(ctx context.Context) ([]Language, error) {
 	if s.pool == nil {
 		return nil, errPublicStoreUnavailable
+	}
+	meta := metaFromContext(ctx)
+	if meta != nil && meta.languagesLoaded {
+		return meta.languages, nil
 	}
 	rows, err := s.pool.Query(ctx, `select code, native_name, direction, is_enabled, is_default, sort_order, created_at, updated_at from languages order by sort_order, code`)
 	if err != nil {
@@ -54,7 +82,14 @@ func (s *PGStore) ListLanguages(ctx context.Context) ([]Language, error) {
 		item.UpdatedAt = isoTime(updatedAt)
 		items = append(items, item)
 	}
-	return items, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if meta != nil {
+		meta.languages = items
+		meta.languagesLoaded = true
+	}
+	return items, nil
 }
 
 func (s *PGStore) ListPublicProjectTypes(ctx context.Context, locale string) ([]PublicProjectType, error) {
@@ -126,15 +161,29 @@ func (s *PGStore) ListFeaturedPublicProjects(ctx context.Context) ([]PublicFeatu
 }
 
 func (s *PGStore) readDefaultLocale(ctx context.Context) (string, error) {
+	if meta := metaFromContext(ctx); meta != nil && meta.defaultLocale != nil {
+		return *meta.defaultLocale, nil
+	}
 	var locale string
 	err := s.pool.QueryRow(ctx, `select code from languages where is_default = true limit 1`).Scan(&locale)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
+		locale = ""
+		err = nil
+	}
+	if err == nil {
+		if meta := metaFromContext(ctx); meta != nil {
+			value := locale
+			meta.defaultLocale = &value
+		}
 	}
 	return locale, err
 }
 
 func (s *PGStore) readProjectTypeConfig(ctx context.Context, id string) (json.RawMessage, error) {
+	meta := metaFromContext(ctx)
+	if meta != nil && meta.configLoaded[id] {
+		return meta.configs[id], nil
+	}
 	uuid, err := uuidParam(id)
 	if err != nil {
 		return nil, err
@@ -142,7 +191,12 @@ func (s *PGStore) readProjectTypeConfig(ctx context.Context, id string) (json.Ra
 	var config json.RawMessage
 	err = s.pool.QueryRow(ctx, `select config from project_types where id = $1 limit 1`, uuid).Scan(&config)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
+		config = nil
+		err = nil
+	}
+	if err == nil && meta != nil {
+		meta.configs[id] = config
+		meta.configLoaded[id] = true
 	}
 	return config, err
 }

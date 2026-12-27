@@ -88,13 +88,43 @@ interface CachedEntry {
 
 const readCache = new Map<string, CachedEntry>()
 
+const PUBLIC_LOCALE_PATHS = new Set([
+  '/v1/languages',
+  '/v1/meta/bootstrap',
+  '/v1/project-types',
+  '/v1/library/assets',
+  '/v1/library/materials',
+  '/v1/library/environments',
+  '/v1/library/lights',
+  '/v1/library/catalog',
+  '/v1/templates',
+])
+const PUBLIC_LOCALE_PREFIXES = ['/v1/showcase/', '/v1/library/models/']
+
+/** 公开只读接口把 locale 放进 URL，CDN 缓存键才能区分语言。 */
+export function withPublicLocaleQuery(path: string, method = 'GET'): string {
+  const verb = method.toUpperCase()
+  if (verb !== 'GET' && verb !== 'HEAD') return path
+  const queryIndex = path.indexOf('?')
+  const pathname = queryIndex === -1 ? path : path.slice(0, queryIndex)
+  const publicPath =
+    PUBLIC_LOCALE_PATHS.has(pathname) ||
+    PUBLIC_LOCALE_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  if (!publicPath) return path
+  const search = new URLSearchParams(queryIndex === -1 ? '' : path.slice(queryIndex + 1))
+  if (!search.has('locale')) search.set('locale', readClientLocale())
+  const query = search.toString()
+  return query ? `${pathname}?${query}` : pathname
+}
+
 export async function cachedFetch<T>(path: string, ttlMs = 60_000): Promise<T> {
-  const hit = readCache.get(path)
+  const key = withPublicLocaleQuery(path, 'GET')
+  const hit = readCache.get(key)
   if (hit && hit.expiresAt > Date.now()) {
     return hit.data as T
   }
-  const data = await apiFetch<T>(path)
-  readCache.set(path, { expiresAt: Date.now() + ttlMs, data })
+  const data = await apiFetch<T>(key)
+  readCache.set(key, { expiresAt: Date.now() + ttlMs, data })
   return data
 }
 
@@ -132,9 +162,10 @@ export async function apiFetch<T>(path: string, init: ApiFetchOptions = {}): Pro
   }
 
   let response: Response
+  const requestPath = withPublicLocaleQuery(path, method)
 
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(`${API_BASE_URL}${requestPath}`, {
       ...requestInit,
       method,
       headers,

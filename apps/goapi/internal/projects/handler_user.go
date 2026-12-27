@@ -144,7 +144,7 @@ func (h *Handler) copyProject(c *gin.Context) {
 		return
 	}
 	user := h.user(c)
-	project, err := h.store.Find(c.Request.Context(), id, user.ID)
+	project, err := h.store.FindMeta(c.Request.Context(), id, user.ID)
 	if err != nil {
 		internal(c, h.now, err)
 		return
@@ -171,9 +171,13 @@ func (h *Handler) copyProject(c *gin.Context) {
 		fail(c, h.now, http.StatusBadRequest, response.CodeValidationFailed, "项目类型不存在或已停用", map[string]string{"projectTypeId": "项目类型不存在或已停用"}, nil)
 		return
 	}
-	created, err := h.store.Create(c.Request.Context(), user.ID, CreateInput{Name: copyName(project.Name), ProjectTypeID: project.ProjectTypeID, Description: project.Description, Scene: project.Scene})
+	created, err := h.store.Copy(c.Request.Context(), id, user.ID, copyName(project.Name))
 	if err != nil {
 		internal(c, h.now, err)
+		return
+	}
+	if created == nil {
+		fail(c, h.now, http.StatusNotFound, response.CodeNotFound, "", nil, nil)
 		return
 	}
 	success(c, h.now, http.StatusCreated, created)
@@ -197,6 +201,24 @@ func (h *Handler) getProject(c *gin.Context) {
 	success(c, h.now, http.StatusOK, project)
 }
 
+func (h *Handler) getProjectMeta(c *gin.Context) {
+	id := validID(c)
+	if id == "" {
+		fail(c, h.now, http.StatusNotFound, response.CodeNotFound, "", nil, nil)
+		return
+	}
+	project, err := h.store.FindMeta(c.Request.Context(), id, h.user(c).ID)
+	if err != nil {
+		internal(c, h.now, err)
+		return
+	}
+	if project == nil {
+		fail(c, h.now, http.StatusNotFound, response.CodeNotFound, "", nil, nil)
+		return
+	}
+	success(c, h.now, http.StatusOK, project)
+}
+
 func (h *Handler) saveProject(c *gin.Context) {
 	id := validID(c)
 	if id == "" {
@@ -204,7 +226,7 @@ func (h *Handler) saveProject(c *gin.Context) {
 		return
 	}
 	user := h.user(c)
-	existing, err := h.store.Find(c.Request.Context(), id, user.ID)
+	existing, err := h.store.FindMeta(c.Request.Context(), id, user.ID)
 	if err != nil {
 		internal(c, h.now, err)
 		return
@@ -233,7 +255,7 @@ func (h *Handler) saveProject(c *gin.Context) {
 		return
 	}
 	if len(input.Scene) > 0 {
-		if h.writeVersion < 3 && readSceneVersion(existing.Scene) >= 3 {
+		if h.writeVersion < 3 && existing.SchemaVersion >= 3 {
 			fail(c, h.now, http.StatusConflict, response.CodeInvalidState, "项目已包含 v3 场景，关闭 sceneV3 时不能覆盖保存；请开启开关或按回滚预案处理", nil, nil)
 			return
 		}
@@ -257,42 +279,48 @@ func (h *Handler) saveProject(c *gin.Context) {
 		}
 		input.Scene = normalized
 	}
-	var result SaveResult
+	var saved *ProjectSaveResult
 	if len(input.Scene) > 0 {
-		result, err = h.store.SaveScene(c.Request.Context(), id, user.ID, input, expected)
-	} else {
-		var project *Project
-		project, err = h.store.Update(c.Request.Context(), id, user.ID, input)
-		if project != nil {
-			result.Project = project
-		} else if err == nil {
-			result.Reason = "not_found"
+		result, saveErr := h.store.SaveScene(c.Request.Context(), id, user.ID, input, expected)
+		if saveErr != nil {
+			internal(c, h.now, saveErr)
+			return
 		}
+		switch result.Reason {
+		case "scene_shrink":
+			message := fmt.Sprintf("场景规模从 %d 个节点降到 %d 个节点，已阻止自动覆盖；确认要大幅删除请允许后重新保存", result.ExistingNodes, result.IncomingNodes)
+			fail(c, h.now, http.StatusConflict, response.CodeSceneShrinkBlocked, message, map[string]string{"scene": "场景规模大幅缩小，已阻止覆盖", "existingNodes": fmt.Sprint(result.ExistingNodes), "incomingNodes": fmt.Sprint(result.IncomingNodes)}, nil)
+			return
+		case "revision_mismatch":
+			fail(c, h.now, http.StatusConflict, response.CodeRevisionMismatch, "项目已被更新，请刷新后重试", nil, nil)
+			return
+		case "not_found":
+			fail(c, h.now, http.StatusNotFound, response.CodeNotFound, "", nil, nil)
+			return
+		}
+		if result.BackupVersion != nil {
+			c.Header("x-snap3d-backup-version", fmt.Sprint(*result.BackupVersion))
+		}
+		saved = result.Project
+		if saved == nil {
+			fail(c, h.now, http.StatusNotFound, response.CodeNotFound, "", nil, nil)
+			return
+		}
+		metadata := gin.H{"revision": saved.Revision, "existingNodes": result.ExistingNodes, "incomingNodes": nodeCount(input.Scene), "allowedShrink": input.AllowSceneShrink, "backupVersion": result.BackupVersion}
+		writeAudit(c, h.auditStore, "project.save", "project", id, metadata)
+		success(c, h.now, http.StatusOK, saved)
+		return
 	}
+	updated, err := h.store.Update(c.Request.Context(), id, user.ID, input)
 	if err != nil {
 		internal(c, h.now, err)
 		return
 	}
-	switch result.Reason {
-	case "scene_shrink":
-		message := fmt.Sprintf("场景规模从 %d 个节点降到 %d 个节点，已阻止自动覆盖；确认要大幅删除请允许后重新保存", result.ExistingNodes, result.IncomingNodes)
-		fail(c, h.now, http.StatusConflict, response.CodeSceneShrinkBlocked, message, map[string]string{"scene": "场景规模大幅缩小，已阻止覆盖", "existingNodes": fmt.Sprint(result.ExistingNodes), "incomingNodes": fmt.Sprint(result.IncomingNodes)}, nil)
-		return
-	case "revision_mismatch":
-		fail(c, h.now, http.StatusConflict, response.CodeRevisionMismatch, "项目已被更新，请刷新后重试", nil, nil)
-		return
-	case "not_found":
+	if updated == nil {
 		fail(c, h.now, http.StatusNotFound, response.CodeNotFound, "", nil, nil)
 		return
 	}
-	if result.BackupVersion != nil {
-		c.Header("x-snap3d-backup-version", fmt.Sprint(*result.BackupVersion))
-	}
-	if len(input.Scene) > 0 {
-		metadata := gin.H{"revision": result.Project.Revision, "existingNodes": nodeCount(existing.Scene), "incomingNodes": nodeCount(input.Scene), "allowedShrink": input.AllowSceneShrink, "backupVersion": result.BackupVersion}
-		writeAudit(c, h.auditStore, "project.save", "project", id, metadata)
-	}
-	success(c, h.now, http.StatusOK, result.Project)
+	success(c, h.now, http.StatusOK, updated)
 }
 
 func (h *Handler) deleteProject(c *gin.Context) {
@@ -445,13 +473,13 @@ func (h *Handler) failVersionGate(c *gin.Context, gate versionGate, publish bool
 	fail(c, h.now, http.StatusConflict, response.CodeInvalidState, message, fields, nil)
 }
 
-func (h *Handler) resolveVersionProject(c *gin.Context) (string, *Project, bool) {
+func (h *Handler) resolveVersionProject(c *gin.Context) (string, *ProjectMeta, bool) {
 	id := validID(c)
 	if id == "" {
 		fail(c, h.now, http.StatusNotFound, response.CodeNotFound, "", nil, nil)
 		return "", nil, false
 	}
-	project, err := h.store.Find(c.Request.Context(), id, h.user(c).ID)
+	project, err := h.store.FindMeta(c.Request.Context(), id, h.user(c).ID)
 	if err != nil {
 		internal(c, h.now, err)
 		return "", nil, false

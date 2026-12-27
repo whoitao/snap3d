@@ -77,7 +77,7 @@ func (h *Handler) createUserAsset(c *gin.Context) {
 		return
 	}
 	user := h.user(c)
-	project, err := h.store.Find(c.Request.Context(), input.ProjectID, user.ID)
+	project, err := h.store.FindMeta(c.Request.Context(), input.ProjectID, user.ID)
 	if err != nil {
 		internal(c, h.now, err)
 		return

@@ -185,6 +185,10 @@ export const projectVersions = pgTable(
       .notNull()
       .default(sql`'{}'::jsonb`),
     label: varchar('label', { length: 120 }),
+    /** 版本列表展示用的场景指标，语义与 Go `sceneMetrics` 一致，避免列表读取完整 scene。 */
+    nodeCount: integer('node_count').notNull().default(0),
+    triangleCount: integer('triangle_count').notNull().default(0),
+    byteSize: bigint('byte_size', { mode: 'number' }).notNull().default(0),
     /** A7：该快照发布/恢复时的封面，存存储相对路径；历史版本保留自己的图片。 */
     thumbnailUrl: text('thumbnail_url'),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),

@@ -12,7 +12,23 @@ import (
 
 const versionSelect = `select v.id::text, v.version, v.label, v.thumbnail_url, v.created_by::text, v.created_at, v.scene, u.display_name from project_versions v left join users u on u.id = v.created_by`
 
+const versionSummarySelect = `select v.id::text, v.version, v.label, v.thumbnail_url, v.created_by::text, v.created_at, u.display_name, v.node_count, v.triangle_count, v.byte_size from project_versions v left join users u on u.id = v.created_by`
+
 type versionScanner interface{ Scan(...any) error }
+
+func scanVersionSummary(row versionScanner) (*VersionSummary, error) {
+	var summary VersionSummary
+	var createdAt time.Time
+	if err := row.Scan(&summary.ID, &summary.Version, &summary.Label, &summary.ThumbnailURL, &summary.CreatedBy, &createdAt, &summary.AuthorName, &summary.NodeCount, &summary.TriangleCount, &summary.ByteSize); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	summary.CreatedAt = iso(createdAt)
+	summary.ThumbnailURL = cacheBust(summary.ThumbnailURL, summary.Version)
+	return &summary, nil
+}
 
 func scanVersion(row versionScanner) (*Version, error) {
 	var version Version
@@ -40,18 +56,18 @@ func (s *PGStore) ListVersions(ctx context.Context, id string, page, limit int) 
 	if err := s.pool.QueryRow(ctx, `select count(*)::int from project_versions where project_id::text = $1`, id).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := s.pool.Query(ctx, versionSelect+` where v.project_id::text = $1 order by v.version desc limit $2 offset $3`, id, limit, (page-1)*limit)
+	rows, err := s.pool.Query(ctx, versionSummarySelect+` where v.project_id::text = $1 order by v.version desc limit $2 offset $3`, id, limit, (page-1)*limit)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
 	items := make([]VersionSummary, 0)
 	for rows.Next() {
-		version, err := scanVersion(rows)
+		summary, err := scanVersionSummary(rows)
 		if err != nil {
 			return nil, 0, err
 		}
-		items = append(items, version.VersionSummary)
+		items = append(items, *summary)
 	}
 	return items, total, rows.Err()
 }
@@ -99,19 +115,23 @@ func (s *PGStore) RestoreVersion(ctx context.Context, id, ownerID, versionID str
 	if err := tx.QueryRow(ctx, `select coalesce(max(version),0)::int + 1 from project_versions where project_id::text = $1`, id).Scan(&next); err != nil {
 		return RestoreResult{}, err
 	}
+	nodes, triangles, bytes := sceneMetrics(input.Scene)
 	var snapshotID string
 	var createdAt time.Time
-	if err := tx.QueryRow(ctx, `insert into project_versions (project_id, version, scene, label, thumbnail_url, created_by) values ($1::uuid,$2,$3::jsonb,$4,$5,$6::uuid) returning id::text, created_at`, id, next, string(input.Scene), fmt.Sprintf("恢复自 v%d", sourceVersion), sourceThumbnail, ownerID).Scan(&snapshotID, &createdAt); err != nil {
+	if err := tx.QueryRow(ctx, `insert into project_versions (project_id, version, scene, label, thumbnail_url, created_by, node_count, triangle_count, byte_size) values ($1::uuid,$2,$3::jsonb,$4,$5,$6::uuid,$7,$8,$9) returning id::text, created_at`, id, next, string(input.Scene), fmt.Sprintf("恢复自 v%d", sourceVersion), sourceThumbnail, ownerID, nodes, triangles, bytes).Scan(&snapshotID, &createdAt); err != nil {
 		return RestoreResult{}, err
 	}
-	nodes, triangles, bytes := sceneMetrics(input.Scene)
 	summary := &VersionSummary{ID: snapshotID, Version: next, Label: pointerString(fmt.Sprintf("恢复自 v%d", sourceVersion)), CreatedBy: &ownerID, AuthorName: input.AuthorName, CreatedAt: iso(createdAt), NodeCount: nodes, TriangleCount: triangles, ByteSize: bytes, ThumbnailURL: cacheBust(sourceThumbnail, next)}
 	if err := tx.Commit(ctx); err != nil {
 		return RestoreResult{}, err
 	}
-	project, err := s.Find(ctx, id, ownerID)
-	if err != nil || project == nil {
+	meta, err := s.FindMeta(ctx, id, ownerID)
+	if err != nil || meta == nil {
 		return RestoreResult{Reason: "not_found"}, err
+	}
+	project := &Project{ProjectSummary: meta.ProjectSummary, OwnerID: meta.OwnerID, SchemaVersion: input.SchemaVersion, Scene: input.Scene}
+	if err := s.fillMaterialTextures(ctx, project); err != nil {
+		return RestoreResult{}, err
 	}
 	return RestoreResult{Project: project, Version: summary}, nil
 }

@@ -71,11 +71,11 @@ func scanShare(row interface{ Scan(...any) error }) (Share, error) {
 
 const shareColumns = `id::text, token, mode, expires_at, revoked_at, created_at, allow_multiplayer, max_players`
 
-func (s *PGStore) Publish(ctx context.Context, id, ownerID, visibility string, thumbnailURL *string, thumbnailSet bool) (*Project, error) {
-	existing, err := s.Find(ctx, id, ownerID)
-	if err != nil || existing == nil {
-		return nil, err
+func (s *PGStore) Publish(ctx context.Context, existing *Project, ownerID, visibility string, thumbnailURL *string, thumbnailSet bool) (*ProjectSummary, error) {
+	if existing == nil {
+		return nil, nil
 	}
+	id := existing.ID
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -90,7 +90,8 @@ func (s *PGStore) Publish(ctx context.Context, id, ownerID, visibility string, t
 	if err := tx.QueryRow(ctx, `select coalesce(max(version),0)::int + 1 from project_versions where project_id::text = $1`, id).Scan(&version); err != nil {
 		return nil, err
 	}
-	if err := tx.QueryRow(ctx, `insert into project_versions (project_id, version, scene, label, thumbnail_url, created_by) values ($1::uuid,$2,$3::jsonb,$4,$5,$6::uuid) returning id::text`, id, version, string(existing.Scene), fmt.Sprintf("发布 v%d", version), versionThumbnail, ownerID).Scan(&versionID); err != nil {
+	nodes, triangles, bytes := sceneMetrics(existing.Scene)
+	if err := tx.QueryRow(ctx, `insert into project_versions (project_id, version, scene, label, thumbnail_url, created_by, node_count, triangle_count, byte_size) values ($1::uuid,$2,$3::jsonb,$4,$5,$6::uuid,$7,$8,$9) returning id::text`, id, version, string(existing.Scene), fmt.Sprintf("发布 v%d", version), versionThumbnail, ownerID, nodes, triangles, bytes).Scan(&versionID); err != nil {
 		return nil, err
 	}
 	slug := ""
@@ -133,15 +134,23 @@ func (s *PGStore) Publish(ctx context.Context, id, ownerID, visibility string, t
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	return s.Find(ctx, id, ownerID)
+	meta, err := s.FindMeta(ctx, id, ownerID)
+	if err != nil || meta == nil {
+		return nil, err
+	}
+	return &meta.ProjectSummary, nil
 }
 
-func (s *PGStore) Unpublish(ctx context.Context, id, ownerID string) (*Project, error) {
+func (s *PGStore) Unpublish(ctx context.Context, id, ownerID string) (*ProjectSummary, error) {
 	result, err := s.pool.Exec(ctx, `update projects set status = 'archived', visibility = 'private', slug = null, published_version_id = null, published_at = null, updated_at = now() where id::text = $1 and owner_id::text = $2 and deleted_at is null`, id, ownerID)
 	if err != nil || result.RowsAffected() == 0 {
 		return nil, err
 	}
-	return s.Find(ctx, id, ownerID)
+	meta, err := s.FindMeta(ctx, id, ownerID)
+	if err != nil || meta == nil {
+		return nil, err
+	}
+	return &meta.ProjectSummary, nil
 }
 
 func (s *PGStore) owned(ctx context.Context, id, ownerID string) (bool, error) {

@@ -33,7 +33,7 @@ type fakeProjectStore struct {
 	lastRevision int
 	lastUpdate   projects.UpdateInput
 	shareReason  string
-	updateResult *projects.Project
+	updateResult *projects.ProjectSummary
 }
 
 func testProject() *projects.Project {
@@ -47,6 +47,13 @@ func (f *fakeProjectStore) Find(_ context.Context, id, ownerID string) (*project
 	}
 	return nil, nil
 }
+func (f *fakeProjectStore) FindMeta(ctx context.Context, id, ownerID string) (*projects.ProjectMeta, error) {
+	project, err := f.Find(ctx, id, ownerID)
+	if project == nil || err != nil {
+		return nil, err
+	}
+	return &projects.ProjectMeta{ProjectSummary: project.ProjectSummary, OwnerID: project.OwnerID, SchemaVersion: project.SchemaVersion}, nil
+}
 func (f *fakeProjectStore) Count(context.Context, string) (int, error) { return f.count, nil }
 func (f *fakeProjectStore) List(context.Context, string, projects.ListQuery) ([]projects.ProjectSummary, int, error) {
 	return []projects.ProjectSummary{}, 0, nil
@@ -57,13 +64,13 @@ func (f *fakeProjectStore) SaveScene(_ context.Context, _, _ string, input proje
 	f.lastRevision, f.lastUpdate = revision, input
 	return f.saveResult, nil
 }
-func (f *fakeProjectStore) Update(_ context.Context, _, _ string, input projects.UpdateInput) (*projects.Project, error) {
+func (f *fakeProjectStore) Update(_ context.Context, _, _ string, input projects.UpdateInput) (*projects.ProjectSummary, error) {
 	f.lastUpdate = input
 	if f.updateResult != nil {
 		copyValue := *f.updateResult
 		return &copyValue, nil
 	}
-	copyValue := *f.project
+	copyValue := f.project.ProjectSummary
 	copyValue.Revision++
 	return &copyValue, nil
 }
@@ -185,10 +192,8 @@ func TestProjectSaveRevisionShrinkAndBackupHeader(t *testing.T) {
 	if rec.Code != http.StatusConflict || decodeResponse(t, rec)["code"] != float64(40905) || store.lastRevision != 2 {
 		t.Fatalf("缩减保护 = %d %s", rec.Code, rec.Body.String())
 	}
-	project := testProject()
-	project.Revision = 3
 	backup := 7
-	store.saveResult = projects.SaveResult{Project: project, BackupVersion: &backup}
+	store.saveResult = projects.SaveResult{Project: &projects.ProjectSaveResult{ID: testProjectID, Name: "Demo", Revision: 3, UpdatedAt: "2025-01-01T00:00:00Z"}, BackupVersion: &backup}
 	rec = jsonRequest(router, http.MethodPatch, "/v1/projects/"+testProjectID, body, headers)
 	if rec.Code != http.StatusOK || rec.Header().Get("x-snap3d-backup-version") != "7" {
 		t.Fatalf("保存备份响应 = %d %s header=%q", rec.Code, rec.Body.String(), rec.Header().Get("x-snap3d-backup-version"))
@@ -304,7 +309,7 @@ func TestNodeP5Golden(t *testing.T) {
 			switch testCase.Scenario {
 			case "project-save":
 				projectStore.project = &projects.Project{ProjectSummary: projects.ProjectSummary{ID: "33333333-3333-4333-8333-333333333333", Name: "Before", ProjectTypeID: "44444444-4444-4444-8444-444444444444", ProjectTypeCode: "interior", ProjectTypeName: "Interior", Status: "draft", Visibility: "private", Revision: 7, LastSavedAt: stringPointer("2025-12-24T00:00:00.000Z"), CreatedAt: "2025-12-01T00:00:00.000Z", UpdatedAt: "2025-12-24T00:00:00.000Z"}, OwnerID: testWebUserID, SchemaVersion: 2, Scene: json.RawMessage(`{"schemaVersion":2,"nodes":[]}`)}
-				projectStore.updateResult = &projects.Project{ProjectSummary: projects.ProjectSummary{ID: projectStore.project.ID, Name: "Renamed", ProjectTypeID: projectStore.project.ProjectTypeID, ProjectTypeCode: "interior", ProjectTypeName: "Interior", Status: "draft", Visibility: "private", Revision: 7, LastSavedAt: stringPointer("2025-12-24T00:00:00.000Z"), CreatedAt: "2025-12-01T00:00:00.000Z", UpdatedAt: "2025-12-24T00:00:00.000Z"}, OwnerID: testWebUserID, SchemaVersion: 2, Scene: json.RawMessage(`{"schemaVersion":2,"nodes":[]}`)}
+				projectStore.updateResult = &projects.ProjectSummary{ID: projectStore.project.ID, Name: "Renamed", ProjectTypeID: projectStore.project.ProjectTypeID, ProjectTypeCode: "interior", ProjectTypeName: "Interior", Status: "draft", Visibility: "private", Revision: 7, LastSavedAt: stringPointer("2025-12-24T00:00:00.000Z"), CreatedAt: "2025-12-01T00:00:00.000Z", UpdatedAt: "2025-12-24T00:00:00.000Z"}
 			case "admin-unpublish":
 				contentStore.adminProject = &content.AdminProjectView{ID: "55555555-5555-4555-8555-555555555555", Name: "Moderated project", OwnerID: testWebUserID, OwnerEmail: "user@snap3d.local", OwnerDisplayName: "Web User", ProjectTypeID: "44444444-4444-4444-8444-444444444444", ProjectTypeCode: "interior", ProjectTypeName: "Interior", Status: "archived", Visibility: "private", Slug: stringPointer("moderated-project"), Revision: 3, PublishedAt: stringPointer("2025-12-20T00:00:00.000Z"), LastSavedAt: stringPointer("2025-12-20T00:00:00.000Z"), CreatedAt: "2025-12-01T00:00:00.000Z", UpdatedAt: "2025-12-25T00:00:00.000Z"}
 			}

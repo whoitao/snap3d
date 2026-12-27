@@ -18,8 +18,10 @@ interface SharePageProps {
 }
 
 /** generateMetadata 与页面共用一次发布快照请求。 */
-const loadShowcase = cache((token: string) =>
-  serverApiFetch<PublicSharedShowcase>(`/v1/showcase/share/${encodeURIComponent(token)}`),
+const loadShowcase = cache((token: string, locale: string) =>
+  serverApiFetch<PublicSharedShowcase>(
+    `/v1/showcase/share/${encodeURIComponent(token)}?locale=${encodeURIComponent(locale)}`,
+  ),
 )
 
 /** 失效分享的统一提示；由代理或页面在 410/404 时渲染。 */
@@ -56,7 +58,7 @@ export async function generateMetadata({ params }: SharePageProps): Promise<Meta
     robots: { index: false, follow: false },
   })
 
-  const result = await loadShowcase(token)
+  const result = await loadShowcase(token, locale)
   if (!result.data) {
     if (result.status === 410) return revokedMetadata
 
@@ -96,7 +98,7 @@ export default async function SharePage({ params }: SharePageProps) {
   const [{ locale, localeExplicit }, { token }] = await Promise.all([getWebPreferences(), params])
   const messages = getWebMessages(locale)
 
-  const result = await loadShowcase(token)
+  const result = await loadShowcase(token, locale)
 
   if (result.status === 410) {
     return (
@@ -114,7 +116,7 @@ export default async function SharePage({ params }: SharePageProps) {
 
   // 渲染环境与编辑器/导出共用公开环境预设目录；取不到时由解析器回退默认渲染。
   const environmentsResult = await serverApiFetch<{ items: PublicEnvironment[] }>(
-    `/v1/library/environments?projectTypeId=${encodeURIComponent(result.data.projectType.id)}`,
+    `/v1/library/environments?projectTypeId=${encodeURIComponent(result.data.projectType.id)}&locale=${encodeURIComponent(locale)}`,
   )
   const environments = environmentsResult.data?.items ?? []
 

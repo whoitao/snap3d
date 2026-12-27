@@ -20,12 +20,14 @@ import type {
   PrimitiveShape,
   ProceduralShape,
   ProjectDetail,
+  ProjectSummary,
   PublicAssetPreset,
   PublicEnvironment,
   PublicLight,
   PublicMaterial,
   PublicProjectType,
   RestoreProjectVersionResult,
+  SaveProjectResult,
   SessionUser,
 } from '@snap3d/shared'
 import {
@@ -614,12 +616,12 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         const sceneToSave = composeSceneForWrite(scene, writeLimitsFor(projectTypeRef.current))
         let expected = revisionRef.current
         if (overwrite) {
-          const latest = await apiFetch<ProjectDetail>(`/v1/projects/${project.id}`)
+          const latest = await apiFetch<ProjectSummary>(`/v1/projects/${project.id}/meta`)
           expected = latest.revision
           revisionRef.current = latest.revision
         }
 
-        const saved = await apiFetch<ProjectDetail>(`/v1/projects/${project.id}`, {
+        const saved = await apiFetch<SaveProjectResult>(`/v1/projects/${project.id}`, {
           method: 'PUT',
           headers: { 'If-Match': String(expected) },
           body: JSON.stringify({
@@ -670,7 +672,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         if (caught instanceof ApiError && caught.code === ERROR_CODES.REVISION_MISMATCH) {
           let latestRev: number | null = null
           try {
-            const latest = await apiFetch<ProjectDetail>(`/v1/projects/${project.id}`)
+            const latest = await apiFetch<ProjectSummary>(`/v1/projects/${project.id}/meta`)
             latestRev = latest.revision
           } catch {
             // GET 失败也没关系，banner 还是会弹，只是不显示 serverRevision。
@@ -864,7 +866,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
 
     try {
       const sceneToSave = composeSceneForWrite(scene, writeLimitsFor(projectTypeRef.current))
-      const copy = await apiFetch<ProjectDetail>('/v1/projects', {
+      const copy = await apiFetch<ProjectSummary>('/v1/projects', {
         method: 'POST',
         body: JSON.stringify({
           name: `${projectName.trim() || project.name} 副本`.slice(0, 120),
@@ -1066,7 +1068,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     try {
       const sceneToSave = composeSceneForWrite(scene, writeLimitsFor(projectTypeRef.current))
       if (user) {
-        const created = await apiFetch<ProjectDetail>('/v1/projects', {
+        const created = await apiFetch<ProjectSummary>('/v1/projects', {
           method: 'POST',
           body: JSON.stringify({
             name: projectName.trim() || project.name,

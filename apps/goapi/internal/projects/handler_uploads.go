@@ -56,7 +56,7 @@ func (h *Handler) ownedUploadProject(c *gin.Context, projectID string) bool {
 		h.failBody(c, fieldError("projectId", "缺少合法的 projectId"))
 		return false
 	}
-	project, err := h.store.Find(c.Request.Context(), projectID, h.user(c).ID)
+	project, err := h.store.FindMeta(c.Request.Context(), projectID, h.user(c).ID)
 	if err != nil {
 		internal(c, h.now, err)
 		return false

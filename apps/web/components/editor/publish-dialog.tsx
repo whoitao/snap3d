@@ -5,6 +5,7 @@ import {
   type ProjectDetail,
   type ProjectShareListData,
   type ProjectShareView,
+  type ProjectSummary,
   type PublishProjectResult,
   type PublicEnvironment,
   type SceneBudgetLimits,
@@ -228,7 +229,7 @@ export function PublishDialog({
     setNotice('')
 
     try {
-      await apiFetch<ProjectDetail>(`/v1/projects/${project.id}/unpublish`, {
+      await apiFetch<ProjectSummary>(`/v1/projects/${project.id}/unpublish`, {
         method: 'POST',
       })
       setIsPublished(false)
