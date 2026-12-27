@@ -714,6 +714,9 @@ const ptBR: WebMessages = {
   editorShareEmpty: 'Nenhum link de compartilhamento ativo',
   editorShareExpires: 'Expira em {time}',
   editorShareNeverExpires: 'Nunca expira',
+  editorShareMultiplayer: 'Permitir passeio multijogador',
+  editorShareMultiplayerHint:
+    'Usuários conectados podem passear; visitantes apenas assistem. Até {count} participantes.',
   editorShareQuota: 'Até 5 links de compartilhamento ativos por projeto. Revogue um primeiro.',
   editorShareFailed: 'Falha na ação de compartilhamento',
   editorOpenShare: 'Abrir vitrine',

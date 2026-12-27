@@ -716,6 +716,9 @@ const esES: WebMessages = {
   editorShareEmpty: 'No hay enlaces para compartir activos',
   editorShareExpires: 'Caduca el {time}',
   editorShareNeverExpires: 'Nunca caduca',
+  editorShareMultiplayer: 'Permitir paseos multijugador',
+  editorShareMultiplayerHint:
+    'Los usuarios registrados pueden pasear; los invitados solo miran. Máximo {count} participantes.',
   editorShareQuota: 'Hasta 5 enlaces para compartir activos por proyecto. Revoca uno primero.',
   editorShareFailed: 'Error en la acción de compartir',
   editorOpenShare: 'Abrir vitrina',

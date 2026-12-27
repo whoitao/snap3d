@@ -66,16 +66,17 @@ func run() error {
 	storage.ModelBucket = cfg.ModelStorageBucket
 	cookieDomain := auth.NormalizeCookieDomain(cfg.CookieDomain)
 	router := server.NewRouter(server.Options{
-		Version:            server.ServiceVersion,
-		StartedAt:          time.Now(),
-		DB:                 db,
-		DatabaseConfigured: cfg.DatabaseURL != "",
-		AdminOrigin:        cfg.AdminOrigin,
-		WebOrigin:          cfg.WebOrigin,
-		PublicStore:        publicStore,
-		ModelStore:         publicStore,
-		AuditStore:         publicStore,
-		AuthStore:          authStore,
+		Version:             server.ServiceVersion,
+		StartedAt:           time.Now(),
+		DB:                  db,
+		DatabaseConfigured:  cfg.DatabaseURL != "",
+		AdminOrigin:         cfg.AdminOrigin,
+		WebOrigin:           cfg.WebOrigin,
+		PublicStore:         publicStore,
+		ShowcaseStore:       publicStore,
+		ModelStore:          publicStore,
+		AuditStore:          publicStore,
+		AuthStore:           authStore,
 		ContentStore:        contentStore,
 		ContentStorage:      storage,
 		ProjectStore:        projectStore,
@@ -86,8 +87,8 @@ func run() error {
 		MaxProjects:         cfg.MaxProjects,
 		DisableSceneV3:      !cfg.SceneV3,
 		SessionSecret:       cfg.SessionSecret,
-		CookieDomain:       cookieDomain,
-		SecureCookies:      cookieDomain != "" || cfg.NodeEnv != "development",
+		CookieDomain:        cookieDomain,
+		SecureCookies:       cookieDomain != "" || cfg.NodeEnv != "development",
 	})
 	addr := fmt.Sprintf(":%d", cfg.Port)
 	httpServer := &http.Server{

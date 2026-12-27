@@ -712,6 +712,9 @@ const idID: WebMessages = {
   editorShareEmpty: 'Tidak ada tautan berbagi aktif',
   editorShareExpires: 'Kedaluwarsa {time}',
   editorShareNeverExpires: 'Tidak pernah kedaluwarsa',
+  editorShareMultiplayer: 'Izinkan jelajah multipemain',
+  editorShareMultiplayerHint:
+    'Pengguna yang masuk dapat menjelajah; tamu hanya menonton. Maksimal {count} penjelajah.',
   editorShareQuota:
     'Hingga 5 tautan berbagi aktif per proyek. Cabut salah satunya terlebih dahulu.',
   editorShareFailed: 'Tindakan berbagi gagal',

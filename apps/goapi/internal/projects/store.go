@@ -22,6 +22,7 @@ type Store interface {
 	Unpublish(ctx context.Context, id, ownerID string) (*Project, error)
 	ListShares(ctx context.Context, id, ownerID string) ([]Share, bool, error)
 	CreateShare(ctx context.Context, id, ownerID string, expiresAt *time.Time) (Share, string, error)
+	UpdateShare(ctx context.Context, id, shareID, ownerID string, patch SharePatch) (*Share, error)
 	RevokeShare(ctx context.Context, id, shareID, ownerID string) (bool, error)
 	ListVersions(ctx context.Context, id string, page, limit int) ([]VersionSummary, int, error)
 	FindVersion(ctx context.Context, id, versionID string) (*Version, error)

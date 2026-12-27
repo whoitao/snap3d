@@ -708,6 +708,9 @@ const viVN: WebMessages = {
   editorShareEmpty: 'Không có liên kết chia sẻ đang hoạt động',
   editorShareExpires: 'Hết hạn {time}',
   editorShareNeverExpires: 'Không bao giờ hết hạn',
+  editorShareMultiplayer: 'Cho phép dạo chơi nhiều người',
+  editorShareMultiplayerHint:
+    'Người đã đăng nhập có thể dạo chơi; khách chỉ xem. Tối đa {count} người dạo chơi.',
   editorShareQuota:
     'Tối đa 5 liên kết chia sẻ đang hoạt động cho mỗi dự án. Hãy thu hồi một liên kết trước.',
   editorShareFailed: 'Thao tác chia sẻ thất bại',

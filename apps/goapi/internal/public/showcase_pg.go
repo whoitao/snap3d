@@ -9,6 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/whoitao/snap3d/apps/goapi/internal/showcase"
 )
 
 type showcaseRow struct {
@@ -85,6 +87,30 @@ func (s *PGStore) GetPublicShareStatus(ctx context.Context, token string) (strin
 		return ShareStatusMissing, nil
 	}
 	return ShareStatusOK, nil
+}
+
+func (s *PGStore) FindShareRoomPolicy(ctx context.Context, token string) (*showcase.SharePolicy, error) {
+	if s.pool == nil {
+		return nil, errPublicStoreUnavailable
+	}
+	var policy showcase.SharePolicy
+	var expiresAt, revokedAt *time.Time
+	var projectStatus string
+	var versionID *string
+	err := s.pool.QueryRow(ctx, `select p.id::text, p.revision, s.allow_multiplayer, s.max_players, s.expires_at, s.revoked_at, p.status, v.id::text from project_shares s join projects p on p.id = s.project_id left join project_versions v on v.id = p.published_version_id where s.token = $1 and p.deleted_at is null limit 1`, token).Scan(&policy.ProjectID, &policy.Revision, &policy.AllowMultiplayer, &policy.MaxPlayers, &expiresAt, &revokedAt, &projectStatus, &versionID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return &showcase.SharePolicy{Status: showcase.ShareStatusMissing}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	policy.Status = showcase.ShareStatusOK
+	if revokedAt != nil || (expiresAt != nil && !expiresAt.After(s.now())) {
+		policy.Status = showcase.ShareStatusRevoked
+	} else if projectStatus != "published" || versionID == nil {
+		policy.Status = showcase.ShareStatusMissing
+	}
+	return &policy, nil
 }
 
 func (s *PGStore) FindPublicProjectByShareToken(ctx context.Context, token, locale string) (ShareLookup, error) {

@@ -381,6 +381,34 @@ func (h *Handler) createShare(c *gin.Context) {
 	success(c, h.now, http.StatusCreated, share)
 }
 
+func (h *Handler) updateShare(c *gin.Context) {
+	id, shareID := validID(c), c.Param("shareId")
+	if id == "" || !uuidPattern.MatchString(shareID) {
+		fail(c, h.now, http.StatusNotFound, response.CodeNotFound, "", nil, nil)
+		return
+	}
+	object, bodyErr := readObject(c)
+	if bodyErr != nil {
+		h.failBody(c, bodyErr)
+		return
+	}
+	patch, bodyErr := parseSharePatch(object)
+	if bodyErr != nil {
+		h.failBody(c, bodyErr)
+		return
+	}
+	share, err := h.store.UpdateShare(c.Request.Context(), id, shareID, h.user(c).ID, patch)
+	if err != nil {
+		internal(c, h.now, err)
+		return
+	}
+	if share == nil {
+		fail(c, h.now, http.StatusNotFound, response.CodeNotFound, "", nil, nil)
+		return
+	}
+	success(c, h.now, http.StatusOK, share)
+}
+
 func (h *Handler) revokeShare(c *gin.Context) {
 	id, shareID := validID(c), c.Param("shareId")
 	if id == "" || !uuidPattern.MatchString(shareID) {

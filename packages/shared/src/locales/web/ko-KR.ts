@@ -704,6 +704,9 @@ const koKR: WebMessages = {
   editorShareEmpty: '활성 공유 링크가 없습니다',
   editorShareExpires: '{time}에 만료됨',
   editorShareNeverExpires: '만료되지 않음',
+  editorShareMultiplayer: '멀티플레이어 탐색 허용',
+  editorShareMultiplayerHint:
+    '로그인 사용자는 탐색할 수 있고 게스트는 관람만 할 수 있습니다. 탐색자는 최대 {count}명입니다.',
   editorShareQuota: '프로젝트당 최대 5개의 활성 공유 링크가 있습니다. 먼저 하나를 취소하세요.',
   editorShareFailed: '공유 작업에 실패했습니다',
   editorOpenShare: '쇼케이스 열기',

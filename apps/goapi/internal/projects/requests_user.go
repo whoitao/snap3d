@@ -142,6 +142,31 @@ func parseShare(object map[string]json.RawMessage) (*time.Time, *BodyError) {
 	return &parsed, nil
 }
 
+func parseSharePatch(object map[string]json.RawMessage) (SharePatch, *BodyError) {
+	var patch SharePatch
+	if err := rejectUnknown(object, "allowMultiplayer", "maxPlayers"); err != nil {
+		return patch, err
+	}
+	allow, allowSet, err := readBool(object, "allowMultiplayer", false)
+	if err != nil {
+		return patch, err
+	}
+	if allowSet {
+		patch.AllowMultiplayer = &allow
+	}
+	maxPlayers, maxSet, err := readInt(object, "maxPlayers", 1, 20)
+	if err != nil {
+		return patch, err
+	}
+	if maxSet {
+		patch.MaxPlayers = &maxPlayers
+	}
+	if !allowSet && !maxSet {
+		return patch, bodyError("至少提供一个可更新字段", nil)
+	}
+	return patch, nil
+}
+
 type userAssetInput struct {
 	ProjectID   string
 	Name        string

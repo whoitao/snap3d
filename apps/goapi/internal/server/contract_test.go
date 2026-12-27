@@ -131,6 +131,7 @@ func TestRegisteredRoutesMatchP1ToP5Scope(t *testing.T) {
 			"/v1/admin/uploads/thumbnail", "/v1/admin/uploads/texture", "/v1/admin/thumbnail-jobs",
 			"/v1/projects", "/v1/projects/:id/copy", "/v1/projects/:id/thumbnail", "/v1/projects/:id/publish",
 			"/v1/projects/:id/unpublish", "/v1/projects/:id/shares", "/v1/projects/:id/versions/:versionId/restore",
+			"/v1/showcase/share/:token/room-token",
 			"/v1/uploads/texture", "/v1/uploads/avatar", "/v1/uploads/model", "/v1/library/assets",
 			"/v1/admin/scene-templates", "/v1/admin/asset-models", "/v1/admin/projects/:id/unpublish",
 		},
@@ -152,7 +153,7 @@ func TestRegisteredRoutesMatchP1ToP5Scope(t *testing.T) {
 			"/v1/auth/profile", "/v1/admin/users/:id", "/v1/admin/roles/:code", "/v1/admin/languages/:code",
 			"/v1/admin/project-types/:id", "/v1/admin/library/assets/:id", "/v1/admin/library/materials/:id",
 			"/v1/admin/library/environments/:id", "/v1/admin/library/lights/:id", "/v1/admin/thumbnail-jobs/:id",
-			"/v1/projects/:id", "/v1/admin/scene-templates/:id", "/v1/admin/asset-models/:id", "/v1/admin/projects/:id/featured",
+			"/v1/projects/:id", "/v1/projects/:id/shares/:shareId", "/v1/admin/scene-templates/:id", "/v1/admin/asset-models/:id", "/v1/admin/projects/:id/featured",
 		},
 		http.MethodPut: {
 			"/v1/admin/users/:id/password",
@@ -198,8 +199,8 @@ func TestRegisteredRoutesMatchP1ToP5Scope(t *testing.T) {
 			t.Errorf("未预期的路由: %s", key)
 		}
 	}
-	if len(actual) != len(expected) || len(actual) != 139 {
-		t.Fatalf("路由数量 = %d, expected = %d, want 139", len(actual), len(expected))
+	if len(actual) != len(expected) || len(actual) != 141 {
+		t.Fatalf("路由数量 = %d, expected = %d, want 141", len(actual), len(expected))
 	}
 }
 

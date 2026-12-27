@@ -133,6 +133,8 @@ export const projectShareViewSchema = z.strictObject({
   expiresAt: z.string().nullable(),
   revokedAt: z.string().nullable(),
   createdAt: z.string(),
+  allowMultiplayer: z.boolean(),
+  maxPlayers: z.number().int().min(1).max(20),
 })
 
 export type ProjectShareView = z.infer<typeof projectShareViewSchema>
@@ -149,6 +151,15 @@ export const createProjectShareBodySchema = z.strictObject({
 })
 
 export type CreateProjectShareBody = z.infer<typeof createProjectShareBodySchema>
+
+export const updateProjectShareBodySchema = z
+  .strictObject({
+    allowMultiplayer: z.boolean().optional(),
+    maxPlayers: z.number().int().min(1).max(20).optional(),
+  })
+  .refine((value) => value.allowMultiplayer !== undefined || value.maxPlayers !== undefined)
+
+export type UpdateProjectShareBody = z.infer<typeof updateProjectShareBodySchema>
 
 export const publishProjectResultSchema = z.strictObject({
   project: projectDetailSchema,

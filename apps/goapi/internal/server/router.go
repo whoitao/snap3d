@@ -14,6 +14,7 @@ import (
 	"github.com/whoitao/snap3d/apps/goapi/internal/public"
 	"github.com/whoitao/snap3d/apps/goapi/internal/response"
 	"github.com/whoitao/snap3d/apps/goapi/internal/server/middleware"
+	"github.com/whoitao/snap3d/apps/goapi/internal/showcase"
 )
 
 const (
@@ -35,6 +36,7 @@ type Options struct {
 	AdminOrigin         string
 	WebOrigin           string
 	PublicStore         public.ContentStore
+	ShowcaseStore       showcase.Store
 	ModelStore          public.ModelStore
 	AuditStore          public.AuditStore
 	AuthStore           auth.Store
@@ -183,6 +185,19 @@ func NewRouter(options Options) *gin.Engine {
 		Now:           options.Now,
 	})
 	authHandler.Register(router)
+
+	showcase.NewHandler(showcase.Options{
+		Store:         options.ShowcaseStore,
+		SessionSecret: options.SessionSecret,
+		Now:           options.Now,
+		ResolveUser: func(c *gin.Context) *showcase.User {
+			user := authHandler.OptionalWebUser(c)
+			if user == nil {
+				return nil
+			}
+			return &showcase.User{ID: user.ID, DisplayName: user.DisplayName, AvatarURL: user.AvatarURL}
+		},
+	}).Register(router)
 
 	content.NewHandler(content.Options{
 		Store:           options.ContentStore,

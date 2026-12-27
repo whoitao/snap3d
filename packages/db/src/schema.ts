@@ -622,6 +622,9 @@ export const projectShares = pgTable(
     mode: varchar('mode', { length: 20 }).notNull().default('view'),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    /** 多人漫游默认关闭；围观者不占 maxPlayers 名额。 */
+    allowMultiplayer: boolean('allow_multiplayer').notNull().default(false),
+    maxPlayers: integer('max_players').notNull().default(20),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -629,6 +632,7 @@ export const projectShares = pgTable(
     uniqueIndex('project_shares_token_unique').on(table.token),
     index('project_shares_project_idx').on(table.projectId),
     check('project_shares_mode_check', sql`${table.mode} in ('view')`),
+    check('project_shares_max_players_check', sql`${table.maxPlayers} between 1 and 20`),
   ],
 )
 

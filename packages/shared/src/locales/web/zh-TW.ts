@@ -681,6 +681,8 @@ const zhTW: WebMessages = {
   editorShareEmpty: '沒有有效的分享連結',
   editorShareExpires: '於 {time} 到期',
   editorShareNeverExpires: '永不到期',
+  editorShareMultiplayer: '允許多人漫遊',
+  editorShareMultiplayerHint: '登入使用者可漫遊，訪客僅能圍觀；最多 {count} 名漫遊者。',
   editorShareQuota: '每個專案最多 5 個有效的分享連結。請先撤銷一個。',
   editorShareFailed: '分享操作失敗',
   editorOpenShare: '開啟展示頁',

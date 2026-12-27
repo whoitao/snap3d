@@ -712,6 +712,9 @@ const ruRU: WebMessages = {
   editorShareEmpty: 'Нет активных ссылок',
   editorShareExpires: 'Истекает {time}',
   editorShareNeverExpires: 'Без срока действия',
+  editorShareMultiplayer: 'Разрешить совместные прогулки',
+  editorShareMultiplayerHint:
+    'Авторизованные пользователи могут ходить, гости — только смотреть. До {count} участников.',
   editorShareQuota: 'До 5 активных ссылок на проект. Сначала отзовите одну.',
   editorShareFailed: 'Не удалось выполнить действие со ссылкой',
   editorOpenShare: 'Открыть витрину',

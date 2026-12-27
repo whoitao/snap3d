@@ -61,7 +61,7 @@ func scanShare(row interface{ Scan(...any) error }) (Share, error) {
 	var share Share
 	var expiresAt, revokedAt *time.Time
 	var createdAt time.Time
-	if err := row.Scan(&share.ID, &share.Token, &share.Mode, &expiresAt, &revokedAt, &createdAt); err != nil {
+	if err := row.Scan(&share.ID, &share.Token, &share.Mode, &expiresAt, &revokedAt, &createdAt, &share.AllowMultiplayer, &share.MaxPlayers); err != nil {
 		return share, err
 	}
 	share.URL = "/share/" + share.Token
@@ -69,7 +69,7 @@ func scanShare(row interface{ Scan(...any) error }) (Share, error) {
 	return share, nil
 }
 
-const shareColumns = `id::text, token, mode, expires_at, revoked_at, created_at`
+const shareColumns = `id::text, token, mode, expires_at, revoked_at, created_at, allow_multiplayer, max_players`
 
 func (s *PGStore) Publish(ctx context.Context, id, ownerID, visibility string, thumbnailURL *string, thumbnailSet bool) (*Project, error) {
 	existing, err := s.Find(ctx, id, ownerID)
@@ -204,6 +204,21 @@ func (s *PGStore) CreateShare(ctx context.Context, id, ownerID string, expiresAt
 		return Share{}, "", err
 	}
 	return share, "", tx.Commit(ctx)
+}
+
+func (s *PGStore) UpdateShare(ctx context.Context, id, shareID, ownerID string, patch SharePatch) (*Share, error) {
+	owned, err := s.owned(ctx, id, ownerID)
+	if err != nil || !owned {
+		return nil, err
+	}
+	share, err := scanShare(s.pool.QueryRow(ctx, `update project_shares set allow_multiplayer = coalesce($3, allow_multiplayer), max_players = coalesce($4, max_players) where id::text = $1 and project_id::text = $2 and revoked_at is null and (expires_at is null or expires_at > now()) returning `+shareColumns, shareID, id, patch.AllowMultiplayer, patch.MaxPlayers))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &share, nil
 }
 
 func (s *PGStore) RevokeShare(ctx context.Context, id, shareID, ownerID string) (bool, error) {

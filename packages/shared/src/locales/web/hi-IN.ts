@@ -705,6 +705,8 @@ const hiIN: WebMessages = {
   editorShareEmpty: 'कोई सक्रिय शेयर लिंक नहीं',
   editorShareExpires: '{time} को समाप्त होगा',
   editorShareNeverExpires: 'कभी समाप्त नहीं होगा',
+  editorShareMultiplayer: 'मल्टीप्लेयर रोमिंग की अनुमति दें',
+  editorShareMultiplayerHint: 'लॉग इन उपयोगकर्ता घूम सकते हैं; अतिथि केवल देख सकते हैं। अधिकतम {count} रोमर।',
   editorShareQuota: 'प्रति प्रोजेक्ट अधिकतम 5 सक्रिय शेयर लिंक। पहले एक रद्द करें।',
   editorShareFailed: 'शेयर क्रिया विफल',
   editorOpenShare: 'शोकेस खोलें',

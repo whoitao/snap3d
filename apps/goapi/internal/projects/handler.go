@@ -76,6 +76,7 @@ func (h *Handler) Register(engine *gin.Engine) {
 	web.POST("/projects/:id/unpublish", h.unpublishProject)
 	web.GET("/projects/:id/shares", h.listShares)
 	web.POST("/projects/:id/shares", h.createShare)
+	web.PATCH("/projects/:id/shares/:shareId", h.updateShare)
 	web.DELETE("/projects/:id/shares/:shareId", h.revokeShare)
 	web.GET("/projects/:id/versions", h.listVersions)
 	web.GET("/projects/:id/versions/:versionId", h.getVersion)

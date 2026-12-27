@@ -723,6 +723,9 @@ const frFR: WebMessages = {
   editorShareEmpty: 'Aucun lien de partage actif',
   editorShareExpires: 'Expire le {time}',
   editorShareNeverExpires: 'N’expire jamais',
+  editorShareMultiplayer: 'Autoriser la visite multijoueur',
+  editorShareMultiplayerHint:
+    'Les utilisateurs connectés peuvent marcher ; les invités regardent seulement. Jusqu’à {count} visiteurs actifs.',
   editorShareQuota: 'Jusqu’à 5 liens de partage actifs par projet. Révoquez-en un d’abord.',
   editorShareFailed: 'Échec de l’action de partage',
   editorOpenShare: 'Ouvrir la vitrine',

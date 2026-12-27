@@ -70,13 +70,20 @@ type RestoreResult struct {
 }
 
 type Share struct {
-	ID        string  `json:"id"`
-	Token     string  `json:"token"`
-	Mode      string  `json:"mode"`
-	URL       string  `json:"url"`
-	ExpiresAt *string `json:"expiresAt"`
-	RevokedAt *string `json:"revokedAt"`
-	CreatedAt string  `json:"createdAt"`
+	ID               string  `json:"id"`
+	Token            string  `json:"token"`
+	Mode             string  `json:"mode"`
+	URL              string  `json:"url"`
+	ExpiresAt        *string `json:"expiresAt"`
+	RevokedAt        *string `json:"revokedAt"`
+	CreatedAt        string  `json:"createdAt"`
+	AllowMultiplayer bool    `json:"allowMultiplayer"`
+	MaxPlayers       int     `json:"maxPlayers"`
+}
+
+type SharePatch struct {
+	AllowMultiplayer *bool
+	MaxPlayers       *int
 }
 
 type VersionSummary struct {

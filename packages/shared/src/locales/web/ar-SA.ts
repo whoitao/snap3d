@@ -706,6 +706,9 @@ const arSA: WebMessages = {
   editorShareEmpty: 'لا توجد روابط مشاركة نشطة',
   editorShareExpires: 'تنتهي في {time}',
   editorShareNeverExpires: 'لا تنتهي أبدًا',
+  editorShareMultiplayer: 'السماح بالتجول الجماعي',
+  editorShareMultiplayerHint:
+    'يمكن للمستخدمين المسجلين التجول، بينما يكتفي الزوار بالمشاهدة؛ بحد أقصى {count} متجولًا.',
   editorShareQuota: 'حتى 5 روابط مشاركة نشطة لكل مشروع. أبطِل أحدها أولًا.',
   editorShareFailed: 'فشل إجراء المشاركة',
   editorOpenShare: 'فتح العرض',

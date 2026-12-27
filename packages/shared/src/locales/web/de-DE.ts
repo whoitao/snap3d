@@ -719,6 +719,9 @@ const deDE: WebMessages = {
   editorShareEmpty: 'Keine aktiven Freigabelinks',
   editorShareExpires: 'Läuft ab am {time}',
   editorShareNeverExpires: 'Läuft nie ab',
+  editorShareMultiplayer: 'Multiplayer-Rundgang erlauben',
+  editorShareMultiplayerHint:
+    'Angemeldete Nutzer können gehen; Gäste sehen nur zu. Bis zu {count} Wanderer.',
   editorShareQuota: 'Bis zu 5 aktive Freigabelinks pro Projekt. Widerrufen Sie zuerst einen.',
   editorShareFailed: 'Freigabeaktion fehlgeschlagen',
   editorOpenShare: 'Vitrine öffnen',

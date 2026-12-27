@@ -2,7 +2,12 @@
 
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import type { PublicEnvironment, PublicSharedShowcase } from '@snap3d/shared'
+import type {
+  MultiplayerRole,
+  PublicEnvironment,
+  PublicSharedShowcase,
+  SessionUser,
+} from '@snap3d/shared'
 import {
   animationDuration,
   collectAnimatedNodeIds,
@@ -50,6 +55,7 @@ import { ViewerMesh } from './share-mesh'
 import { planShareMotion } from './share-motion'
 import { useWalkModelBoxes } from './use-walk-model-boxes'
 import { collectSceneDoors } from './walk-doors'
+import { useShareIdentity } from './use-share-identity'
 import {
   buildWalkWorld,
   hasWalkGround,
@@ -76,6 +82,7 @@ export function ShareViewer({
   showcase: PublicSharedShowcase
   environments: readonly PublicEnvironment[]
 }) {
+  const { identity, role } = useShareIdentity()
   // Q1：v3 快照必须在 normalize 之前拦截，旧客户端不能静默降级渲染。
   const gate = detectSceneVersionGate(showcase.scene, SCENE_V3_SCHEMA_VERSION)
   if (gate) return <SceneVersionGate gate={gate} backTo="home" />
@@ -86,15 +93,26 @@ export function ShareViewer({
     return <SceneCapabilityGate capabilities={capabilityGate} backTo="home" />
   }
 
-  return <ShareSceneViewer showcase={showcase} environments={environments} />
+  return (
+    <ShareSceneViewer
+      showcase={showcase}
+      environments={environments}
+      identity={identity}
+      role={role}
+    />
+  )
 }
 
 function ShareSceneViewer({
   showcase,
   environments,
+  identity,
+  role,
 }: {
   showcase: PublicSharedShowcase
   environments: readonly PublicEnvironment[]
+  identity: SessionUser | null
+  role: MultiplayerRole
 }) {
   const { messages } = useWebPreferences()
   // 发布快照可能仍是 v1/v2；v3 读取为“v2 底稿 + 展示字段”，三端共用同一份效果。
@@ -351,7 +369,11 @@ function ShareSceneViewer({
   }
 
   return (
-    <div className="share-viewer">
+    <div
+      className="share-viewer"
+      data-multiplayer-role={role}
+      data-multiplayer-authenticated={identity !== null}
+    >
       <div className="share-canvas">
         <Canvas
           key={`${cameraId ?? 'default'}:${selectedCamera?.camera.kind ?? 'perspective'}`}

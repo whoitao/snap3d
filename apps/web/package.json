@@ -20,6 +20,7 @@
     "@snap3d/scene": "workspace:*",
     "@snap3d/shared": "workspace:*",
     "@snap3d/ui": "workspace:*",
+    "@supabase/supabase-js": "^2.121.0",
     "@vercel/analytics": "^2.0.1",
     "draco3dgltf": "^1.5.9",
     "lucide-react": "^1.80.0",

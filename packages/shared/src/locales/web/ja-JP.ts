@@ -707,6 +707,9 @@ const jaJP: WebMessages = {
   editorShareEmpty: '有効な共有リンクはありません',
   editorShareExpires: '{time} に期限切れ',
   editorShareNeverExpires: '期限なし',
+  editorShareMultiplayer: 'マルチプレイヤーウォークを許可',
+  editorShareMultiplayerHint:
+    'ログインユーザーは歩行でき、ゲストは観覧のみです。歩行者は最大 {count} 人です。',
   editorShareQuota:
     'プロジェクトごとに有効な共有リンクは最大 5 件です。先に 1 件取り消してください。',
   editorShareFailed: '共有操作に失敗しました',

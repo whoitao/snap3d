@@ -158,7 +158,10 @@ const HIERARCHY_MIN_WIDTH = 176
 const HIERARCHY_MAX_WIDTH = 320
 const INSPECTOR_WIDTH = 270
 const DOCK_STRIP_WIDTH = 40
-const AUTO_CLOUD_DEBOUNCE_MS = 2_000
+/** 临时暂停云端自动保存以降低数据库 Egress；本地草稿与手动保存不受影响。 */
+const AUTO_CLOUD_SAVE_ENABLED = false
+/** 恢复自动保存后的空闲防抖间隔：5 分钟。 */
+const AUTO_CLOUD_DEBOUNCE_MS = 300_000
 /** 公共目录数据缓存：项目类型变动少，素材目录更新更频繁。 */
 const META_CACHE_TTL_MS = 300_000
 const CATALOG_CACHE_TTL_MS = 60_000
@@ -704,10 +707,10 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     saveCloudRef.current = saveCloud
   }, [saveCloud])
 
-  // 云端自动保存：停止编辑 2s 后静默同步（防抖），替代固定 10s 轮询。
+  // 云端自动保存：当前已暂停；恢复后为停止编辑 5 分钟后静默同步（防抖）。
   // 冲突期间暂停，避免反复 409；等用户点三个选项之一后 conflict=false 再恢复。
   useEffect(() => {
-    if (isGuest || conflict) return
+    if (!AUTO_CLOUD_SAVE_ENABLED || isGuest || conflict) return
 
     let timer: number | undefined
     const run = () => {

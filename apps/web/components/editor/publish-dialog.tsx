@@ -122,6 +122,7 @@ export function PublishDialog({
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [copiedId, setCopiedId] = useState('')
+  const [multiplayerBusyId, setMultiplayerBusyId] = useState('')
   const [result, setResult] = useState<PublishProjectResult | null>(null)
   const [thumbnailNotice, setThumbnailNotice] = useState('')
 
@@ -263,6 +264,31 @@ export function PublishDialog({
       )
     } finally {
       setBusy('')
+    }
+  }
+
+  const handleMultiplayerChange = async (share: ProjectShareView, allowMultiplayer: boolean) => {
+    if (busy || multiplayerBusyId) return
+    setMultiplayerBusyId(share.id)
+    setError('')
+    setNotice('')
+
+    try {
+      const updated = await apiFetch<ProjectShareView>(
+        `/v1/projects/${project.id}/shares/${share.id}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ allowMultiplayer }),
+        },
+      )
+      setShares((current) => current.map((item) => (item.id === updated.id ? updated : item)))
+      setResult((current) =>
+        current?.share.id === updated.id ? { ...current, share: updated } : current,
+      )
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : messages.editorShareFailed)
+    } finally {
+      setMultiplayerBusyId('')
     }
   }
 
@@ -411,6 +437,24 @@ export function PublishDialog({
                       {messages.editorShareRevoke}
                     </button>
                   </div>
+                  <label className="share-multiplayer-toggle">
+                    <input
+                      type="checkbox"
+                      checked={share.allowMultiplayer}
+                      disabled={busy !== '' || multiplayerBusyId !== ''}
+                      onChange={(event) =>
+                        void handleMultiplayerChange(share, event.target.checked)
+                      }
+                    />
+                    <span>{messages.editorShareMultiplayer}</span>
+                  </label>
+                  {share.allowMultiplayer && (
+                    <small className="muted">
+                      {formatWebMessage(messages.editorShareMultiplayerHint, {
+                        count: share.maxPlayers,
+                      })}
+                    </small>
+                  )}
                   <small className="muted">{formatExpiry(share.expiresAt)}</small>
                 </li>
               ))}

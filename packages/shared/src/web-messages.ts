@@ -702,6 +702,8 @@ const zhCN = {
   editorShareEmpty: '暂无有效分享链接',
   editorShareExpires: '有效期至 {time}',
   editorShareNeverExpires: '长期有效',
+  editorShareMultiplayer: '允许多人漫游',
+  editorShareMultiplayerHint: '登录用户可漫游，游客仅围观；最多 {count} 名漫游者。',
   editorShareQuota: '每个项目最多 5 个有效分享链接，请先撤销旧链接。',
   editorShareFailed: '分享操作失败',
   editorOpenShare: '打开展示页',
@@ -1917,6 +1919,9 @@ const enUS: WebMessages = {
   editorShareEmpty: 'No active share links',
   editorShareExpires: 'Expires {time}',
   editorShareNeverExpires: 'Never expires',
+  editorShareMultiplayer: 'Allow multiplayer walk',
+  editorShareMultiplayerHint:
+    'Signed-in users can walk; guests can only watch. Up to {count} walkers.',
   editorShareQuota: 'Up to 5 active share links per project. Revoke one first.',
   editorShareFailed: 'Share action failed',
   editorOpenShare: 'Open showcase',

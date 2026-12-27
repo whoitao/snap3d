@@ -7687,6 +7687,23 @@ html[data-theme='dark'] .download-badge {
   font-size: var(--s3d-font-sm);
 }
 
+.share-list li {
+  display: grid;
+  gap: 6px;
+}
+
+.share-multiplayer-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  font-size: var(--s3d-font-sm);
+}
+
+.share-multiplayer-toggle input {
+  margin: 0;
+}
+
 /* —— M7 只读展示页（固定深色展示背景，强调色仍走品牌 token） —— */
 .share-viewer {
   --share-bg: #0d1420;

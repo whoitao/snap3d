@@ -102,13 +102,19 @@ export async function cachedFetch<T>(path: string, ttlMs = 60_000): Promise<T> {
  * 统一请求封装：带 Cookie、写操作自动附带 CSRF 头，并按统一响应解包。
  * 401 时回登录页并保留来源；登录 / 注册页自身保留错误提示。
  */
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const method = (init.method ?? 'GET').toUpperCase()
-  const headers = new Headers(init.headers)
+export interface ApiFetchOptions extends RequestInit {
+  /** 公开页可选会话等场景可关闭 401 自动跳转。 */
+  redirectOnUnauthorized?: boolean
+}
+
+export async function apiFetch<T>(path: string, init: ApiFetchOptions = {}): Promise<T> {
+  const { redirectOnUnauthorized = true, ...requestInit } = init
+  const method = (requestInit.method ?? 'GET').toUpperCase()
+  const headers = new Headers(requestInit.headers)
   const locale = readClientLocale()
   const messages = getWebMessages(locale)
 
-  if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
+  if (requestInit.body && !(requestInit.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
 
@@ -129,12 +135,12 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
-      ...init,
+      ...requestInit,
       method,
       headers,
       credentials: 'include',
       cache: 'no-store',
-      signal: init.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: requestInit.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
   } catch {
     throw new ApiError(50000, 0, messages.apiUnreachable)
@@ -148,7 +154,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     envelope = null
   }
 
-  if (response.status === 401 && typeof window !== 'undefined') {
+  if (redirectOnUnauthorized && response.status === 401 && typeof window !== 'undefined') {
     const pathname = window.location.pathname
     if (pathname !== '/login' && pathname !== '/register') {
       const next = `${pathname}${window.location.search}`

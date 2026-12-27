@@ -74,6 +74,26 @@ func (h *Handler) WebMiddleware() []gin.HandlerFunc {
 	return []gin.HandlerFunc{h.guard.RequireWeb(), RequireCSRF(AudienceWeb, h.now)}
 }
 
+// OptionalWebUser 只读解析 Web 登录态；公开页面未登录或会话失效时按游客处理，不写响应。
+func (h *Handler) OptionalWebUser(c *gin.Context) *User {
+	if h.store == nil || h.options.SessionSecret == "" {
+		return nil
+	}
+	payload := readAudienceSession(c, h.options.SessionSecret, AudienceWeb, h.now())
+	if payload == nil {
+		return nil
+	}
+	user, err := h.store.FindUserByID(c.Request.Context(), payload.Sub)
+	if err != nil {
+		log.Printf("[snap3d-api] optional session lookup failed: %v", err)
+		return nil
+	}
+	if user == nil || !user.IsActive {
+		return nil
+	}
+	return user
+}
+
 func (h *Handler) Register(engine *gin.Engine) {
 	engine.POST("/v1/auth/register", h.register)
 	engine.POST("/v1/auth/login", h.login)
