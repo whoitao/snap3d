@@ -176,7 +176,16 @@ export function SiteHeader({ user }: SiteHeaderProps) {
                           href={section.href}
                           role="menuitem"
                           className="account-popover-item"
-                          onClick={() => setMenuOpen(false)}
+                          onClick={(event) => {
+                            setMenuOpen(false)
+                            // 已在 /user 时 Next Link 的同页 hash 跳转不会触发 hashchange，
+                            // 改为直接更新 location.hash，让面板同步切换左侧导航。
+                            if (pathname === '/user') {
+                              event.preventDefault()
+                              const hash = section.href.slice(section.href.indexOf('#') + 1)
+                              if (window.location.hash !== `#${hash}`) window.location.hash = hash
+                            }
+                          }}
                         >
                           <span className="account-popover-icon" aria-hidden="true">
                             <section.icon size={16} />

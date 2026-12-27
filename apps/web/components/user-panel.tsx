@@ -272,71 +272,70 @@ export function UserPanel({ user }: UserPanelProps) {
         <div className="settings-content">
           {section === 'profile' && (
             <section className="panel">
-              <h2>{messages.profileTitle}</h2>
-              <p className="muted">{messages.profileHint}</p>
-
               <form className="form" onSubmit={saveProfile}>
-                <label className="field">
-                  <span>{messages.displayNameLabel}</span>
-                  <input
-                    value={displayName}
-                    required
-                    maxLength={80}
-                    onChange={(event) => setDisplayName(event.target.value)}
-                  />
-                </label>
-
-                <div className="field">
-                  <span className="field-label-row">
-                    {messages.avatarUrlLabel}
-                    <FieldHelp text={messages.avatarUploadHint} />
-                  </span>
-                  <div className="avatar-field">
-                    <span className="avatar-preview" aria-hidden="true">
-                      {avatarSrc ? (
-                        <img src={avatarSrc} alt="" />
-                      ) : (
-                        displayName.trim().slice(0, 1).toUpperCase() || '?'
-                      )}
+                <div className="settings-form-grid">
+                  <div className="field settings-form-avatar">
+                    <span className="field-label-row">
+                      {messages.avatarUrlLabel}
+                      <FieldHelp text={messages.avatarUploadHint} />
                     </span>
-                    <div className="avatar-actions">
-                      <button
-                        type="button"
-                        className="button button-ghost"
-                        disabled={avatarUploading}
-                        onClick={() => avatarInputRef.current?.click()}
-                      >
-                        {avatarUploading ? `${messages.avatarUpload}…` : messages.avatarUpload}
-                      </button>
-                      {avatarUrl && (
+                    <div className="avatar-field">
+                      <span className="avatar-preview" aria-hidden="true">
+                        {avatarSrc ? (
+                          <img src={avatarSrc} alt="" />
+                        ) : (
+                          displayName.trim().slice(0, 1).toUpperCase() || '?'
+                        )}
+                      </span>
+                      <div className="avatar-actions">
                         <button
                           type="button"
-                          className="button button-ghost danger"
+                          className="button button-ghost"
                           disabled={avatarUploading}
-                          onClick={() => setAvatarUrl('')}
+                          onClick={() => avatarInputRef.current?.click()}
                         >
-                          {messages.avatarRemove}
+                          {avatarUploading ? `${messages.avatarUpload}…` : messages.avatarUpload}
                         </button>
-                      )}
-                      <input
-                        ref={avatarInputRef}
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        hidden
-                        onChange={handleAvatarChange}
-                      />
+                        {avatarUrl && (
+                          <button
+                            type="button"
+                            className="button button-ghost danger"
+                            disabled={avatarUploading}
+                            onClick={() => setAvatarUrl('')}
+                          >
+                            {messages.avatarRemove}
+                          </button>
+                        )}
+                        <input
+                          ref={avatarInputRef}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          hidden
+                          onChange={handleAvatarChange}
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="field">
-                  <span>{messages.preferredLocaleLabel}</span>
-                  <SelectField
-                    ariaLabel={messages.preferredLocaleLabel}
-                    value={preferredLocale}
-                    onChange={setPreferredLocale}
-                    options={languages}
-                  />
+                  <label className="field">
+                    <span>{messages.displayNameLabel}</span>
+                    <input
+                      value={displayName}
+                      required
+                      maxLength={80}
+                      onChange={(event) => setDisplayName(event.target.value)}
+                    />
+                  </label>
+
+                  <div className="field">
+                    <span>{messages.preferredLocaleLabel}</span>
+                    <SelectField
+                      ariaLabel={messages.preferredLocaleLabel}
+                      value={preferredLocale}
+                      onChange={setPreferredLocale}
+                      options={languages}
+                    />
+                  </div>
                 </div>
 
                 <button type="submit" className="button button-primary" disabled={profileSaving}>
@@ -348,45 +347,47 @@ export function UserPanel({ user }: UserPanelProps) {
 
           {section === 'password' && (
             <section className="panel">
-              <h2>{messages.passwordTitle}</h2>
-              <p className="muted">{messages.passwordHint}</p>
-
               <form className="form" onSubmit={changePassword}>
-                <label className="field">
-                  <span>{messages.currentPasswordLabel}</span>
-                  <input
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    value={currentPassword}
-                    onChange={(event) => setCurrentPassword(event.target.value)}
-                  />
-                </label>
+                <div className="settings-form-grid">
+                  <label className="field">
+                    <span>{messages.currentPasswordLabel}</span>
+                    <input
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      value={currentPassword}
+                      onChange={(event) => setCurrentPassword(event.target.value)}
+                    />
+                  </label>
 
-                <label className="field">
-                  <span>{messages.newPasswordLabel}</span>
-                  <input
-                    type="password"
-                    autoComplete="new-password"
-                    required
-                    minLength={8}
-                    value={newPassword}
-                    onChange={(event) => setNewPassword(event.target.value)}
-                  />
-                  <small className="field-hint">{messages.passwordPolicy}</small>
-                </label>
+                  <div className="field">
+                    <span className="field-label-row">
+                      {messages.newPasswordLabel}
+                      <FieldHelp text={messages.passwordPolicy} />
+                    </span>
+                    <input
+                      type="password"
+                      aria-label={messages.newPasswordLabel}
+                      autoComplete="new-password"
+                      required
+                      minLength={8}
+                      value={newPassword}
+                      onChange={(event) => setNewPassword(event.target.value)}
+                    />
+                  </div>
 
-                <label className="field">
-                  <span>{messages.confirmPasswordLabel}</span>
-                  <input
-                    type="password"
-                    autoComplete="new-password"
-                    required
-                    minLength={8}
-                    value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
-                  />
-                </label>
+                  <label className="field">
+                    <span>{messages.confirmPasswordLabel}</span>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      required
+                      minLength={8}
+                      value={confirmPassword}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
+                    />
+                  </label>
+                </div>
 
                 <button type="submit" className="button button-primary" disabled={passwordSaving}>
                   {passwordSaving ? messages.saving : messages.changePassword}
@@ -397,22 +398,24 @@ export function UserPanel({ user }: UserPanelProps) {
 
           {section === 'appearance' && (
             <section className="panel">
-              <h2>{messages.appearanceTitle}</h2>
-              <p className="muted">{messages.appearanceHint}</p>
-              <AppearanceControls variant="panel" />
+              <div className="settings-form-grid">
+                <AppearanceControls variant="panel" />
 
-              <div className="field">
-                <span>{messages.defaultProjectTypeLabel}</span>
-                <SelectField
-                  ariaLabel={messages.defaultProjectTypeLabel}
-                  value={defaultType}
-                  onChange={saveDefaultType}
-                  options={[
-                    { value: '', label: messages.projectTypePlaceholder },
-                    ...types.map((type) => ({ value: type.id, label: type.name })),
-                  ]}
-                />
-                <small className="field-hint">{messages.defaultProjectTypeHint}</small>
+                <div className="field">
+                  <span className="field-label-row">
+                    {messages.defaultProjectTypeLabel}
+                    <FieldHelp text={messages.defaultProjectTypeHint} />
+                  </span>
+                  <SelectField
+                    ariaLabel={messages.defaultProjectTypeLabel}
+                    value={defaultType}
+                    onChange={saveDefaultType}
+                    options={[
+                      { value: '', label: messages.projectTypePlaceholder },
+                      ...types.map((type) => ({ value: type.id, label: type.name })),
+                    ]}
+                  />
+                </div>
               </div>
             </section>
           )}

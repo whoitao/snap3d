@@ -97,7 +97,7 @@ export function AppearanceControls({ variant = 'header' }: AppearanceControlsPro
     }
 
     return (
-      <div className="appearance-panel">
+      <>
         <div className="field">
           <span>{messages.themeLabel}</span>
           <SelectField
@@ -117,7 +117,7 @@ export function AppearanceControls({ variant = 'header' }: AppearanceControlsPro
             options={languages}
           />
         </div>
-      </div>
+      </>
     )
   }
 

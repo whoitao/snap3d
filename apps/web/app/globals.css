@@ -3211,13 +3211,27 @@ html[data-theme='dark'] .download-badge {
   margin: 0;
 }
 
-.appearance-panel {
+.settings-form-grid {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--s3d-border);
-  border-radius: var(--s3d-radius-card);
-  background: var(--s3d-elevated);
+  align-items: start;
+}
+
+/* 头像独占第一行，昵称与优先语言从下一行开始。 */
+.settings-form-avatar {
+  grid-column: 1 / -1;
+}
+
+/* 表单提交按钮按内容自适应宽度，不随纵向表单拉伸。 */
+.settings-content .form > .button {
+  align-self: flex-start;
+}
+
+@media (max-width: 720px) {
+  .settings-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .account-list {
@@ -3339,11 +3353,6 @@ html[data-theme='dark'] .download-badge {
   .hero .actions {
     width: 100%;
     justify-content: center;
-  }
-
-  .appearance-panel select,
-  .appearance-panel .select-field {
-    max-width: 140px;
   }
 }
 
