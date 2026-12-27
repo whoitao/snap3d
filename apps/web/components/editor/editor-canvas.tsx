@@ -1067,7 +1067,28 @@ function LightNode({
   )
 }
 
+/**
+ * three-stdlib 的 TransformControls 不派发 dragging-changed，drei 无法自动
+ * 暂停 OrbitControls；这里兜底在指针抬起或手柄卸载时清掉拖动标记。
+ */
+function useGizmoDragReset() {
+  useEffect(() => {
+    const reset = () => {
+      const state = useEditorStore.getState()
+      if (state.gizmoDragging) state.setGizmoDragging(false)
+    }
+    window.addEventListener('pointerup', reset)
+    window.addEventListener('pointercancel', reset)
+    return () => {
+      window.removeEventListener('pointerup', reset)
+      window.removeEventListener('pointercancel', reset)
+      reset()
+    }
+  }, [])
+}
+
 function GizmoController({ scene, objectsVersion }: { scene: Scene; objectsVersion: number }) {
+  useGizmoDragReset()
   const registry = useObjectRegistry()
   const selectedId = useEditorStore((state) => state.selectedId)
   const selectedCount = useEditorStore((state) => state.selectedIds.size)
@@ -1094,8 +1115,14 @@ function GizmoController({ scene, objectsVersion }: { scene: Scene; objectsVersi
       translationSnap={snapEnabled ? snap.translate : null}
       rotationSnap={snapEnabled ? (snap.rotate * Math.PI) / 180 : null}
       scaleSnap={snapEnabled ? snap.scale : null}
-      onMouseDown={() => useEditorStore.getState().beginInteraction()}
-      onMouseUp={() => useEditorStore.getState().endInteraction()}
+      onMouseDown={() => {
+        useEditorStore.getState().beginInteraction()
+        useEditorStore.getState().setGizmoDragging(true)
+      }}
+      onMouseUp={() => {
+        useEditorStore.getState().endInteraction()
+        useEditorStore.getState().setGizmoDragging(false)
+      }}
       onObjectChange={() => {
         const current = useEditorStore.getState()
         const selected = current.selectedId
@@ -1127,6 +1154,7 @@ function GizmoController({ scene, objectsVersion }: { scene: Scene; objectsVersi
 }
 
 function MultiGizmoController({ scene, objectsVersion }: { scene: Scene; objectsVersion: number }) {
+  useGizmoDragReset()
   const registry = useObjectRegistry()
   const selectedIds = useEditorStore((state) => state.selectedIds)
   const tool = useEditorStore((state) => state.tool)
@@ -1193,6 +1221,7 @@ function MultiGizmoController({ scene, objectsVersion }: { scene: Scene; objects
   const snap = scene.editor.snap
 
   const handleMouseDown = () => {
+    useEditorStore.getState().setGizmoDragging(true)
     if (!proxy) return
     proxy.updateMatrixWorld(true)
     const items: Array<{
@@ -1218,6 +1247,7 @@ function MultiGizmoController({ scene, objectsVersion }: { scene: Scene; objects
 
   const handleMouseUp = () => {
     dragRef.current = null
+    useEditorStore.getState().setGizmoDragging(false)
     useEditorStore.getState().endInteraction()
     window.requestAnimationFrame(placePivot)
   }
@@ -1356,6 +1386,8 @@ function CameraRig({ scene }: { scene: Scene }) {
   const transformActive = useTransformSession((state) => state.active)
   const marqueeMode = useEditorStore((state) => state.marqueeMode)
   const measureMode = useEditorStore((state) => state.measureMode)
+  // 手柄拖动期间必须关掉轨道控制，否则拖圆环会同时转动相机，表现为“抓不住”。
+  const gizmoDragging = useEditorStore((state) => state.gizmoDragging)
   const meshBoxSelect = useMeshEditStore((state) => state.boxSelect && state.nodeId !== null)
   const viewMode = useViewportStore((state) => state.viewMode)
   // 仅在相机参数真正变化时同步视角，避免编辑其它节点时相机被重置。
@@ -1577,6 +1609,7 @@ function CameraRig({ scene }: { scene: Scene }) {
           viewMode === 'orbit' &&
           !isLookThrough &&
           !transformActive &&
+          !gizmoDragging &&
           marqueeMode === null &&
           !measureMode &&
           !meshBoxSelect

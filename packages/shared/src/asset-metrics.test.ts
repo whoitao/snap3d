@@ -60,6 +60,18 @@ describe('C2 computeAssetMetrics', () => {
     })
   })
 
+  it('扇形圆锥按弧角收缩包围盒，并计入两个剖面', () => {
+    const { bbox, metrics } = computeAssetMetrics({
+      kind: 'primitive',
+      shape: 'cone',
+      params: { radius: 1, height: 2, arcAngle: 90, radialSegments: 32 },
+    })
+
+    expect(bbox.min).toEqual([-0.707107, -1, 0])
+    expect(bbox.max).toEqual([0.707107, 1, 1])
+    expect(metrics.triangles).toBe(66)
+  })
+
   it('节点平移与旋转参与世界包围盒计算', () => {
     const { bbox } = computeAssetMetrics(
       composite([

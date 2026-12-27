@@ -293,6 +293,63 @@ function createSolidWedgeGeometry(
 }
 
 /**
+ * 圆锥：完整 360° 直接使用 Three.js 原生几何；扇形圆锥以 +Z 为中心，
+ * 在原生侧面与底扇形之外补两个径向三角剖面，避免剖切处露出内部。
+ */
+function createConeGeometry(
+  radius: number,
+  height: number,
+  radialSegments: number,
+  arcAngle = 360,
+): THREE.BufferGeometry {
+  const segments = Math.max(3, Math.min(128, Math.floor(radialSegments)))
+  const angle = Math.min(360, Math.max(15, arcAngle))
+  const arc = (angle * Math.PI) / 180
+  const geometry = new THREE.ConeGeometry(radius, height, segments, 1, false, -arc / 2, arc)
+  if (angle >= 360) return geometry
+
+  const positions = Array.from(geometry.getAttribute('position').array)
+  const uvs = Array.from(geometry.getAttribute('uv').array)
+  const indices = geometry.index ? Array.from(geometry.index.array) : []
+  const bottom = -height / 2
+
+  for (const cap of [
+    { phi: -arc / 2, flip: false },
+    { phi: arc / 2, flip: true },
+  ]) {
+    const center: [number, number, number] = [0, bottom, 0]
+    const rim: [number, number, number] = [
+      radius * Math.sin(cap.phi),
+      bottom,
+      radius * Math.cos(cap.phi),
+    ]
+    const apex: [number, number, number] = [0, height / 2, 0]
+    const points = cap.flip ? [center, apex, rim] : [center, rim, apex]
+    const base = positions.length / 3
+    for (const [index, point] of points.entries()) {
+      positions.push(...point)
+      const uv = [
+        [0, 0],
+        [1, 0],
+        [0.5, 1],
+      ][index]!
+      uvs.push(...uv)
+    }
+    indices.push(base, base + 1, base + 2)
+  }
+
+  const capped = new THREE.BufferGeometry()
+  capped.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  capped.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  capped.setIndex(indices)
+  capped.computeVertexNormals()
+  capped.computeBoundingBox()
+  capped.computeBoundingSphere()
+  geometry.dispose()
+  return capped
+}
+
+/**
  * three 构造表：与 shared 注册表的 `constructor` 字段一一对应。
  * 新增形状时，shared 定义会改变 GeometryConstructorName 联合，
  * 这里漏补会直接 tsc 报错。
@@ -305,7 +362,7 @@ const GEOMETRY_CONSTRUCTORS: Record<
   WedgeGeometry: (args) => createWedgeGeometry(args[0], args[1], args[2], args[3]),
   SphereGeometry: (args) => new THREE.SphereGeometry(args[0], args[1], args[2]),
   CylinderGeometry: (args) => new THREE.CylinderGeometry(args[0], args[1], args[2], args[3]),
-  ConeGeometry: (args) => new THREE.ConeGeometry(args[0], args[1], args[2]),
+  ConeGeometry: (args) => createConeGeometry(args[0], args[1], args[2], args[3]),
   TorusGeometry: (args) => new THREE.TorusGeometry(args[0], args[1], args[2], args[3]),
   PlaneGeometry: (args) => new THREE.PlaneGeometry(args[0], args[1]),
   CapsuleGeometry: (args) => new THREE.CapsuleGeometry(args[0], args[1], args[2], args[3]),

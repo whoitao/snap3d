@@ -143,7 +143,7 @@ const BASIC: B3AssetSeed[] = [
     {
       kind: 'primitive',
       shape: 'cone',
-      params: { radius: 0.3, height: 0.6, radialSegments: 32 },
+      params: { radius: 0.3, height: 0.6, arcAngle: 360, radialSegments: 32 },
     },
     {
       materialKey: 'plastic.white',

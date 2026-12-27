@@ -194,6 +194,11 @@ export interface EditorState {
   /** 模态变换当前命中的吸附点，仅用于画布指示器。 */
   snapIndicator: SnapIndicatorState | null
   measureMode: boolean
+  /**
+   * 变换手柄是否正在拖动。three-stdlib 的 TransformControls 不会派发
+   * dragging-changed，drei 因此无法自动暂停 OrbitControls，需要自己标记。
+   */
+  gizmoDragging: boolean
   measurements: Measurement[]
   /** M5-2：底部时间轴是否展开；属于编辑器偏好吗？否，跟随项目会话即可。 */
   timelineOpen: boolean
@@ -237,6 +242,7 @@ export interface EditorState {
   setMarqueeOverlay: (overlay: EditorState['marqueeOverlay']) => void
   setSnapIndicator: (indicator: SnapIndicatorState | null) => void
   setMeasureMode: (active: boolean) => void
+  setGizmoDragging: (active: boolean) => void
   addMeasurement: (a: [number, number, number], b: [number, number, number]) => void
   clearMeasurements: () => void
   setSaveStatus: (status: SaveStatus) => void
@@ -558,6 +564,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     marqueeOverlay: null,
     snapIndicator: null,
     measureMode: false,
+    gizmoDragging: false,
     measurements: [],
     timelineOpen: false,
     animationPlaying: false,
@@ -706,6 +713,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     setMarqueeOverlay: (overlay) => set({ marqueeOverlay: overlay }),
     setSnapIndicator: (snapIndicator) => set({ snapIndicator }),
     setMeasureMode: (active) => set(active ? { measureMode: true } : { measureMode: false }),
+    setGizmoDragging: (active) => set({ gizmoDragging: active }),
     addMeasurement: (a, b) =>
       set((state) => ({
         measurements: [...state.measurements, { id: nextHistoryId(), a, b } satisfies Measurement],

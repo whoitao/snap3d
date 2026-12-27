@@ -45,6 +45,22 @@ func TestPrimitiveGeometryDefaultsAndMetrics(t *testing.T) {
 	if metric.Triangles != 128 {
 		t.Fatalf("cylinder triangles = %d, want 128", metric.Triangles)
 	}
+
+	cone, bodyErr := ParseGeometry(map[string]any{"kind": "primitive", "shape": "cone", "params": map[string]any{"radius": json.Number("1"), "height": json.Number("2"), "arcAngle": json.Number("90"), "radialSegments": json.Number("32")}})
+	if bodyErr != nil {
+		t.Fatal(bodyErr)
+	}
+	bbox, _, metrics = computeAssetMeta(cone, nil)
+	if err := json.Unmarshal(bbox, &box); err != nil {
+		t.Fatal(err)
+	}
+	if box.Min != [3]float64{-0.707107, -1, 0} || box.Max != [3]float64{0.707107, 1, 1} {
+		t.Fatalf("扇形圆锥 bbox = %v", box)
+	}
+	_ = json.Unmarshal(metrics, &metric)
+	if metric.Triangles != 66 {
+		t.Fatalf("扇形圆锥 triangles = %d, want 66", metric.Triangles)
+	}
 }
 
 func TestGeometryRejectsUnknownAndInvalidKind(t *testing.T) {

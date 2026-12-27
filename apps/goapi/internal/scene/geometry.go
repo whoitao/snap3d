@@ -35,7 +35,7 @@ var geometrySpecs = map[string]geometrySpec{
 	"wedge":                {Kind: "primitive", Openings: true, Params: map[string]geometryParam{"width": length(1), "height": length(1), "depth": length(1), "uvRotation": scalar(0, -180, 180)}},
 	"sphere":               {Kind: "primitive", Params: map[string]geometryParam{"radius": length(0.5), "widthSegments": count(32, 3, 128), "heightSegments": count(16, 2, 128)}},
 	"cylinder":             {Kind: "primitive", Params: map[string]geometryParam{"radiusTop": length(0.5), "radiusBottom": length(0.5), "height": length(1), "radialSegments": count(32, 3, 128)}},
-	"cone":                 {Kind: "primitive", Params: map[string]geometryParam{"radius": length(0.5), "height": length(1), "radialSegments": count(32, 3, 128)}},
+	"cone":                 {Kind: "primitive", Params: map[string]geometryParam{"radius": length(0.5), "height": length(1), "arcAngle": scalar(360, 15, 360), "radialSegments": count(32, 3, 128)}},
 	"torus":                {Kind: "primitive", Params: map[string]geometryParam{"radius": length(0.5), "tube": length(0.2), "radialSegments": count(16, 3, 64), "tubularSegments": count(64, 3, 256)}},
 	"plane":                {Kind: "primitive", Params: map[string]geometryParam{"width": length(1), "height": length(1)}},
 	"capsule":              {Kind: "primitive", Params: map[string]geometryParam{"radius": length(0.3), "length": length(0.6), "capSegments": count(8, 1, 64), "radialSegments": count(16, 3, 128)}},

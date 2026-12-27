@@ -212,7 +212,7 @@ func cylinderGeometry(radius, height float64, segments int) map[string]any {
 	return map[string]any{"kind": "primitive", "shape": "cylinder", "params": map[string]any{"radiusTop": radius, "radiusBottom": radius, "height": height, "radialSegments": segments}}
 }
 func coneGeometry(radius, height float64) map[string]any {
-	return map[string]any{"kind": "primitive", "shape": "cone", "params": map[string]any{"radius": radius, "height": height, "radialSegments": 24}}
+	return map[string]any{"kind": "primitive", "shape": "cone", "params": map[string]any{"radius": radius, "height": height, "arcAngle": 360, "radialSegments": 24}}
 }
 func torusGeometry(radius, tube float64, radial, tubular int) map[string]any {
 	return map[string]any{"kind": "primitive", "shape": "torus", "params": map[string]any{"radius": radius, "tube": tube, "radialSegments": radial, "tubularSegments": tubular}}

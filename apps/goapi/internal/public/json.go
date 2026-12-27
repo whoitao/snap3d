@@ -27,7 +27,7 @@ var defaultPrimitiveParams = map[string]string{
 	"wedge":         `{"width":1,"height":1,"depth":1,"uvRotation":0}`,
 	"sphere":        `{"radius":0.5,"widthSegments":32,"heightSegments":16}`,
 	"cylinder":      `{"radiusTop":0.5,"radiusBottom":0.5,"height":1,"radialSegments":32}`,
-	"cone":          `{"radius":0.5,"height":1,"radialSegments":32}`,
+	"cone":          `{"radius":0.5,"height":1,"arcAngle":360,"radialSegments":32}`,
 	"torus":         `{"radius":0.5,"tube":0.2,"radialSegments":16,"tubularSegments":64}`,
 	"plane":         `{"width":1,"height":1}`,
 	"capsule":       `{"radius":0.3,"length":0.6,"capSegments":8,"radialSegments":16}`,

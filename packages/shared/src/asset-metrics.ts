@@ -190,8 +190,13 @@ function support(geometry: PrimitiveGeometry | ProceduralGeometry, d: Vec3): num
     case 'cone': {
       const r = param(p, 'radius', defaults.radius)
       const h = param(p, 'height', defaults.height)
-      // 底面圆心 y=-h/2、半径 r；顶点 y=+h/2。
-      return Math.max((h / 2) * dy, -(h / 2) * dy + r * planar)
+      const arc = Math.min(360, Math.max(15, param(p, 'arcAngle', defaults.arcAngle ?? 360)))
+      // 底面扇形以 +Z 为中心，顶点在 y=+h/2；支撑只需比较顶点与底面弧段。
+      const alpha = Math.atan2(dx, dz)
+      const half = (arc * Math.PI) / 360
+      const clamped = Math.max(-half, Math.min(half, alpha))
+      const radial = planar * Math.cos(clamped - alpha)
+      return Math.max((h / 2) * dy, -(h / 2) * dy + r * radial)
     }
     case 'capsule': {
       const r = param(p, 'radius', defaults.radius)

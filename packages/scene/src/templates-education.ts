@@ -136,7 +136,7 @@ const cylinder = (radius: number, height: number, radialSegments = 24) => ({
 const cone = (radius: number, height: number) => ({
   kind: 'primitive' as const,
   shape: 'cone' as const,
-  params: { radius, height, radialSegments: 24 },
+  params: { radius, height, arcAngle: 360, radialSegments: 24 },
 })
 
 const torus = (radius: number, tube: number, radialSegments = 16, tubularSegments = 64) => ({

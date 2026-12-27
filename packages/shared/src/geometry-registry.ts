@@ -330,18 +330,22 @@ export const GEOMETRY_DEFS = {
     params: [
       lengthParam('radius', DEFAULT_BY_SHAPE.cone.radius),
       lengthParam('height', DEFAULT_BY_SHAPE.cone.height),
+      angleParam('arcAngle', DEFAULT_BY_SHAPE.cone.arcAngle, 15, 360),
       countParam('radialSegments', DEFAULT_BY_SHAPE.cone.radialSegments, 3, 128),
     ],
     defaults: DEFAULT_BY_SHAPE.cone,
     geometryArgs: (params) => ({
       constructor: 'ConeGeometry',
-      args: [params.radius, params.height, params.radialSegments],
+      args: [params.radius, params.height, params.radialSegments, params.arcAngle],
     }),
     groundOffset: (params) => params.height / 2,
     edgeHighlight: false,
-    // 顶半径为 0：侧面每段 1 个三角形 + 底盖每段 1 个 → 2r。
-    estimate: (params) =>
-      exact(countOr(params, 'radialSegments', DEFAULT_BY_SHAPE.cone.radialSegments) * 2),
+    // 侧面与底盖各 r 个三角形；扇形圆锥再补两个径向三角剖面。
+    estimate: (params) => {
+      const segments = countOr(params, 'radialSegments', DEFAULT_BY_SHAPE.cone.radialSegments)
+      const arc = Math.min(360, Math.max(15, numberOr(params, 'arcAngle', 360)))
+      return exact(segments * 2 + (arc < 360 ? 2 : 0))
+    },
   },
   torus: {
     kind: 'primitive',

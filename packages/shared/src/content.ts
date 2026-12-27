@@ -142,6 +142,8 @@ export const cylinderParamsSchema = z.strictObject({
 export const coneParamsSchema = z.strictObject({
   radius: positiveSize.default(0.5),
   height: positiveSize.default(1),
+  /** 扇形弧角（度）：360 为完整圆锥，小于 360 得到带封闭剖面的扇形圆锥。 */
+  arcAngle: z.number().min(15).max(360).default(360),
   radialSegments: z.number().int().min(3).max(128).default(32),
 })
 
@@ -267,7 +269,7 @@ export const DEFAULT_PRIMITIVE_PARAMS: Record<PrimitiveShape, Record<string, num
   wedge: { width: 1, height: 1, depth: 1, uvRotation: 0 },
   sphere: { radius: 0.5, widthSegments: 32, heightSegments: 16 },
   cylinder: { radiusTop: 0.5, radiusBottom: 0.5, height: 1, radialSegments: 32 },
-  cone: { radius: 0.5, height: 1, radialSegments: 32 },
+  cone: { radius: 0.5, height: 1, arcAngle: 360, radialSegments: 32 },
   torus: { radius: 0.5, tube: 0.2, radialSegments: 16, tubularSegments: 64 },
   plane: { width: 1, height: 1 },
   capsule: { radius: 0.3, length: 0.6, capSegments: 8, radialSegments: 16 },

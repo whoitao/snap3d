@@ -103,7 +103,13 @@ func support(geometry *Geometry, d Vec3) float64 {
 		r := math.Max(math.Abs(p["radiusTop"]), math.Abs(p["radiusBottom"]))
 		return p["height"]/2*math.Abs(dy) + r*planar
 	case "cone":
-		return math.Max(p["height"]/2*dy, -p["height"]/2*dy+p["radius"]*planar)
+		radius, height := p["radius"], p["height"]
+		arc := math.Min(360, math.Max(15, p["arcAngle"]))
+		alpha := math.Atan2(dx, dz)
+		half := arc * math.Pi / 360
+		clamped := math.Max(-half, math.Min(half, alpha))
+		radial := planar * math.Cos(clamped-alpha)
+		return math.Max(height/2*dy, -height/2*dy+radius*radial)
 	case "capsule":
 		return p["length"]/2*math.Abs(dy) + p["radius"]*length
 	case "torus":
@@ -326,7 +332,12 @@ func estimatePrimitiveTriangles(geometry *Geometry) int {
 		}
 		return segments*side + caps
 	case "cone":
-		return count("radialSegments") * 2
+		segments := count("radialSegments")
+		arc := math.Min(360, math.Max(15, p["arcAngle"]))
+		if arc < 360 {
+			return segments*2 + 2
+		}
+		return segments * 2
 	case "torus":
 		return count("radialSegments") * count("tubularSegments") * 2
 	case "plane":

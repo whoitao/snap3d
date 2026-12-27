@@ -5987,7 +5987,7 @@ html[data-theme='dark'] .download-badge {
   -webkit-appearance: none;
 }
 
-/* 加减号叠放在输入框内部，默认隐藏，悬停/聚焦时出现。 */
+/* 加减号叠放在输入框内部，始终展示。 */
 .number-field .number-field-stepper {
   position: relative;
   display: block;
@@ -6024,11 +6024,9 @@ html[data-theme='dark'] .download-badge {
   font-size: 12px;
   line-height: 1;
   cursor: pointer;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 0.12s ease,
-    color 0.12s ease;
+  opacity: 1;
+  visibility: visible;
+  transition: color 0.12s ease;
 }
 
 .number-field .axis-step.is-minus {
@@ -6043,12 +6041,6 @@ html[data-theme='dark'] .download-badge {
   border-inline-start: 1px solid var(--s3d-border);
   border-start-end-radius: calc(var(--s3d-radius-control) - 1px);
   border-end-end-radius: calc(var(--s3d-radius-control) - 1px);
-}
-
-.number-field-stepper:hover .axis-step,
-.number-field-stepper:focus-within .axis-step {
-  opacity: 1;
-  visibility: visible;
 }
 
 .number-field .axis-step:hover {

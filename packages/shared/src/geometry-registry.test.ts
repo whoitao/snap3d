@@ -160,6 +160,7 @@ describe('A4 几何注册表', () => {
       ['cylinder', { radiusTop: 0.5, radiusBottom: 0.5, height: 1, radialSegments: 4 }, 16],
       ['cone', {}, 64],
       ['cone', { radius: 0.5, height: 1, radialSegments: 3 }, 6],
+      ['cone', { radius: 0.5, height: 1, arcAngle: 90, radialSegments: 3 }, 8],
       ['torus', {}, 2048],
       ['torus', { radius: 0.5, tube: 0.2, radialSegments: 3, tubularSegments: 3 }, 18],
       ['capsule', {}, 544],

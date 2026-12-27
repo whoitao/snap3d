@@ -3310,9 +3310,6 @@ function WallOpeningsEditor<
                 {opening.shape === 'circle' && (
                   <small className="field-hint">{messages.editorWallCircleHint}</small>
                 )}
-                {opening.shape === 'arch' && (
-                  <small className="field-hint">{messages.editorWallArchHint}</small>
-                )}
                 {invalidIds.has(opening.id) && (
                   <small className="field-error">{messages.editorWallInvalid}</small>
                 )}

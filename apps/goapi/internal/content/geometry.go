@@ -91,7 +91,7 @@ var shapeSpecs = map[string]shapeSpec{
 	"wedge":         {Kind: "primitive", AllowOpenings: true, Params: []paramSpec{lengthParam("width", 1), lengthParam("height", 1), lengthParam("depth", 1), angleParam("uvRotation", 0, -180, 180)}},
 	"sphere":        {Kind: "primitive", Params: []paramSpec{lengthParam("radius", 0.5), countParam("widthSegments", 32, 3, 128), countParam("heightSegments", 16, 2, 128)}},
 	"cylinder":      {Kind: "primitive", Params: []paramSpec{lengthParam("radiusTop", 0.5), lengthParam("radiusBottom", 0.5), lengthParam("height", 1), countParam("radialSegments", 32, 3, 128)}},
-	"cone":          {Kind: "primitive", Params: []paramSpec{lengthParam("radius", 0.5), lengthParam("height", 1), countParam("radialSegments", 32, 3, 128)}},
+	"cone":          {Kind: "primitive", Params: []paramSpec{lengthParam("radius", 0.5), lengthParam("height", 1), angleParam("arcAngle", 360, 15, 360), countParam("radialSegments", 32, 3, 128)}},
 	"torus":         {Kind: "primitive", Params: []paramSpec{lengthParam("radius", 0.5), lengthParam("tube", 0.2), countParam("radialSegments", 16, 3, 64), countParam("tubularSegments", 64, 3, 256)}},
 	"plane":         {Kind: "primitive", Params: []paramSpec{lengthParam("width", 1), lengthParam("height", 1)}},
 	"capsule":       {Kind: "primitive", Params: []paramSpec{lengthParam("radius", 0.3), lengthParam("length", 0.6), countParam("capSegments", 8, 1, 64), countParam("radialSegments", 16, 3, 128)}},

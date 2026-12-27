@@ -32,7 +32,11 @@ const SAMPLE_PARAMS: Record<PrimitiveGeometry['shape'], Array<Record<string, num
     DEFAULT_PRIMITIVE_PARAMS.cylinder,
     { radiusTop: 0.2, radiusBottom: 0.8, height: 3, radialSegments: 7 },
   ],
-  cone: [DEFAULT_PRIMITIVE_PARAMS.cone, { radius: 1, height: 2, radialSegments: 5 }],
+  cone: [
+    DEFAULT_PRIMITIVE_PARAMS.cone,
+    { radius: 1, height: 2, radialSegments: 5 },
+    { radius: 1, height: 2, arcAngle: 90, radialSegments: 5 },
+  ],
   torus: [
     DEFAULT_PRIMITIVE_PARAMS.torus,
     { radius: 1.2, tube: 0.3, radialSegments: 5, tubularSegments: 11 },
@@ -230,6 +234,21 @@ describe('A4 几何创建与估算一致性', () => {
     } as PrimitiveGeometry)
     expect(triangleCount(skipped)).toBe(estimateTriangles('cylinderWall', quarter).triangles)
     skipped.dispose()
+  })
+
+  it('扇形圆锥以 +Z 为中心，并补齐两个径向剖面', () => {
+    const geometry = createPrimitiveGeometryObject(
+      asGeometry('cone', { radius: 1, height: 2, arcAngle: 90, radialSegments: 32 }),
+    )
+    const box = geometry.boundingBox!
+    expect(box.min.x).toBeCloseTo(-Math.SQRT1_2, 6)
+    expect(box.max.x).toBeCloseTo(Math.SQRT1_2, 6)
+    expect(box.min.z).toBeCloseTo(0, 6)
+    expect(box.max.z).toBeCloseTo(1, 6)
+    expect(box.min.y).toBeCloseTo(-1, 6)
+    expect(box.max.y).toBeCloseTo(1, 6)
+    expect(triangleCount(geometry)).toBe(66)
+    geometry.dispose()
   })
 
   it('穹顶是封闭壳体：底面贴 y=0、顶点到 height，厚度收进内轮廓', () => {
