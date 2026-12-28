@@ -39,7 +39,7 @@ var defaultProjectTypeConfig = map[string]any{
 		"format": "glb", "includeLights": true, "includeCameras": true, "unitScale": 1.0,
 	},
 	"sceneLimits": map[string]any{
-		"maxNodes": 2000.0, "maxTriangles": 300000.0, "maxShadowLights": 8.0,
+		"maxNodes": 1000.0, "maxTriangles": 300000.0, "maxShadowLights": 8.0,
 	},
 }
 
@@ -490,7 +490,7 @@ func normalizeProjectTypeConfigValue(raw any, path string) (json.RawMessage, *Bo
 			"format": "glb", "includeLights": true, "includeCameras": true, "unitScale": 1.0,
 		},
 		"sceneLimits": map[string]any{
-			"maxNodes": 2000.0, "maxTriangles": 300000.0, "maxShadowLights": 8.0,
+			"maxNodes": 1000.0, "maxTriangles": 300000.0, "maxShadowLights": 8.0,
 		},
 	}
 
@@ -642,7 +642,7 @@ func normalizeProjectTypeConfigValue(raw any, path string) (json.RawMessage, *Bo
 			key      string
 			min, max float64
 			fallback int
-		}{{"maxNodes", 1, 2000, 2000}, {"maxTriangles", 1000, 300000, 300000}, {"maxShadowLights", 0, 8, 8}}
+		}{{"maxNodes", 1, 1000, 1000}, {"maxTriangles", 1000, 300000, 300000}, {"maxShadowLights", 0, 8, 8}}
 		for _, spec := range specs {
 			if parsed, exists, err := intField(limits, spec.key, path+".sceneLimits", spec.min, spec.max, spec.fallback); err != nil {
 				return nil, err

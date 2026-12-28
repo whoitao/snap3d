@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	defaultProjectTypeConfig  = `{"assetCategories":[],"materialKeys":[],"environmentKeys":[],"defaultCamera":{"position":[2.4,1.6,3.2],"target":[0,0.9,0],"fov":35},"exportDefaults":{"format":"glb","includeLights":true,"includeCameras":true,"unitScale":1},"sceneLimits":{"maxNodes":2000,"maxTriangles":300000,"maxShadowLights":8}}`
+	defaultProjectTypeConfig  = `{"assetCategories":[],"materialKeys":[],"environmentKeys":[],"defaultCamera":{"position":[2.4,1.6,3.2],"target":[0,0.9,0],"fov":35},"exportDefaults":{"format":"glb","includeLights":true,"includeCameras":true,"unitScale":1},"sceneLimits":{"maxNodes":1000,"maxTriangles":300000,"maxShadowLights":8}}`
 	defaultMaterialParams     = `{"baseColor":"#c9ced6","metalness":0.1,"roughness":0.6,"opacity":1,"emissive":"#000000","emissiveIntensity":0,"map":null,"normalMap":null,"roughnessMap":null,"aoMap":null,"metalnessMap":null,"emissiveMap":null,"alphaMap":null,"mapRepeat":[1,1],"normalScale":[1,1],"flatShading":false,"side":"double","alphaTest":0}`
 	defaultEnvironmentConfig  = `{"background":{"type":"color","color":"#0d1420","from":"#0d1420","to":"#1c2a3a"},"exposure":1,"toneMapping":"ACESFilmic","ground":true,"environmentIntensity":1,"lights":[{"kind":"hemisphere","color":"#ffffff","intensity":0.8,"position":[0,5,0],"castShadow":false},{"kind":"directional","color":"#ffffff","intensity":2.4,"position":[3,5,4],"castShadow":true}]}`
 	defaultGeometry           = `{"kind":"primitive","shape":"box","params":{"width":1,"height":1,"depth":1}}`

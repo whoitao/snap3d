@@ -6,7 +6,7 @@ const (
 	SchemaVersionV2 = 2
 	SchemaVersionV3 = 3
 
-	DefaultMaxNodes         = 2000
+	DefaultMaxNodes         = 1000
 	DefaultMaxTriangles     = 300000
 	DefaultMaxShadowLights  = 8
 	DefaultMaxBytes         = 2000000

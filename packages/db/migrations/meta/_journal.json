@@ -113,6 +113,13 @@
       "when": 1798520000000,
       "tag": "0015_project_version_metrics",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798600000000,
+      "tag": "0016_cap_max_nodes",
+      "breakpoints": true
     }
   ]
 }
