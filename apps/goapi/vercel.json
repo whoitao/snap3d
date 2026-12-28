@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "go",
-  "regions": ["hnd1"],
+  "regions": ["icn1"],
   "installCommand": "",
   "buildCommand": "go build -o server ."
 }
