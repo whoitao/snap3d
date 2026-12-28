@@ -25,7 +25,7 @@ func (h *Handler) issueRoomToken(c *gin.Context) {
 		h.fail(c, response.CodeNotFound, http.StatusNotFound, "分享链接不存在")
 		return
 	}
-	if h.store == nil || h.secret == "" {
+	if h.store == nil || h.jwtSecret == "" {
 		h.fail(c, response.CodeInternalError, http.StatusInternalServerError, "")
 		return
 	}
@@ -66,7 +66,7 @@ func (h *Handler) issueRoomToken(c *gin.Context) {
 		Role:       role,
 		MaxPlayers: maxPlayers,
 	}
-	signed, err := SignRoomToken(claims, h.secret, now)
+	signed, err := SignRoomToken(claims, h.jwtSecret, now)
 	if err != nil {
 		log.Printf("[snap3d-api] sign showcase room token: %v", err)
 		h.fail(c, response.CodeInternalError, http.StatusInternalServerError, "")
@@ -75,7 +75,7 @@ func (h *Handler) issueRoomToken(c *gin.Context) {
 	c.JSON(http.StatusOK, response.OKAt(RoomTokenResult{
 		RoomID:        claims.RoomID,
 		Token:         signed,
-		ExpiresAt:     now.Add(15 * time.Minute).UTC().Format(time.RFC3339),
+		ExpiresAt:     now.Add(RoomTokenTTL).UTC().Format(time.RFC3339),
 		Identity:      identity,
 		Role:          role,
 		SceneRevision: policy.Revision,

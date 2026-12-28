@@ -844,6 +844,11 @@ const deDE: WebMessages = {
   shareExplodePause: 'Pause',
   shareExplodeProgress: 'Explosionsfortschritt',
   shareNoEditHint: 'Schreibgeschützte Vitrine, keine Bearbeitungssteuerung',
+  shareMultiplayerConnecting: 'Mehrspieler wird verbunden…',
+  shareMultiplayerOnline: 'Mehrspieler · {count} online',
+  shareMultiplayerGuest: 'Melde dich an, um mitzugehen',
+  shareMultiplayerFull: 'Raum ist voll – Spectator-Modus',
+  shareMultiplayerClosed: 'Mehrspieler beendet – zurück zur Einzelansicht',
   sceneVersionGateEyebrow: 'Aktualisierung erforderlich',
   sceneVersionGateTitle: 'Szenenversion zu neu',
   sceneVersionGateDesc:

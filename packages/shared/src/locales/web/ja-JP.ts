@@ -830,6 +830,11 @@ const jaJP: WebMessages = {
   shareExplodePause: '一時停止',
   shareExplodeProgress: '分解の進捗',
   shareNoEditHint: '読み取り専用のショーケースです。編集操作はありません',
+  shareMultiplayerConnecting: 'マルチプレイに参加中…',
+  shareMultiplayerOnline: 'マルチプレイ · オンライン {count} 人',
+  shareMultiplayerGuest: 'ログインするとウォークに参加できます',
+  shareMultiplayerFull: 'ルームが満員のため観覧モードです',
+  shareMultiplayerClosed: 'マルチプレイは終了しました。ソロ表示に切り替えました',
   sceneVersionGateEyebrow: '更新が必要です',
   sceneVersionGateTitle: 'シーンのバージョンが新しすぎます',
   sceneVersionGateDesc:

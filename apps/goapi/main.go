@@ -87,6 +87,7 @@ func run() error {
 		MaxProjects:         cfg.MaxProjects,
 		DisableSceneV3:      !cfg.SceneV3,
 		SessionSecret:       cfg.SessionSecret,
+		SupabaseJWTSecret:   cfg.SupabaseJWTSecret,
 		CookieDomain:        cookieDomain,
 		SecureCookies:       cookieDomain != "" || cfg.NodeEnv != "development",
 	})

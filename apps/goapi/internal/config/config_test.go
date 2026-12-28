@@ -14,6 +14,7 @@ var environmentNames = []string{
 	"ADMIN_ORIGIN",
 	"WEB_ORIGIN",
 	"SESSION_SECRET",
+	"SUPABASE_JWT_SECRET",
 	"COOKIE_DOMAIN",
 	"NODE_ENV",
 }
@@ -53,6 +54,7 @@ func TestLoadOverrides(t *testing.T) {
 	t.Setenv("ADMIN_ORIGIN", "https://admin.example.com///")
 	t.Setenv("WEB_ORIGIN", "https://web.example.com/")
 	t.Setenv("SESSION_SECRET", "  contract-secret  ")
+	t.Setenv("SUPABASE_JWT_SECRET", "  realtime-jwt-secret  ")
 	t.Setenv("COOKIE_DOMAIN", " .snap3d.example.com ")
 	t.Setenv("NODE_ENV", "production")
 	cfg, err := Load()
@@ -67,7 +69,7 @@ func TestLoadOverrides(t *testing.T) {
 	if cfg.AdminOrigin != "https://admin.example.com" || cfg.WebOrigin != "https://web.example.com" {
 		t.Fatalf("origin overrides = %#v", cfg)
 	}
-	if cfg.SessionSecret != "contract-secret" || cfg.CookieDomain != ".snap3d.example.com" || cfg.NodeEnv != "production" {
+	if cfg.SessionSecret != "contract-secret" || cfg.SupabaseJWTSecret != "realtime-jwt-secret" || cfg.CookieDomain != ".snap3d.example.com" || cfg.NodeEnv != "production" {
 		t.Fatalf("session overrides = %#v", cfg)
 	}
 }

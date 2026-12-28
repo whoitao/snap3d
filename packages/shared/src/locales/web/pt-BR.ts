@@ -836,6 +836,11 @@ const ptBR: WebMessages = {
   shareExplodePause: 'Pausa',
   shareExplodeProgress: 'Progresso da explosão',
   shareNoEditHint: 'Vitrine somente leitura, sem controles de edição',
+  shareMultiplayerConnecting: 'Entrando no multijogador…',
+  shareMultiplayerOnline: 'Multijogador · {count} online',
+  shareMultiplayerGuest: 'Entre para participar do passeio',
+  shareMultiplayerFull: 'Sala cheia — modo espectador',
+  shareMultiplayerClosed: 'O multijogador terminou; voltando à visualização solo',
   sceneVersionGateEyebrow: 'Atualização necessária',
   sceneVersionGateTitle: 'Versão da cena muito recente',
   sceneVersionGateDesc:

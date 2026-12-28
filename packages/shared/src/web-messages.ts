@@ -821,6 +821,11 @@ const zhCN = {
   shareExplodePause: '暂停',
   shareExplodeProgress: '拆解进度',
   shareNoEditHint: '只读展示页，不提供编辑入口',
+  shareMultiplayerConnecting: '正在加入多人漫游…',
+  shareMultiplayerOnline: '多人漫游 · 在线 {count} 人',
+  shareMultiplayerGuest: '登录后可参与漫游',
+  shareMultiplayerFull: '房间已满，当前为围观模式',
+  shareMultiplayerClosed: '多人漫游已结束，已切换为单人浏览',
 
   sceneVersionGateEyebrow: '需要更新',
   sceneVersionGateTitle: '场景版本过新',
@@ -2043,6 +2048,11 @@ const enUS: WebMessages = {
   shareExplodePause: 'Pause',
   shareExplodeProgress: 'Explode progress',
   shareNoEditHint: 'Read-only showcase, no editing controls',
+  shareMultiplayerConnecting: 'Joining multiplayer…',
+  shareMultiplayerOnline: 'Multiplayer · {count} online',
+  shareMultiplayerGuest: 'Sign in to join the walk',
+  shareMultiplayerFull: 'Room is full — you are spectating',
+  shareMultiplayerClosed: 'Multiplayer ended — switched to solo viewing',
 
   sceneVersionGateEyebrow: 'Update required',
   sceneVersionGateTitle: 'Scene version too new',

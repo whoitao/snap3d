@@ -829,6 +829,11 @@ const viVN: WebMessages = {
   shareExplodePause: 'Tạm dừng',
   shareExplodeProgress: 'Tiến độ phân rã',
   shareNoEditHint: 'Trưng bày chỉ đọc, không có điều khiển chỉnh sửa',
+  shareMultiplayerConnecting: 'Đang tham gia nhiều người…',
+  shareMultiplayerOnline: 'Nhiều người · {count} trực tuyến',
+  shareMultiplayerGuest: 'Đăng nhập để tham gia dạo bước',
+  shareMultiplayerFull: 'Phòng đã đầy — bạn đang ở chế độ xem',
+  shareMultiplayerClosed: 'Chế độ nhiều người đã kết thúc, chuyển về xem một mình',
   sceneVersionGateEyebrow: 'Cần cập nhật',
   sceneVersionGateTitle: 'Phiên bản cảnh quá mới',
   sceneVersionGateDesc:

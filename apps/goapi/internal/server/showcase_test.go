@@ -12,7 +12,10 @@ import (
 	"github.com/whoitao/snap3d/apps/goapi/internal/showcase"
 )
 
-const testShareID = "99999999-9999-4999-8999-999999999999"
+const (
+	testShareID   = "99999999-9999-4999-8999-999999999999"
+	testJWTSecret = "snap3d-contract-realtime-jwt-secret"
+)
 
 type fakeShowcaseStore struct {
 	policy *showcase.SharePolicy
@@ -47,10 +50,11 @@ func TestShowcaseRoomTokenRolesAndPolicy(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			policy := testCase.policy
 			router := NewRouter(Options{
-				Now:           func() time.Time { return contractNow },
-				AuthStore:     seededAuthStore(),
-				SessionSecret: testSessionSecret,
-				ShowcaseStore: &fakeShowcaseStore{policy: &policy},
+				Now:               func() time.Time { return contractNow },
+				AuthStore:         seededAuthStore(),
+				SessionSecret:     testSessionSecret,
+				SupabaseJWTSecret: testJWTSecret,
+				ShowcaseStore:     &fakeShowcaseStore{policy: &policy},
 			})
 			rec := jsonRequest(router, http.MethodPost, "/v1/showcase/share/"+testShareToken+"/room-token", "", testCase.headers)
 			if rec.Code != testCase.wantStatus {
@@ -74,9 +78,12 @@ func TestShowcaseRoomTokenRolesAndPolicy(t *testing.T) {
 			if testCase.wantRole == "spectator" && !strings.HasPrefix(envelope.Data.Identity.ID, "guest-") {
 				t.Fatalf("guest identity = %q", envelope.Data.Identity.ID)
 			}
-			claims, err := showcase.VerifyRoomToken(envelope.Data.Token, testSessionSecret, contractNow)
+			claims, err := showcase.VerifyRoomToken(envelope.Data.Token, testJWTSecret, contractNow)
 			if err != nil || claims.Role != testCase.wantRole || claims.RoomID != testProjectID {
 				t.Fatalf("claims = %+v, error = %v", claims, err)
+			}
+			if parts := strings.Split(envelope.Data.Token, "."); len(parts) != 3 {
+				t.Fatalf("room token is not a JWT: %q", envelope.Data.Token)
 			}
 		})
 	}

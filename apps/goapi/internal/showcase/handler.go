@@ -65,15 +65,15 @@ type RoomTokenLimit struct {
 }
 
 type Options struct {
-	Store         Store
-	SessionSecret string
-	Now           func() time.Time
-	ResolveUser   func(*gin.Context) *User
+	Store       Store
+	JWTSecret   string
+	Now         func() time.Time
+	ResolveUser func(*gin.Context) *User
 }
 
 type Handler struct {
 	store       Store
-	secret      string
+	jwtSecret   string
 	now         func() time.Time
 	resolveUser func(*gin.Context) *User
 }
@@ -87,7 +87,7 @@ func NewHandler(options Options) *Handler {
 	}
 	return &Handler{
 		store:       options.Store,
-		secret:      options.SessionSecret,
+		jwtSecret:   options.JWTSecret,
 		now:         options.Now,
 		resolveUser: options.ResolveUser,
 	}

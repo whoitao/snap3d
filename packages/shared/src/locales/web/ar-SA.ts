@@ -826,6 +826,11 @@ const arSA: WebMessages = {
   shareExplodePause: 'إيقاف مؤقت',
   shareExplodeProgress: 'تقدم التفكيك',
   shareNoEditHint: 'عرض للقراءة فقط، بدون أدوات تحرير',
+  shareMultiplayerConnecting: 'جارٍ الانضمام إلى اللعب الجماعي…',
+  shareMultiplayerOnline: 'اللعب الجماعي · {count} متصل',
+  shareMultiplayerGuest: 'سجّل الدخول للمشاركة في التجول',
+  shareMultiplayerFull: 'الغرفة ممتلئة — أنت في وضع المشاهدة',
+  shareMultiplayerClosed: 'انتهى اللعب الجماعي وتم الرجوع إلى العرض الفردي',
   sceneVersionGateEyebrow: 'يلزم التحديث',
   sceneVersionGateTitle: 'إصدار المشهد أحدث من المتوقع',
   sceneVersionGateDesc:

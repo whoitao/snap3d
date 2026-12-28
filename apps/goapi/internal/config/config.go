@@ -26,6 +26,7 @@ type Config struct {
 	AdminOrigin             string
 	WebOrigin               string
 	SessionSecret           string
+	SupabaseJWTSecret       string
 	CookieDomain            string
 	SupabaseURL             string
 	SupabaseServiceRoleKey  string
@@ -89,6 +90,7 @@ func Load() (Config, error) {
 		AdminOrigin:             adminOrigin,
 		WebOrigin:               webOrigin,
 		SessionSecret:           strings.TrimSpace(os.Getenv("SESSION_SECRET")),
+		SupabaseJWTSecret:       strings.TrimSpace(os.Getenv("SUPABASE_JWT_SECRET")),
 		CookieDomain:            strings.TrimSpace(os.Getenv("COOKIE_DOMAIN")),
 		SupabaseURL:             strings.TrimRight(strings.TrimSpace(os.Getenv("SUPABASE_URL")), "/"),
 		SupabaseServiceRoleKey:  strings.TrimSpace(os.Getenv("SUPABASE_SERVICE_ROLE_KEY")),

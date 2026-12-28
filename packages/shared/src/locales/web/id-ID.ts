@@ -835,6 +835,11 @@ const idID: WebMessages = {
   shareExplodePause: 'Jeda',
   shareExplodeProgress: 'Progres ledakan',
   shareNoEditHint: 'Pameran hanya baca, tanpa kontrol pengeditan',
+  shareMultiplayerConnecting: 'Bergabung ke multiplayer…',
+  shareMultiplayerOnline: 'Multiplayer · {count} online',
+  shareMultiplayerGuest: 'Masuk untuk ikut berjalan',
+  shareMultiplayerFull: 'Ruangan penuh — mode penonton',
+  shareMultiplayerClosed: 'Multiplayer berakhir, beralih ke tampilan sendiri',
   sceneVersionGateEyebrow: 'Perlu pembaruan',
   sceneVersionGateTitle: 'Versi adegan terlalu baru',
   sceneVersionGateDesc:

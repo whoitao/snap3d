@@ -824,6 +824,11 @@ const hiIN: WebMessages = {
   shareExplodePause: 'रोकें',
   shareExplodeProgress: 'एक्सप्लोड प्रगति',
   shareNoEditHint: 'केवल-पढ़ने योग्य शोकेस, कोई संपादन नियंत्रण नहीं',
+  shareMultiplayerConnecting: 'मल्टीप्लेयर से जुड़ रहे हैं…',
+  shareMultiplayerOnline: 'मल्टीप्लेयर · {count} ऑनलाइन',
+  shareMultiplayerGuest: 'वॉक में शामिल होने के लिए साइन इन करें',
+  shareMultiplayerFull: 'कमरा भरा है — आप दर्शक मोड में हैं',
+  shareMultiplayerClosed: 'मल्टीप्लेयर समाप्त, अब एकल दृश्य',
   sceneVersionGateEyebrow: 'अपडेट आवश्यक',
   sceneVersionGateTitle: 'दृश्य संस्करण बहुत नया है',
   sceneVersionGateDesc:

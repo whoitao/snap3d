@@ -834,6 +834,11 @@ const ruRU: WebMessages = {
   shareExplodePause: 'Пауза',
   shareExplodeProgress: 'Прогресс разнесения',
   shareNoEditHint: 'Витрина только для чтения, без элементов редактирования',
+  shareMultiplayerConnecting: 'Подключение к многопользовательскому режиму…',
+  shareMultiplayerOnline: 'Мультиплеер · онлайн: {count}',
+  shareMultiplayerGuest: 'Войдите, чтобы присоединиться к прогулке',
+  shareMultiplayerFull: 'Комната заполнена — режим наблюдателя',
+  shareMultiplayerClosed: 'Мультиплеер завершён, возвращён одиночный просмотр',
   sceneVersionGateEyebrow: 'Требуется обновление',
   sceneVersionGateTitle: 'Слишком новая версия сцены',
   sceneVersionGateDesc:

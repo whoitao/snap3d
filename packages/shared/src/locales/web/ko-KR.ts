@@ -823,6 +823,11 @@ const koKR: WebMessages = {
   shareExplodePause: '일시정지',
   shareExplodeProgress: '분해 진행률',
   shareNoEditHint: '읽기 전용 쇼케이스이며 편집 컨트롤이 없습니다',
+  shareMultiplayerConnecting: '멀티플레이 참가 중…',
+  shareMultiplayerOnline: '멀티플레이 · 온라인 {count}명',
+  shareMultiplayerGuest: '로그인하면 함께 걸을 수 있습니다',
+  shareMultiplayerFull: '방이 가득 차 관람 모드입니다',
+  shareMultiplayerClosed: '멀티플레이가 종료되어 혼자 보기로 전환했습니다',
   sceneVersionGateEyebrow: '업데이트 필요',
   sceneVersionGateTitle: '장면 버전이 너무 최신입니다',
   sceneVersionGateDesc:

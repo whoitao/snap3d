@@ -7905,6 +7905,30 @@ html[data-theme='dark'] .download-badge {
   font-size: var(--s3d-font-xs);
 }
 
+.share-room-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--share-line);
+  background: var(--share-panel);
+  color: var(--share-muted);
+  font-size: var(--s3d-font-xs);
+  backdrop-filter: blur(10px);
+}
+
+.share-room-status[data-room-status='closed'] {
+  color: var(--s3d-warning, #b45309);
+}
+
+.share-room-signin {
+  color: var(--s3d-brand);
+  font-size: var(--s3d-font-xs);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .share-camera-select {
   display: inline-flex;
   align-items: center;

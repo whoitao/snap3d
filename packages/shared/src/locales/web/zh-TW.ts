@@ -798,6 +798,11 @@ const zhTW: WebMessages = {
   shareExplodePause: '暫停',
   shareExplodeProgress: '拆解進度',
   shareNoEditHint: '唯讀展示，沒有編輯控制項',
+  shareMultiplayerConnecting: '正在加入多人漫遊…',
+  shareMultiplayerOnline: '多人漫遊 · 線上 {count} 人',
+  shareMultiplayerGuest: '登入後即可參與漫遊',
+  shareMultiplayerFull: '房間已滿，目前為圍觀模式',
+  shareMultiplayerClosed: '多人漫遊已結束，已切換為單人瀏覽',
   sceneVersionGateEyebrow: '需要更新',
   sceneVersionGateTitle: '場景版本過新',
   sceneVersionGateDesc:

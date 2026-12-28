@@ -120,6 +120,13 @@
       "when": 1798600000000,
       "tag": "0016_cap_max_nodes",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798700000000,
+      "tag": "0017_realtime_room_policies",
+      "breakpoints": true
     }
   ]
 }

@@ -2,11 +2,13 @@
 
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import type {
-  MultiplayerRole,
-  PublicEnvironment,
-  PublicSharedShowcase,
-  SessionUser,
+import Link from 'next/link'
+import {
+  formatWebMessage,
+  type MultiplayerRole,
+  type PublicEnvironment,
+  type PublicSharedShowcase,
+  type SessionUser,
 } from '@snap3d/shared'
 import {
   animationDuration,
@@ -50,6 +52,9 @@ import { SceneCapabilityGate } from '@/components/scene-capability-gate'
 import { SceneVersionGate } from '@/components/scene-version-gate'
 import { usePageVisible, usePrefersReducedMotion } from '@/components/use-motion-preferences'
 import { OptimizedMeshLayer } from './optimized-mesh-layer'
+import { PeerBroadcaster, type LocalWalkState } from './multiplayer/peer-broadcaster'
+import { PeersLayer } from './multiplayer/peers-layer'
+import { useRoomSession } from './multiplayer/use-room-session'
 import { ShareDoors } from './share-doors'
 import { ViewerMesh } from './share-mesh'
 import { planShareMotion } from './share-motion'
@@ -185,10 +190,27 @@ function ShareSceneViewer({
   }, [doors.excludedMeshIds, motion.excludedMeshIds, operandIds])
 
   const [mode, setMode] = useState<ShareMode>('orbit')
-  // 自动模式下没有可站立地面则不提供漫游；强制启用始终可进入，禁用则始终关闭。
+  // 多人房间：关闭开关时服务端 403，本 hook 停在 disabled，不建立连接。
+  const room = useRoomSession({
+    shareToken: showcase.shareToken,
+    roomId: showcase.id,
+    identity,
+  })
+  const roomActive = room.status === 'connected' || room.status === 'reconnecting'
+  const guestLocked = roomActive && room.reason === 'guest'
+  const roomFull = roomActive && room.reason === 'full'
+  const multiplayerLocked = guestLocked || roomFull
+  const [loginHref, setLoginHref] = useState('/login')
   useEffect(() => {
-    if (!walkAvailable && mode === 'walk') setMode('orbit')
-  }, [walkAvailable, mode])
+    setLoginHref(
+      `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`,
+    )
+  }, [])
+  // 自动模式下没有可站立地面则不提供漫游；强制启用始终可进入，禁用则始终关闭。
+  // 多人漫游开启后，游客与超出容量的玩家同样降级为围观。
+  useEffect(() => {
+    if ((!walkAvailable || multiplayerLocked) && mode === 'walk') setMode('orbit')
+  }, [walkAvailable, multiplayerLocked, mode])
   const [tourPlaying, setTourPlaying] = useState(true)
   const [lodEnabled, setLodEnabled] = useState(false)
   const reducedMotion = usePrefersReducedMotion()
@@ -350,6 +372,14 @@ function ShareSceneViewer({
   // 漫游玩家位置（由 WalkRig 每帧写入）与当前已开启的门扇网格。
   const playerRef = useRef({ x: startPosition[0], z: startPosition[2] })
   const ignoredDoorMeshesRef = useRef<ReadonlySet<string>>(new Set())
+  // 远端广播用的本地状态：出生点先占位，进入漫游后由 WalkRig 每帧覆盖。
+  const localStateRef = useRef<LocalWalkState>({
+    x: walkStartPosition[0],
+    y: 0,
+    z: walkStartPosition[2],
+    yaw: 0,
+    moving: false,
+  })
 
   const modeLabels: Record<ShareMode, string> = {
     orbit: messages.shareModeOrbit,
@@ -447,11 +477,21 @@ function ShareSceneViewer({
               world={walkWorld}
               playerRef={playerRef}
               ignoredDoorMeshesRef={ignoredDoorMeshesRef}
+              localStateRef={localStateRef}
             />
           )}
           {mode === 'tour' && (
             <TourRig start={startPosition} target={target} playing={tourPlaying} />
           )}
+
+          <PeersLayer peers={room.peers} peersRef={room.peersRef} />
+          <PeerBroadcaster
+            active={room.isWalker}
+            identity={room.selfIdentity}
+            role="walker"
+            localStateRef={localStateRef}
+            sendState={room.sendState}
+          />
 
           <ShareDoors
             scene={scene}
@@ -478,25 +518,28 @@ function ShareSceneViewer({
         <div className="share-mode-group">
           <div className="share-modes" role="tablist">
             {(['orbit', 'walk', 'tour'] as const).map((value) => {
-              const walkDisabled = value === 'walk' && !walkAvailable
+              const walkLocked = value === 'walk' && (!walkAvailable || multiplayerLocked)
+              const walkDisabledTitle = !walkAvailable
+                ? walkConfig?.mode === 'disabled'
+                  ? messages.shareWalkDisabled
+                  : messages.shareWalkUnavailable
+                : guestLocked
+                  ? messages.shareMultiplayerGuest
+                  : roomFull
+                    ? messages.shareMultiplayerFull
+                    : undefined
               return (
                 <button
                   type="button"
                   key={value}
                   role="tab"
                   aria-selected={mode === value}
-                  aria-disabled={walkDisabled || undefined}
-                  disabled={walkDisabled}
-                  title={
-                    walkDisabled
-                      ? walkConfig?.mode === 'disabled'
-                        ? messages.shareWalkDisabled
-                        : messages.shareWalkUnavailable
-                      : undefined
-                  }
+                  aria-disabled={walkLocked || undefined}
+                  disabled={walkLocked}
+                  title={walkLocked ? walkDisabledTitle : undefined}
                   className={mode === value ? 'share-mode is-active' : 'share-mode'}
                   onClick={() => {
-                    if (walkDisabled) return
+                    if (walkLocked) return
                     setMove(0, 0)
                     setMode(value)
                   }}
@@ -658,6 +701,33 @@ function ShareSceneViewer({
           >
             {tourPlaying ? messages.shareTourPause : messages.shareTourPlay}
           </button>
+        )}
+
+        {room.status === 'connecting' && (
+          <span className="share-room-status muted small" data-room-status="connecting">
+            {messages.shareMultiplayerConnecting}
+          </span>
+        )}
+        {roomActive && (
+          <span className="share-room-status small" data-room-status={room.status}>
+            {guestLocked
+              ? messages.shareMultiplayerGuest
+              : roomFull
+                ? messages.shareMultiplayerFull
+                : formatWebMessage(messages.shareMultiplayerOnline, {
+                    count: Math.max(1, room.onlineCount),
+                  })}
+          </span>
+        )}
+        {guestLocked && (
+          <Link className="share-room-signin" href={loginHref}>
+            {messages.signIn}
+          </Link>
+        )}
+        {room.status === 'closed' && (
+          <span className="share-room-status muted small" data-room-status="closed">
+            {messages.shareMultiplayerClosed}
+          </span>
         )}
 
         <span className="share-hint">{hint}</span>
@@ -970,6 +1040,7 @@ function WalkRig({
   world,
   playerRef,
   ignoredDoorMeshesRef,
+  localStateRef,
 }: {
   start: [number, number, number]
   target: [number, number, number]
@@ -977,6 +1048,7 @@ function WalkRig({
   world: WalkWorld
   playerRef: RefObject<{ x: number; z: number }>
   ignoredDoorMeshesRef: RefObject<ReadonlySet<string>>
+  localStateRef: RefObject<LocalWalkState>
 }) {
   const camera = useThree((state) => state.camera)
   const gl = useThree((state) => state.gl)
@@ -1088,6 +1160,15 @@ function WalkRig({
     const targetY = p.feet + WALK_EYE_HEIGHT
     p.eyeY += (targetY - p.eyeY) * (1 - Math.exp(-d * 12))
     camera.position.set(p.x, p.eyeY, p.z)
+
+    // 供多人广播采样：位置取脚底，朝向取水平 yaw。
+    localStateRef.current = {
+      x: p.x,
+      y: p.feet,
+      z: p.z,
+      yaw: yaw.current,
+      moving: forward !== 0 || right !== 0,
+    }
   })
 
   return null

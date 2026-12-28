@@ -840,6 +840,11 @@ const esES: WebMessages = {
   shareExplodePause: 'Pausa',
   shareExplodeProgress: 'Progreso de explosión',
   shareNoEditHint: 'Vitrina de solo lectura, sin controles de edición',
+  shareMultiplayerConnecting: 'Conectando al multijugador…',
+  shareMultiplayerOnline: 'Multijugador · {count} en línea',
+  shareMultiplayerGuest: 'Inicia sesión para unirte al recorrido',
+  shareMultiplayerFull: 'Sala llena: modo espectador',
+  shareMultiplayerClosed: 'El multijugador terminó; volvemos a la vista individual',
   sceneVersionGateEyebrow: 'Actualización necesaria',
   sceneVersionGateTitle: 'Versión de escena demasiado reciente',
   sceneVersionGateDesc:

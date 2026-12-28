@@ -50,6 +50,7 @@ type Options struct {
 	MaxProjects         int
 	DisableSceneV3      bool
 	SessionSecret       string
+	SupabaseJWTSecret   string
 	CookieDomain        string
 	SecureCookies       bool
 }
@@ -188,9 +189,9 @@ func NewRouter(options Options) *gin.Engine {
 	authHandler.Register(router)
 
 	showcase.NewHandler(showcase.Options{
-		Store:         options.ShowcaseStore,
-		SessionSecret: options.SessionSecret,
-		Now:           options.Now,
+		Store:     options.ShowcaseStore,
+		JWTSecret: options.SupabaseJWTSecret,
+		Now:       options.Now,
 		ResolveUser: func(c *gin.Context) *showcase.User {
 			user := authHandler.OptionalWebUser(c)
 			if user == nil {
