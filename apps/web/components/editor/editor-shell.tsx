@@ -44,6 +44,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Columns2,
   Download,
   Eye,
   Film,
@@ -58,6 +59,7 @@ import {
   Redo2,
   RotateCw,
   Ruler,
+  Rows2,
   Save,
   Scaling,
   ScanEye,
@@ -159,7 +161,9 @@ const HIERARCHY_DEFAULT_WIDTH = 200
 const HIERARCHY_MIN_WIDTH = 176
 const HIERARCHY_MAX_WIDTH = 320
 const INSPECTOR_WIDTH = 270
+const STACKED_DOCK_WIDTH = 300
 const DOCK_STRIP_WIDTH = 40
+type DockLayout = 'columns' | 'stacked'
 /** 临时暂停云端自动保存以降低数据库 Egress；本地草稿与手动保存不受影响。 */
 const AUTO_CLOUD_SAVE_ENABLED = false
 /** 恢复自动保存后的空闲防抖间隔：5 分钟。 */
@@ -263,6 +267,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   const [hierarchyOpen, setHierarchyOpen] = useState(true)
   const [inspectorOpen, setInspectorOpen] = useState(true)
   const [hierarchyWidth, setHierarchyWidth] = useState(HIERARCHY_DEFAULT_WIDTH)
+  const [dockLayout, setDockLayout] = useState<DockLayout>('columns')
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [adjustOpen, setAdjustOpen] = useState(false)
@@ -341,6 +346,9 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
           Math.min(HIERARCHY_MAX_WIDTH, Math.max(HIERARCHY_MIN_WIDTH, stored.hierarchyWidth)),
         )
       }
+      if (stored.dockLayout === 'columns' || stored.dockLayout === 'stacked') {
+        setDockLayout(stored.dockLayout)
+      }
       if (typeof stored.dockOpen === 'boolean') setDockOpen(stored.dockOpen)
       if (typeof stored.libraryOpen === 'boolean') setLibraryOpen(stored.libraryOpen)
       if (typeof stored.hierarchyOpen === 'boolean') setHierarchyOpen(stored.hierarchyOpen)
@@ -357,6 +365,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
   useEffect(() => {
     const payload = {
       hierarchyWidth,
+      dockLayout,
       dockOpen,
       libraryOpen,
       hierarchyOpen,
@@ -369,7 +378,16 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     } catch {
       // 隐私模式写入失败不影响编辑。
     }
-  }, [hierarchyWidth, dockOpen, libraryOpen, hierarchyOpen, inspectorOpen, xray, snapEnabled])
+  }, [
+    hierarchyWidth,
+    dockLayout,
+    dockOpen,
+    libraryOpen,
+    hierarchyOpen,
+    inspectorOpen,
+    xray,
+    snapEnabled,
+  ])
 
   // 拆解预览进度按项目记在本机：刷新后恢复上次位置，不写入场景、不进撤销栈。
   useEffect(() => {
@@ -1583,11 +1601,13 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
     state.setActiveCamera(id)
   }
 
-  const showSplitter = hierarchyOpen && inspectorOpen
-  const dockWidth =
-    (hierarchyOpen ? hierarchyWidth : DOCK_STRIP_WIDTH) +
-    (inspectorOpen ? INSPECTOR_WIDTH : DOCK_STRIP_WIDTH) +
-    (showSplitter ? 4 : 0)
+  const isStackedDock = dockLayout === 'stacked'
+  const showSplitter = hierarchyOpen && inspectorOpen && !isStackedDock
+  const dockWidth = isStackedDock
+    ? STACKED_DOCK_WIDTH
+    : (hierarchyOpen ? hierarchyWidth : DOCK_STRIP_WIDTH) +
+      (inspectorOpen ? INSPECTOR_WIDTH : DOCK_STRIP_WIDTH) +
+      (showSplitter ? 4 : 0)
   const dockStyle = { '--dock-width': `${dockWidth}px` } as CSSProperties
   /* 画布铺满工作区，面板浮在其上；折叠时变量归零，供视口右上角按钮定位。 */
   const bodyStyle = {
@@ -2137,6 +2157,25 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
               <ChevronLeft size={14} aria-hidden="true" />
             )}
           </button>
+          {dockOpen && (
+            <button
+              type="button"
+              className="editor-dock-layout-toggle"
+              title={
+                isStackedDock ? messages.editorDockSwitchColumns : messages.editorDockSwitchStacked
+              }
+              aria-label={
+                isStackedDock ? messages.editorDockSwitchColumns : messages.editorDockSwitchStacked
+              }
+              onClick={() => setDockLayout(isStackedDock ? 'columns' : 'stacked')}
+            >
+              {isStackedDock ? (
+                <Columns2 size={14} aria-hidden="true" />
+              ) : (
+                <Rows2 size={14} aria-hidden="true" />
+              )}
+            </button>
+          )}
 
           {previewMode && (
             <button
@@ -2151,7 +2190,13 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
         </section>
 
         <aside
-          className={dockOpen ? 'editor-dock' : 'editor-dock is-collapsed'}
+          className={
+            dockOpen
+              ? isStackedDock
+                ? 'editor-dock is-stacked'
+                : 'editor-dock'
+              : 'editor-dock is-collapsed'
+          }
           style={dockStyle}
           aria-hidden={!dockOpen}
         >

@@ -225,6 +225,8 @@ const idID: WebMessages = {
   editorNoNodes: 'Adegan kosong',
   editorInspector: 'Inspektur',
   editorCollapse: 'Ciutkan',
+  editorDockSwitchStacked: 'Beralih ke tata letak bertumpuk',
+  editorDockSwitchColumns: 'Beralih ke tata letak berdampingan',
   editorExpand: 'Bentangkan',
   editorNoSelection: 'Pilih objek di kanvas atau di hierarki',
   editorNodeName: 'Nama',

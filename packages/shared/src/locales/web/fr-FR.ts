@@ -228,6 +228,8 @@ const frFR: WebMessages = {
   editorNoNodes: 'La scène est vide',
   editorInspector: 'Inspecteur',
   editorCollapse: 'Réduire',
+  editorDockSwitchStacked: 'Passer à la disposition verticale',
+  editorDockSwitchColumns: 'Passer à la disposition côte à côte',
   editorExpand: 'Développer',
   editorNoSelection: 'Sélectionnez un objet sur le canevas ou dans la hiérarchie',
   editorNodeName: 'Nom',

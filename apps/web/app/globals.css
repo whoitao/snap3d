@@ -3785,7 +3785,7 @@ html[data-theme='dark'] .download-badge {
   pointer-events: none;
 }
 
-/* 右侧双列停靠区：层级在左、属性在右，宽度由变量控制。 */
+/* 右侧停靠区：默认层级在左、属性在右；切换上下布局后层级在上、属性在下。 */
 .editor-dock {
   position: relative;
   isolation: isolate;
@@ -3896,7 +3896,47 @@ html[data-theme='dark'] .download-badge {
   white-space: nowrap;
 }
 
+@media (min-width: 1121px) {
+  /* 上下布局：单列宽度 300px，层级在上、属性在下，与窄屏响应式行为保持一致。 */
+  .editor-dock.is-stacked {
+    flex-direction: column;
+  }
+
+  .editor-dock.is-stacked .editor-dock-col.is-hierarchy {
+    flex: 0 0 45%;
+    border-bottom: 1px solid var(--s3d-border);
+  }
+
+  .editor-dock.is-stacked .editor-dock-col.is-inspector {
+    flex: 1 1 auto;
+  }
+
+  .editor-dock.is-stacked .editor-dock-strip {
+    flex: 0 0 32px;
+    border-inline-end: none;
+    border-bottom: 1px solid var(--s3d-border);
+  }
+
+  .editor-dock.is-stacked .editor-dock-strip.is-end {
+    border-bottom: none;
+    border-inline-start: none;
+    border-top: 1px solid var(--s3d-border);
+  }
+
+  .editor-dock.is-stacked .editor-dock-strip button {
+    flex-direction: row;
+    justify-content: center;
+    padding: 0 12px;
+  }
+
+  .editor-dock.is-stacked .editor-dock-strip button span {
+    writing-mode: horizontal-tb;
+    letter-spacing: normal;
+  }
+}
+
 .editor-dock-toggle,
+.editor-dock-layout-toggle,
 .editor-library-toggle {
   position: absolute;
   top: 10px;
@@ -3917,18 +3957,24 @@ html[data-theme='dark'] .download-badge {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
 
+.editor-dock-layout-toggle {
+  inset-inline-end: calc(var(--dock-width, 0px) + 10px + 34px);
+}
+
 .editor-library-toggle {
   inset-inline-end: auto;
   inset-inline-start: 10px;
 }
 
 .editor-dock-toggle:hover,
+.editor-dock-layout-toggle:hover,
 .editor-library-toggle:hover {
   background: var(--s3d-elevated);
   color: var(--s3d-text);
 }
 
 .editor-dock-toggle:focus-visible,
+.editor-dock-layout-toggle:focus-visible,
 .editor-library-toggle:focus-visible {
   outline: none;
   box-shadow: var(--s3d-ring);
@@ -4961,7 +5007,7 @@ html[data-theme='dark'] .download-badge {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 28px;
+  min-height: 24px;
   padding-inline-end: 8px;
   color: var(--s3d-text);
   font-size: var(--s3d-font-sm);
@@ -6949,6 +6995,7 @@ html[data-theme='dark'] .download-badge {
 .editor-shell.is-previewing .editor-library-toggle,
 .editor-shell.is-previewing .editor-dock,
 .editor-shell.is-previewing .editor-dock-toggle,
+.editor-shell.is-previewing .editor-dock-layout-toggle,
 .editor-shell.is-previewing .editor-footer,
 .editor-shell.is-previewing .timeline-panel,
 .editor-shell.is-previewing .transform-hud,
@@ -7191,6 +7238,10 @@ html[data-theme='dark'] .download-badge {
 
   .editor-dock-toggle {
     inset-inline-end: calc(300px + 10px);
+  }
+
+  .editor-dock-layout-toggle {
+    display: none;
   }
 
   .editor-body:has(.editor-dock.is-collapsed) .editor-dock-toggle {

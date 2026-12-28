@@ -225,6 +225,8 @@ const deDE: WebMessages = {
   editorNoNodes: 'Die Szene ist leer',
   editorInspector: 'Inspektor',
   editorCollapse: 'Einklappen',
+  editorDockSwitchStacked: 'Zur gestapelten Anordnung wechseln',
+  editorDockSwitchColumns: 'Zur nebeneinanderliegenden Anordnung wechseln',
   editorExpand: 'Ausklappen',
   editorNoSelection: 'Wählen Sie ein Objekt auf der Leinwand oder in der Hierarchie',
   editorNodeName: 'Name',

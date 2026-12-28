@@ -221,6 +221,8 @@ const koKR: WebMessages = {
   editorNoNodes: '장면이 비어 있습니다',
   editorInspector: '속성',
   editorCollapse: '접기',
+  editorDockSwitchStacked: '상하 레이아웃으로 전환',
+  editorDockSwitchColumns: '나란히 레이아웃으로 전환',
   editorExpand: '펼치기',
   editorNoSelection: '캔버스 또는 계층에서 객체를 선택하세요',
   editorNodeName: '이름',

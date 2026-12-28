@@ -217,6 +217,8 @@ const zhTW: WebMessages = {
   editorNoNodes: '場景是空的',
   editorInspector: '屬性面板',
   editorCollapse: '收起',
+  editorDockSwitchStacked: '切換為上下版面',
+  editorDockSwitchColumns: '切換為並排版面',
   editorExpand: '展開',
   editorNoSelection: '在畫布或階層中選取物件',
   editorNodeName: '名稱',

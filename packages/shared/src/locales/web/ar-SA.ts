@@ -226,6 +226,8 @@ const arSA: WebMessages = {
   editorNoNodes: 'المشهد فارغ',
   editorInspector: 'المُفتّش',
   editorCollapse: 'طي',
+  editorDockSwitchStacked: 'التبديل إلى تخطيط عمودي',
+  editorDockSwitchColumns: 'التبديل إلى تخطيط جانبي',
   editorExpand: 'توسيع',
   editorNoSelection: 'حدّد كائنًا على اللوحة أو في التسلسل الهرمي',
   editorNodeName: 'الاسم',

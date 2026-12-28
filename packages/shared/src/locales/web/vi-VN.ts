@@ -224,6 +224,8 @@ const viVN: WebMessages = {
   editorNoNodes: 'Cảnh trống',
   editorInspector: 'Bảng thuộc tính',
   editorCollapse: 'Thu gọn',
+  editorDockSwitchStacked: 'Chuyển sang bố cục xếp chồng',
+  editorDockSwitchColumns: 'Chuyển sang bố cục song song',
   editorExpand: 'Mở rộng',
   editorNoSelection: 'Chọn một đối tượng trên khung vẽ hoặc trong phân cấp',
   editorNodeName: 'Tên',

@@ -225,6 +225,8 @@ const ptBR: WebMessages = {
   editorNoNodes: 'A cena está vazia',
   editorInspector: 'Inspetor',
   editorCollapse: 'Recolher',
+  editorDockSwitchStacked: 'Alternar para layout empilhado',
+  editorDockSwitchColumns: 'Alternar para layout lado a lado',
   editorExpand: 'Expandir',
   editorNoSelection: 'Selecione um objeto na tela ou na hierarquia',
   editorNodeName: 'Nome',

@@ -223,6 +223,8 @@ const jaJP: WebMessages = {
   editorNoNodes: 'シーンは空です',
   editorInspector: 'インスペクター',
   editorCollapse: '折りたたむ',
+  editorDockSwitchStacked: '上下レイアウトに切り替え',
+  editorDockSwitchColumns: '並列レイアウトに切り替え',
   editorExpand: '展開',
   editorNoSelection: 'キャンバスまたは階層でオブジェクトを選択してください',
   editorNodeName: '名前',

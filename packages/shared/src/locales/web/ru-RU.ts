@@ -223,6 +223,8 @@ const ruRU: WebMessages = {
   editorNoNodes: 'Сцена пуста',
   editorInspector: 'Инспектор',
   editorCollapse: 'Свернуть',
+  editorDockSwitchStacked: 'Переключить на вертикальную компоновку',
+  editorDockSwitchColumns: 'Переключить на горизонтальную компоновку',
   editorExpand: 'Развернуть',
   editorNoSelection: 'Выберите объект на холсте или в иерархии',
   editorNodeName: 'Название',

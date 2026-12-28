@@ -226,6 +226,8 @@ const esES: WebMessages = {
   editorNoNodes: 'La escena está vacía',
   editorInspector: 'Inspector',
   editorCollapse: 'Contraer',
+  editorDockSwitchStacked: 'Cambiar a diseño apilado',
+  editorDockSwitchColumns: 'Cambiar a diseño en paralelo',
   editorExpand: 'Expandir',
   editorNoSelection: 'Selecciona un objeto en el lienzo o en la jerarquía',
   editorNodeName: 'Nombre',
