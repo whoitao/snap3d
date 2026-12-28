@@ -106,7 +106,11 @@ export function SiteHeader({ user }: SiteHeaderProps) {
   if (pathname?.startsWith('/editor')) return null
 
   const navLink = (href: string, label: string) => (
-    <Link href={href} className={pathname === href ? 'nav-link is-active' : 'nav-link'}>
+    <Link
+      href={href}
+      prefetch={href === '/workspace'}
+      className={pathname === href ? 'nav-link is-active' : 'nav-link'}
+    >
       {label}
     </Link>
   )

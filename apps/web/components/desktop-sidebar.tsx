@@ -82,8 +82,8 @@ export function DesktopSidebar({ user }: DesktopSidebarProps) {
     }
   }
 
-  // 编辑器使用自有顶栏与满屏画布，隐藏侧栏。
-  if (pathname?.startsWith('/editor')) return null
+  // 编辑器使用自有顶栏与满屏画布；普通浏览器不渲染桌面侧栏，避免隐藏链接参与预取。
+  if (!shellActive || pathname?.startsWith('/editor')) return null
 
   const workspaceActive = pathname?.startsWith('/workspace') ?? false
   const docsActive = pathname?.startsWith('/docs') ?? false

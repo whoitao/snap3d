@@ -524,7 +524,7 @@ export function WorkspacePanel() {
                     </div>
                     <div className="project-actions">
                       {project.status === 'published' && project.shareUrl && (
-                        <Link
+                        <a
                           className="link-button"
                           href={project.shareUrl}
                           target="_blank"
@@ -534,11 +534,12 @@ export function WorkspacePanel() {
                         >
                           <Eye className="action-icon" size={15} aria-hidden="true" />
                           <span className="action-label">{messages.previewProject}</span>
-                        </Link>
+                        </a>
                       )}
                       <Link
                         className="link-button"
                         href={`/editor/${project.id}`}
+                        prefetch={false}
                         title={messages.openEditor}
                         aria-label={messages.openEditor}
                       >
