@@ -30,6 +30,10 @@ const idID: AdminMessages = {
   modelOpenAction: 'Buka file publik',
   modelProjectUnavailable: 'Proyek dihapus',
   modelLoadFailed: 'Gagal memuat model yang diimpor',
+  modelDeleteConfirm:
+    'Hapus model {name}? File dan catatan akan dihapus secara permanen, dan proyek yang mereferensikan model ini mungkin tidak lagi tampil dengan benar.',
+  modelDeleted: 'Model dihapus',
+  modelDeleteFailed: 'Gagal menghapus model',
   navUsers: 'Pengguna',
   navRoles: 'Peran',
   navSettings: 'Pengaturan',

@@ -117,8 +117,9 @@ func (f *fakeP5Content) CreateSceneTemplate(_ context.Context, input content.Sce
 
 type fakeProjectModels struct {
 	projects.ModelStore
-	usage     projects.Usage
-	recordErr error
+	usage        projects.Usage
+	recordErr    error
+	deletedModel *projects.AdminModel
 }
 
 func (f *fakeProjectModels) ModelUsage(context.Context, string) (projects.Usage, error) {
@@ -129,6 +130,9 @@ func (f *fakeProjectModels) RecordModel(context.Context, projects.RecordModelInp
 }
 func (f *fakeProjectModels) ProjectModelCatalog(context.Context, string) (*projects.ModelCatalog, error) {
 	return &projects.ModelCatalog{Models: map[string]projects.ModelInfo{}}, nil
+}
+func (f *fakeProjectModels) DeleteAdminModel(context.Context, string) (*projects.AdminModel, error) {
+	return f.deletedModel, nil
 }
 
 type fakeProjectStorage struct {
@@ -347,5 +351,35 @@ func TestNodeP5Golden(t *testing.T) {
 	}
 	if count != 6 {
 		t.Fatalf("P5 golden cases = %d, want 6", count)
+	}
+}
+
+func TestAdminDeleteModelRemovesRecordAndStorage(t *testing.T) {
+	authStore := seededAuthStore()
+	admin := adminUser("content_admin", []string{"projects:read_all", "projects:moderate"})
+	authStore.addUser(admin, "")
+	modelStore := &fakeProjectModels{deletedModel: &projects.AdminModel{ID: testProjectID, ProjectID: testProjectID, Name: "chair.glb", StoragePath: "models/projects/p/m.glb"}}
+	storage := &fakeProjectStorage{}
+	router := NewRouter(Options{
+		Version: "0.1.0", StartedAt: contractNow, Now: func() time.Time { return contractNow },
+		AuthStore: authStore, SessionSecret: testSessionSecret,
+		ProjectStore: &fakeProjectStore{}, ProjectModelStore: modelStore, ProjectStorage: storage,
+	})
+	rec := jsonRequest(router, http.MethodDelete, "/v1/admin/models/"+testProjectID, "", adminHeaders(admin, "csrf-admin"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if storage.removed != "models/projects/p/m.glb" {
+		t.Fatalf("removed = %q", storage.removed)
+	}
+
+	modelStore.deletedModel = nil
+	rec = jsonRequest(router, http.MethodDelete, "/v1/admin/models/"+testProjectID, "", adminHeaders(admin, "csrf-admin"))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("missing status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	rec = jsonRequest(router, http.MethodDelete, "/v1/admin/models/not-a-uuid", "", adminHeaders(admin, "csrf-admin"))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("invalid id status = %d", rec.Code)
 	}
 }

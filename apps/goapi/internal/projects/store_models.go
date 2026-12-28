@@ -100,6 +100,19 @@ func (s *PGStore) ListAdminModels(ctx context.Context, query AdminModelQuery) ([
 	return items, total, rows.Err()
 }
 
+// DeleteAdminModel 删除导入模型台账并返回被删记录的关键信息（用于清理存储与审计）。
+func (s *PGStore) DeleteAdminModel(ctx context.Context, id string) (*AdminModel, error) {
+	var item AdminModel
+	err := s.pool.QueryRow(ctx, `delete from project_models where id::text = $1 returning id::text, project_id::text, name, path`).Scan(&item.ID, &item.ProjectID, &item.Name, &item.StoragePath)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
 const assetModelSelect = `select id::text, key, name, format, path, bytes, triangle_count, vertex_count, mesh_count, manifest, thumbnail_url, license, license_url, vendor, is_active, created_by::text, created_at, updated_at from asset_models`
 
 func scanAssetModel(row interface{ Scan(...any) error }) (*AssetModel, error) {

@@ -1,7 +1,12 @@
 'use client'
 
 import type { AdminModelView, PaginatedData } from '@snap3d/shared'
-import { DEFAULT_PAGE_LIMIT } from '@snap3d/shared'
+import {
+  ADMIN_PERMISSIONS,
+  DEFAULT_PAGE_LIMIT,
+  formatAdminMessage,
+  hasPermission,
+} from '@snap3d/shared'
 import {
   Alert,
   App,
@@ -16,8 +21,10 @@ import {
 } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 
+import { useAdminProfile } from '@/components/admin-profile'
 import { AdminTable } from '@/components/admin-table'
 import { useAdminPreferences } from '@/components/preferences-provider'
+import { FIXED_ACTIONS_COLUMN } from '@/components/table-actions'
 import { ApiError, apiFetch } from '@/lib/api'
 import { modelStorageUrl } from '@/lib/storage'
 
@@ -36,8 +43,10 @@ function formatBytes(bytes: number): string {
 }
 
 export function ModelPanel() {
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
   const { messages: t, locale } = useAdminPreferences()
+  const admin = useAdminProfile()
+  const canModerate = hasPermission(admin.permissions, ADMIN_PERMISSIONS.PROJECTS_MODERATE)
 
   const [result, setResult] = useState<PaginatedData<AdminModelView> | null>(null)
   const [loading, setLoading] = useState(true)
@@ -47,6 +56,7 @@ export function ModelPanel() {
   const [format, setFormat] = useState<'all' | AdminModelView['format']>('all')
   const [status, setStatus] = useState<'all' | AdminModelView['status']>('all')
   const [detail, setDetail] = useState<AdminModelView | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -73,6 +83,35 @@ export function ModelPanel() {
   useEffect(() => {
     void load()
   }, [load])
+
+  const remove = async (record: AdminModelView) => {
+    setDeletingId(record.id)
+    try {
+      await apiFetch(`/v1/admin/models/${record.id}`, { method: 'DELETE' })
+      message.success(t.modelDeleted)
+      if (detail?.id === record.id) setDetail(null)
+      if (result && result.items.length === 1 && page > 1) {
+        setPage(page - 1)
+      } else {
+        await load()
+      }
+    } catch (caught) {
+      message.error(caught instanceof ApiError ? caught.message : t.modelDeleteFailed)
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
+  const confirmRemove = (record: AdminModelView) => {
+    modal.confirm({
+      title: t.delete,
+      content: formatAdminMessage(t.modelDeleteConfirm, { name: record.name }),
+      okText: t.delete,
+      okButtonProps: { danger: true },
+      cancelText: t.cancel,
+      onOk: () => remove(record),
+    })
+  }
 
   const statusLabel: Record<AdminModelView['status'], string> = {
     ready: t.modelStatusReady,
@@ -230,6 +269,29 @@ export function ModelPanel() {
             render: (value: string | null) =>
               value ? new Date(value).toLocaleString(locale) : '—',
           },
+          ...(canModerate
+            ? [
+                {
+                  title: t.actions,
+                  key: 'actions',
+                  ...FIXED_ACTIONS_COLUMN,
+                  render: (_: unknown, record: AdminModelView) => (
+                    <Button
+                      type="link"
+                      size="small"
+                      danger
+                      loading={deletingId === record.id}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        confirmRemove(record)
+                      }}
+                    >
+                      {t.delete}
+                    </Button>
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
 

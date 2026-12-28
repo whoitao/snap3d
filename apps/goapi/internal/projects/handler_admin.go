@@ -453,6 +453,28 @@ func (h *Handler) listAdminModels(c *gin.Context) {
 	success(c, h.now, http.StatusOK, gin.H{"items": items, "pagination": pagination(query.Page, query.Limit, total)})
 }
 
+func (h *Handler) deleteAdminModel(c *gin.Context) {
+	id := c.Param("id")
+	if !uuidPattern.MatchString(id) {
+		fail(c, h.now, http.StatusNotFound, response.CodeNotFound, "", nil, nil)
+		return
+	}
+	removed, err := h.models.DeleteAdminModel(c.Request.Context(), id)
+	if err != nil {
+		internal(c, h.now, err)
+		return
+	}
+	if removed == nil {
+		fail(c, h.now, http.StatusNotFound, response.CodeNotFound, "", nil, nil)
+		return
+	}
+	if h.storage != nil && removed.StoragePath != "" {
+		_ = h.storage.RemoveModel(removed.StoragePath)
+	}
+	writeAudit(c, h.auditStore, "model.delete", "project_model", id, gin.H{"projectId": removed.ProjectID, "name": removed.Name, "storagePath": removed.StoragePath})
+	success(c, h.now, http.StatusOK, nil)
+}
+
 func (h *Handler) listAdminProjects(c *gin.Context) {
 	query, bodyErr := parseAdminProjectQuery(c.Request.URL.Query())
 	if bodyErr != nil {

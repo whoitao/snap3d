@@ -31,6 +31,10 @@ const deDE: AdminMessages = {
   modelOpenAction: 'Öffentliche Datei öffnen',
   modelProjectUnavailable: 'Projekt gelöscht',
   modelLoadFailed: 'Importierte Modelle konnten nicht geladen werden',
+  modelDeleteConfirm:
+    'Modell {name} löschen? Datei und Eintrag werden dauerhaft entfernt; Projekte, die dieses Modell referenzieren, werden möglicherweise nicht mehr korrekt angezeigt.',
+  modelDeleted: 'Modell gelöscht',
+  modelDeleteFailed: 'Löschen des Modells fehlgeschlagen',
   navUsers: 'Benutzer',
   navRoles: 'Rollen',
   navSettings: 'Einstellungen',

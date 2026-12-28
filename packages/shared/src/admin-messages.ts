@@ -655,6 +655,10 @@ const zhCN = {
   modelOpenAction: '打开公开文件',
   modelProjectUnavailable: '项目已删除',
   modelLoadFailed: '加载模型台账失败',
+  modelDeleteConfirm:
+    '确定删除模型 {name} 吗？文件与记录将被永久删除，引用该模型的项目可能无法正常显示。',
+  modelDeleted: '模型已删除',
+  modelDeleteFailed: '删除模型失败',
 
   errorTitle: '页面出错了',
   errorDesc: '渲染过程中发生异常，请重试或返回概览。',
@@ -1331,6 +1335,10 @@ const enUS: AdminMessages = {
   modelOpenAction: 'Open public file',
   modelProjectUnavailable: 'Project deleted',
   modelLoadFailed: 'Failed to load imported models',
+  modelDeleteConfirm:
+    'Delete model {name}? The file and record will be permanently removed, and projects referencing this model may stop displaying correctly.',
+  modelDeleted: 'Model deleted',
+  modelDeleteFailed: 'Failed to delete model',
 
   errorTitle: 'Something went wrong',
   errorDesc: 'An error occurred while rendering this page. Retry or return to the overview.',

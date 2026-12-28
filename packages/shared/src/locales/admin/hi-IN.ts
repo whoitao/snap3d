@@ -31,6 +31,10 @@ const hiIN: AdminMessages = {
   modelOpenAction: 'सार्वजनिक फ़ाइल खोलें',
   modelProjectUnavailable: 'प्रोजेक्ट हटाया गया',
   modelLoadFailed: 'आयातित मॉडल लोड नहीं हो सके',
+  modelDeleteConfirm:
+    'क्या आप मॉडल {name} हटाना चाहते हैं? फ़ाइल और रिकॉर्ड स्थायी रूप से हटा दिए जाएंगे, और इस मॉडल को संदर्भित प्रोजेक्ट ठीक से प्रदर्शित नहीं हो सकते हैं।',
+  modelDeleted: 'मॉडल हटा दिया गया',
+  modelDeleteFailed: 'मॉडल हटाने में विफल',
   navUsers: 'उपयोगकर्ता',
   navRoles: 'भूमिकाएँ',
   navSettings: 'सेटिंग्स',

@@ -31,6 +31,10 @@ const frFR: AdminMessages = {
   modelOpenAction: 'Ouvrir le fichier public',
   modelProjectUnavailable: 'Projet supprimé',
   modelLoadFailed: 'Échec du chargement des modèles importés',
+  modelDeleteConfirm:
+    'Supprimer le modèle {name} ? Le fichier et l’enregistrement seront définitivement supprimés, et les projets référençant ce modèle pourraient ne plus s’afficher correctement.',
+  modelDeleted: 'Modèle supprimé',
+  modelDeleteFailed: 'Échec de la suppression du modèle',
   navUsers: 'Utilisateurs',
   navRoles: 'Rôles',
   navSettings: 'Paramètres',

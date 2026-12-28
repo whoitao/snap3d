@@ -31,6 +31,10 @@ const jaJP: AdminMessages = {
   modelOpenAction: '公開ファイルを開く',
   modelProjectUnavailable: 'プロジェクトは削除済み',
   modelLoadFailed: 'インポートモデルの読み込みに失敗しました',
+  modelDeleteConfirm:
+    'モデル {name} を削除しますか？ファイルとレコードは完全に削除され、このモデルを参照するプロジェクトが正しく表示されなくなる可能性があります。',
+  modelDeleted: 'モデルを削除しました',
+  modelDeleteFailed: 'モデルの削除に失敗しました',
   navUsers: 'ユーザー',
   navRoles: 'ロール',
   navSettings: '設定',

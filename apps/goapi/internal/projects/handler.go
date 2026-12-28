@@ -97,6 +97,7 @@ func (h *Handler) Register(engine *gin.Engine) {
 	admin.POST("/asset-models", auth.RequirePermission("library:write", h.now), h.createAssetModel)
 	admin.PATCH("/asset-models/:id", auth.RequirePermission("library:write", h.now), h.updateAssetModel)
 	admin.GET("/models", auth.RequirePermission("projects:read_all", h.now), h.listAdminModels)
+	admin.DELETE("/models/:id", auth.RequirePermission("projects:moderate", h.now), h.deleteAdminModel)
 	admin.GET("/projects", auth.RequirePermission("projects:read_all", h.now), h.listAdminProjects)
 	admin.GET("/projects/:id", auth.RequirePermission("projects:read_all", h.now), h.getAdminProject)
 	admin.POST("/projects/:id/unpublish", auth.RequirePermission("projects:moderate", h.now), h.unpublishAdminProject)

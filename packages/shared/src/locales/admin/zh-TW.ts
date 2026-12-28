@@ -30,6 +30,10 @@ const zhTW: AdminMessages = {
   modelOpenAction: '開啟公開檔案',
   modelProjectUnavailable: '專案已刪除',
   modelLoadFailed: '載入模型清單失敗',
+  modelDeleteConfirm:
+    '確定刪除模型 {name} 嗎？檔案與記錄將被永久刪除，引用該模型的專案可能無法正常顯示。',
+  modelDeleted: '模型已刪除',
+  modelDeleteFailed: '刪除模型失敗',
   navUsers: '使用者',
   navRoles: '角色',
   navSettings: '設定',

@@ -32,6 +32,10 @@ const esES: AdminMessages = {
   modelOpenAction: 'Abrir archivo público',
   modelProjectUnavailable: 'Proyecto eliminado',
   modelLoadFailed: 'No se pudieron cargar los modelos importados',
+  modelDeleteConfirm:
+    '¿Eliminar el modelo {name}? El archivo y el registro se eliminarán de forma permanente y los proyectos que hagan referencia a este modelo podrían dejar de mostrarse correctamente.',
+  modelDeleted: 'Modelo eliminado',
+  modelDeleteFailed: 'No se pudo eliminar el modelo',
   navUsers: 'Usuarios',
   navRoles: 'Roles',
   navSettings: 'Ajustes',

@@ -31,6 +31,10 @@ const arSA: AdminMessages = {
   modelOpenAction: 'فتح الملف العام',
   modelProjectUnavailable: 'تم حذف المشروع',
   modelLoadFailed: 'تعذّر تحميل النماذج المستوردة',
+  modelDeleteConfirm:
+    'هل تريد حذف النموذج {name}؟ سيتم حذف الملف والسجل نهائيًا، وقد تتوقف المشاريع التي تشير إلى هذا النموذج عن العرض بشكل صحيح.',
+  modelDeleted: 'تم حذف النموذج',
+  modelDeleteFailed: 'تعذر حذف النموذج',
   navUsers: 'المستخدمون',
   navRoles: 'الأدوار',
   navSettings: 'الإعدادات',

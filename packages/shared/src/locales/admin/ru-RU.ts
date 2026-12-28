@@ -32,6 +32,10 @@ const ruRU: AdminMessages = {
   modelOpenAction: 'Открыть публичный файл',
   modelProjectUnavailable: 'Проект удалён',
   modelLoadFailed: 'Не удалось загрузить импортированные модели',
+  modelDeleteConfirm:
+    'Удалить модель {name}? Файл и запись будут удалены без возможности восстановления; проекты, ссылающиеся на эту модель, могут перестать корректно отображаться.',
+  modelDeleted: 'Модель удалена',
+  modelDeleteFailed: 'Не удалось удалить модель',
   navUsers: 'Пользователи',
   navRoles: 'Роли',
   navSettings: 'Настройки',

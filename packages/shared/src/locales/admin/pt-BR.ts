@@ -31,6 +31,10 @@ const ptBR: AdminMessages = {
   modelOpenAction: 'Abrir arquivo público',
   modelProjectUnavailable: 'Projeto excluído',
   modelLoadFailed: 'Falha ao carregar modelos importados',
+  modelDeleteConfirm:
+    'Excluir o modelo {name}? O arquivo e o registro serão removidos permanentemente, e projetos que referenciam este modelo podem deixar de ser exibidos corretamente.',
+  modelDeleted: 'Modelo excluído',
+  modelDeleteFailed: 'Falha ao excluir o modelo',
   navUsers: 'Usuários',
   navRoles: 'Funções',
   navSettings: 'Configurações',

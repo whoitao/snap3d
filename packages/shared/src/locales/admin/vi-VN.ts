@@ -30,6 +30,10 @@ const viVN: AdminMessages = {
   modelOpenAction: 'Mở tệp công khai',
   modelProjectUnavailable: 'Dự án đã xóa',
   modelLoadFailed: 'Không thể tải danh sách mô hình đã nhập',
+  modelDeleteConfirm:
+    'Xóa mô hình {name}? Tệp và bản ghi sẽ bị xóa vĩnh viễn, và các dự án tham chiếu đến mô hình này có thể không hiển thị đúng.',
+  modelDeleted: 'Đã xóa mô hình',
+  modelDeleteFailed: 'Xóa mô hình thất bại',
   navUsers: 'Người dùng',
   navRoles: 'Vai trò',
   navSettings: 'Cài đặt',

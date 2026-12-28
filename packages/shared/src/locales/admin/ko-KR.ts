@@ -30,6 +30,10 @@ const koKR: AdminMessages = {
   modelOpenAction: '공개 파일 열기',
   modelProjectUnavailable: '프로젝트가 삭제됨',
   modelLoadFailed: '모델 목록을 불러오지 못했습니다',
+  modelDeleteConfirm:
+    '모델 {name}을(를) 삭제하시겠습니까? 파일과 기록이 영구적으로 삭제되며, 이 모델을 참조하는 프로젝트가 정상적으로 표시되지 않을 수 있습니다.',
+  modelDeleted: '모델이 삭제되었습니다',
+  modelDeleteFailed: '모델 삭제에 실패했습니다',
   navUsers: '사용자',
   navRoles: '역할',
   navSettings: '설정',

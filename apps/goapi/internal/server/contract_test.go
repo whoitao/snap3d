@@ -172,6 +172,7 @@ func TestRegisteredRoutesMatchP1ToP5Scope(t *testing.T) {
 			"/v1/admin/library/materials/:id/translations/:locale", "/v1/admin/library/environments/:id/translations/:locale",
 			"/v1/admin/library/lights/:id/translations/:locale", "/v1/admin/scene-templates/:id/translations/:locale",
 			"/v1/projects/:id", "/v1/projects/:id/shares/:shareId", "/v1/projects/:id/versions/:versionId",
+			"/v1/admin/models/:id",
 		},
 	}
 
@@ -201,8 +202,8 @@ func TestRegisteredRoutesMatchP1ToP5Scope(t *testing.T) {
 			t.Errorf("未预期的路由: %s", key)
 		}
 	}
-	if len(actual) != len(expected) || len(actual) != 142 {
-		t.Fatalf("路由数量 = %d, expected = %d, want 142", len(actual), len(expected))
+	if len(actual) != len(expected) || len(actual) != 143 {
+		t.Fatalf("路由数量 = %d, expected = %d, want 143", len(actual), len(expected))
 	}
 }
 

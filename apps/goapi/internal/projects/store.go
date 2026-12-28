@@ -40,6 +40,7 @@ type ModelStore interface {
 	ModelUsage(ctx context.Context, projectID string) (Usage, error)
 	ProjectModelCatalog(ctx context.Context, projectID string) (*ModelCatalog, error)
 	ListAdminModels(ctx context.Context, query AdminModelQuery) ([]AdminModel, int, error)
+	DeleteAdminModel(ctx context.Context, id string) (*AdminModel, error)
 }
 
 type AssetModelStore interface {
