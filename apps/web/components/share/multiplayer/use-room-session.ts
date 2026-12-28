@@ -349,22 +349,14 @@ export function useRoomSession({
 
     void start()
 
-    // 切到后台或离开页面时撤销 presence，避免别人看到一个永远站着的自己。
+    // 只在真正离开页面时退房。切到后台时 requestAnimationFrame 会停，位置广播自然停止；
+    // 若此时也撤销 presence，两个窗口来回切换会互相“消失”，在线人数始终只有 1。
     const handlePageHide = () => transportRef.current?.setPresence(false)
-    const handleVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        transportRef.current?.setPresence(false)
-        return
-      }
-      if (seatedRef.current) transportRef.current?.setPresence(true)
-    }
     window.addEventListener('pagehide', handlePageHide)
-    document.addEventListener('visibilitychange', handleVisibility)
 
     return () => {
       active = false
       window.removeEventListener('pagehide', handlePageHide)
-      document.removeEventListener('visibilitychange', handleVisibility)
       window.clearInterval(refreshTimer)
       window.clearInterval(pollTimer)
       window.clearInterval(pruneTimer)
