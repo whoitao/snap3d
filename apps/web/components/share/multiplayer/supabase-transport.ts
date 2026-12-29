@@ -5,6 +5,16 @@ import type { ConnectRoomInput, RoomPresencePeer, RoomTransport } from './transp
 
 const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/+$/, '')
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ''
+/**
+ * 多人漫游 Realtime 总开关（构建期内联）。
+ * 线上跨国网络下 Supabase Realtime 的 channel join 长期无回调（握手 101 成功但订阅不成功），
+ * 并引发 room-token 重试风暴，因此默认全局关闭：不创建 Realtime 客户端、不发 room-token。
+ * 恢复方式：在 Vercel/构建环境设置 NEXT_PUBLIC_ENABLE_REALTIME=true 后重新构建发布；
+ * 另外仍受每个分享自己的 allowMultiplayer 开关约束。
+ * 注意：@supabase/realtime-js 2.121 的 RealtimeClientOptions 不支持 `realtime.enabled=false`，
+ * 该写法会被静默忽略，只有不实例化客户端才能真正断开 /realtime/v1/websocket。
+ */
+export const REALTIME_ENABLED = process.env.NEXT_PUBLIC_ENABLE_REALTIME === 'true'
 /** 30 秒内连续失败 3 次就熔断，避免底层无限重连刷 /realtime/v1/websocket 日志。 */
 const RETRY_WINDOW_MS = 30_000
 const MAX_RETRIES = 3
@@ -12,7 +22,7 @@ const MAX_RETRIES = 3
 const FAILURE_DEDUPE_MS = 500
 
 export function isRealtimeConfigured(): boolean {
-  return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY)
+  return REALTIME_ENABLED && Boolean(SUPABASE_URL && SUPABASE_ANON_KEY)
 }
 
 interface PresenceMeta {

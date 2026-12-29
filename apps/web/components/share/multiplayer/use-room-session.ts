@@ -12,7 +12,7 @@ import { ApiError, apiUrl } from '../../../lib/api'
 import { PeerBuffer, sampleFromQuantized } from './peer-buffer'
 import { requestRoomToken, type RoomTokenRequest, type RoomTokenResponse } from './room-token'
 import { resolveWalkerSeat } from './room-seats'
-import { connectSupabaseRoom } from './supabase-transport'
+import { connectSupabaseRoom, REALTIME_ENABLED } from './supabase-transport'
 import type {
   RoomConnectionStatus,
   RoomConnector,
@@ -85,7 +85,8 @@ function viewOf(peer: RoomPresencePeer): RoomPeerView {
 
 /**
  * 房间会话：换取 JWT → 建立私有频道 → 维护 presence/远端状态 → 到期续签与撤销检测。
- * 多人开关关闭时服务端返回 403，这里直接停在 disabled，不创建任何实时连接。
+ * 三层关闭口径：构建期总开关 NEXT_PUBLIC_ENABLE_REALTIME（默认关）、分享级 allowMultiplayer、
+ * 以及服务端 room-token 的 403；任一关闭都停在 disabled，不创建实时连接。
  */
 export function useRoomSession({
   shareToken,
@@ -95,7 +96,9 @@ export function useRoomSession({
   connect = connectSupabaseRoom,
   requestToken = requestRoomToken,
 }: UseRoomSessionOptions): RoomSessionState {
-  const [status, setStatus] = useState<RoomStatus>(enabled ? 'idle' : 'disabled')
+  // 总开关（构建期 NEXT_PUBLIC_ENABLE_REALTIME，默认关）与分享级开关同时满足才启用。
+  const sessionEnabled = enabled && REALTIME_ENABLED
+  const [status, setStatus] = useState<RoomStatus>(sessionEnabled ? 'idle' : 'disabled')
   const [reason, setReason] = useState<SpectatorReason>(null)
   const [isWalker, setIsWalker] = useState(false)
   const [selfId, setSelfId] = useState<string | null>(null)
@@ -129,9 +132,10 @@ export function useRoomSession({
   }, [])
 
   useEffect(() => {
-    if (!enabled || !shareToken || !roomId) {
-      // 分享未开启多人漫游（或参数缺失）：不发起 room-token 请求，并释放可能残留的连接。
-      // 否则父级重渲染导致 effect 重跑时，旧的 connecting 状态会让「正在加入」一直停留。
+    if (!sessionEnabled || !shareToken || !roomId) {
+      // Realtime 总开关关闭，或分享未开启多人漫游（或参数缺失）：不发起 room-token 请求，
+      // 并释放可能残留的连接。否则父级重渲染导致 effect 重跑时，旧的 connecting 状态会让
+      // 「正在加入」一直停留。
       window.clearTimeout(connectTimerRef.current)
       const stale = connRef.current
       if (stale) {
@@ -474,7 +478,7 @@ export function useRoomSession({
       }
     }
     // identity 只用于区分游客与满员；用 id 表达依赖，避免对象引用变化重启房间。
-  }, [enabled, shareToken, roomId, identity?.id, connect, requestToken])
+  }, [sessionEnabled, shareToken, roomId, identity?.id, connect, requestToken])
 
   return {
     status,

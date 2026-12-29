@@ -55,6 +55,7 @@ import { OptimizedMeshLayer } from './optimized-mesh-layer'
 import { PeerBroadcaster, type LocalWalkState } from './multiplayer/peer-broadcaster'
 import { PeersLayer } from './multiplayer/peers-layer'
 import { useRoomSession } from './multiplayer/use-room-session'
+import { REALTIME_ENABLED } from './multiplayer/supabase-transport'
 import { ShareDoors } from './share-doors'
 import { ViewerMesh } from './share-mesh'
 import { planShareMotion } from './share-motion'
@@ -195,7 +196,9 @@ function ShareSceneViewer({
   const [mode, setMode] = useState<ShareMode>('orbit')
   // 多人房间：只有进入漫游且分享开启多人时才建连；轨道/巡游不占用 Realtime。
   // 游客在服务端只会拿到 spectator，无需建连即可直接判定为不可进入漫游。
-  const multiplayerEnabled = showcase.allowMultiplayer === true
+  // 构建期全局总开关 REALTIME_ENABLED（NEXT_PUBLIC_ENABLE_REALTIME，默认关）优先：
+  // 关闭时游客提示/在线人数/加入状态等所有多人 UI 都不渲染，页面完全退化为单机漫游。
+  const multiplayerEnabled = REALTIME_ENABLED && showcase.allowMultiplayer === true
   const guestLocked = multiplayerEnabled && identityReady && identity === null
   const room = useRoomSession({
     shareToken: showcase.shareToken,
