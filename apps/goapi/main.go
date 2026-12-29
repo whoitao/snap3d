@@ -19,6 +19,7 @@ import (
 	"github.com/whoitao/snap3d/apps/goapi/internal/projects"
 	"github.com/whoitao/snap3d/apps/goapi/internal/public"
 	"github.com/whoitao/snap3d/apps/goapi/internal/server"
+	"github.com/whoitao/snap3d/apps/goapi/internal/settings"
 	"github.com/whoitao/snap3d/apps/goapi/internal/store"
 )
 
@@ -61,6 +62,7 @@ func run() error {
 	publicStore := public.NewPGStore(pool, time.Now)
 	authStore := auth.NewPGStore(pool, time.Now)
 	contentStore := content.NewPGStore(pool)
+	settingsStore := settings.NewPGStore(pool, time.Now)
 	projectStore := projects.NewPGStore(pool)
 	storage := content.NewStorageClient(cfg.SupabaseURL, cfg.SupabaseServiceRoleKey, cfg.StorageBucket)
 	storage.ModelBucket = cfg.ModelStorageBucket
@@ -79,6 +81,7 @@ func run() error {
 		AuthStore:           authStore,
 		ContentStore:        contentStore,
 		ContentStorage:      storage,
+		SettingsStore:       settingsStore,
 		ProjectStore:        projectStore,
 		ProjectContentStore: contentStore,
 		ProjectModelStore:   projectStore,

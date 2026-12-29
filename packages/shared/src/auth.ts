@@ -291,6 +291,7 @@ export const AUDIT_ACTIONS = {
   LANGUAGE_SET_DEFAULT: 'language.set_default',
   TRANSLATION_UPDATE: 'translation.update',
   TRANSLATION_DELETE: 'translation.delete',
+  SITE_SETTINGS_UPDATE: 'site_settings.update',
 } as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS]

@@ -2,6 +2,9 @@ import type { WebMessages } from '../../web-messages'
 
 const deDE: WebMessages = {
   appName: 'Snap3D',
+  maintenanceLabel: 'Wartung läuft',
+  maintenanceDefaultMessage:
+    'Die Website wird derzeit gewartet. Bitte versuchen Sie es später erneut.',
   navHome: 'Startseite',
   navWorkspace: 'Arbeitsbereich',
   navSettings: 'Einstellungen',

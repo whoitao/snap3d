@@ -666,6 +666,17 @@ const zhCN = {
   notFoundDesc: '你访问的地址不存在或已被移除。',
   backDashboard: '返回概览',
 
+  settingsMaintenanceTitle: '站点维护',
+  settingsMaintenanceEnabled: '启用站点维护',
+  settingsMaintenanceEnabledHint:
+    '开启后 Web 站点所有页面展示维护通知；admin 后台与 API 接口不受影响。仅正式环境生效，开发/预览环境不受影响。',
+  settingsMaintenanceMessageZh: '维护通知（中文）',
+  settingsMaintenanceMessageEn: '维护通知（英文）',
+  settingsMaintenanceMessageHint: '支持换行，最多 500 字；留空时使用默认文案。英文留空时回退中文。',
+  settingsMaintenanceLoadFailed: '加载站点维护设置失败',
+  settingsMaintenanceSaved: '站点维护设置已保存',
+  settingsMaintenanceSaveFailed: '保存站点维护设置失败',
+  actionSiteSettingsUpdate: '更新站点设置',
   footerNote: 'Snap3D · 参考 OceanCyber 工程体系构建',
 }
 
@@ -1346,6 +1357,18 @@ const enUS: AdminMessages = {
   notFoundDesc: 'The address you visited does not exist or has been removed.',
   backDashboard: 'Back to overview',
 
+  settingsMaintenanceTitle: 'Site maintenance',
+  settingsMaintenanceEnabled: 'Enable site maintenance',
+  settingsMaintenanceEnabledHint:
+    'When enabled, every page on the Web site shows a maintenance notice; the admin console and API endpoints are unaffected. Only takes effect in production, not in development or preview environments.',
+  settingsMaintenanceMessageZh: 'Maintenance notice (Chinese)',
+  settingsMaintenanceMessageEn: 'Maintenance notice (English)',
+  settingsMaintenanceMessageHint:
+    'Supports line breaks, up to 500 characters; leave blank to use the default text. If English is blank, it falls back to Chinese.',
+  settingsMaintenanceLoadFailed: 'Failed to load site maintenance settings',
+  settingsMaintenanceSaved: 'Site maintenance settings saved',
+  settingsMaintenanceSaveFailed: 'Failed to save site maintenance settings',
+  actionSiteSettingsUpdate: 'Site settings updated',
   footerNote: 'Snap3D · Built on the OceanCyber engineering foundation',
 }
 

@@ -625,6 +625,17 @@ const zhTW: AdminMessages = {
   notFoundTitle: '找不到頁面',
   notFoundDesc: '您造訪的位址不存在或已被移除。',
   backDashboard: '返回總覽',
+  settingsMaintenanceTitle: '站點維護',
+  settingsMaintenanceEnabled: '啟用站點維護',
+  settingsMaintenanceEnabledHint:
+    '開啟後 Web 站點所有頁面顯示維護通知；admin 後台與 API 介面不受影響。僅正式環境生效，開發/預覽環境不受影響。',
+  settingsMaintenanceMessageZh: '維護通知（中文）',
+  settingsMaintenanceMessageEn: '維護通知（英文）',
+  settingsMaintenanceMessageHint: '支援換行，最多 500 字；留空時使用預設文案。英文留空時回退中文。',
+  settingsMaintenanceLoadFailed: '載入站點維護設定失敗',
+  settingsMaintenanceSaved: '站點維護設定已儲存',
+  settingsMaintenanceSaveFailed: '儲存站點維護設定失敗',
+  actionSiteSettingsUpdate: '更新站點設定',
   footerNote: 'Snap3D · 基於 OceanCyber 工程體系打造',
 }
 

@@ -30,6 +30,7 @@ const ACTION_LABELS: Record<string, AdminMessageKey> = {
   [AUDIT_ACTIONS.LIGHT_UPDATE]: 'actionLightUpdate',
   [AUDIT_ACTIONS.PROJECT_UNPUBLISH]: 'actionProjectUnpublish',
   [AUDIT_ACTIONS.PROJECT_SAVE]: 'actionProjectSave',
+  [AUDIT_ACTIONS.SITE_SETTINGS_UPDATE]: 'actionSiteSettingsUpdate',
 }
 
 const ACTION_COLORS: Record<string, string> = {
@@ -53,6 +54,7 @@ const ACTION_COLORS: Record<string, string> = {
   [AUDIT_ACTIONS.LIGHT_UPDATE]: 'gold',
   [AUDIT_ACTIONS.PROJECT_UNPUBLISH]: 'red',
   [AUDIT_ACTIONS.PROJECT_SAVE]: 'blue',
+  [AUDIT_ACTIONS.SITE_SETTINGS_UPDATE]: 'purple',
 }
 
 export function AuditPanel() {

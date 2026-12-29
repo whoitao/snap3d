@@ -643,6 +643,18 @@ const jaJP: AdminMessages = {
   notFoundTitle: 'ページが見つかりません',
   notFoundDesc: 'アクセスしたアドレスは存在しないか、削除されています。',
   backDashboard: '概要に戻る',
+  settingsMaintenanceTitle: 'サイトメンテナンス',
+  settingsMaintenanceEnabled: 'サイトメンテナンスを有効にする',
+  settingsMaintenanceEnabledHint:
+    '有効にすると、Web サイトのすべてのページにメンテナンス通知が表示されます。admin 管理画面と API エンドポイントは影響を受けません。本番環境でのみ有効で、開発/プレビュー環境では影響しません。',
+  settingsMaintenanceMessageZh: 'メンテナンス通知（中国語）',
+  settingsMaintenanceMessageEn: 'メンテナンス通知（英語）',
+  settingsMaintenanceMessageHint:
+    '改行対応、最大 500 文字。空欄の場合はデフォルトの文言を使用します。英語が空欄の場合は中国語にフォールバックします。',
+  settingsMaintenanceLoadFailed: 'サイトメンテナンス設定の読み込みに失敗しました',
+  settingsMaintenanceSaved: 'サイトメンテナンス設定を保存しました',
+  settingsMaintenanceSaveFailed: 'サイトメンテナンス設定の保存に失敗しました',
+  actionSiteSettingsUpdate: 'サイト設定を更新しました',
   footerNote: 'Snap3D · OceanCyber エンジニアリング基盤で構築',
 }
 

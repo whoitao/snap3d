@@ -2,6 +2,8 @@ import type { WebMessages } from '../../web-messages'
 
 const zhTW: WebMessages = {
   appName: 'Snap3D',
+  maintenanceLabel: '站點維護中',
+  maintenanceDefaultMessage: '站點正在進行維護，請稍後造訪。',
   navHome: '首頁',
   navWorkspace: '工作區',
   navSettings: '設定',

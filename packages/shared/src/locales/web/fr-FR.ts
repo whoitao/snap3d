@@ -2,6 +2,8 @@ import type { WebMessages } from '../../web-messages'
 
 const frFR: WebMessages = {
   appName: 'Snap3D',
+  maintenanceLabel: 'Maintenance en cours',
+  maintenanceDefaultMessage: 'Le site est en cours de maintenance. Veuillez revenir plus tard.',
   navHome: 'Accueil',
   navWorkspace: 'Espace de travail',
   navSettings: 'Paramètres',

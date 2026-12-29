@@ -2,6 +2,8 @@ import type { WebMessages } from '../../web-messages'
 
 const arSA: WebMessages = {
   appName: 'Snap3D',
+  maintenanceLabel: 'قيد الصيانة',
+  maintenanceDefaultMessage: 'الموقع قيد الصيانة حاليًا. يرجى التحقق مرة أخرى لاحقًا.',
   navHome: 'الرئيسية',
   navWorkspace: 'مساحة العمل',
   navSettings: 'الإعدادات',

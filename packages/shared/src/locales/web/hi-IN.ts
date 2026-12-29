@@ -2,6 +2,8 @@ import type { WebMessages } from '../../web-messages'
 
 const hiIN: WebMessages = {
   appName: 'Snap3D',
+  maintenanceLabel: 'रखरखाव जारी है',
+  maintenanceDefaultMessage: 'साइट का रखरखाव चल रहा है। कृपया बाद में फिर आएं।',
   navHome: 'होम',
   navWorkspace: 'वर्कस्पेस',
   navSettings: 'सेटिंग्स',

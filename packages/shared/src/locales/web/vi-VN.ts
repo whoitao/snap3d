@@ -2,6 +2,8 @@ import type { WebMessages } from '../../web-messages'
 
 const viVN: WebMessages = {
   appName: 'Snap3D',
+  maintenanceLabel: 'Đang bảo trì',
+  maintenanceDefaultMessage: 'Trang web đang được bảo trì. Vui lòng quay lại sau.',
   navHome: 'Trang chủ',
   navWorkspace: 'Không gian làm việc',
   navSettings: 'Cài đặt',

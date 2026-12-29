@@ -647,6 +647,18 @@ const viVN: AdminMessages = {
   notFoundTitle: 'Không tìm thấy trang',
   notFoundDesc: 'Địa chỉ bạn truy cập không tồn tại hoặc đã bị xóa.',
   backDashboard: 'Quay về tổng quan',
+  settingsMaintenanceTitle: 'Bảo trì trang web',
+  settingsMaintenanceEnabled: 'Bật bảo trì trang web',
+  settingsMaintenanceEnabledHint:
+    'Khi bật, tất cả các trang trên trang web sẽ hiển thị thông báo bảo trì; trang quản trị admin và các endpoint API không bị ảnh hưởng. Chỉ có hiệu lực ở môi trường production, không áp dụng ở môi trường phát triển hoặc xem trước.',
+  settingsMaintenanceMessageZh: 'Thông báo bảo trì (tiếng Trung)',
+  settingsMaintenanceMessageEn: 'Thông báo bảo trì (tiếng Anh)',
+  settingsMaintenanceMessageHint:
+    'Hỗ trợ xuống dòng, tối đa 500 ký tự; để trống để dùng văn bản mặc định. Nếu tiếng Anh để trống, sẽ dùng tiếng Trung.',
+  settingsMaintenanceLoadFailed: 'Không thể tải cài đặt bảo trì trang web',
+  settingsMaintenanceSaved: 'Đã lưu cài đặt bảo trì trang web',
+  settingsMaintenanceSaveFailed: 'Không thể lưu cài đặt bảo trì trang web',
+  actionSiteSettingsUpdate: 'Đã cập nhật cài đặt trang web',
   footerNote: 'Snap3D · Xây dựng trên nền tảng kỹ thuật OceanCyber',
 }
 

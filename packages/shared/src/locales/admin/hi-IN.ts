@@ -663,6 +663,18 @@ const hiIN: AdminMessages = {
   notFoundDesc: 'आपके द्वारा खोला गया पता मौजूद नहीं है या हटा दिया गया है।',
   backDashboard: 'अवलोकन पर वापस जाएँ',
 
+  settingsMaintenanceTitle: 'साइट रखरखाव',
+  settingsMaintenanceEnabled: 'साइट रखरखाव सक्षम करें',
+  settingsMaintenanceEnabledHint:
+    'सक्षम करने पर वेब साइट के सभी पृष्ठों पर रखरखाव सूचना दिखाई देगी; admin बैकएंड और API एंडपॉइंट प्रभावित नहीं होंगे। केवल production में लागू होता है, development/preview वातावरण में नहीं।',
+  settingsMaintenanceMessageZh: 'रखरखाव सूचना (चीनी)',
+  settingsMaintenanceMessageEn: 'रखरखाव सूचना (अंग्रेज़ी)',
+  settingsMaintenanceMessageHint:
+    'लाइन ब्रेक समर्थित, अधिकतम 500 अक्षर; डिफ़ॉल्ट टेक्स्ट के लिए खाली छोड़ें। अंग्रेज़ी खाली होने पर चीनी टेक्स्ट उपयोग होगा।',
+  settingsMaintenanceLoadFailed: 'साइट रखरखाव सेटिंग लोड नहीं हो सकी',
+  settingsMaintenanceSaved: 'साइट रखरखाव सेटिंग सहेजी गई',
+  settingsMaintenanceSaveFailed: 'साइट रखरखाव सेटिंग सहेजी नहीं जा सकी',
+  actionSiteSettingsUpdate: 'साइट सेटिंग अपडेट हुई',
   footerNote: 'Snap3D · OceanCyber इंजीनियरिंग आधार पर निर्मित',
 }
 

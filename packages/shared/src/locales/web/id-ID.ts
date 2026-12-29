@@ -2,6 +2,8 @@ import type { WebMessages } from '../../web-messages'
 
 const idID: WebMessages = {
   appName: 'Snap3D',
+  maintenanceLabel: 'Sedang pemeliharaan',
+  maintenanceDefaultMessage: 'Situs sedang dalam pemeliharaan. Silakan kunjungi lagi nanti.',
   navHome: 'Beranda',
   navWorkspace: 'Ruang kerja',
   navSettings: 'Pengaturan',

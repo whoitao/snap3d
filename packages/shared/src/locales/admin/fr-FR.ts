@@ -667,6 +667,18 @@ const frFR: AdminMessages = {
   notFoundTitle: 'Page introuvable',
   notFoundDesc: 'L’adresse visitée n’existe pas ou a été supprimée.',
   backDashboard: 'Retour à la vue d’ensemble',
+  settingsMaintenanceTitle: 'Maintenance du site',
+  settingsMaintenanceEnabled: 'Activer la maintenance du site',
+  settingsMaintenanceEnabledHint:
+    'Une fois activée, toutes les pages du site Web affichent un avis de maintenance ; le panneau d’administration et les points de terminaison API ne sont pas concernés. Actif uniquement en production, pas en développement ni en prévisualisation.',
+  settingsMaintenanceMessageZh: 'Avis de maintenance (chinois)',
+  settingsMaintenanceMessageEn: 'Avis de maintenance (anglais)',
+  settingsMaintenanceMessageHint:
+    'Prend en charge les retours à la ligne, 500 caractères maximum ; laissez vide pour utiliser le texte par défaut. Si l’anglais est vide, le chinois est utilisé.',
+  settingsMaintenanceLoadFailed: 'Impossible de charger les paramètres de maintenance du site',
+  settingsMaintenanceSaved: 'Paramètres de maintenance du site enregistrés',
+  settingsMaintenanceSaveFailed: 'Impossible d’enregistrer les paramètres de maintenance du site',
+  actionSiteSettingsUpdate: 'Paramètres du site mis à jour',
   footerNote: 'Snap3D · Construit sur la fondation d’ingénierie OceanCyber',
 }
 

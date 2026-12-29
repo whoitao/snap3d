@@ -656,6 +656,18 @@ const deDE: AdminMessages = {
   notFoundTitle: 'Seite nicht gefunden',
   notFoundDesc: 'Die besuchte Adresse existiert nicht oder wurde entfernt.',
   backDashboard: 'Zurück zur Übersicht',
+  settingsMaintenanceTitle: 'Website-Wartung',
+  settingsMaintenanceEnabled: 'Website-Wartung aktivieren',
+  settingsMaintenanceEnabledHint:
+    'Wenn aktiviert, zeigen alle Seiten der Website einen Wartungshinweis an; Admin-Konsole und API-Endpunkte sind nicht betroffen. Gilt nur in der Produktionsumgebung, nicht in Entwicklungs- oder Vorschauumgebungen.',
+  settingsMaintenanceMessageZh: 'Wartungshinweis (Chinesisch)',
+  settingsMaintenanceMessageEn: 'Wartungshinweis (Englisch)',
+  settingsMaintenanceMessageHint:
+    'Unterstützt Zeilenumbrüche, maximal 500 Zeichen; leer lassen, um den Standardtext zu verwenden. Wenn Englisch leer ist, wird Chinesisch verwendet.',
+  settingsMaintenanceLoadFailed: 'Wartungseinstellungen konnten nicht geladen werden',
+  settingsMaintenanceSaved: 'Wartungseinstellungen gespeichert',
+  settingsMaintenanceSaveFailed: 'Wartungseinstellungen konnten nicht gespeichert werden',
+  actionSiteSettingsUpdate: 'Website-Einstellungen aktualisiert',
   footerNote: 'Snap3D · Auf der OceanCyber-Engineering-Grundlage aufgebaut',
 }
 

@@ -656,6 +656,18 @@ const ruRU: AdminMessages = {
   notFoundTitle: 'Страница не найдена',
   notFoundDesc: 'Адрес, который вы открыли, не существует или был удалён.',
   backDashboard: 'Вернуться в обзор',
+  settingsMaintenanceTitle: 'Обслуживание сайта',
+  settingsMaintenanceEnabled: 'Включить режим обслуживания',
+  settingsMaintenanceEnabledHint:
+    'При включении на всех страницах веб-сайта отображается уведомление об обслуживании; панель администратора и конечные точки API не затрагиваются. Действует только в production, не в средах разработки или предпросмотра.',
+  settingsMaintenanceMessageZh: 'Уведомление об обслуживании (китайский)',
+  settingsMaintenanceMessageEn: 'Уведомление об обслуживании (английский)',
+  settingsMaintenanceMessageHint:
+    'Поддерживает переносы строк, максимум 500 символов; оставьте пустым, чтобы использовать текст по умолчанию. Если английский текст пуст, используется китайский.',
+  settingsMaintenanceLoadFailed: 'Не удалось загрузить настройки обслуживания сайта',
+  settingsMaintenanceSaved: 'Настройки обслуживания сайта сохранены',
+  settingsMaintenanceSaveFailed: 'Не удалось сохранить настройки обслуживания сайта',
+  actionSiteSettingsUpdate: 'Настройки сайта обновлены',
   footerNote: 'Snap3D · Создано на инженерной платформе OceanCyber',
 }
 

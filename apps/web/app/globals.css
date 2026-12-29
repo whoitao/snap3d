@@ -9801,3 +9801,60 @@ html[data-theme='dark'] .download-badge {
   flex: 1;
   height: 6px;
 }
+
+/* —— 站点维护页：替代所有 Web 页面渲染，自身承担滚动 —— */
+.maintenance-page {
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: auto;
+  padding: 48px 24px;
+  background:
+    radial-gradient(circle at 18% 12%, var(--s3d-brand-soft), transparent 42%), var(--s3d-bg);
+}
+
+.maintenance-card {
+  margin: auto;
+  width: min(100%, 520px);
+  padding: 40px 32px;
+  border: 1px solid var(--s3d-border);
+  border-radius: var(--s3d-radius-overlay);
+  background: var(--s3d-surface);
+  box-shadow: var(--s3d-shadow);
+  text-align: center;
+}
+
+.maintenance-card .loading-logo {
+  margin: 0 auto 24px;
+}
+
+.maintenance-eyebrow {
+  margin: 0 0 8px;
+  color: var(--s3d-brand-strong);
+  font-size: var(--s3d-font-sm);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.maintenance-title {
+  margin: 0 0 18px;
+  font-size: clamp(24px, 4vw, 32px);
+  letter-spacing: -0.02em;
+}
+
+.maintenance-message {
+  margin: 0;
+  color: var(--s3d-text-muted);
+  font-size: var(--s3d-font-base);
+  line-height: 1.7;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .maintenance-card {
+    padding: 32px 22px;
+  }
+}

@@ -2,6 +2,9 @@ import type { WebMessages } from '../../web-messages'
 
 const ruRU: WebMessages = {
   appName: 'Snap3D',
+  maintenanceLabel: 'Обслуживание',
+  maintenanceDefaultMessage:
+    'Сайт находится на техническом обслуживании. Пожалуйста, зайдите позже.',
   navHome: 'Главная',
   navWorkspace: 'Рабочая область',
   navSettings: 'Настройки',

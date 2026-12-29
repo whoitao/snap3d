@@ -14,6 +14,7 @@ import (
 	"github.com/whoitao/snap3d/apps/goapi/internal/public"
 	"github.com/whoitao/snap3d/apps/goapi/internal/response"
 	"github.com/whoitao/snap3d/apps/goapi/internal/server/middleware"
+	"github.com/whoitao/snap3d/apps/goapi/internal/settings"
 	"github.com/whoitao/snap3d/apps/goapi/internal/showcase"
 )
 
@@ -42,6 +43,7 @@ type Options struct {
 	AuthStore           auth.Store
 	ContentStore        content.Store
 	ContentStorage      *content.StorageClient
+	SettingsStore       settings.Store
 	ProjectStore        projects.Store
 	ProjectContentStore projects.ContentStore
 	ProjectModelStore   projects.ModelStore
@@ -187,6 +189,13 @@ func NewRouter(options Options) *gin.Engine {
 		Now:           options.Now,
 	})
 	authHandler.Register(router)
+
+	settings.NewHandler(settings.Options{
+		Store:           options.SettingsStore,
+		AuditStore:      options.AuthStore,
+		Now:             options.Now,
+		AdminMiddleware: authHandler.AdminMiddleware(),
+	}).Register(router)
 
 	showcase.NewHandler(showcase.Options{
 		Store:     options.ShowcaseStore,

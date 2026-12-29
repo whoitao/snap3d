@@ -9,11 +9,13 @@ import { DesktopOpenScene } from '@/components/desktop-open-scene'
 import { DesktopRuntime } from '@/components/desktop-runtime'
 import { DesktopSidebar } from '@/components/desktop-sidebar'
 import { JsonLd } from '@/components/json-ld'
+import { MaintenanceNotice } from '@/components/maintenance-notice'
 import { SiteHeader } from '@/components/site-header'
 import { WebPreferencesProvider } from '@/components/preferences-provider'
 import { toOgLocale } from '@/lib/locale-routing'
 import { getWebPreferences } from '@/lib/server-preferences'
 import { getWebSession } from '@/lib/session'
+import { getSiteSettings, isMaintenanceActive } from '@/lib/site-settings'
 import { DEFAULT_OG_IMAGE, SITE_NAME, SITE_URL } from '@/lib/site'
 
 import './globals.css'
@@ -21,15 +23,17 @@ import './globals.css'
 export const dynamic = 'force-dynamic'
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { locale } = await getWebPreferences()
+  const [{ locale }, settings] = await Promise.all([getWebPreferences(), getSiteSettings()])
   const messages = getWebMessages(locale)
   const title = `${messages.appName} · ${messages.homeEyebrow}`
+  const maintenance = isMaintenanceActive(settings)
 
   return {
     metadataBase: new URL(SITE_URL),
     title,
     description: messages.homeSubtitle,
     applicationName: SITE_NAME,
+    ...(maintenance ? { robots: { index: false, follow: false } } : {}),
     icons: {
       icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
     },
@@ -51,11 +55,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [{ locale, themeMode, resolvedTheme }, session] = await Promise.all([
+  const [{ locale, themeMode, resolvedTheme }, session, settings] = await Promise.all([
     getWebPreferences(),
     getWebSession(),
+    getSiteSettings(),
   ])
   const messages = getWebMessages(locale)
+  const maintenance = isMaintenanceActive(settings)
   const jsonLd = [
     {
       '@context': 'https://schema.org',
@@ -89,21 +95,36 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       style={{ colorScheme: resolvedTheme }}
     >
       <body>
-        <JsonLd data={jsonLd} />
-        <WebPreferencesProvider
-          initialLocale={locale}
-          initialThemeMode={themeMode}
-          initialResolvedTheme={resolvedTheme}
-        >
-          <div className="page">
-            <SiteHeader user={session?.user ?? null} />
-            <DesktopSidebar user={session?.user ?? null} />
-            {children}
-          </div>
-          <DesktopRuntime />
-          <DesktopOpenScene />
-        </WebPreferencesProvider>
-        <Analytics />
+        {maintenance ? (
+          <>
+            <MaintenanceNotice
+              settings={settings}
+              locale={locale}
+              label={messages.maintenanceLabel}
+              siteName={messages.appName}
+              defaultMessage={messages.maintenanceDefaultMessage}
+            />
+            <Analytics />
+          </>
+        ) : (
+          <>
+            <JsonLd data={jsonLd} />
+            <WebPreferencesProvider
+              initialLocale={locale}
+              initialThemeMode={themeMode}
+              initialResolvedTheme={resolvedTheme}
+            >
+              <div className="page">
+                <SiteHeader user={session?.user ?? null} />
+                <DesktopSidebar user={session?.user ?? null} />
+                {children}
+              </div>
+              <DesktopRuntime />
+              <DesktopOpenScene />
+            </WebPreferencesProvider>
+            <Analytics />
+          </>
+        )}
       </body>
     </html>
   )

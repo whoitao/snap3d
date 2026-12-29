@@ -645,6 +645,18 @@ const koKR: AdminMessages = {
   notFoundTitle: '페이지를 찾을 수 없습니다',
   notFoundDesc: '방문한 주소가 존재하지 않거나 제거되었습니다.',
   backDashboard: '개요로 돌아가기',
+  settingsMaintenanceTitle: '사이트 점검',
+  settingsMaintenanceEnabled: '사이트 점검 활성화',
+  settingsMaintenanceEnabledHint:
+    '활성화하면 Web 사이트의 모든 페이지에 점검 안내가 표시됩니다. admin 관리자 페이지와 API 엔드포인트는 영향을 받지 않습니다. 프로덕션 환경에서만 적용되며 개발/미리보기 환경에는 적용되지 않습니다.',
+  settingsMaintenanceMessageZh: '점검 안내(중국어)',
+  settingsMaintenanceMessageEn: '점검 안내(영어)',
+  settingsMaintenanceMessageHint:
+    '줄바꿈 지원, 최대 500자. 비워 두면 기본 문구를 사용합니다. 영어가 비어 있으면 중국어로 대체됩니다.',
+  settingsMaintenanceLoadFailed: '사이트 점검 설정을 불러오지 못했습니다',
+  settingsMaintenanceSaved: '사이트 점검 설정이 저장되었습니다',
+  settingsMaintenanceSaveFailed: '사이트 점검 설정을 저장하지 못했습니다',
+  actionSiteSettingsUpdate: '사이트 설정을 업데이트했습니다',
   footerNote: 'Snap3D · OceanCyber 엔지니어링 기반으로 구축',
 }
 

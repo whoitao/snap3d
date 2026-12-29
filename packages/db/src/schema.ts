@@ -695,6 +695,17 @@ export const exportJobs = pgTable(
   ],
 )
 
+/** 站点级配置：单例行，id 固定为 default。 */
+export const siteSettings = pgTable('site_settings', {
+  id: varchar('id', { length: 40 }).primaryKey(),
+  maintenanceEnabled: boolean('maintenance_enabled').notNull().default(false),
+  maintenanceMessageZh: text('maintenance_message_zh'),
+  maintenanceMessageEn: text('maintenance_message_en'),
+  updatedBy: varchar('updated_by', { length: 320 }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
 /** 审计日志：只追加，记录后台登录与高风险配置操作（PRD 2.4 / FR-32）。 */
 export const auditLogs = pgTable(
   'audit_logs',
@@ -737,5 +748,7 @@ export type ThumbnailJob = typeof thumbnailJobs.$inferSelect
 export type ProjectShare = typeof projectShares.$inferSelect
 export type ApiKey = typeof apiKeys.$inferSelect
 export type ExportJob = typeof exportJobs.$inferSelect
+export type SiteSetting = typeof siteSettings.$inferSelect
+export type NewSiteSetting = typeof siteSettings.$inferInsert
 export type AuditLog = typeof auditLogs.$inferSelect
 export type NewAuditLog = typeof auditLogs.$inferInsert

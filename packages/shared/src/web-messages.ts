@@ -17,6 +17,8 @@ import { DEFAULT_LOCALE, resolveLocale, type Locale } from './messages'
  */
 const zhCN = {
   appName: 'Snap3D',
+  maintenanceLabel: '站点维护中',
+  maintenanceDefaultMessage: '站点正在进行维护，请稍后访问。',
   navHome: '首页',
   navWorkspace: '工作台',
   navSettings: '设置',
@@ -1212,6 +1214,8 @@ export type WebMessages = typeof zhCN
 
 const enUS: WebMessages = {
   appName: 'Snap3D',
+  maintenanceLabel: 'Under maintenance',
+  maintenanceDefaultMessage: 'The site is under maintenance. Please check back later.',
   navHome: 'Home',
   navWorkspace: 'Workspace',
   navSettings: 'Settings',

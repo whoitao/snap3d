@@ -2,6 +2,8 @@ import type { WebMessages } from '../../web-messages'
 
 const koKR: WebMessages = {
   appName: 'Snap3D',
+  maintenanceLabel: '점검 중',
+  maintenanceDefaultMessage: '사이트가 현재 점검 중입니다. 잠시 후 다시 방문해 주세요.',
   navHome: '홈',
   navWorkspace: '작업 공간',
   navSettings: '설정',

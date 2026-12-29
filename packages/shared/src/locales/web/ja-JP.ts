@@ -2,6 +2,9 @@ import type { WebMessages } from '../../web-messages'
 
 const jaJP: WebMessages = {
   appName: 'Snap3D',
+  maintenanceLabel: 'メンテナンス中',
+  maintenanceDefaultMessage:
+    'サイトは現在メンテナンス中です。しばらくしてから再度アクセスしてください。',
   navHome: 'ホーム',
   navWorkspace: 'ワークスペース',
   navSettings: '設定',

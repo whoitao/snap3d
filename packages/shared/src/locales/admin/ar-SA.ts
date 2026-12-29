@@ -668,6 +668,18 @@ const arSA: AdminMessages = {
   notFoundDesc: 'العنوان الذي زرته غير موجود أو تمت إزالته.',
   backDashboard: 'العودة إلى النظرة العامة',
 
+  settingsMaintenanceTitle: 'صيانة الموقع',
+  settingsMaintenanceEnabled: 'تفعيل صيانة الموقع',
+  settingsMaintenanceEnabledHint:
+    'عند التفعيل، تعرض جميع صفحات موقع الويب إشعار الصيانة؛ لا تتأثر لوحة الإدارة ونقاط نهاية API. يسري فقط في بيئة الإنتاج، ولا يسري في بيئات التطوير أو المعاينة.',
+  settingsMaintenanceMessageZh: 'إشعار الصيانة (الصينية)',
+  settingsMaintenanceMessageEn: 'إشعار الصيانة (الإنجليزية)',
+  settingsMaintenanceMessageHint:
+    'يدعم فواصل الأسطر، بحد أقصى 500 حرف؛ اتركه فارغًا لاستخدام النص الافتراضي. إذا كان النص الإنجليزي فارغًا، فيتم استخدام النص الصيني.',
+  settingsMaintenanceLoadFailed: 'تعذر تحميل إعدادات صيانة الموقع',
+  settingsMaintenanceSaved: 'تم حفظ إعدادات صيانة الموقع',
+  settingsMaintenanceSaveFailed: 'تعذر حفظ إعدادات صيانة الموقع',
+  actionSiteSettingsUpdate: 'تم تحديث إعدادات الموقع',
   footerNote: 'Snap3D · مبني على أساس هندسة OceanCyber',
 }
 

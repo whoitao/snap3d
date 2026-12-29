@@ -655,6 +655,18 @@ const idID: AdminMessages = {
   notFoundTitle: 'Halaman tidak ditemukan',
   notFoundDesc: 'Alamat yang Anda kunjungi tidak ada atau telah dihapus.',
   backDashboard: 'Kembali ke ringkasan',
+  settingsMaintenanceTitle: 'Pemeliharaan situs',
+  settingsMaintenanceEnabled: 'Aktifkan pemeliharaan situs',
+  settingsMaintenanceEnabledHint:
+    'Saat diaktifkan, semua halaman situs web menampilkan pemberitahuan pemeliharaan; panel admin dan endpoint API tidak terpengaruh. Hanya berlaku di production, tidak di lingkungan pengembangan atau pratinjau.',
+  settingsMaintenanceMessageZh: 'Pemberitahuan pemeliharaan (Tionghoa)',
+  settingsMaintenanceMessageEn: 'Pemberitahuan pemeliharaan (Inggris)',
+  settingsMaintenanceMessageHint:
+    'Mendukung baris baru, maksimal 500 karakter; kosongkan untuk menggunakan teks default. Jika bahasa Inggris kosong, akan menggunakan bahasa Tionghoa.',
+  settingsMaintenanceLoadFailed: 'Gagal memuat pengaturan pemeliharaan situs',
+  settingsMaintenanceSaved: 'Pengaturan pemeliharaan situs disimpan',
+  settingsMaintenanceSaveFailed: 'Gagal menyimpan pengaturan pemeliharaan situs',
+  actionSiteSettingsUpdate: 'Pengaturan situs diperbarui',
   footerNote: 'Snap3D · Dibangun di atas fondasi rekayasa OceanCyber',
 }
 

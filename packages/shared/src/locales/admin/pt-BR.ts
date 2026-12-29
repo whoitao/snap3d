@@ -658,6 +658,18 @@ const ptBR: AdminMessages = {
   notFoundTitle: 'Página não encontrada',
   notFoundDesc: 'O endereço que você acessou não existe ou foi removido.',
   backDashboard: 'Voltar à visão geral',
+  settingsMaintenanceTitle: 'Manutenção do site',
+  settingsMaintenanceEnabled: 'Ativar manutenção do site',
+  settingsMaintenanceEnabledHint:
+    'Quando ativado, todas as páginas do site Web exibem um aviso de manutenção; o painel administrativo e os endpoints da API não são afetados. Aplica-se apenas em produção, não em ambientes de desenvolvimento ou visualização.',
+  settingsMaintenanceMessageZh: 'Aviso de manutenção (chinês)',
+  settingsMaintenanceMessageEn: 'Aviso de manutenção (inglês)',
+  settingsMaintenanceMessageHint:
+    'Suporta quebras de linha, máximo de 500 caracteres; deixe em branco para usar o texto padrão. Se o inglês estiver em branco, usa o chinês.',
+  settingsMaintenanceLoadFailed: 'Falha ao carregar as configurações de manutenção do site',
+  settingsMaintenanceSaved: 'Configurações de manutenção do site salvas',
+  settingsMaintenanceSaveFailed: 'Falha ao salvar as configurações de manutenção do site',
+  actionSiteSettingsUpdate: 'Configurações do site atualizadas',
   footerNote: 'Snap3D · Desenvolvido sobre a base de engenharia OceanCyber',
 }
 
