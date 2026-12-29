@@ -5508,6 +5508,16 @@ html[data-theme='dark'] .download-badge {
   justify-self: start;
 }
 
+/* 漫游起点操作按钮放进右侧 2/3 控件列并右对齐，不拉伸按钮宽度。 */
+.editor-inspector.is-environment .environment-walk-actions {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: end;
+  gap: 6px;
+  padding-top: 6px;
+}
+
 /* 环境面板字段标签与「阴影」开关等小号标签保持同一套字号/字重/颜色。 */
 .editor-inspector.is-environment .field > span {
   color: var(--s3d-text-muted);

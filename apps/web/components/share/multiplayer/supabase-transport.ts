@@ -5,6 +5,11 @@ import type { ConnectRoomInput, RoomPresencePeer, RoomTransport } from './transp
 
 const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/+$/, '')
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ''
+/** 30 秒内连续失败 3 次就熔断，避免底层无限重连刷 /realtime/v1/websocket 日志。 */
+const RETRY_WINDOW_MS = 30_000
+const MAX_RETRIES = 3
+/** socket close 与 channel error 往往同时触发，短时间去重避免一次故障算两次。 */
+const FAILURE_DEDUPE_MS = 500
 
 export function isRealtimeConfigured(): boolean {
   return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY)
@@ -39,6 +44,8 @@ export function connectSupabaseRoom(input: ConnectRoomInput): RoomTransport {
 
   const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    // 只有这一个频道；移除后立刻断开 socket，不留空连接。
+    realtime: { disconnectOnEmptyChannelsAfterMs: 0 },
   })
   const channel = client.channel(`room:${input.roomId}`, {
     config: {
@@ -58,12 +65,48 @@ export function connectSupabaseRoom(input: ConnectRoomInput): RoomTransport {
   let everSubscribed = false
   let tracked = input.role === 'walker'
   let closed = false
-  // 首次订阅看门狗：Supabase 在极端网络下可能既不回调 SUBSCRIBED 也不回调错误，
-  // 这里兜底上报超时，让上层退出「正在加入」状态。
+  let failureWindow: number[] = []
+  let lastFailureAt = 0
   const subscribeTimer = setTimeout(() => {
-    if (!closed && !subscribed) handlers.onError('realtime-timeout')
-  }, 10_000)
+    if (!closed && !subscribed) {
+      console.warn('[multiplayer] channel join timed out without callback')
+      trip('realtime-timeout')
+    }
+  }, 25_000)
   const clearSubscribeTimer = () => clearTimeout(subscribeTimer)
+
+  const dispose = () => {
+    clearSubscribeTimer()
+    void channel.untrack().catch(() => {})
+    void client.removeChannel(channel).finally(() => {
+      void client.realtime.disconnect()
+    })
+  }
+
+  /** 主动熔断：立即上报错误并断开连接，避免无限重连刷日志。 */
+  const trip = (message: string) => {
+    if (closed) return
+    closed = true
+    handlers.onError(message)
+    dispose()
+  }
+
+  const noteFailure = () => {
+    if (closed) return
+    const now = Date.now()
+    if (now - lastFailureAt < FAILURE_DEDUPE_MS) return
+    lastFailureAt = now
+    failureWindow.push(now)
+    failureWindow = failureWindow.filter((at) => now - at <= RETRY_WINDOW_MS)
+    if (failureWindow.length >= MAX_RETRIES) {
+      console.warn('[multiplayer] realtime failed repeatedly, falling back to single player')
+      trip('realtime-retry-limit')
+    }
+  }
+
+  // 底层 socket 断开会自动重连；这里监听 close 事件，把每次重连计入熔断窗口。
+  const socketCloseWatchdog = () => noteFailure()
+  client.realtime.stateChangeCallbacks.close.push(['snap3d-room-watchdog', socketCloseWatchdog])
 
   const readPresence = (): RoomPresencePeer[] => {
     const state = channel.presenceState<PresenceMeta>()
@@ -106,7 +149,8 @@ export function connectSupabaseRoom(input: ConnectRoomInput): RoomTransport {
   void client.realtime
     .setAuth(input.token)
     .then(() =>
-      channel.subscribe((status) => {
+      // 显式放宽 join 超时：国内网络首次 join 常需要重试，默认 10s 容易在成功前被判超时。
+      channel.subscribe((status, error) => {
         if (closed) return
         if (status === 'SUBSCRIBED') {
           subscribed = true
@@ -119,6 +163,11 @@ export function connectSupabaseRoom(input: ConnectRoomInput): RoomTransport {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           subscribed = false
           // 首次加入失败仍算「连接中」（底层会自动重试）；只有连上过之后才是断线重连。
+          if (!everSubscribed) {
+            console.warn('[multiplayer] channel join failed:', status, error?.message ?? '')
+          }
+          noteFailure()
+          if (closed) return
           handlers.onStatus(everSubscribed ? 'reconnecting' : 'connecting')
           return
         }
@@ -127,10 +176,13 @@ export function connectSupabaseRoom(input: ConnectRoomInput): RoomTransport {
           clearSubscribeTimer()
           handlers.onStatus('closed')
         }
-      }),
+      }, 20_000),
     )
-    .catch(() => {
-      if (!closed) handlers.onError('realtime-auth-failed')
+    .catch((error) => {
+      if (!closed) {
+        console.warn('[multiplayer] realtime auth failed:', error?.message ?? error)
+        trip('realtime-auth-failed')
+      }
     })
 
   return {
@@ -158,7 +210,9 @@ export function connectSupabaseRoom(input: ConnectRoomInput): RoomTransport {
       closed = true
       clearSubscribeTimer()
       void channel.untrack().catch(() => {})
-      void client.removeChannel(channel)
+      void client.removeChannel(channel).finally(() => {
+        void client.realtime.disconnect()
+      })
     },
   }
 }

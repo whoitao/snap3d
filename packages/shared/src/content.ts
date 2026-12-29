@@ -2643,6 +2643,8 @@ export const publicSharedShowcaseSchema = publicShowcaseSchema.extend({
   mode: z.literal('view'),
   visibility: projectVisibilitySchema,
   shareToken: z.string(),
+  /** 分享级「允许多人漫游」开关；关闭时分享页不发起房间会话。 */
+  allowMultiplayer: z.boolean(),
 })
 
 export type PublicSharedShowcase = z.infer<typeof publicSharedShowcaseSchema>

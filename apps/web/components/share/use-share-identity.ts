@@ -10,6 +10,11 @@ export interface ShareIdentityState {
   role: MultiplayerRole
 }
 
+export interface ShareIdentityHookState extends ShareIdentityState {
+  /** 会话是否已读取完成；未完成前 identity 为 null 不能当作游客。 */
+  ready: boolean
+}
+
 const spectatorIdentity: ShareIdentityState = { identity: null, role: 'spectator' }
 
 export function resolveShareIdentity(session: SessionView | null): ShareIdentityState {
@@ -33,18 +38,22 @@ export async function readShareIdentity(
   }
 }
 
-export function useShareIdentity(): ShareIdentityState {
+export function useShareIdentity(): ShareIdentityHookState {
   const [state, setState] = useState<ShareIdentityState>(spectatorIdentity)
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
     let active = true
     void readShareIdentity().then((next) => {
-      if (active) setState(next)
+      if (active) {
+        setState(next)
+        setReady(true)
+      }
     })
     return () => {
       active = false
     }
   }, [])
 
-  return state
+  return { identity: state.identity, role: state.role, ready }
 }

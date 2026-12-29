@@ -155,8 +155,11 @@ func TestSharedShowcaseWritesBestEffortAudit(t *testing.T) {
 	store := &fakePublicStore{
 		languages: contractLanguages(),
 		shareResult: public.ShareLookup{Status: public.ShareStatusOK, Showcase: &public.PublicSharedShowcase{
-			PublicShowcase: public.PublicShowcase{ID: "project-1", Slug: "demo", Scene: json.RawMessage(`{}`)},
-			Mode:           "view", Visibility: "unlisted", ShareToken: testShareToken,
+			PublicShowcase:   public.PublicShowcase{ID: "project-1", Slug: "demo", Scene: json.RawMessage(`{}`)},
+			Mode:             "view",
+			Visibility:       "unlisted",
+			ShareToken:       testShareToken,
+			AllowMultiplayer: true,
 		}},
 	}
 	rec := request(publicRouter(store), http.MethodGet, "/v1/showcase/share/"+testShareToken+"?locale=en-US", map[string]string{
@@ -173,6 +176,9 @@ func TestSharedShowcaseWritesBestEffortAudit(t *testing.T) {
 	data := responseData(t, decodeResponse(t, rec))
 	if data["mode"] != "view" || data["visibility"] != "unlisted" || data["shareToken"] != testShareToken {
 		t.Fatalf("shared data = %v", data)
+	}
+	if data["allowMultiplayer"] != true {
+		t.Fatalf("allowMultiplayer should be exposed on shared payload, got %v", data["allowMultiplayer"])
 	}
 
 	store.auditErr = errors.New("audit unavailable")

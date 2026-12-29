@@ -71,6 +71,7 @@ import {
   createSceneId,
   createThreeGeometry,
   editableMeshTriangleCount,
+  expandLinkedInstances,
   getNode,
   isLinkedGroup,
   extrudeEditableFaces,
@@ -101,7 +102,6 @@ import {
   type SceneMaterial,
   type SceneNode,
   type SceneWalk,
-  type SceneWalkMode,
 } from '@snap3d/scene'
 import {
   AppWindow,
@@ -148,6 +148,8 @@ import { TextureUploadValidationError, uploadEditorTexture } from '@/lib/texture
 
 import { buildCompositeAsset, copyToClipboard } from './composite-export'
 import { getSelectedNodes, useEditorStore } from './editor-store'
+import { buildWalkWorld, hasWalkGround } from '../share/walk-collision'
+import { useWalkModelBoxes } from '../share/use-walk-model-boxes'
 import { readEditorView } from './editor-view'
 import {
   convertNodeToEditable,
@@ -3882,6 +3884,17 @@ function EnvironmentForm({
     patchWalk({ start: { position: view.position, target: view.target } })
   }
 
+  // 漫游开关默认读取旧 auto 模式的实际检测结果；用户一旦拨动开关，
+  // 就写死为 enabled / disabled，发布快照启用即可漫游、禁用则不可漫游。
+  const walkScene = useMemo(() => expandLinkedInstances(scene).scene, [scene])
+  const walkModelBoxes = useWalkModelBoxes(walkScene)
+  const walkAutoAvailable = useMemo(
+    () => hasWalkGround(buildWalkWorld(walkScene, walkModelBoxes)),
+    [walkScene, walkModelBoxes],
+  )
+  const walkEnabled =
+    walk.mode === 'enabled' ? true : walk.mode === 'disabled' ? false : walkAutoAvailable
+
   return (
     <>
       <div className="environment-name-row">
@@ -4105,20 +4118,22 @@ function EnvironmentForm({
         </fieldset>
       </InspectorBlock>
 
-      <InspectorBlock title={messages.editorWalkMode}>
-        <div className="field">
-          <TruncatedText text={messages.editorWalkAvailability} />
-          <SelectField
-            ariaLabel={messages.editorWalkAvailability}
-            value={walk.mode}
-            options={[
-              { value: 'auto', label: messages.editorWalkAuto },
-              { value: 'enabled', label: messages.editorWalkEnabled },
-              { value: 'disabled', label: messages.editorWalkDisabled },
-            ]}
-            onChange={(value) => patchWalk({ mode: value as SceneWalkMode })}
-          />
-        </div>
+      <InspectorBlock
+        title={messages.editorWalkMode}
+        action={
+          <button
+            type="button"
+            role="switch"
+            aria-checked={walkEnabled}
+            aria-label={messages.editorWalkAvailability}
+            title={messages.editorWalkAvailability}
+            className="snap-switch"
+            onClick={() => patchWalk({ mode: walkEnabled ? 'disabled' : 'enabled' })}
+          >
+            <span className="snap-switch-knob" aria-hidden="true" />
+          </button>
+        }
+      >
         <div className="field">
           <TruncatedText text={messages.editorWalkStart} />
           <p className="inspector-render-hint">
@@ -4126,7 +4141,7 @@ function EnvironmentForm({
               ? walk.start.position.map((value) => value.toFixed(2)).join(' / ')
               : messages.editorWalkStartAuto}
           </p>
-          <div className="environment-grid">
+          <div className="environment-walk-actions">
             <button type="button" className="button button-ghost button-sm" onClick={saveWalkStart}>
               {messages.editorWalkStartUseCamera}
             </button>

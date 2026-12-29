@@ -355,7 +355,8 @@ export function buildWalkWorld(
 /** 可漫游地面判定：足够大、足够薄、位于场景底部，且上方留有人的高度。 */
 const WALK_GROUND_MIN_AREA = 1.5
 const WALK_GROUND_MAX_THICKNESS = 0.35
-const WALK_GROUND_MAX_LIFT = 0.5
+/** 地面顶面允许高出场景最低点的高度；覆盖 0.3 m 厚、中心 y=0.5（顶面 0.65）的抬高地板。 */
+const WALK_GROUND_MAX_LIFT = 1.0
 const WALK_GROUND_MIN_HEADROOM = 1.6
 
 /**

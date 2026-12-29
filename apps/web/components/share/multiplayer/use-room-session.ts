@@ -66,7 +66,7 @@ const TOKEN_REFRESH_MS = 5 * 60 * 1000
 const SHARE_STATUS_POLL_MS = 30 * 1000
 const PRUNE_INTERVAL_MS = 1000
 /** 换取凭证 + 建立频道的最长等待；超时进入 error，避免一直停在「正在加入」。 */
-const CONNECT_TIMEOUT_MS = 10 * 1000
+const CONNECT_TIMEOUT_MS = 25 * 1000
 /** effect 重跑时延迟关闭旧连接，紧随其后的复用会取消关闭，避免反复重建客户端。 */
 const CONNECTION_LINGER_MS = 1500
 
@@ -95,7 +95,7 @@ export function useRoomSession({
   connect = connectSupabaseRoom,
   requestToken = requestRoomToken,
 }: UseRoomSessionOptions): RoomSessionState {
-  const [status, setStatus] = useState<RoomStatus>('idle')
+  const [status, setStatus] = useState<RoomStatus>(enabled ? 'idle' : 'disabled')
   const [reason, setReason] = useState<SpectatorReason>(null)
   const [isWalker, setIsWalker] = useState(false)
   const [selfId, setSelfId] = useState<string | null>(null)
@@ -129,7 +129,22 @@ export function useRoomSession({
   }, [])
 
   useEffect(() => {
-    if (!enabled || !shareToken || !roomId) return
+    if (!enabled || !shareToken || !roomId) {
+      // 分享未开启多人漫游（或参数缺失）：不发起 room-token 请求，并释放可能残留的连接。
+      // 否则父级重渲染导致 effect 重跑时，旧的 connecting 状态会让「正在加入」一直停留。
+      window.clearTimeout(connectTimerRef.current)
+      const stale = connRef.current
+      if (stale) {
+        window.clearTimeout(stale.closeTimer)
+        connRef.current = null
+      }
+      if (transportRef.current) {
+        transportRef.current.close()
+        transportRef.current = null
+      }
+      setStatus('disabled')
+      return
+    }
     let active = true
     let refreshTimer = 0
     let pollTimer = 0
@@ -197,20 +212,20 @@ export function useRoomSession({
 
     const handleError = (message: string) => {
       if (!active) return
-      // 建链类失败（未配置 / 鉴权失败 / 握手超时）直接进入 error，不能停留在「正在加入」。
+      // 建链类失败（未配置 / 鉴权失败 / 握手超时 / 重连熔断）直接进入 error，
+      // 不能停留在「正在加入」或继续无限重试。
       if (
         message === 'realtime-not-configured' ||
         message === 'realtime-auth-failed' ||
-        message === 'realtime-timeout'
+        message === 'realtime-timeout' ||
+        message === 'realtime-retry-limit'
       ) {
         window.clearTimeout(connectTimerRef.current)
-        if (message === 'realtime-timeout') {
-          const conn = connRef.current
-          connRef.current = null
-          transportRef.current = null
-          conn?.transport.close()
-        }
-        setStatus('error')
+        window.clearInterval(refreshTimer)
+        window.clearInterval(pollTimer)
+        window.clearInterval(pruneTimer)
+        console.warn('[multiplayer] 实时连接不可用，切换到单人浏览:', message)
+        clearRoom('error', null)
         return
       }
       // 已连上后的抖动由底层自动重连，这里只记录，不打断已有玩家。

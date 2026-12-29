@@ -14,42 +14,43 @@ import (
 )
 
 type showcaseRow struct {
-	id            string
-	name          string
-	description   *string
-	slug          *string
-	visibility    string
-	status        string
-	scene         json.RawMessage
-	thumbnailURL  *string
-	publishedAt   *time.Time
-	updatedAt     time.Time
-	ownerID       string
-	ownerName     string
-	ownerUsername string
-	typeID        string
-	typeCode      string
-	unit          string
-	displayUnit   string
-	gridSize      pgtype.Numeric
-	typeConfig    json.RawMessage
-	shareToken    string
-	shareExpires  *time.Time
-	shareRevoked  *time.Time
+	id               string
+	name             string
+	description      *string
+	slug             *string
+	visibility       string
+	status           string
+	scene            json.RawMessage
+	thumbnailURL     *string
+	publishedAt      *time.Time
+	updatedAt        time.Time
+	ownerID          string
+	ownerName        string
+	ownerUsername    string
+	typeID           string
+	typeCode         string
+	unit             string
+	displayUnit      string
+	gridSize         pgtype.Numeric
+	typeConfig       json.RawMessage
+	shareToken       string
+	shareExpires     *time.Time
+	shareRevoked     *time.Time
+	allowMultiplayer bool
 }
 
 func (r *showcaseRow) scan(scanner interface{ Scan(...any) error }) error {
-	return scanner.Scan(&r.shareToken, &r.shareExpires, &r.shareRevoked, &r.id, &r.name, &r.description, &r.slug, &r.visibility, &r.status, &r.scene, &r.thumbnailURL, &r.publishedAt, &r.updatedAt, &r.ownerID, &r.ownerName, &r.ownerUsername, &r.typeID, &r.typeCode, &r.unit, &r.displayUnit, &r.gridSize, &r.typeConfig)
+	return scanner.Scan(&r.shareToken, &r.shareExpires, &r.shareRevoked, &r.allowMultiplayer, &r.id, &r.name, &r.description, &r.slug, &r.visibility, &r.status, &r.scene, &r.thumbnailURL, &r.publishedAt, &r.updatedAt, &r.ownerID, &r.ownerName, &r.ownerUsername, &r.typeID, &r.typeCode, &r.unit, &r.displayUnit, &r.gridSize, &r.typeConfig)
 }
 
-const showcaseColumns = `s.token, s.expires_at, s.revoked_at, p.id::text, p.name, p.description, p.slug, p.visibility, p.status, v.scene, p.thumbnail_url, p.published_at, p.updated_at, u.id::text, u.display_name, u.username, pt.id::text, pt.code, pt.unit, pt.display_unit, pt.grid_size, pt.config`
+const showcaseColumns = `s.token, s.expires_at, s.revoked_at, s.allow_multiplayer, p.id::text, p.name, p.description, p.slug, p.visibility, p.status, v.scene, p.thumbnail_url, p.published_at, p.updated_at, u.id::text, u.display_name, u.username, pt.id::text, pt.code, pt.unit, pt.display_unit, pt.grid_size, pt.config`
 
 func (s *PGStore) FindPublicProjectBySlug(ctx context.Context, slug, locale string) (*PublicShowcase, error) {
 	if s.pool == nil {
 		return nil, errPublicStoreUnavailable
 	}
 	var row showcaseRow
-	err := row.scan(s.pool.QueryRow(ctx, `select '' as token, null::timestamptz as expires_at, null::timestamptz as revoked_at, p.id::text, p.name, p.description, p.slug, p.visibility, p.status, v.scene, p.thumbnail_url, p.published_at, p.updated_at, u.id::text, u.display_name, u.username, pt.id::text, pt.code, pt.unit, pt.display_unit, pt.grid_size, pt.config from projects p join users u on u.id = p.owner_id join project_types pt on pt.id = p.project_type_id left join project_versions v on v.id = p.published_version_id where p.slug = $1 and p.status = 'published' and p.visibility = 'public' and p.deleted_at is null limit 1`, slug))
+	err := row.scan(s.pool.QueryRow(ctx, `select '' as token, null::timestamptz as expires_at, null::timestamptz as revoked_at, false as allow_multiplayer, p.id::text, p.name, p.description, p.slug, p.visibility, p.status, v.scene, p.thumbnail_url, p.published_at, p.updated_at, u.id::text, u.display_name, u.username, pt.id::text, pt.code, pt.unit, pt.display_unit, pt.grid_size, pt.config from projects p join users u on u.id = p.owner_id join project_types pt on pt.id = p.project_type_id left join project_versions v on v.id = p.published_version_id where p.slug = $1 and p.status = 'published' and p.visibility = 'public' and p.deleted_at is null limit 1`, slug))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -142,10 +143,11 @@ func (s *PGStore) FindPublicProjectByShareToken(ctx context.Context, token, loca
 	}
 	base.Scene = filled
 	return ShareLookup{Status: ShareStatusOK, Showcase: &PublicSharedShowcase{
-		PublicShowcase: *base,
-		Mode:           "view",
-		Visibility:     row.visibility,
-		ShareToken:     row.shareToken,
+		PublicShowcase:   *base,
+		Mode:             "view",
+		Visibility:       row.visibility,
+		ShareToken:       row.shareToken,
+		AllowMultiplayer: row.allowMultiplayer,
 	}}, nil
 }
 

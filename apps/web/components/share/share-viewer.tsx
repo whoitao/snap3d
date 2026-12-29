@@ -87,7 +87,7 @@ export function ShareViewer({
   showcase: PublicSharedShowcase
   environments: readonly PublicEnvironment[]
 }) {
-  const { identity, role } = useShareIdentity()
+  const { identity, role, ready: identityReady } = useShareIdentity()
   // Q1：v3 快照必须在 normalize 之前拦截，旧客户端不能静默降级渲染。
   const gate = detectSceneVersionGate(showcase.scene, SCENE_V3_SCHEMA_VERSION)
   if (gate) return <SceneVersionGate gate={gate} backTo="home" />
@@ -103,6 +103,7 @@ export function ShareViewer({
       showcase={showcase}
       environments={environments}
       identity={identity}
+      identityReady={identityReady}
       role={role}
     />
   )
@@ -112,11 +113,13 @@ function ShareSceneViewer({
   showcase,
   environments,
   identity,
+  identityReady,
   role,
 }: {
   showcase: PublicSharedShowcase
   environments: readonly PublicEnvironment[]
   identity: SessionUser | null
+  identityReady: boolean
   role: MultiplayerRole
 }) {
   const { messages } = useWebPreferences()
@@ -190,16 +193,20 @@ function ShareSceneViewer({
   }, [doors.excludedMeshIds, motion.excludedMeshIds, operandIds])
 
   const [mode, setMode] = useState<ShareMode>('orbit')
-  // 多人房间：关闭开关时服务端 403，本 hook 停在 disabled，不建立连接。
+  // 多人房间：只有进入漫游且分享开启多人时才建连；轨道/巡游不占用 Realtime。
+  // 游客在服务端只会拿到 spectator，无需建连即可直接判定为不可进入漫游。
+  const multiplayerEnabled = showcase.allowMultiplayer === true
+  const guestLocked = multiplayerEnabled && identityReady && identity === null
   const room = useRoomSession({
     shareToken: showcase.shareToken,
     roomId: showcase.id,
     identity,
+    enabled: multiplayerEnabled && identityReady && identity !== null && mode === 'walk',
   })
   const roomActive = room.status === 'connected' || room.status === 'reconnecting'
-  const guestLocked = roomActive && room.reason === 'guest'
   const roomFull = roomActive && room.reason === 'full'
-  const multiplayerLocked = guestLocked || roomFull
+  /** 游客提示只在漫游中展示；单机漫游本身不受多人开关限制。 */
+  const guestHint = guestLocked && mode === 'walk'
   const [loginHref, setLoginHref] = useState('/login')
   useEffect(() => {
     setLoginHref(
@@ -207,10 +214,10 @@ function ShareSceneViewer({
     )
   }, [])
   // 自动模式下没有可站立地面则不提供漫游；强制启用始终可进入，禁用则始终关闭。
-  // 多人漫游开启后，游客与超出容量的玩家同样降级为围观。
+  // 多人漫游只是增强能力，游客/满员/连接失败都降级为单机漫游，不能锁住漫游入口。
   useEffect(() => {
-    if ((!walkAvailable || multiplayerLocked) && mode === 'walk') setMode('orbit')
-  }, [walkAvailable, multiplayerLocked, mode])
+    if (!walkAvailable && mode === 'walk') setMode('orbit')
+  }, [walkAvailable, mode])
   const [tourPlaying, setTourPlaying] = useState(true)
   const [lodEnabled, setLodEnabled] = useState(false)
   const reducedMotion = usePrefersReducedMotion()
@@ -518,16 +525,12 @@ function ShareSceneViewer({
         <div className="share-mode-group">
           <div className="share-modes" role="tablist">
             {(['orbit', 'walk', 'tour'] as const).map((value) => {
-              const walkLocked = value === 'walk' && (!walkAvailable || multiplayerLocked)
-              const walkDisabledTitle = !walkAvailable
+              const walkLocked = value === 'walk' && !walkAvailable
+              const walkDisabledTitle = walkLocked
                 ? walkConfig?.mode === 'disabled'
                   ? messages.shareWalkDisabled
                   : messages.shareWalkUnavailable
-                : guestLocked
-                  ? messages.shareMultiplayerGuest
-                  : roomFull
-                    ? messages.shareMultiplayerFull
-                    : undefined
+                : undefined
               return (
                 <button
                   type="button"
@@ -708,9 +711,9 @@ function ShareSceneViewer({
             {messages.shareMultiplayerConnecting}
           </span>
         )}
-        {roomActive && (
+        {(roomActive || guestHint) && (
           <span className="share-room-status small" data-room-status={room.status}>
-            {guestLocked
+            {guestHint
               ? messages.shareMultiplayerGuest
               : roomFull
                 ? messages.shareMultiplayerFull
@@ -719,7 +722,7 @@ function ShareSceneViewer({
                   })}
           </span>
         )}
-        {guestLocked && (
+        {guestHint && (
           <Link className="share-room-signin" href={loginHref}>
             {messages.signIn}
           </Link>

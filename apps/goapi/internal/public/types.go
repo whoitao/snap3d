@@ -165,6 +165,9 @@ type PublicSharedShowcase struct {
 	Mode       string `json:"mode"`
 	Visibility string `json:"visibility"`
 	ShareToken string `json:"shareToken"`
+	// AllowMultiplayer 是分享级开关的唯一公开来源；分享页据此决定是否加入房间，
+	// 关闭时不发起 room-token 请求，避免先闪「正在加入」再被 403 拒绝。
+	AllowMultiplayer bool `json:"allowMultiplayer"`
 }
 
 type ShareLookup struct {
