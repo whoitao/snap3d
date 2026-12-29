@@ -2,8 +2,10 @@ import {
   canReparent,
   createDefaultScene,
   createIdentityTransform,
+  expandLinkedInstances,
   getNode,
   isLinkedGroup,
+  linkedVirtualNodeId,
   parseSceneV3,
   type Scene,
   type SceneNode,
@@ -70,6 +72,70 @@ describe('linked instances (editor integration)', () => {
     const clones = current.nodes.filter((node) => node.parentId === instanceId)
     expect(clones).toHaveLength(1)
     expect(clones[0]!.id).not.toBe(meshId)
+  })
+
+  it('回归：父组链接副本后可在其源子树内再建嵌套链接，并能对链接实例建链式副本，保存校验通过', () => {
+    const base = createDefaultScene({ projectType: 'interior' })
+    const materialId = Object.keys(base.materials)[0]!
+    const parent: SceneNode = {
+      id: 'n_group000001',
+      type: 'group',
+      name: 'Parent',
+      parentId: null,
+      transform: createIdentityTransform([0, 0, 0]),
+      visible: true,
+      locked: false,
+    }
+    const child: SceneNode = {
+      id: 'n_group000002',
+      type: 'group',
+      name: 'Child',
+      parentId: 'n_group000001',
+      transform: createIdentityTransform([1, 0, 0]),
+      visible: true,
+      locked: false,
+    }
+    const wall: SceneNode = {
+      id: 'n_wall0000001',
+      type: 'mesh',
+      name: 'Wall',
+      parentId: 'n_group000002',
+      transform: createIdentityTransform(),
+      geometry: { kind: 'primitive', shape: 'box', params: { width: 1, height: 1, depth: 1 } },
+      materialId,
+      castShadow: false,
+      receiveShadow: false,
+      visible: true,
+      locked: false,
+    }
+    useEditorStore.getState().init({ ...base, nodes: [...base.nodes, parent, child, wall] })
+
+    // 1) 给父组 G 创建链接副本 G'（与线上「创建链接副本」同一 store 入口）。
+    const outerId = useEditorStore.getState().createLinkedInstance('n_group000001')
+    expect(outerId).toBeTruthy()
+
+    // 2) 再给 G 源子树内的子组 C 创建链接副本；store 按源父级放置，
+    //    新实例会位于 G 的规范子树内——旧规则下这是保存必失败的嵌套数据。
+    const innerId = useEditorStore.getState().createLinkedInstance('n_group000002')
+    expect(innerId).toBeTruthy()
+    let current = useEditorStore.getState().scene!
+    expect(getNode(current, innerId!)!.parentId).toBe('n_group000001')
+    let parsed = parseSceneV3(current)
+    expect(parsed.success).toBe(true)
+
+    // 3) 对链接实例 G' 本身再创建链接副本（链式 I2 -> G' -> G）。
+    const chainId = useEditorStore.getState().createLinkedInstance(outerId!)
+    expect(chainId).toBeTruthy()
+    current = useEditorStore.getState().scene!
+    parsed = parseSceneV3(current)
+    expect(parsed.success).toBe(true)
+
+    // 展开有效场景：G' 的虚拟子树包含子组 C 的克隆，且归属 G'（点选语义）。
+    const expanded = expandLinkedInstances(current)
+    const virtualChildId = linkedVirtualNodeId(outerId!, 'n_group000002')
+    expect(expanded.scene.nodes.some((node) => node.id === virtualChildId)).toBe(true)
+    expect(expanded.owners.get(virtualChildId)).toBe(outerId)
+    expect(expanded.scene.nodes.length).toBeGreaterThan(current.nodes.length)
   })
 
   it('删除源组件级联删除链接实例；源被引用时禁止解组', () => {

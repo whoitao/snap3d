@@ -52,10 +52,10 @@ export function SelectionTools({ scene }: { scene: Scene }) {
     scene.nodes.some((node) => isLinkedGroup(node) && node.linkedSourceId === primary.id)
   const canUngroup =
     primary?.type === 'group' && !primary.locked && !primaryLinked && !primaryReferenced
+  // 链接实例本身也允许再创建链接副本（形成链式引用，展开器会穿透到最终源）。
   const canLink =
     primary?.type === 'group' &&
     !primary.locked &&
-    !primaryLinked &&
     selectedIds.size === 1 &&
     canLinkSource(scene, primary.id)
 

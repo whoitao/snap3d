@@ -5607,8 +5607,8 @@ export function InspectorPanel({
   const linkedInstanceCount = scene.nodes.filter(
     (item) => isLinkedGroup(item) && item.linkedSourceId === node.id,
   ).length
-  const canCreateLinkedCopy =
-    node.type === 'group' && !linked && !node.locked && canLinkSource(scene, node.id)
+  // 链接实例也允许再创建链接副本（链式引用）；嵌套与预算约束由 canLinkSource 统一裁决。
+  const canCreateLinkedCopy = node.type === 'group' && !node.locked && canLinkSource(scene, node.id)
 
   return (
     <section className="editor-inspector">
@@ -5650,7 +5650,7 @@ export function InspectorPanel({
               onCreated={onAssetCreated}
             />
           )}
-          {node.type === 'group' && !linked && (
+          {node.type === 'group' && (
             <button
               type="button"
               className="icon-button tiny"

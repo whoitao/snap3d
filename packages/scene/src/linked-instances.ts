@@ -25,9 +25,9 @@ type GroupBehaviorCarrier = {
 export interface ExpandedLinkedScene {
   /** 有效场景：规范节点 + 虚拟节点，动画轨道同步复制。 */
   scene: Scene
-  /** 虚拟节点 id -> 链接实例根 id。 */
+  /** 虚拟节点 id -> 顶层链接实例根 id（嵌套实例也归属最外层可选中实例）。 */
   owners: Map<string, string>
-  /** 链接实例根 id -> 源组件 id（仅链接实例）。 */
+  /** 链接实例根 id -> 直接引用的源组件 id（仅链接实例）。 */
   instanceSources: Map<string, string>
   /** 虚拟节点 id -> 源组件中的节点 id。 */
   virtualSource: Map<string, string>
@@ -76,6 +76,38 @@ function descendantNodes(scene: Scene, rootId: string): SceneNode[] {
   return result
 }
 
+/**
+ * 沿 linkedSourceId 穿透链式引用（实例的源本身也是链接实例），
+ * 解析到最终的普通 group。引用缺失/类型错误/成环时返回 null。
+ */
+function resolveTerminalId(byId: ReadonlyMap<string, SceneNode>, startId: string): string | null {
+  let current = startId
+  const seen = new Set<string>()
+  while (true) {
+    if (seen.has(current)) return null
+    seen.add(current)
+    const node = byId.get(current)
+    if (!node || node.type !== 'group') return null
+    const next = (node as GroupBehaviorCarrier).linkedSourceId
+    if (!next) return current
+    current = next
+  }
+}
+
+/** 场景级便捷封装：把任意（可能是链式链接的）源 id 解析为最终源节点。 */
+export function resolveLinkedSource(
+  scene: Scene,
+  sourceId: string,
+): Extract<SceneNode, { type: 'group' }> | null {
+  const terminalId = resolveTerminalId(
+    new Map(scene.nodes.map((node) => [node.id, node])),
+    sourceId,
+  )
+  if (!terminalId) return null
+  const node = scene.nodes.find((item) => item.id === terminalId)
+  return node && node.type === 'group' ? node : null
+}
+
 function remapModifiers<T extends SceneNode>(
   node: T,
   idMap: ReadonlyMap<string, string>,
@@ -116,8 +148,9 @@ function cloneAnimationWithTracks(
 }
 
 /**
- * 展开链接实例：把每个实例的源组件子树按实例根变换克隆为虚拟节点。
- * 纯函数，不改入参；确定性虚拟 ID；单层引用（Schema 已拒绝嵌套）。
+ * 递归展开链接实例：把每个实例的源组件子树按实例根变换克隆为虚拟节点。
+ * 支持嵌套链接（源子树内的链接实例继续展开）与链式引用（源本身是链接实例，
+ * 穿透到最终源）。纯函数，不改入参；确定性虚拟 ID；环/坏数据安全跳过。
  */
 export function expandLinkedInstances(scene: Scene): ExpandedLinkedScene {
   const owners = new Map<string, string>()
@@ -130,22 +163,114 @@ export function expandLinkedInstances(scene: Scene): ExpandedLinkedScene {
   const appendedNodes: SceneNode[] = []
   const animationAdditions: SceneAnimationTrack[] = []
 
+  const budgetRemaining = () =>
+    Math.max(0, MAX_LINKED_EXPANSION_NODES - canonicalNodes.length - appendedNodes.length)
+
+  /**
+   * 把源组 sourceId 的规范子树克隆到命名空间 namespaceId 下（父节点 parentId）。
+   * 命名空间通常是顶层实例 id；嵌套展开时是内层虚拟实例 id，保证虚拟 ID 全局唯一。
+   */
+  const emitSource = (
+    sourceId: string,
+    namespaceId: string,
+    parentId: string,
+    ownerId: string,
+    collectionId: string | null | undefined,
+    stack: Set<string>,
+  ): void => {
+    if (stack.has(sourceId)) return
+    stack.add(sourceId)
+
+    const descendants = descendantNodes(scene, sourceId)
+    if (descendants.length > 0 && budgetRemaining() > 0) {
+      const idMap = new Map<string, string>([[sourceId, parentId]])
+      const sourceById = new Map(descendants.map((item) => [item.id, item]))
+      for (const descendant of descendants) {
+        idMap.set(descendant.id, linkedVirtualNodeId(namespaceId, descendant.id))
+      }
+
+      const linkedDescendants: Array<{ descendant: SceneNode; sourceId: string }> = []
+
+      for (const descendant of descendants) {
+        if (budgetRemaining() <= 0) break
+        const virtualId = idMap.get(descendant.id)!
+        const mappedParent =
+          descendant.parentId === sourceId
+            ? parentId
+            : (idMap.get(descendant.parentId ?? '') ?? parentId)
+        const clone = structuredClone(descendant) as SceneNode
+        clone.id = virtualId
+        clone.parentId = mappedParent
+        if (clone.type === 'mesh') {
+          const remapped = remapModifiers(clone, idMap)
+          if (remapped !== clone) Object.assign(clone, remapped)
+        }
+        const cloneGroup =
+          clone.type === 'group' ? (clone as typeof clone & GroupBehaviorCarrier) : null
+        if (cloneGroup?.linkedSourceId) {
+          // 有效场景中的虚拟组一律去掉链接标记（展开幂等）；
+          // 其源内容在下方递归发射，而不是保留一个不会被二次处理的标记。
+          const nestedSourceId = cloneGroup.linkedSourceId
+          delete cloneGroup.linkedSourceId
+          linkedDescendants.push({ descendant, sourceId: nestedSourceId })
+        }
+        if (collectionId != null) {
+          clone.collectionId = collectionId
+        }
+        owners.set(virtualId, ownerId)
+        virtualSource.set(virtualId, descendant.id)
+        virtualIds.add(virtualId)
+        appendedNodes.push(clone)
+      }
+
+      // 只为真正展开的本层虚拟节点复制动画轨道（嵌套层在递归中各自复制）。
+      const animation = scene.animation
+      if (animation && animation.tracks.length > 0) {
+        for (const track of animation.tracks) {
+          const sourceNode = sourceById.get(track.nodeId)
+          if (!sourceNode) continue
+          const virtualId = idMap.get(track.nodeId)
+          if (!virtualId || !virtualIds.has(virtualId)) continue
+          animationAdditions.push({ ...structuredClone(track), nodeId: virtualId })
+        }
+      }
+
+      // 嵌套链接：在本层克隆完成后，把内层实例的源子树递归挂到其虚拟根下。
+      for (const { descendant, sourceId: nestedSourceId } of linkedDescendants) {
+        const nestedVirtualRootId = idMap.get(descendant.id)!
+        if (!virtualIds.has(nestedVirtualRootId)) continue
+        const terminalId = resolveTerminalId(byId, nestedSourceId)
+        if (!terminalId || stack.has(terminalId)) continue
+        emitSource(
+          terminalId,
+          nestedVirtualRootId,
+          nestedVirtualRootId,
+          ownerId,
+          collectionId,
+          stack,
+        )
+      }
+    }
+
+    stack.delete(sourceId)
+  }
+
   for (const node of scene.nodes) {
     const group = node.type === 'group' ? (node as typeof node & GroupBehaviorCarrier) : null
-    const sourceId = group?.linkedSourceId
-    if (node.type !== 'group' || !sourceId) {
+    const directSourceId = group?.linkedSourceId
+    if (node.type !== 'group' || !directSourceId) {
       canonicalNodes.push(node)
       continue
     }
-    const source = byId.get(sourceId)
+    const source = byId.get(directSourceId)
     if (!source || source.type !== 'group') {
       canonicalNodes.push(node)
       continue
     }
-    instanceSources.set(node.id, sourceId)
+    instanceSources.set(node.id, directSourceId)
     const sourceGroup = source as typeof source & GroupBehaviorCarrier
 
-    // 实例根继承源组件的整体行为（实例显式配置优先）；不复制源根变换。
+    // 实例根继承「直接源」的整体行为（实例显式配置优先）；不复制源根变换。
     const effectiveInstance = { ...node } as typeof node & GroupBehaviorCarrier
     if (effectiveInstance.autoDoor === undefined && sourceGroup.autoDoor !== undefined) {
       effectiveInstance.autoDoor = structuredClone(sourceGroup.autoDoor)
@@ -160,63 +285,10 @@ export function expandLinkedInstances(scene: Scene): ExpandedLinkedScene {
     delete effectiveInstance.linkedSourceId
     canonicalNodes.push(effectiveInstance as SceneNode)
 
-    const descendants = descendantNodes(scene, sourceId)
-    if (descendants.length === 0) continue
-
-    const room = Math.max(
-      0,
-      MAX_LINKED_EXPANSION_NODES - canonicalNodes.length - appendedNodes.length,
-    )
-    if (room <= 0) continue
-
-    const idMap = new Map<string, string>([[sourceId, node.id]])
-    const sourceById = new Map(descendants.map((item) => [item.id, item]))
-    for (const descendant of descendants) {
-      idMap.set(descendant.id, linkedVirtualNodeId(node.id, descendant.id))
-    }
-
-    let added = 0
-    for (const descendant of descendants) {
-      if (added >= room) break
-      const virtualId = idMap.get(descendant.id)!
-      const parentId =
-        descendant.parentId === sourceId
-          ? node.id
-          : (idMap.get(descendant.parentId ?? '') ?? node.id)
-      const clone = structuredClone(descendant) as SceneNode
-      clone.id = virtualId
-      clone.parentId = parentId
-      if (clone.type === 'mesh') {
-        const remapped = remapModifiers(clone, idMap)
-        if (remapped !== clone) Object.assign(clone, remapped)
-      }
-      const cloneGroup =
-        clone.type === 'group' ? (clone as typeof clone & GroupBehaviorCarrier) : null
-      if (cloneGroup?.linkedSourceId) {
-        cloneGroup.linkedSourceId =
-          idMap.get(cloneGroup.linkedSourceId) ?? cloneGroup.linkedSourceId
-      }
-      if (node.collectionId != null) {
-        clone.collectionId = node.collectionId
-      }
-      owners.set(virtualId, node.id)
-      virtualSource.set(virtualId, descendant.id)
-      virtualIds.add(virtualId)
-      appendedNodes.push(clone)
-      added += 1
-    }
-
-    // 只为真正展开的虚拟节点复制动画轨道。
-    const animation = scene.animation
-    if (animation && animation.tracks.length > 0) {
-      for (const track of animation.tracks) {
-        const sourceNode = sourceById.get(track.nodeId)
-        if (!sourceNode) continue
-        const virtualId = idMap.get(track.nodeId)
-        if (!virtualId || !virtualIds.has(virtualId)) continue
-        animationAdditions.push({ ...structuredClone(track), nodeId: virtualId })
-      }
-    }
+    // 链式引用：穿透到最终普通源；成环/缺失时只保留空实例根。
+    const terminalId = resolveTerminalId(byId, directSourceId)
+    if (!terminalId) continue
+    emitSource(terminalId, node.id, node.id, node.id, node.collectionId, new Set())
   }
 
   const nodes = [...canonicalNodes, ...appendedNodes]
@@ -243,46 +315,58 @@ function uniqueNodeId(prefix: 'n' | 'cam', used: Set<string>): string {
 }
 
 /**
- * 独立化：把链接实例替换为普通子树（保留实例根 ID、变换与名称）。
- * 源组件与其它实例不受影响；不修改入参。源缺失或非链接节点时返回原场景。
+ * 独立化：把链接实例（含嵌套展开的全部内容）替换为普通子树，
+ * 保留实例根 ID、变换与名称。源组件与其它实例不受影响；不修改入参。
+ * 源缺失或非链接节点时返回原场景。
  */
 export function materializeLinkedInstance(scene: Scene, instanceId: string): Scene {
   const instance = scene.nodes.find((node) => node.id === instanceId)
   if (!instance || !isLinkedGroup(instance)) return scene
-  const sourceId = instance.linkedSourceId
-  const source = scene.nodes.find((node) => node.id === sourceId)
-  if (!source || source.type !== 'group') return scene
-
-  const descendants = descendantNodes(scene, sourceId)
-  const usedIds = new Set(scene.nodes.map((node) => node.id))
-  const idMap = new Map<string, string>([[sourceId, instanceId]])
-  for (const descendant of descendants) {
-    idMap.set(descendant.id, uniqueNodeId(descendant.id.startsWith('cam_') ? 'cam' : 'n', usedIds))
+  if (
+    !resolveTerminalId(new Map(scene.nodes.map((node) => [node.id, node])), instance.linkedSourceId)
+  ) {
+    return scene
   }
-  const sourceById = new Map(descendants.map((node) => [node.id, node]))
+
+  // 复用展开器：该实例拥有的全部虚拟节点（含嵌套层）即其完整有效子树。
+  const expanded = expandLinkedInstances(scene)
+  const ownedVirtualNodes = expanded.scene.nodes.filter(
+    (node) => expanded.owners.get(node.id) === instanceId,
+  )
+  if (ownedVirtualNodes.length === 0) return scene
+
+  const usedIds = new Set(scene.nodes.map((node) => node.id))
+  const idMap = new Map<string, string>([[instanceId, instanceId]])
+  for (const virtualNode of ownedVirtualNodes) {
+    const originalId = expanded.virtualSource.get(virtualNode.id) ?? ''
+    idMap.set(virtualNode.id, uniqueNodeId(originalId.startsWith('cam_') ? 'cam' : 'n', usedIds))
+  }
 
   const root = structuredClone(instance) as typeof instance & GroupBehaviorCarrier
   const rootRecord = root as unknown as { linkedSourceId?: string }
   delete rootRecord.linkedSourceId
-  const sourceGroup = source as typeof source & GroupBehaviorCarrier
-  if (root.autoDoor === undefined && sourceGroup.autoDoor !== undefined) {
-    root.autoDoor = structuredClone(sourceGroup.autoDoor)
-  }
-  if (root.motion === undefined && sourceGroup.motion !== undefined) {
-    root.motion = structuredClone(sourceGroup.motion)
-  }
-  if (root.explode === undefined && sourceGroup.explode !== undefined) {
-    root.explode = structuredClone(sourceGroup.explode)
+  const directSource = scene.nodes.find((node) => node.id === instance.linkedSourceId)
+  const sourceGroup =
+    directSource && directSource.type === 'group'
+      ? (directSource as typeof directSource & GroupBehaviorCarrier)
+      : undefined
+  if (sourceGroup) {
+    if (root.autoDoor === undefined && sourceGroup.autoDoor !== undefined) {
+      root.autoDoor = structuredClone(sourceGroup.autoDoor)
+    }
+    if (root.motion === undefined && sourceGroup.motion !== undefined) {
+      root.motion = structuredClone(sourceGroup.motion)
+    }
+    if (root.explode === undefined && sourceGroup.explode !== undefined) {
+      root.explode = structuredClone(sourceGroup.explode)
+    }
   }
 
-  const clones = descendants.map((descendant) => {
-    const clone = structuredClone(descendant) as SceneNode
-    clone.id = idMap.get(descendant.id)!
-    clone.parentId =
-      descendant.parentId === sourceId
-        ? instanceId
-        : (idMap.get(descendant.parentId ?? '') ?? instanceId)
-    // 独立化后的新增规范节点不应保留任何链接引用。
+  const clones = ownedVirtualNodes.map((virtualNode) => {
+    const clone = structuredClone(virtualNode) as SceneNode
+    clone.id = idMap.get(virtualNode.id)!
+    clone.parentId = idMap.get(virtualNode.parentId ?? '') ?? instanceId
+    // 展开器输出已无 linkedSourceId；这里再兜底一次，独立化产物必须是普通节点。
     if (clone.type === 'group' && (clone as GroupBehaviorCarrier).linkedSourceId) {
       delete (clone as GroupBehaviorCarrier).linkedSourceId
     }
@@ -296,10 +380,10 @@ export function materializeLinkedInstance(scene: Scene, instanceId: string): Sce
   const nodes = scene.nodes.map((node) => (node.id === instanceId ? (root as SceneNode) : node))
   nodes.push(...clones)
 
+  // 展开器已为每个虚拟节点复制轨道；这里只保留归属本实例且能映射到新 ID 的轨道。
   const animationAdditions: SceneAnimationTrack[] = []
-  if (scene.animation) {
-    for (const track of scene.animation.tracks) {
-      if (!sourceById.has(track.nodeId)) continue
+  if (expanded.scene.animation) {
+    for (const track of expanded.scene.animation.tracks) {
       const newId = idMap.get(track.nodeId)
       if (!newId) continue
       animationAdditions.push({ ...structuredClone(track), nodeId: newId })
@@ -314,7 +398,7 @@ export function materializeLinkedInstance(scene: Scene, instanceId: string): Sce
   }
 }
 
-/** 源组件被哪些链接实例引用。 */
+/** 源组件被哪些链接实例引用（按直接引用关系；链式引用只记直接源）。 */
 export function collectLinkedInstances(scene: Scene): Map<string, string[]> {
   const result = new Map<string, string[]>()
   for (const node of scene.nodes) {
@@ -334,29 +418,75 @@ export function hasLinkedInstances(scene: Scene): boolean {
   return scene.nodes.some((node) => isLinkedGroup(node))
 }
 
+/**
+ * 递归统计一个普通源组展开后的节点数（不含源根本身，含源子树内嵌套链接的展开内容）。
+ * 结果按组记忆；引用环上的组按 0 兜底（Schema 会拒绝环数据，这里仅保证不崩）。
+ */
+function createContentCounter(scene: Scene): (rootId: string) => number {
+  const byId = new Map(scene.nodes.map((node) => [node.id, node]))
+  const children = childrenMap(scene)
+  const memo = new Map<string, number>()
+  const countRoot = (groupId: string, stack: Set<string>): number => {
+    const cached = memo.get(groupId)
+    if (cached !== undefined) return cached
+    if (stack.has(groupId)) return 0
+    stack.add(groupId)
+    let total = 0
+    for (const child of children.get(groupId) ?? []) {
+      total += 1
+      const linkId =
+        child.type === 'group' ? (child as GroupBehaviorCarrier).linkedSourceId : undefined
+      if (linkId) {
+        const terminalId = resolveTerminalId(byId, linkId)
+        if (terminalId) total += countRoot(terminalId, stack)
+      } else if (child.type === 'group') {
+        total += countRoot(child.id, stack)
+      }
+    }
+    stack.delete(groupId)
+    memo.set(groupId, total)
+    return total
+  }
+  return (rootId: string) => countRoot(rootId, new Set())
+}
+
+/** 源组（穿透链式引用到最终源）完整展开后的后代节点数。 */
+export function countLinkedSourceContent(scene: Scene, sourceId: string): number {
+  const terminalId = resolveTerminalId(
+    new Map(scene.nodes.map((node) => [node.id, node])),
+    sourceId,
+  )
+  if (!terminalId) return 0
+  return createContentCounter(scene)(terminalId)
+}
+
 /** 统计展开后有效节点数（用于 UI/预算/上限提示）。 */
 export function countEffectiveSceneNodes(scene: Scene): number {
   const byId = new Map(scene.nodes.map((node) => [node.id, node]))
-  const linkCounts = new Map<string, number>()
+  const countContent = createContentCounter(scene)
+  let total = scene.nodes.length
   for (const node of scene.nodes) {
     if (!isLinkedGroup(node)) continue
-    linkCounts.set(node.linkedSourceId, (linkCounts.get(node.linkedSourceId) ?? 0) + 1)
-  }
-  let total = scene.nodes.length
-  for (const [sourceId, count] of linkCounts) {
-    if (!byId.has(sourceId)) continue
-    total += descendantNodes(scene, sourceId).length * count
+    const terminalId = resolveTerminalId(byId, node.linkedSourceId)
+    if (!terminalId) continue
+    total += countContent(terminalId)
   }
   return total
 }
 
-/** 创建链接副本 / 折叠前检查：必须是普通 group，子树不含链接实例且不超展开上限。 */
+/**
+ * 创建链接副本 / 折叠前检查：必须是 group（允许本身是链接实例，形成链式引用），
+ * 引用可解析、无环，且新建实例（根 + 展开内容）后不超展开上限。
+ */
 export function canLinkSource(scene: Scene, sourceId: string): boolean {
   const source = scene.nodes.find((node) => node.id === sourceId)
-  if (!source || source.type !== 'group' || isLinkedGroup(source)) return false
-  const descendants = descendantNodes(scene, sourceId)
-  if (descendants.some((node) => isLinkedGroup(node))) return false
-  return countEffectiveSceneNodes(scene) + descendants.length <= MAX_LINKED_EXPANSION_NODES
+  if (!source || source.type !== 'group') return false
+  const byId = new Map(scene.nodes.map((node) => [node.id, node]))
+  const terminalId = resolveTerminalId(byId, sourceId)
+  if (!terminalId) return false
+  const addedContent = createContentCounter(scene)(terminalId)
+  // +1：新实例根节点本身（尚不在 scene.nodes 中）。
+  return countEffectiveSceneNodes(scene) + 1 + addedContent <= MAX_LINKED_EXPANSION_NODES
 }
 
 /** 从有效场景/规范场景中把虚拟节点解析为可选中的规范根；规范节点原样返回。 */

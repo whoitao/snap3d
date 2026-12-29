@@ -3,6 +3,7 @@ package scene
 import (
 	"math"
 	"sort"
+	"strings"
 )
 
 func (v *sceneValidator) validateNodes(value any, v3 bool, maxNodes int) {
@@ -391,7 +392,27 @@ func (v *sceneValidator) validateLinkedStructure(nodes []any, byID map[string]ma
 		}
 		return result
 	}
-	expandedCount := len(nodes)
+	// terminalOf 沿 linkedSourceId 穿透链式引用到最终普通 group；缺失/非组/成环返回 ""。
+	terminalOf := func(start string) string {
+		current := start
+		seen := map[string]bool{}
+		for {
+			if current == "" || seen[current] {
+				return ""
+			}
+			seen[current] = true
+			node := byID[current]
+			if node == nil || node["type"] != "group" {
+				return ""
+			}
+			next, _ := node["linkedSourceId"].(string)
+			if next == "" {
+				return current
+			}
+			current = next
+		}
+	}
+
 	for index, value := range nodes {
 		node, _ := object(value)
 		if node["type"] != "group" {
@@ -416,9 +437,6 @@ func (v *sceneValidator) validateLinkedStructure(nodes []any, byID map[string]ma
 			v.add(path, "链接实例不能引用自身")
 			continue
 		}
-		if linked, _ := source["linkedSourceId"].(string); linked != "" {
-			v.add(path, "链接源不能是另一个链接实例")
-		}
 		if len(children[id]) > 0 {
 			v.add("nodes."+itoa(index), "链接实例不能有子节点；请编辑源组件")
 		}
@@ -431,16 +449,11 @@ func (v *sceneValidator) validateLinkedStructure(nodes []any, byID map[string]ma
 			v.add(path, "链接源不能是链接实例的后代")
 			continue
 		}
-		expandedCount += len(members) - 1
+		// 修改器操作数闭合按「直接源子树」校验；链式引用由被引用的实例节点各自负责。
 		for _, member := range members {
 			candidate := byID[member]
 			if candidate == nil {
 				continue
-			}
-			if member != sourceID {
-				if nested, _ := candidate["linkedSourceId"].(string); nested != "" {
-					v.add("nodes."+itoa(indexByID[member]), "链接源组件内不能再包含链接实例（暂不支持嵌套引用）")
-				}
 			}
 			if modifiers, ok := array(candidate["modifiers"]); ok {
 				for _, value := range modifiers {
@@ -451,6 +464,152 @@ func (v *sceneValidator) validateLinkedStructure(nodes []any, byID map[string]ma
 					}
 				}
 			}
+		}
+	}
+
+	// detectCycles 对有向图中仍在当前递归栈上的回边各报告一次（按环签名去重）。
+	detectCycles := func(edges map[string][]string, message string) {
+		state := map[string]int{} // 0 未访问 / 1 在栈上 / 2 完成
+		reported := map[string]bool{}
+		var stack []string
+		var visit func(string)
+		visit = func(id string) {
+			state[id] = 1
+			stack = append(stack, id)
+			for _, target := range edges[id] {
+				switch state[target] {
+				case 0:
+					visit(target)
+				case 1:
+					start := -1
+					for i, item := range stack {
+						if item == target {
+							start = i
+							break
+						}
+					}
+					if start < 0 {
+						continue
+					}
+					cycle := append([]string{}, stack[start:]...)
+					sorted := append([]string{}, cycle...)
+					sort.Strings(sorted)
+					signature := strings.Join(sorted, ">")
+					if reported[signature] {
+						continue
+					}
+					reported[signature] = true
+					first := cycle[0]
+					v.add("nodes."+itoa(indexByID[first])+".linkedSourceId", message)
+				}
+			}
+			stack = stack[:len(stack)-1]
+			state[id] = 2
+		}
+		for id := range edges {
+			if state[id] == 0 {
+				visit(id)
+			}
+		}
+	}
+
+	// 1) 链接指针环：仅当直接源本身也是链接节点时才有边（普通 group 是链终点）。
+	pointerEdges := map[string][]string{}
+	for _, value := range nodes {
+		node, _ := object(value)
+		if node["type"] != "group" {
+			continue
+		}
+		sourceID, _ := node["linkedSourceId"].(string)
+		if sourceID == "" {
+			continue
+		}
+		if source := byID[sourceID]; source != nil {
+			if linked, _ := source["linkedSourceId"].(string); linked != "" {
+				id, _ := node["id"].(string)
+				pointerEdges[id] = []string{sourceID}
+			}
+		}
+	}
+	detectCycles(pointerEdges, "链接实例的引用链不能形成循环")
+
+	// 2) 嵌套展开环：实例 -> 其最终源规范子树内包含的内层链接实例。
+	containmentEdges := map[string][]string{}
+	for _, value := range nodes {
+		node, _ := object(value)
+		if node["type"] != "group" {
+			continue
+		}
+		sourceID, _ := node["linkedSourceId"].(string)
+		if sourceID == "" {
+			continue
+		}
+		id, _ := node["id"].(string)
+		terminal := terminalOf(sourceID)
+		if terminal == "" {
+			continue
+		}
+		var nested []string
+		for _, member := range subtree(terminal, map[string]bool{}) {
+			if member == terminal {
+				continue
+			}
+			candidate := byID[member]
+			if candidate == nil {
+				continue
+			}
+			if linked, _ := candidate["linkedSourceId"].(string); linked != "" {
+				nested = append(nested, member)
+			}
+		}
+		if len(nested) > 0 {
+			containmentEdges[id] = nested
+		}
+	}
+	detectCycles(containmentEdges, "嵌套链接展开不能形成循环（链接实例不能位于自己引用的源组件内部）")
+
+	// 3) 递归展开预算：口径与 TS expandLinkedInstances 一致（含嵌套层复制的后代节点）。
+	contentMemo := map[string]int{}
+	var countContent func(string, map[string]bool) int
+	countContent = func(groupID string, stack map[string]bool) int {
+		if total, ok := contentMemo[groupID]; ok {
+			return total
+		}
+		if stack[groupID] {
+			return 0
+		}
+		stack[groupID] = true
+		total := 0
+		for _, childID := range children[groupID] {
+			total++
+			child := byID[childID]
+			if child == nil || child["type"] != "group" {
+				continue
+			}
+			if link, _ := child["linkedSourceId"].(string); link != "" {
+				if terminal := terminalOf(link); terminal != "" {
+					total += countContent(terminal, stack)
+				}
+			} else {
+				total += countContent(childID, stack)
+			}
+		}
+		delete(stack, groupID)
+		contentMemo[groupID] = total
+		return total
+	}
+	expandedCount := len(nodes)
+	for _, value := range nodes {
+		node, _ := object(value)
+		if node["type"] != "group" {
+			continue
+		}
+		sourceID, _ := node["linkedSourceId"].(string)
+		if sourceID == "" {
+			continue
+		}
+		if terminal := terminalOf(sourceID); terminal != "" {
+			expandedCount += countContent(terminal, map[string]bool{})
 		}
 	}
 	if expandedCount > MaxLinkedExpansionNodes {

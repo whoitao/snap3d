@@ -534,7 +534,97 @@ func expandLinkedNodes(nodes []any) []any {
 		}
 		return result
 	}
+	// terminalOf 沿 linkedSourceId 穿透链式引用到最终普通 group；缺失/非组/成环返回 ""。
+	terminalOf := func(start string) string {
+		current := start
+		seen := map[string]bool{}
+		for {
+			if current == "" || seen[current] {
+				return ""
+			}
+			seen[current] = true
+			node := byID[current]
+			if node == nil || node["type"] != "group" {
+				return ""
+			}
+			next, _ := node["linkedSourceId"].(string)
+			if next == "" {
+				return current
+			}
+			current = next
+		}
+	}
+
 	canonical, appended := []any{}, []any{}
+	budgetLeft := func() int {
+		return maxInt(0, MaxLinkedExpansionNodes-len(canonical)-len(appended))
+	}
+
+	// emitSource 递归发射源组子树；遇到子树内的链接组时继续展开其最终源，
+	// 口径与 TS expandLinkedInstances 一致（嵌套/链式链接的三角面与灯光不重不漏）。
+	var emitSource func(sourceID, namespaceID, parentID string, stack map[string]bool)
+	emitSource = func(sourceID, namespaceID, parentID string, stack map[string]bool) {
+		if stack[sourceID] || budgetLeft() <= 0 {
+			return
+		}
+		stack[sourceID] = true
+		sourceNodes := descendants(sourceID, map[string]bool{})
+		if len(sourceNodes) == 0 {
+			delete(stack, sourceID)
+			return
+		}
+		idMap := map[string]string{sourceID: parentID}
+		for _, descendant := range sourceNodes {
+			id, _ := descendant["id"].(string)
+			idMap[id] = "linked:" + namespaceID + ":" + id
+		}
+		type nestedRef struct {
+			sourceID  string
+			virtualID string
+		}
+		var nested []nestedRef
+		for _, descendant := range sourceNodes {
+			if budgetLeft() <= 0 {
+				break
+			}
+			id, _ := descendant["id"].(string)
+			virtualID := idMap[id]
+			clone := cloneObject(descendant)
+			clone["id"] = virtualID
+			rawParent, _ := descendant["parentId"].(string)
+			if rawParent == sourceID {
+				clone["parentId"] = parentID
+			} else if mapped := idMap[rawParent]; mapped != "" {
+				clone["parentId"] = mapped
+			} else {
+				clone["parentId"] = parentID
+			}
+			if modifiers, ok := array(clone["modifiers"]); ok {
+				for _, value := range modifiers {
+					modifier, _ := object(value)
+					operand, _ := modifier["operandNodeId"].(string)
+					if mapped := idMap[operand]; mapped != "" {
+						modifier["operandNodeId"] = mapped
+					}
+				}
+			}
+			if linked, _ := clone["linkedSourceId"].(string); linked != "" {
+				// 虚拟组去掉链接标记，嵌套源内容在下方递归发射。
+				delete(clone, "linkedSourceId")
+				nested = append(nested, nestedRef{sourceID: linked, virtualID: virtualID})
+			}
+			appended = append(appended, clone)
+		}
+		for _, ref := range nested {
+			terminal := terminalOf(ref.sourceID)
+			if terminal == "" || stack[terminal] {
+				continue
+			}
+			emitSource(terminal, ref.virtualID, ref.virtualID, stack)
+		}
+		delete(stack, sourceID)
+	}
+
 	for _, value := range nodes {
 		node, ok := object(value)
 		if !ok {
@@ -555,40 +645,11 @@ func expandLinkedNodes(nodes []any) []any {
 		delete(instance, "linkedSourceId")
 		canonical = append(canonical, instance)
 		instanceID, _ := node["id"].(string)
-		sourceNodes := descendants(sourceID, map[string]bool{})
-		idMap := map[string]string{sourceID: instanceID}
-		for _, descendant := range sourceNodes {
-			id, _ := descendant["id"].(string)
-			idMap[id] = "linked:" + instanceID + ":" + id
+		terminal := terminalOf(sourceID)
+		if terminal == "" {
+			continue
 		}
-		room := maxInt(0, MaxLinkedExpansionNodes-len(canonical)-len(appended))
-		for _, descendant := range sourceNodes {
-			if room == 0 {
-				break
-			}
-			clone := cloneObject(descendant)
-			id, _ := descendant["id"].(string)
-			clone["id"] = idMap[id]
-			parentID, _ := descendant["parentId"].(string)
-			if parentID == sourceID {
-				clone["parentId"] = instanceID
-			} else if mapped := idMap[parentID]; mapped != "" {
-				clone["parentId"] = mapped
-			} else {
-				clone["parentId"] = instanceID
-			}
-			if modifiers, ok := array(clone["modifiers"]); ok {
-				for _, value := range modifiers {
-					modifier, _ := object(value)
-					operand, _ := modifier["operandNodeId"].(string)
-					if mapped := idMap[operand]; mapped != "" {
-						modifier["operandNodeId"] = mapped
-					}
-				}
-			}
-			appended = append(appended, clone)
-			room--
-		}
+		emitSource(terminal, instanceID, instanceID, map[string]bool{})
 	}
 	return append(canonical, appended...)
 }

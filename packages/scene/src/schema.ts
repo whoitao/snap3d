@@ -500,11 +500,13 @@ export function refineSceneStructure(limits: ResolvedSceneLimits) {
 }
 
 /**
- * 链接实例结构校验：
- * - 源必须存在、是 group、不是链接实例、不是自身/后代；
- * - 实例没有规范子节点；源子树不能再包含链接实例；
- * - 源子树内修改器操作数必须留在子树内（否则各实例世界矩阵不一致）；
- * - 展开后的有效节点总数不超过 MAX_LINKED_EXPANSION_NODES。
+ * 链接实例结构校验（支持链式与嵌套链接）：
+ * - 直接源必须存在、是 group、不是自身；实例没有规范子节点；
+ * - 源不能是实例的后代（防止组树与引用形成父级环）；
+ * - 链接指针链（实例 -> 源实例 -> ...）不能成环；
+ * - 嵌套展开图（实例 -> 其源子树内的内层实例 -> ...）不能成环；
+ * - 源子树内修改器操作数必须留在直接源子树内（否则各实例世界矩阵不一致）；
+ * - 递归展开后的有效节点总数不超过 MAX_LINKED_EXPANSION_NODES。
  */
 function refineLinkedInstances(
   scene: SceneRefinementInput,
@@ -535,7 +537,21 @@ function refineLinkedInstances(
     return result
   }
 
-  let expandedCount = scene.nodes.length
+  /** 沿 linkedSourceId 穿透链式引用到最终普通 group；缺失/非组/成环返回 null。 */
+  const terminalOf = (startId: string): string | null => {
+    let current = startId
+    const seen = new Set<string>()
+    while (true) {
+      if (seen.has(current)) return null
+      seen.add(current)
+      const node = nodeIds.get(current)
+      if (!node || node.type !== 'group') return null
+      const next = node.linkedSourceId
+      if (!next) return current
+      current = next
+    }
+  }
+
   scene.nodes.forEach((node, index) => {
     if (node.type !== 'group' || !node.linkedSourceId) return
     const sourceId = node.linkedSourceId
@@ -554,10 +570,6 @@ function refineLinkedInstances(
       ctx.addIssue({ code: 'custom', message: '链接实例不能引用自身', path: [...path] })
       return
     }
-    if (source.linkedSourceId) {
-      ctx.addIssue({ code: 'custom', message: '链接源不能是另一个链接实例', path: [...path] })
-      return
-    }
     if ((childrenByParent.get(node.id) ?? []).length > 0) {
       ctx.addIssue({
         code: 'custom',
@@ -566,7 +578,7 @@ function refineLinkedInstances(
       })
     }
 
-    // 源不能是实例的后代（防止组树与引用形成环）。
+    // 源不能是实例的后代（防止组树与引用形成父级环）。
     const sourceAncestors = new Set<string>()
     let cursor: string | null = sourceId
     while (cursor && !sourceAncestors.has(cursor)) {
@@ -582,19 +594,9 @@ function refineLinkedInstances(
       return
     }
 
+    // 修改器操作数闭合校验仍按「直接源子树」：链式引用时由被引用的实例节点各自校验。
     const subtree = collectSubtree(sourceId)
     const subtreeSet = new Set(subtree)
-    expandedCount += subtree.length - 1
-
-    const nested = subtree.find((id) => id !== sourceId && nodeIds.get(id)?.linkedSourceId)
-    if (nested) {
-      ctx.addIssue({
-        code: 'custom',
-        message: '链接源组件内不能再包含链接实例（暂不支持嵌套引用）',
-        path: ['nodes', indexById.get(nested) ?? index],
-      })
-    }
-
     for (const sourceNodeId of subtree) {
       const sourceNode = nodeIds.get(sourceNodeId)
       if (!sourceNode || sourceNode.type !== 'mesh' || !sourceNode.modifiers) continue
@@ -612,6 +614,91 @@ function refineLinkedInstances(
     }
   })
 
+  // 环检测通用 DFS：对有向图中仍在当前递归栈上的回边各报告一次（按环签名去重）。
+  const detectCycles = (edges: ReadonlyMap<string, readonly string[]>, message: string): void => {
+    const state = new Map<string, 0 | 1 | 2>()
+    const stack: string[] = []
+    const reported = new Set<string>()
+    const visit = (id: string): void => {
+      state.set(id, 1)
+      stack.push(id)
+      for (const target of edges.get(id) ?? []) {
+        const targetState = state.get(target) ?? 0
+        if (targetState === 0) {
+          visit(target)
+        } else if (targetState === 1) {
+          const start = stack.indexOf(target)
+          const cycle = stack.slice(start)
+          const signature = [...cycle].sort().join('>')
+          if (reported.has(signature)) continue
+          reported.add(signature)
+          ctx.addIssue({
+            code: 'custom',
+            message,
+            path: ['nodes', indexById.get(cycle[0] ?? id) ?? 0, 'linkedSourceId'],
+          })
+        }
+      }
+      stack.pop()
+      state.set(id, 2)
+    }
+    for (const id of edges.keys()) {
+      if ((state.get(id) ?? 0) === 0) visit(id)
+    }
+  }
+
+  // 1) 链接指针环：只在目标本身也是链接节点时有边（普通 group 是链终点）。
+  const pointerEdges = new Map<string, string[]>()
+  for (const node of scene.nodes) {
+    if (node.type !== 'group' || !node.linkedSourceId) continue
+    if (nodeIds.get(node.linkedSourceId)?.linkedSourceId) {
+      pointerEdges.set(node.id, [node.linkedSourceId])
+    }
+  }
+  detectCycles(pointerEdges, '链接实例的引用链不能形成循环')
+
+  // 2) 嵌套展开环：实例 -> 其最终源规范子树内包含的内层链接实例。
+  const containmentEdges = new Map<string, string[]>()
+  for (const node of scene.nodes) {
+    if (node.type !== 'group' || !node.linkedSourceId) continue
+    const terminal = terminalOf(node.linkedSourceId)
+    if (!terminal) continue
+    const nested = collectSubtree(terminal).filter(
+      (id) => id !== terminal && Boolean(nodeIds.get(id)?.linkedSourceId),
+    )
+    if (nested.length > 0) containmentEdges.set(node.id, nested)
+  }
+  detectCycles(containmentEdges, '嵌套链接展开不能形成循环（链接实例不能位于自己引用的源组件内部）')
+
+  // 3) 递归展开预算：口径与 expandLinkedInstances 一致（含嵌套层复制的后代节点）。
+  const contentMemo = new Map<string, number>()
+  const countContent = (groupId: string, stack: Set<string>): number => {
+    const cached = contentMemo.get(groupId)
+    if (cached !== undefined) return cached
+    if (stack.has(groupId)) return 0
+    stack.add(groupId)
+    let total = 0
+    for (const childId of childrenByParent.get(groupId) ?? []) {
+      total += 1
+      const child = nodeIds.get(childId)
+      if (child?.type === 'group' && child.linkedSourceId) {
+        const terminal = terminalOf(child.linkedSourceId)
+        if (terminal) total += countContent(terminal, stack)
+      } else if (child?.type === 'group') {
+        total += countContent(childId, stack)
+      }
+    }
+    stack.delete(groupId)
+    contentMemo.set(groupId, total)
+    return total
+  }
+
+  let expandedCount = scene.nodes.length
+  for (const node of scene.nodes) {
+    if (node.type !== 'group' || !node.linkedSourceId) continue
+    const terminal = terminalOf(node.linkedSourceId)
+    if (terminal) expandedCount += countContent(terminal, new Set())
+  }
   if (expandedCount > MAX_LINKED_EXPANSION_NODES) {
     ctx.addIssue({
       code: 'custom',

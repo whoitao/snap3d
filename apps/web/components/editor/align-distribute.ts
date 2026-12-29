@@ -3,6 +3,7 @@ import {
   getNode,
   isLinkedGroup,
   isModelGeometry,
+  resolveLinkedSource,
   type Scene,
   type SceneNode,
   type SceneTransform,
@@ -171,8 +172,9 @@ export function localBoxOf(scene: Scene, nodeId: string): THREE.Box3 {
   // 链接实例：使用源组件子树在源根空间内的本地包围盒；不复制源根变换，
   // 实例自身变换由调用方（selectionBoxes / 父级递归）乘一次。
   if (isLinkedGroup(node)) {
-    const source = getNode(scene, node.linkedSourceId)
-    if (!source || source.id === nodeId || source.type !== 'group') {
+    // 链式引用穿透到最终源；嵌套链接的子组在下方递归 localBoxOf 时各自展开。
+    const source = resolveLinkedSource(scene, node.linkedSourceId)
+    if (!source || source.id === nodeId) {
       return new THREE.Box3().setFromCenterAndSize(
         new THREE.Vector3(),
         new THREE.Vector3(0.01, 0.01, 0.01),

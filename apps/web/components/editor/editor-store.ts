@@ -7,6 +7,7 @@ import type { EditableGeometry } from '@snap3d/shared'
 import {
   batchRename,
   canLinkSource,
+  canReparent,
   collectionNameConflict,
   createCollection,
   createDefaultExplodeConfig,
@@ -1134,18 +1135,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
       if (!state.scene) return
       const node = getNode(state.scene, id)
       if (!node || node.locked) return
-      if (parentId !== null) {
-        const parent = getNode(state.scene, parentId)
-        // 链接实例没有规范子节点；同时源组件不得成为其链接实例的后代。
-        if (!parent || parent.type !== 'group' || isLinkedGroup(parent)) return
-        let cursor: SceneNode | null = parent
-        let guard = 0
-        while (cursor && guard < 256) {
-          if (isLinkedGroup(cursor) && cursor.linkedSourceId === id) return
-          cursor = cursor.parentId ? getNode(state.scene, cursor.parentId) : null
-          guard += 1
-        }
-      }
+      // 统一走 canReparent：拒绝挂到链接实例下、移入自身后代，
+      // 以及会让链接源成为实例后代的父级环（含嵌套/链式场景）。
+      if (!canReparent(state.scene, id, parentId)) return
 
       commit(
         replaceNode(state.scene, id, (current) => ({ ...current, parentId })),

@@ -79,11 +79,14 @@ export function canReparent(scene: Scene, nodeId: string, parentId: string | nul
   // 链接实例没有规范子节点，不允许把节点挂到实例下。
   if (isLinkedGroup(parent)) return false
   if (isDescendant(scene, nodeId, parentId)) return false
-  // 源组件不得成为其链接实例的后代（否则形成环/悬空引用）。
+  // 移动后 nodeId 子树会进入 parent 的祖先链；若链上某个链接实例的直接源
+  // 就在被移动子树内（含嵌套/链式场景下源是被移动节点的后代），
+  // 会形成「源成为链接实例后代」的父级环，保存必被 Schema 拒绝。
+  const movedIds = new Set(collectSubtreeIds(scene, nodeId))
   let cursor: SceneNode | null = parent
   let guard = 0
   while (cursor && guard < 256) {
-    if (isLinkedGroup(cursor) && cursor.linkedSourceId === nodeId) return false
+    if (isLinkedGroup(cursor) && movedIds.has(cursor.linkedSourceId)) return false
     cursor = cursor.parentId ? getNode(scene, cursor.parentId) : null
     guard += 1
   }

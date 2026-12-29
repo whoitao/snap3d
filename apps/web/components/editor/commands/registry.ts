@@ -1,7 +1,7 @@
 'use client'
 
 import type { WebMessages } from '@snap3d/shared'
-import { animationValueFromNode, canLinkSource, getNode, isLinkedGroup } from '@snap3d/scene'
+import { animationValueFromNode, canLinkSource, getNode } from '@snap3d/scene'
 import type { MeshSceneNodeV3, Modifier, Scene } from '@snap3d/scene'
 
 import {
@@ -174,7 +174,8 @@ export function createEditorCommands(deps: CommandDeps): EditorCommand[] {
     const state = store()
     if (!state.scene || !state.selectedId || state.selectedIds.size !== 1) return false
     const node = getNode(state.scene, state.selectedId)
-    if (!node || node.type !== 'group' || node.locked || isLinkedGroup(node)) return false
+    // 链接实例本身也允许再创建链接副本（链式引用）。
+    if (!node || node.type !== 'group' || node.locked) return false
     return canLinkSource(state.scene, node.id)
   }
 
