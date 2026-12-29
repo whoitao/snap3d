@@ -829,6 +829,7 @@ const hiIN: WebMessages = {
   shareMultiplayerGuest: 'वॉक में शामिल होने के लिए साइन इन करें',
   shareMultiplayerFull: 'कमरा भरा है — आप दर्शक मोड में हैं',
   shareMultiplayerClosed: 'मल्टीप्लेयर समाप्त, अब एकल दृश्य',
+  shareMultiplayerUnavailable: 'मल्टीप्लेयर अभी उपलब्ध नहीं है, एकल दृश्य पर स्विच किया गया',
   sceneVersionGateEyebrow: 'अपडेट आवश्यक',
   sceneVersionGateTitle: 'दृश्य संस्करण बहुत नया है',
   sceneVersionGateDesc:

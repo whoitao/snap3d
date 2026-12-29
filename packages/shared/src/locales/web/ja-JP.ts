@@ -835,6 +835,7 @@ const jaJP: WebMessages = {
   shareMultiplayerGuest: 'ログインするとウォークに参加できます',
   shareMultiplayerFull: 'ルームが満員のため観覧モードです',
   shareMultiplayerClosed: 'マルチプレイは終了しました。ソロ表示に切り替えました',
+  shareMultiplayerUnavailable: 'マルチプレイに接続できません。ソロ表示に切り替えました',
   sceneVersionGateEyebrow: '更新が必要です',
   sceneVersionGateTitle: 'シーンのバージョンが新しすぎます',
   sceneVersionGateDesc:

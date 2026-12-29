@@ -828,6 +828,7 @@ const koKR: WebMessages = {
   shareMultiplayerGuest: '로그인하면 함께 걸을 수 있습니다',
   shareMultiplayerFull: '방이 가득 차 관람 모드입니다',
   shareMultiplayerClosed: '멀티플레이가 종료되어 혼자 보기로 전환했습니다',
+  shareMultiplayerUnavailable: '멀티플레이에 연결할 수 없어 혼자 보기로 전환했습니다',
   sceneVersionGateEyebrow: '업데이트 필요',
   sceneVersionGateTitle: '장면 버전이 너무 최신입니다',
   sceneVersionGateDesc:

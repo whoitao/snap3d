@@ -729,6 +729,11 @@ function ShareSceneViewer({
             {messages.shareMultiplayerClosed}
           </span>
         )}
+        {room.status === 'error' && (
+          <span className="share-room-status muted small" data-room-status="error">
+            {messages.shareMultiplayerUnavailable}
+          </span>
+        )}
 
         <span className="share-hint">{hint}</span>
 

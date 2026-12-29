@@ -55,8 +55,15 @@ export function connectSupabaseRoom(input: ConnectRoomInput): RoomTransport {
     color: input.identity.color,
   }
   let subscribed = false
+  let everSubscribed = false
   let tracked = input.role === 'walker'
   let closed = false
+  // 首次订阅看门狗：Supabase 在极端网络下可能既不回调 SUBSCRIBED 也不回调错误，
+  // 这里兜底上报超时，让上层退出「正在加入」状态。
+  const subscribeTimer = setTimeout(() => {
+    if (!closed && !subscribed) handlers.onError('realtime-timeout')
+  }, 10_000)
+  const clearSubscribeTimer = () => clearTimeout(subscribeTimer)
 
   const readPresence = (): RoomPresencePeer[] => {
     const state = channel.presenceState<PresenceMeta>()
@@ -103,17 +110,21 @@ export function connectSupabaseRoom(input: ConnectRoomInput): RoomTransport {
         if (closed) return
         if (status === 'SUBSCRIBED') {
           subscribed = true
+          everSubscribed = true
+          clearSubscribeTimer()
           track()
           handlers.onStatus('connected')
           return
         }
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           subscribed = false
-          handlers.onStatus('reconnecting')
+          // 首次加入失败仍算「连接中」（底层会自动重试）；只有连上过之后才是断线重连。
+          handlers.onStatus(everSubscribed ? 'reconnecting' : 'connecting')
           return
         }
         if (status === 'CLOSED') {
           subscribed = false
+          clearSubscribeTimer()
           handlers.onStatus('closed')
         }
       }),
@@ -145,6 +156,7 @@ export function connectSupabaseRoom(input: ConnectRoomInput): RoomTransport {
     close() {
       if (closed) return
       closed = true
+      clearSubscribeTimer()
       void channel.untrack().catch(() => {})
       void client.removeChannel(channel)
     },

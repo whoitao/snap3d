@@ -7810,7 +7810,11 @@ html[data-theme='dark'] .download-badge {
   margin-bottom: 50px;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  /* 左下控制栈统一等宽：以最宽内容（模式页签）为基准，各行左右边缘对齐。 */
+  align-items: stretch;
+  width: max-content;
+  min-width: 208px;
+  max-width: min(70vw, 340px);
   gap: 8px;
   pointer-events: auto;
 }
@@ -7908,6 +7912,7 @@ html[data-theme='dark'] .download-badge {
 .share-room-status {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   padding: 4px 12px;
   border-radius: 999px;

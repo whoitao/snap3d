@@ -831,6 +831,7 @@ const arSA: WebMessages = {
   shareMultiplayerGuest: 'سجّل الدخول للمشاركة في التجول',
   shareMultiplayerFull: 'الغرفة ممتلئة — أنت في وضع المشاهدة',
   shareMultiplayerClosed: 'انتهى اللعب الجماعي وتم الرجوع إلى العرض الفردي',
+  shareMultiplayerUnavailable: 'اللعب الجماعي غير متاح مؤقتًا، تم التبديل إلى العرض الفردي',
   sceneVersionGateEyebrow: 'يلزم التحديث',
   sceneVersionGateTitle: 'إصدار المشهد أحدث من المتوقع',
   sceneVersionGateDesc:

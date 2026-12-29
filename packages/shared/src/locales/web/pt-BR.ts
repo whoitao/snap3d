@@ -841,6 +841,7 @@ const ptBR: WebMessages = {
   shareMultiplayerGuest: 'Entre para participar do passeio',
   shareMultiplayerFull: 'Sala cheia — modo espectador',
   shareMultiplayerClosed: 'O multijogador terminou; voltando à visualização solo',
+  shareMultiplayerUnavailable: 'Multijogador indisponível; voltando à visualização solo',
   sceneVersionGateEyebrow: 'Atualização necessária',
   sceneVersionGateTitle: 'Versão da cena muito recente',
   sceneVersionGateDesc:

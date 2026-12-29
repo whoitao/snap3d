@@ -826,6 +826,7 @@ const zhCN = {
   shareMultiplayerGuest: '登录后可参与漫游',
   shareMultiplayerFull: '房间已满，当前为围观模式',
   shareMultiplayerClosed: '多人漫游已结束，已切换为单人浏览',
+  shareMultiplayerUnavailable: '多人漫游暂时无法连接，已切换为单人浏览',
 
   sceneVersionGateEyebrow: '需要更新',
   sceneVersionGateTitle: '场景版本过新',
@@ -2053,6 +2054,7 @@ const enUS: WebMessages = {
   shareMultiplayerGuest: 'Sign in to join the walk',
   shareMultiplayerFull: 'Room is full — you are spectating',
   shareMultiplayerClosed: 'Multiplayer ended — switched to solo viewing',
+  shareMultiplayerUnavailable: 'Multiplayer is unreachable — switched to solo viewing',
 
   sceneVersionGateEyebrow: 'Update required',
   sceneVersionGateTitle: 'Scene version too new',

@@ -16,6 +16,7 @@ import { connectSupabaseRoom } from './supabase-transport'
 import type {
   RoomConnectionStatus,
   RoomConnector,
+  RoomHandlers,
   RoomIdentity,
   RoomPresencePeer,
   RoomTransport,
@@ -64,6 +65,10 @@ export interface UseRoomSessionOptions {
 const TOKEN_REFRESH_MS = 5 * 60 * 1000
 const SHARE_STATUS_POLL_MS = 30 * 1000
 const PRUNE_INTERVAL_MS = 1000
+/** 换取凭证 + 建立频道的最长等待；超时进入 error，避免一直停在「正在加入」。 */
+const CONNECT_TIMEOUT_MS = 10 * 1000
+/** effect 重跑时延迟关闭旧连接，紧随其后的复用会取消关闭，避免反复重建客户端。 */
+const CONNECTION_LINGER_MS = 1500
 
 function nowMs(): number {
   return typeof performance === 'undefined' ? Date.now() : performance.now()
@@ -107,6 +112,16 @@ export function useRoomSession({
   const maxPlayersRef = useRef(MULTIPLAYER_MAX_WALKERS)
   const revisionRef = useRef(0)
   const tokenRef = useRef('')
+  /** 当前房间连接：effect 重跑时若 key 未变则复用，避免重复换 token / 重建 Supabase 客户端。 */
+  const connRef = useRef<{
+    key: string
+    transport: RoomTransport
+    status: RoomStatus
+    closeTimer: number
+  } | null>(null)
+  /** 传输层回调代理始终指向最近一次 effect 的 handlers。 */
+  const handlersRef = useRef<RoomHandlers | null>(null)
+  const connectTimerRef = useRef(0)
 
   const sendState = useCallback((state: MultiplayerPeerState) => {
     if (!seatedRef.current) return
@@ -151,6 +166,11 @@ export function useRoomSession({
     }
 
     const clearRoom = (nextStatus: RoomStatus, nextReason: SpectatorReason) => {
+      const conn = connRef.current
+      if (conn) {
+        window.clearTimeout(conn.closeTimer)
+        connRef.current = null
+      }
       const transport = transportRef.current
       transportRef.current = null
       transport?.close()
@@ -177,20 +197,45 @@ export function useRoomSession({
 
     const handleError = (message: string) => {
       if (!active) return
-      if (message === 'realtime-not-configured') {
+      // 建链类失败（未配置 / 鉴权失败 / 握手超时）直接进入 error，不能停留在「正在加入」。
+      if (
+        message === 'realtime-not-configured' ||
+        message === 'realtime-auth-failed' ||
+        message === 'realtime-timeout'
+      ) {
+        window.clearTimeout(connectTimerRef.current)
+        if (message === 'realtime-timeout') {
+          const conn = connRef.current
+          connRef.current = null
+          transportRef.current = null
+          conn?.transport.close()
+        }
         setStatus('error')
         return
       }
-      // 断线由底层自动重连，这里只记录，不打断已有玩家。
+      // 已连上后的抖动由底层自动重连，这里只记录，不打断已有玩家。
       setStatus((current) => (current === 'connected' ? 'reconnecting' : current))
     }
 
-    const handlers = {
+    const handlers: RoomHandlers = {
       onStatus(next: RoomConnectionStatus) {
         if (!active) return
         if (next === 'closed') {
           closeRoom('closed')
           return
+        }
+        if (connRef.current) connRef.current.status = next
+        if (next === 'connecting') {
+          // 首次握手看门狗：超时直接失败，避免状态永远停在 connecting。
+          window.clearTimeout(connectTimerRef.current)
+          connectTimerRef.current = window.setTimeout(() => {
+            if (!active) return
+            if (connRef.current && connRef.current.status !== 'connected') {
+              handleError('realtime-timeout')
+            }
+          }, CONNECT_TIMEOUT_MS)
+        } else {
+          window.clearTimeout(connectTimerRef.current)
         }
         setStatus(next)
         if (next === 'connected') {
@@ -249,6 +294,9 @@ export function useRoomSession({
         if (peersRef.current.delete(id)) syncPeers()
       },
     }
+    handlersRef.current = handlers
+    // 同一分享 + 同一身份视为同一房间会话；key 不变时复用连接。
+    const connKey = `${shareToken}:${roomId}:${identity?.id ?? 'guest'}`
 
     const refreshToken = async () => {
       try {
@@ -282,6 +330,26 @@ export function useRoomSession({
       } catch {
         // 轮询失败按网络抖动处理，等待下一轮。
       }
+    }
+
+    const startTimers = () => {
+      window.clearInterval(refreshTimer)
+      window.clearInterval(pollTimer)
+      window.clearInterval(pruneTimer)
+      refreshTimer = window.setInterval(() => void refreshToken(), TOKEN_REFRESH_MS)
+      pollTimer = window.setInterval(() => void pollShareStatus(), SHARE_STATUS_POLL_MS)
+      pruneTimer = window.setInterval(() => {
+        if (!active) return
+        const now = nowMs()
+        let removed = false
+        for (const [id, runtime] of peersRef.current) {
+          if (runtime.buffer.lastSeen > 0 && runtime.buffer.isStale(now)) {
+            peersRef.current.delete(id)
+            removed = true
+          }
+        }
+        if (removed) syncPeers()
+      }, PRUNE_INTERVAL_MS)
     }
 
     const start = async () => {
@@ -322,32 +390,45 @@ export function useRoomSession({
       }
       setSelfIdentity(roomIdentity)
 
-      transportRef.current = connect({
+      const transport = connect({
         roomId: result.roomId,
         token: result.token,
         identity: roomIdentity,
         role: result.role,
-        handlers,
+        // 通过代理转发，后续 effect 重跑后仍能调用最新的 handlers。
+        handlers: {
+          onStatus: (next) => handlersRef.current?.onStatus(next),
+          onError: (message) => handlersRef.current?.onError(message),
+          onPresence: (list) => handlersRef.current?.onPresence(list),
+          onPeerState: (peer) => handlersRef.current?.onPeerState(peer),
+          onPeerLeave: (id) => handlersRef.current?.onPeerLeave(id),
+        },
       })
+      transportRef.current = transport
+      connRef.current = { key: connKey, transport, status: 'connecting', closeTimer: 0 }
       recomputeSeat()
-
-      refreshTimer = window.setInterval(() => void refreshToken(), TOKEN_REFRESH_MS)
-      pollTimer = window.setInterval(() => void pollShareStatus(), SHARE_STATUS_POLL_MS)
-      pruneTimer = window.setInterval(() => {
-        if (!active) return
-        const now = nowMs()
-        let removed = false
-        for (const [id, runtime] of peersRef.current) {
-          if (runtime.buffer.lastSeen > 0 && runtime.buffer.isStale(now)) {
-            peersRef.current.delete(id)
-            removed = true
-          }
-        }
-        if (removed) syncPeers()
-      }, PRUNE_INTERVAL_MS)
+      startTimers()
     }
 
-    void start()
+    // 同一房间的 effect 重跑（父级重渲染、依赖抖动）复用已建立的连接，只恢复定时器与状态。
+    const existing = connRef.current
+    if (existing && existing.key === connKey) {
+      window.clearTimeout(existing.closeTimer)
+      existing.closeTimer = 0
+      transportRef.current = existing.transport
+      setStatus(existing.status)
+      recomputeSeat()
+      syncPeers()
+      startTimers()
+    } else {
+      if (existing) {
+        window.clearTimeout(existing.closeTimer)
+        existing.transport.close()
+        connRef.current = null
+      }
+      transportRef.current = null
+      void start()
+    }
 
     // 只在真正离开页面时退房。切到后台时 requestAnimationFrame 会停，位置广播自然停止；
     // 若此时也撤销 presence，两个窗口来回切换会互相“消失”，在线人数始终只有 1。
@@ -357,15 +438,25 @@ export function useRoomSession({
     return () => {
       active = false
       window.removeEventListener('pagehide', handlePageHide)
+      window.clearTimeout(connectTimerRef.current)
       window.clearInterval(refreshTimer)
       window.clearInterval(pollTimer)
       window.clearInterval(pruneTimer)
-      transportRef.current?.close()
-      transportRef.current = null
       peersRef.current.clear()
       presenceRef.current.clear()
       seatedRef.current = false
       selfIdRef.current = null
+      // 延迟关闭：紧随其后的 effect 重跑若复用同一连接会取消关闭；
+      // 真正卸载时定时器到点关闭，不会泄漏 Supabase 客户端。
+      const current = connRef.current
+      if (current && current.transport === transportRef.current) {
+        window.clearTimeout(current.closeTimer)
+        current.closeTimer = window.setTimeout(() => {
+          current.transport.close()
+          if (connRef.current === current) connRef.current = null
+          transportRef.current = null
+        }, CONNECTION_LINGER_MS)
+      }
     }
     // identity 只用于区分游客与满员；用 id 表达依赖，避免对象引用变化重启房间。
   }, [enabled, shareToken, roomId, identity?.id, connect, requestToken])

@@ -839,6 +839,7 @@ const ruRU: WebMessages = {
   shareMultiplayerGuest: 'Войдите, чтобы присоединиться к прогулке',
   shareMultiplayerFull: 'Комната заполнена — режим наблюдателя',
   shareMultiplayerClosed: 'Мультиплеер завершён, возвращён одиночный просмотр',
+  shareMultiplayerUnavailable: 'Мультиплеер недоступен — включён одиночный просмотр',
   sceneVersionGateEyebrow: 'Требуется обновление',
   sceneVersionGateTitle: 'Слишком новая версия сцены',
   sceneVersionGateDesc:

@@ -803,6 +803,7 @@ const zhTW: WebMessages = {
   shareMultiplayerGuest: '登入後即可參與漫遊',
   shareMultiplayerFull: '房間已滿，目前為圍觀模式',
   shareMultiplayerClosed: '多人漫遊已結束，已切換為單人瀏覽',
+  shareMultiplayerUnavailable: '多人漫遊暫時無法連線，已切換為單人瀏覽',
   sceneVersionGateEyebrow: '需要更新',
   sceneVersionGateTitle: '場景版本過新',
   sceneVersionGateDesc:

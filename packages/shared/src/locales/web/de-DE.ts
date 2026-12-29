@@ -849,6 +849,8 @@ const deDE: WebMessages = {
   shareMultiplayerGuest: 'Melde dich an, um mitzugehen',
   shareMultiplayerFull: 'Raum ist voll – Spectator-Modus',
   shareMultiplayerClosed: 'Mehrspieler beendet – zurück zur Einzelansicht',
+  shareMultiplayerUnavailable:
+    'Mehrspieler ist vorübergehend nicht erreichbar – Einzelansicht aktiv',
   sceneVersionGateEyebrow: 'Aktualisierung erforderlich',
   sceneVersionGateTitle: 'Szenenversion zu neu',
   sceneVersionGateDesc:

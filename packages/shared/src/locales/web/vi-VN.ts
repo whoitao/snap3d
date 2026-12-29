@@ -834,6 +834,7 @@ const viVN: WebMessages = {
   shareMultiplayerGuest: 'Đăng nhập để tham gia dạo bước',
   shareMultiplayerFull: 'Phòng đã đầy — bạn đang ở chế độ xem',
   shareMultiplayerClosed: 'Chế độ nhiều người đã kết thúc, chuyển về xem một mình',
+  shareMultiplayerUnavailable: 'Không thể kết nối chế độ nhiều người, chuyển về xem một mình',
   sceneVersionGateEyebrow: 'Cần cập nhật',
   sceneVersionGateTitle: 'Phiên bản cảnh quá mới',
   sceneVersionGateDesc:

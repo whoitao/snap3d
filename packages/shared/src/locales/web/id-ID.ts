@@ -840,6 +840,7 @@ const idID: WebMessages = {
   shareMultiplayerGuest: 'Masuk untuk ikut berjalan',
   shareMultiplayerFull: 'Ruangan penuh — mode penonton',
   shareMultiplayerClosed: 'Multiplayer berakhir, beralih ke tampilan sendiri',
+  shareMultiplayerUnavailable: 'Multiplayer tidak tersedia sementara, beralih ke tampilan sendiri',
   sceneVersionGateEyebrow: 'Perlu pembaruan',
   sceneVersionGateTitle: 'Versi adegan terlalu baru',
   sceneVersionGateDesc:

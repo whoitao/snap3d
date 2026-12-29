@@ -845,6 +845,7 @@ const esES: WebMessages = {
   shareMultiplayerGuest: 'Inicia sesión para unirte al recorrido',
   shareMultiplayerFull: 'Sala llena: modo espectador',
   shareMultiplayerClosed: 'El multijugador terminó; volvemos a la vista individual',
+  shareMultiplayerUnavailable: 'El multijugador no está disponible; volvemos a la vista individual',
   sceneVersionGateEyebrow: 'Actualización necesaria',
   sceneVersionGateTitle: 'Versión de escena demasiado reciente',
   sceneVersionGateDesc:
