@@ -1702,20 +1702,29 @@ function ModifierPanel({
                     max={50}
                     onChange={(value) => updateModifier(modifier.id, { count: Math.round(value) })}
                   />
-                  {(['x', 'y', 'z'] as const).map((axis, axisIndex) => (
-                    <NumberField
-                      key={axis}
-                      label={`${messages.editorModifierOffset} ${axis.toUpperCase()}`}
-                      value={roundLength(modifier.offset[axisIndex]! * displayFactor)}
-                      step={0.01 * displayFactor}
-                      onChange={(value) => {
-                        const offset = [...modifier.offset] as [number, number, number]
-                        offset[axisIndex] = roundLength(value / displayFactor)
-                        updateModifier(modifier.id, { offset })
-                      }}
-                    />
-                  ))}
                 </div>
+                {/* 偏移 X/Y/Z 复用变换面板的 VectorField，轴标签配色与位置/旋转一致。 */}
+                <VectorField
+                  layout="rows"
+                  label={messages.editorModifierOffset}
+                  value={
+                    modifier.offset.map((item) => roundLength(item * displayFactor)) as [
+                      number,
+                      number,
+                      number,
+                    ]
+                  }
+                  step={0.01 * displayFactor}
+                  onChange={(next) =>
+                    updateModifier(modifier.id, {
+                      offset: next.map((value) => roundLength(value / displayFactor)) as [
+                        number,
+                        number,
+                        number,
+                      ],
+                    })
+                  }
+                />
                 <TriStateCheck
                   label={messages.editorModifierRelative}
                   checked={modifier.relative}
