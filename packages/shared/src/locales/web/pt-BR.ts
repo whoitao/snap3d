@@ -30,6 +30,40 @@ const ptBR: WebMessages = {
   homeSubtitle: 'Da ideia à visualização, criação 3D de forma simples e eficiente.',
   homeCtaWorkspace: 'Abrir área de trabalho',
   homeCtaSignIn: 'Entrar / Cadastrar-se',
+  faq: 'Perguntas frequentes',
+  homeFactsDefinition:
+    'Snap3D é uma ferramenta de modelagem 3D e montagem de cenas no navegador, pensada para quem não é especialista em 3D: abre e usa na hora, sem instalar nada. Monte cenas com primitivas, peças procedurais e uma biblioteca integrada, exporte em GLB ou publique páginas de compartilhamento interativas.',
+  homeCapabilitiesTitle: 'O que você pode fazer',
+  homeCapability1: 'Editor no navegador com hierarquia de cena, snapping e desfazer/refazer',
+  homeCapability2:
+    'Peças paramétricas: fixadores, engrenagens, rolamentos, eixos e paredes com aberturas',
+  homeCapability3: 'Materiais PBR, upload de texturas e predefinições de iluminação',
+  homeCapability4: 'Animação de movimento e de trajetória para modelos montados',
+  homeCapability5:
+    'Passeios em primeira pessoa e páginas de compartilhamento somente leitura (órbita / caminhada / tour)',
+  homeCapability6: 'Exportação em GLB / glTF / STL para outros engines e visualizadores web',
+  homeUseCasesTitle: 'Casos de uso típicos',
+  homeUseCase1Title: 'Visualização de produtos',
+  homeUseCase1Description:
+    'Transforme montagens em apresentações 3D interativas que abrem no próprio navegador.',
+  homeUseCase2Title: 'Layouts de interiores',
+  homeUseCase2Description:
+    'Monte ambientes com paredes e aberturas e percorra-os em primeira pessoa.',
+  homeUseCase3Title: 'Montagens mecânicas',
+  homeUseCase3Description:
+    'Mostre parafusos, engrenagens e rolamentos com peças paramétricas que se encaixam.',
+  homeUseCase4Title: 'Apresentações 3D compartilháveis',
+  homeUseCase4Description: 'Publique links somente leitura com os modos órbita, caminhada e tour.',
+  homeAudienceTitle: 'Para quem é — e para quem não é',
+  homeAudienceFitLabel: 'Ideal para',
+  homeAudienceFit1: 'Não especialistas que precisam de resultados 3D visualizáveis em minutos',
+  homeAudienceFit2: 'Quem prepara visualizações rápidas de produtos, interiores ou montagens',
+  homeAudienceFit3:
+    'Equipes que compartilham pré-visualizações 3D interativas em vez de capturas de tela',
+  homeAudienceNotFitLabel: 'Não é ideal para',
+  homeAudienceNotFit1: 'Fluxos de escultura ou modelagem orgânica',
+  homeAudienceNotFit2: 'Desenhos técnicos de CAD e simulação',
+  homeAudienceNotFit3: 'Substituir ferramentas DCC completas como o Blender',
   loginTitle: 'Entrar no Snap3D',
   loginSubtitle: 'Use seu e-mail e senha cadastrados para continuar.',
   registerTitle: 'Criar uma conta Snap3D',

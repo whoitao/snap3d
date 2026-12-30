@@ -6,7 +6,7 @@ import { SITE_URL } from './site'
 /** 默认语言不带前缀；其余语言使用 `/{locale}` 前缀。 */
 export const INDEX_LOCALE = DEFAULT_WEB_LOCALE
 
-const PUBLIC_PATHS = ['/', '/docs', '/download', '/help']
+const PUBLIC_PATHS = ['/', '/docs', '/faq', '/download', '/help']
 
 function normalizeBasePath(pathname: string): string {
   const withoutQuery = pathname.split(/[?#]/)[0] || '/'

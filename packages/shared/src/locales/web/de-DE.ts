@@ -31,6 +31,41 @@ const deDE: WebMessages = {
   homeSubtitle: 'Von der Idee zur Visualisierung – 3D-Kreation einfach und effizient.',
   homeCtaWorkspace: 'Arbeitsbereich öffnen',
   homeCtaSignIn: 'Anmelden / Registrieren',
+  faq: 'Häufige Fragen',
+  homeFactsDefinition:
+    'Snap3D ist ein browserbasiertes 3D-Modellierungs- und Szenen-Werkzeug für Nicht-3D-Profis: direkt im Browser, ohne Installation. Szenen aus Grundkörpern, prozeduralen Teilen und einer integrierten Bibliothek zusammenbauen, als GLB exportieren oder interaktive Freigabeseiten veröffentlichen.',
+  homeCapabilitiesTitle: 'Was Sie damit tun können',
+  homeCapability1: 'Browser-Editor mit Szenenhierarchie, Snapping und Undo/Redo',
+  homeCapability2:
+    'Parametrische Teile: Verbindungselemente, Zahnräder, Lager, Wellen und Wände mit Öffnungen',
+  homeCapability3: 'PBR-Materialien, Textur-Upload und Beleuchtungs-Presets',
+  homeCapability4: 'Bewegungs- und Pfadanimation für zusammengebaute Modelle',
+  homeCapability5:
+    'First-Person-Begehungen und schreibgeschützte Freigabeseiten (Orbit / Walk / Tour)',
+  homeCapability6: 'Export als GLB / glTF / STL für andere Engines und Web-Viewer',
+  homeUseCasesTitle: 'Typische Anwendungsfälle',
+  homeUseCase1Title: 'Produktvisualisierung',
+  homeUseCase1Description:
+    'Produktbaugruppen in interaktive 3D-Präsentationen verwandeln, die direkt im Browser öffnen.',
+  homeUseCase2Title: 'Inneneinrichtungs-Layouts',
+  homeUseCase2Description:
+    'Räume mit Wänden und Öffnungen einrichten und in der Ego-Perspektive begehen.',
+  homeUseCase3Title: 'Mechanische Baugruppen',
+  homeUseCase3Description:
+    'Schrauben, Zahnräder und Lager mit einrastenden parametrischen Teilen zeigen.',
+  homeUseCase4Title: 'Teilbare 3D-Präsentationen',
+  homeUseCase4Description:
+    'Schreibgeschützte Links mit Orbit-, Walk- und Tour-Modus veröffentlichen.',
+  homeAudienceTitle: 'Für wen — und für wen nicht',
+  homeAudienceFitLabel: 'Geeignet',
+  homeAudienceFit1: 'Nicht-3D-Profis, die in Minuten ein betrachtbares 3D-Ergebnis brauchen',
+  homeAudienceFit2:
+    'Alle, die schnelle Produkt-, Innenraum- oder Baugruppen-Visualisierungen vorbereiten',
+  homeAudienceFit3: 'Teams, die interaktive 3D-Vorschauen statt Screenshots teilen',
+  homeAudienceNotFitLabel: 'Nicht geeignet',
+  homeAudienceNotFit1: 'Sculpting-Workflows und organische Modellierung',
+  homeAudienceNotFit2: 'Engineering-CAD-Zeichnungen und Simulation',
+  homeAudienceNotFit3: 'Ein vollständiger Ersatz für DCC-Tools wie Blender',
   loginTitle: 'Bei Snap3D anmelden',
   loginSubtitle: 'Melden Sie sich mit Ihrer registrierten E-Mail-Adresse und Ihrem Passwort an.',
   registerTitle: 'Snap3D-Konto erstellen',

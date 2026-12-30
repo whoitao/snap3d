@@ -149,7 +149,7 @@ func TestRegisteredRoutesMatchP1ToP5Scope(t *testing.T) {
 			"/v1/projects", "/v1/projects/:id", "/v1/projects/:id/meta", "/v1/projects/:id/shares", "/v1/projects/:id/versions",
 			"/v1/projects/:id/versions/:versionId", "/v1/library/my-assets", "/v1/admin/scene-templates",
 			"/v1/admin/asset-models", "/v1/admin/models", "/v1/admin/projects", "/v1/admin/projects/:id",
-			"/v1/admin/stats/showcase",
+			"/v1/admin/stats/showcase", "/v1/site-settings", "/v1/admin/site-settings",
 		},
 		http.MethodPatch: {
 			"/v1/auth/profile", "/v1/admin/users/:id", "/v1/admin/roles/:code", "/v1/admin/languages/:code",
@@ -158,7 +158,7 @@ func TestRegisteredRoutesMatchP1ToP5Scope(t *testing.T) {
 			"/v1/projects/:id", "/v1/projects/:id/shares/:shareId", "/v1/admin/scene-templates/:id", "/v1/admin/asset-models/:id", "/v1/admin/projects/:id/featured",
 		},
 		http.MethodPut: {
-			"/v1/admin/users/:id/password",
+			"/v1/admin/users/:id/password", "/v1/admin/site-settings",
 			"/v1/admin/project-types/:id/translations", "/v1/admin/project-types/:id/translations/:locale",
 			"/v1/admin/library/assets/:id/translations", "/v1/admin/library/assets/:id/translations/:locale",
 			"/v1/admin/library/materials/:id/translations", "/v1/admin/library/materials/:id/translations/:locale",
@@ -202,8 +202,8 @@ func TestRegisteredRoutesMatchP1ToP5Scope(t *testing.T) {
 			t.Errorf("未预期的路由: %s", key)
 		}
 	}
-	if len(actual) != len(expected) || len(actual) != 143 {
-		t.Fatalf("路由数量 = %d, expected = %d, want 143", len(actual), len(expected))
+	if len(actual) != len(expected) || len(actual) != 146 {
+		t.Fatalf("路由数量 = %d, expected = %d, want 146", len(actual), len(expected))
 	}
 }
 

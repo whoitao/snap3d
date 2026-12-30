@@ -6,6 +6,7 @@ import path from 'node:path'
 import { DocsToc } from '@/components/docs-toc'
 import { JsonLd } from '@/components/json-ld'
 import { SiteFooter } from '@/components/site-footer'
+import { buildBreadcrumbLd } from '@/lib/breadcrumb'
 import { getDocsLocale, getDocsMessages, getDocsOutline } from '@/lib/docs'
 import { renderManualMarkdown } from '@/lib/docs-render'
 import { buildPageAlternates } from '@/lib/locale-routing'
@@ -62,6 +63,10 @@ export default async function DocsPage() {
     author: { '@type': 'Organization', name: SITE_NAME },
     publisher: { '@type': 'Organization', name: SITE_NAME, url: SITE_URL },
   }
+  const breadcrumbLd = buildBreadcrumbLd(locale, [
+    { name: messages.navHome, path: '/' },
+    { name: docs.heroTitle, path: '/docs' },
+  ])
   const docsLocale = getDocsLocale(locale)
   const markdown = await readFile(
     path.join(MANUAL_DIR, MANUAL_FILES[docsLocale]),
@@ -71,7 +76,7 @@ export default async function DocsPage() {
 
   return (
     <>
-      <JsonLd data={articleJsonLd} />
+      <JsonLd data={[articleJsonLd, breadcrumbLd]} />
       <main
         className="container main-content docs-page"
         dir={docsLocale === 'ar-SA' ? 'rtl' : undefined}

@@ -28,12 +28,25 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = `${messages.appName} · ${messages.homeEyebrow}`
   const maintenance = isMaintenanceActive(settings)
 
+  // 站长平台验证码：环境变量存在时才输出对应 meta 标签（Google / Bing / 百度）。
+  const verification: Metadata['verification'] = {}
+  const googleVerification = process.env.GOOGLE_SITE_VERIFICATION
+  const bingVerification = process.env.BING_SITE_VERIFICATION
+  const baiduVerification = process.env.BAIDU_SITE_VERIFICATION
+  if (googleVerification) verification.google = googleVerification
+  if (bingVerification || baiduVerification) {
+    verification.other = {}
+    if (bingVerification) verification.other['msvalidate.01'] = bingVerification
+    if (baiduVerification) verification.other['baidu-site-verification'] = baiduVerification
+  }
+
   return {
     metadataBase: new URL(SITE_URL),
     title,
     description: messages.homeSubtitle,
     applicationName: SITE_NAME,
     ...(maintenance ? { robots: { index: false, follow: false } } : {}),
+    ...(Object.keys(verification).length > 0 ? { verification } : {}),
     icons: {
       icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
     },

@@ -1,9 +1,21 @@
+import { WEB_LOCALES } from '@snap3d/shared'
+
 import { SITE_URL } from '@/lib/site'
 
 /**
  * llms.txt 是社区约定，不是所有引擎都会读取；内容保持简短、事实化，
  * 便于模型确认产品定位、能力边界与官方页面。
+ * 关键页面与语言清单由常量生成，避免手写清单与实际路由漂移；
+ * 完整英文手册由 /llms-full.txt 提供（与 /docs 英文版同源）。
  */
+const KEY_PAGES = [
+  { label: 'Home', path: '/' },
+  { label: 'Documentation', path: '/docs' },
+  { label: 'FAQ', path: '/faq' },
+  { label: 'Download desktop app', path: '/download' },
+  { label: 'Help and contact', path: '/help' },
+]
+
 const CONTENT = `# Snap3D
 
 > Snap3D is a browser-based 3D modeling and scene-building tool for non-3D-experts. It runs in the browser, needs no installation, and exports GLB. Chinese name: Snap3D（轻量级 3D 建模工具）.
@@ -21,7 +33,7 @@ Snap3D lets users assemble 3D models and scenes from primitives, procedural part
 - Interior scenes with first-person walkthrough on the web.
 - Read-only share pages with orbit, walk, and tour viewing modes.
 - GLB export for use in other engines and web viewers.
-- 14 interface languages.
+- ${WEB_LOCALES.length} interface languages.
 - Optional desktop app; the web editor is the primary product.
 
 ## Limits and boundaries
@@ -32,16 +44,17 @@ Snap3D lets users assemble 3D models and scenes from primitives, procedural part
 
 ## Key pages
 
-- [Home](${SITE_URL}/)
-- [Documentation](${SITE_URL}/docs)
-- [Download desktop app](${SITE_URL}/download)
-- [Help and contact](${SITE_URL}/help)
+${KEY_PAGES.map((page) => `- [${page.label}](${SITE_URL}${page.path === '/' ? '/' : page.path})`).join('\n')}
+
+## Full documentation
+
+- [Full user manual in Markdown](${SITE_URL}/llms-full.txt)
 
 ## Language URLs
 
 - English is the default and has no prefix.
 - Other languages use a locale prefix: ${SITE_URL}/zh-CN/docs, ${SITE_URL}/ja-JP/docs, and so on.
-- Supported locales: en-US, zh-CN, zh-TW, ja-JP, ko-KR, fr-FR, de-DE, es-ES, pt-BR, ru-RU, ar-SA, hi-IN, id-ID, vi-VN.
+- Supported locales: ${WEB_LOCALES.join(', ')}.
 - Each page declares hreflang alternates; the sitemap lists one URL per locale.
 
 ## Access
@@ -59,8 +72,6 @@ Snap3D lets users assemble 3D models and scenes from primitives, procedural part
 ## Citation
 
 When referring to this product, use the name "Snap3D" and link to ${SITE_URL}. The product is a browser-based 3D modeling tool with GLB export, not a CAD or sculpting suite.
-
-Last updated: 2026-12-13
 `
 
 export function GET(): Response {

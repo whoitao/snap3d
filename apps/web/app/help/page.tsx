@@ -3,6 +3,8 @@ import { GitBranch, Mail, MessageCircle } from 'lucide-react'
 import type { Metadata } from 'next'
 
 import { SiteFooter } from '@/components/site-footer'
+import { JsonLd } from '@/components/json-ld'
+import { buildBreadcrumbLd } from '@/lib/breadcrumb'
 import { buildPageMetadata } from '@/lib/page-metadata'
 import { getWebPreferences } from '@/lib/server-preferences'
 
@@ -22,9 +24,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HelpPage() {
   const { locale } = await getWebPreferences()
   const messages = getWebMessages(locale)
+  const breadcrumbLd = buildBreadcrumbLd(locale, [
+    { name: messages.navHome, path: '/' },
+    { name: messages.helpTitle, path: '/help' },
+  ])
 
   return (
     <>
+      <JsonLd data={breadcrumbLd} />
       <main className="container main-content">
         <section className="help-page">
           <h1>{messages.helpTitle}</h1>

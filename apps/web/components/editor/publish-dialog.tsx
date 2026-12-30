@@ -9,6 +9,7 @@ import {
   type PublishProjectResult,
   type PublicEnvironment,
   type SceneBudgetLimits,
+  type SessionUser,
 } from '@snap3d/shared'
 import {
   computeSceneBudget,
@@ -33,6 +34,8 @@ import { PublishCheck } from './publish-check'
 
 interface PublishDialogProps {
   project: ProjectDetail
+  /** 当前登录用户；「允许多人漫游」勾选仅对 Ultra（及管理员）可见。 */
+  user: SessionUser | null
   /** 当前编辑器场景，用于发布前体检；缺省时跳过体检。 */
   scene?: Scene | null
   /** 当前 v3 展示字段；发布封面与快照必须与编辑器画面一致。 */
@@ -60,6 +63,7 @@ function formatByteSize(bytes: number): string {
 /** M7 发布弹窗：生成发布快照、管理分享链接与下架。 */
 export function PublishDialog({
   project,
+  user,
   scene,
   presentation,
   environments = [],
@@ -70,6 +74,9 @@ export function PublishDialog({
   onPublished,
 }: PublishDialogProps) {
   const { messages, locale } = useWebPreferences()
+  // 「允许多人漫游」是 Ultra 会员能力（管理员保留便于排查）；其他档位完全不渲染该勾选。
+  const canToggleMultiplayer =
+    user?.roleCode === 'ultra' || (user?.roleCode.endsWith('_admin') ?? false)
   const modelCatalog = useSceneModelCatalog(scene)
   const [evaluation, setEvaluation] = useState<SceneBudgetEvaluation | null>(null)
 
@@ -438,23 +445,27 @@ export function PublishDialog({
                       {messages.editorShareRevoke}
                     </button>
                   </div>
-                  <label className="share-multiplayer-toggle">
-                    <input
-                      type="checkbox"
-                      checked={share.allowMultiplayer}
-                      disabled={busy !== '' || multiplayerBusyId !== ''}
-                      onChange={(event) =>
-                        void handleMultiplayerChange(share, event.target.checked)
-                      }
-                    />
-                    <span>{messages.editorShareMultiplayer}</span>
-                  </label>
-                  {share.allowMultiplayer && (
-                    <small className="muted">
-                      {formatWebMessage(messages.editorShareMultiplayerHint, {
-                        count: share.maxPlayers,
-                      })}
-                    </small>
+                  {canToggleMultiplayer && (
+                    <>
+                      <label className="share-multiplayer-toggle">
+                        <input
+                          type="checkbox"
+                          checked={share.allowMultiplayer}
+                          disabled={busy !== '' || multiplayerBusyId !== ''}
+                          onChange={(event) =>
+                            void handleMultiplayerChange(share, event.target.checked)
+                          }
+                        />
+                        <span>{messages.editorShareMultiplayer}</span>
+                      </label>
+                      {share.allowMultiplayer && (
+                        <small className="muted">
+                          {formatWebMessage(messages.editorShareMultiplayerHint, {
+                            count: share.maxPlayers,
+                          })}
+                        </small>
+                      )}
+                    </>
                   )}
                   <small className="muted">{formatExpiry(share.expiresAt)}</small>
                 </li>

@@ -13,6 +13,7 @@ import { absoluteLocaleUrl, buildLanguageAlternates } from '@/lib/locale-routing
 const PAGES: { path: string; changeFrequency: 'weekly' | 'monthly'; priority: number }[] = [
   { path: '/', changeFrequency: 'weekly', priority: 1 },
   { path: '/docs', changeFrequency: 'weekly', priority: 0.8 },
+  { path: '/faq', changeFrequency: 'weekly', priority: 0.7 },
   { path: '/download', changeFrequency: 'monthly', priority: 0.6 },
   { path: '/help', changeFrequency: 'monthly', priority: 0.4 },
 ]

@@ -2322,6 +2322,7 @@ export function EditorShell({ project, user, mode = 'cloud' }: EditorShellProps)
       {publishOpen && !isGuest && scene && (
         <PublishDialog
           project={project}
+          user={user}
           scene={scene}
           presentation={presentationFromEditorRenderSettings(useEditorRenderSettings.getState())}
           environments={library?.environments ?? []}

@@ -6,6 +6,7 @@ import { cache } from 'react'
 
 import { JsonLd } from '@/components/json-ld'
 import { ShareViewer } from '@/components/share/share-viewer'
+import { buildBreadcrumbLd } from '@/lib/breadcrumb'
 import { buildPageAlternates } from '@/lib/locale-routing'
 import { buildPageMetadata } from '@/lib/page-metadata'
 import { getWebPreferences } from '@/lib/server-preferences'
@@ -146,10 +147,14 @@ export default async function SharePage({ params }: SharePageProps) {
     dateModified: result.data.updatedAt,
     isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: SITE_URL },
   }
+  const breadcrumbLd = buildBreadcrumbLd(locale, [
+    { name: messages.appName, path: '/' },
+    { name: result.data.name, path: `/share/${encodeURIComponent(token)}` },
+  ])
 
   return (
     <>
-      <JsonLd data={modelJsonLd} />
+      <JsonLd data={[modelJsonLd, breadcrumbLd]} />
       <ShareViewer showcase={result.data} environments={environments} />
     </>
   )

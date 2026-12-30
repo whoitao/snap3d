@@ -17,6 +17,12 @@ func (h *Handler) user(c *gin.Context) auth.User {
 	return user
 }
 
+// canToggleMultiplayer 判断当前用户能否开启分享的多人漫游：Ultra 会员专属，
+// 管理员（*_admin）保留以便排查；普通/免费档（user、lite、pro）不可用。
+func canToggleMultiplayer(user auth.User) bool {
+	return user.RoleCode == "ultra" || strings.HasSuffix(user.RoleCode, "_admin")
+}
+
 func (h *Handler) quota(user auth.User) int {
 	if user.MaxProjects != nil {
 		return *user.MaxProjects
@@ -424,6 +430,11 @@ func (h *Handler) updateShare(c *gin.Context) {
 	if bodyErr != nil {
 		h.failBody(c, bodyErr)
 		return
+	}
+	// 非 ultra 用户的开关一律强制关闭：与前端隐藏勾选形成双保险，防止直接调 API 绕过。
+	if patch.AllowMultiplayer != nil && !canToggleMultiplayer(h.user(c)) {
+		allowed := false
+		patch.AllowMultiplayer = &allowed
 	}
 	share, err := h.store.UpdateShare(c.Request.Context(), id, shareID, h.user(c).ID, patch)
 	if err != nil {

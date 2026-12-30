@@ -60,9 +60,11 @@ const nextConfig: NextConfig = {
     remotePatterns: imageRemotePatterns,
   },
   transpilePackages: ['@snap3d/shared', '@snap3d/scene', '@snap3d/ui'],
-  // /docs 在服务端读取 Markdown，部署时需把 docs 目录一并打进产物。
+  // /docs 在服务端读取 Markdown，部署时需把 docs 目录一并打进产物；
+  // /llms-full.txt 直接输出英文手册原文，同样需要该文件随部署打包。
   outputFileTracingIncludes: {
     '/docs': ['./docs/**/*.md'],
+    '/llms-full.txt': ['./docs/manual.en.md'],
   },
   async rewrites() {
     if (hasPublicApiUrl) {

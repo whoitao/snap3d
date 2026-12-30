@@ -102,14 +102,19 @@ func (f *fakeShareSettingsStore) UpdateShare(_ context.Context, id, shareID, own
 }
 
 func TestUpdateShareMultiplayerSettings(t *testing.T) {
+	ultraUser := legacyWebUser()
+	ultraUser.RoleCode = "ultra"
+	// 会话中间件按 ID 回查 auth store 取角色，ultra 用户需要先注册进 store。
+	ultraStore := seededAuthStore()
+	ultraStore.addUser(ultraUser, fixturePasswordHashForTest())
 	store := &fakeShareSettingsStore{}
 	router := NewRouter(Options{
 		Now:           func() time.Time { return contractNow },
-		AuthStore:     seededAuthStore(),
+		AuthStore:     ultraStore,
 		SessionSecret: testSessionSecret,
 		ProjectStore:  store,
 	})
-	headers := webHeaders(legacyWebUser(), "csrf-web")
+	headers := webHeaders(ultraUser, "csrf-web")
 	rec := jsonRequest(router, http.MethodPatch, "/v1/projects/"+testProjectID+"/shares/"+testShareID, `{"allowMultiplayer":true,"maxPlayers":12}`, headers)
 	if rec.Code != http.StatusOK || store.calls != 1 {
 		t.Fatalf("update status = %d, calls = %d, body = %s", rec.Code, store.calls, rec.Body.String())
@@ -125,5 +130,22 @@ func TestUpdateShareMultiplayerSettings(t *testing.T) {
 	}
 	if store.calls != 1 {
 		t.Fatalf("invalid requests reached store: %d", store.calls)
+	}
+
+	// 非 ultra 用户传 true 会被服务端强制关闭（与前端隐藏勾选双保险）。
+	plainStore := &fakeShareSettingsStore{}
+	plainRouter := NewRouter(Options{
+		Now:           func() time.Time { return contractNow },
+		AuthStore:     seededAuthStore(),
+		SessionSecret: testSessionSecret,
+		ProjectStore:  plainStore,
+	})
+	plainHeaders := webHeaders(legacyWebUser(), "csrf-web")
+	rec = jsonRequest(plainRouter, http.MethodPatch, "/v1/projects/"+testProjectID+"/shares/"+testShareID, `{"allowMultiplayer":true,"maxPlayers":12}`, plainHeaders)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("plain user update status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if plainStore.patch.AllowMultiplayer == nil || *plainStore.patch.AllowMultiplayer {
+		t.Fatalf("plain user allowMultiplayer should be forced false, patch = %+v", plainStore.patch)
 	}
 }

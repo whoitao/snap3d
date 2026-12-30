@@ -30,6 +30,43 @@ const frFR: WebMessages = {
   homeSubtitle: 'De l’idée à la visualisation, la création 3D en toute simplicité.',
   homeCtaWorkspace: 'Ouvrir l’espace de travail',
   homeCtaSignIn: 'Se connecter / S’inscrire',
+  faq: 'FAQ',
+  homeFactsDefinition:
+    'Snap3D est un outil de modélisation 3D et de création de scènes dans le navigateur, pensé pour les non-spécialistes : il s’ouvre directement, sans installation. Assemblez vos scènes à partir de primitives, de pièces procédurales et d’une bibliothèque intégrée, puis exportez en GLB ou publiez des pages de partage interactives.',
+  homeCapabilitiesTitle: 'Ce que vous pouvez faire',
+  homeCapability1:
+    'Éditeur dans le navigateur : hiérarchie de scène, aimantation, annuler/rétablir',
+  homeCapability2:
+    'Pièces paramétriques : fixations, engrenages, roulements, arbres et murs avec ouvertures',
+  homeCapability3: 'Matériaux PBR, import de textures et préréglages d’éclairage',
+  homeCapability4: 'Animation de mouvements et de parcours pour les modèles assemblés',
+  homeCapability5:
+    'Visites en première personne et pages de partage en lecture seule (orbite / marche / visite)',
+  homeCapability6: 'Export GLB / glTF / STL pour d’autres moteurs et visionneuses web',
+  homeUseCasesTitle: 'Cas d’usage typiques',
+  homeUseCase1Title: 'Visualisation de produits',
+  homeUseCase1Description:
+    'Transformez des assemblages en présentations 3D interactives qui s’ouvrent directement dans le navigateur.',
+  homeUseCase2Title: 'Aménagements intérieurs',
+  homeUseCase2Description:
+    'Meublez des pièces avec des murs et des ouvertures, puis parcourez-les en première personne.',
+  homeUseCase3Title: 'Assemblages mécaniques',
+  homeUseCase3Description:
+    'Présentez boulons, engrenages et roulements avec des pièces paramétriques qui s’aimantent.',
+  homeUseCase4Title: 'Présentations 3D partageables',
+  homeUseCase4Description:
+    'Publiez des liens en lecture seule avec les modes orbite, marche et visite.',
+  homeAudienceTitle: 'Pour qui — et pour qui ce n’est pas fait',
+  homeAudienceFitLabel: 'Fait pour',
+  homeAudienceFit1:
+    'Les non-spécialistes qui veulent un résultat 3D consultable en quelques minutes',
+  homeAudienceFit2: 'Toute personne préparant des visuels produits, intérieurs ou d’assemblage',
+  homeAudienceFit3:
+    'Les équipes qui partagent des aperçus 3D interactifs plutôt que des captures d’écran',
+  homeAudienceNotFitLabel: 'Pas fait pour',
+  homeAudienceNotFit1: 'Le sculpting et la modélisation organique',
+  homeAudienceNotFit2: 'La CAO d’ingénierie et la simulation',
+  homeAudienceNotFit3: 'Remplacer des outils DCC complets comme Blender',
   loginTitle: 'Se connecter à Snap3D',
   loginSubtitle: 'Utilisez votre e-mail et votre mot de passe enregistrés pour continuer.',
   registerTitle: 'Créer un compte Snap3D',

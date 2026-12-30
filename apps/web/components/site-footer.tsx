@@ -13,6 +13,9 @@ export function SiteFooter({ messages }: { messages: WebMessages }) {
           </a>
         </span>
         <div className="site-footer-links">
+          <Link href="/faq" prefetch={false}>
+            {messages.faq}
+          </Link>
           <Link href="/help" prefetch={false}>
             {messages.help}
           </Link>

@@ -31,6 +31,40 @@ const jaJP: WebMessages = {
   homeSubtitle: 'アイデアからビジュアルまで、3D 制作をよりシンプルに。',
   homeCtaWorkspace: 'ワークスペースを開く',
   homeCtaSignIn: 'サインイン / 新規登録',
+  faq: 'よくある質問',
+  homeFactsDefinition:
+    'Snap3D は、3D の専門知識がない人向けのブラウザ 3D モデリング・シーン構築ツールです。インストール不要ですぐに使え、プリミティブ、プロシージャルパーツ、内蔵アセットライブラリでシーンを組み立て、GLB を書き出したり、インタラクティブな共有ページを公開したりできます。',
+  homeCapabilitiesTitle: 'できること',
+  homeCapability1: 'ブラウザエディタ：シーン階層、スナップ、取り消し／やり直し',
+  homeCapability2:
+    'パラメトリックパーツ：ネジ・ナット・ワッシャー、ギア、ベアリング、シャフト、開口部付きウォール',
+  homeCapability3: 'PBR マテリアル、テクスチャのアップロード、ライト／環境プリセット',
+  homeCapability4: 'モデルのモーションとパスアニメーション',
+  homeCapability5:
+    'インテリアの一人称ウォークスルーと閲覧専用共有ページ（オービット / ウォーク / ツアー）',
+  homeCapability6: 'GLB / glTF / STL などへの書き出し（他エンジンや Web ビューアで利用）',
+  homeUseCasesTitle: '主な用途',
+  homeUseCase1Title: 'プロダクトビジュアライゼーション',
+  homeUseCase1Description:
+    '製品アセンブリを、ブラウザでそのまま開けるインタラクティブな 3D プレゼンに。',
+  homeUseCase2Title: 'インテリアレイアウト',
+  homeUseCase2Description: '壁や開口部で部屋をレイアウトし、一人称視点で歩いて確認できます。',
+  homeUseCase3Title: '機械アセンブリ',
+  homeUseCase3Description:
+    'スナップするパラメトリックパーツでネジやギア、ベアリングをすばやく展示。',
+  homeUseCase4Title: '共有できる 3D プレゼン',
+  homeUseCase4Description:
+    'オービット・ウォーク・ツアーの 3 つの表示モードを持つ閲覧専用リンクを公開。',
+  homeAudienceTitle: 'こんな人に向いています',
+  homeAudienceFitLabel: '向いている',
+  homeAudienceFit1: '数分で確認できる 3D 成果物が必要な非専門家',
+  homeAudienceFit2: '製品・インテリア・アセンブリのビジュアルを手早く用意したい人',
+  homeAudienceFit3:
+    'スクリーンショットの代わりにインタラクティブな 3D プレビューを共有したいチーム',
+  homeAudienceNotFitLabel: '向いていない',
+  homeAudienceNotFit1: 'スカルプティングや有機モデリングのワークフロー',
+  homeAudienceNotFit2: 'エンジニアリング CAD の図面作成やシミュレーション',
+  homeAudienceNotFit3: 'Blender などの本格 DCC ツールの代替',
   loginTitle: 'Snap3D にサインイン',
   loginSubtitle: '登録済みのメールアドレスとパスワードで続行します。',
   registerTitle: 'Snap3D アカウントを作成',
