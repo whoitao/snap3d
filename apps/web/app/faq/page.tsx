@@ -43,12 +43,26 @@ export default async function FaqPage() {
           <h1>{messages.faq}</h1>
           <p className="muted">{faq.pageIntro}</p>
           <div className="faq-list">
-            {faq.items.map((item) => (
-              <section className="faq-item" key={item.question}>
-                <h2>{item.question}</h2>
-                <p>{item.answer}</p>
-              </section>
-            ))}
+            {faq.items.map((item) => {
+              const parts = item.link ? item.answer.split(item.link.text) : [item.answer]
+              return (
+                <section className="faq-item" key={item.question}>
+                  <h2>{item.question}</h2>
+                  <p>
+                    {parts.map((part, index) => (
+                      <span key={index}>
+                        {index > 0 && (
+                          <a href={item.link!.url} target="_blank" rel="noreferrer">
+                            {item.link!.text}
+                          </a>
+                        )}
+                        {part}
+                      </span>
+                    ))}
+                  </p>
+                </section>
+              )
+            })}
           </div>
         </section>
       </main>
